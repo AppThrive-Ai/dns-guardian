@@ -1,0 +1,48 @@
+# DNS Guardian for Windows
+
+DNS Guardian is an independent, open-source Windows utility that tells users who is handling their DNS, whether it is private, and helps them fix it safely without inserting itself into their network traffic.
+
+## Product promises
+
+- No account.
+- No ads.
+- No application telemetry by default.
+- No DNS query logging.
+- No local DNS proxy.
+- No VPN or packet interception driver.
+- No AppThrive connectivity endpoint.
+- Uses native Windows connectivity state and native Windows DNS capabilities.
+
+## Primary user states
+
+DNS Guardian intentionally exposes only three top-level consumer states:
+
+1. **DNS Secured** - Windows reports Internet access and DNS Guardian verifies that DNS satisfies the selected secure-DNS policy.
+2. **DNS Not Secured** - Windows reports Internet access, but DNS does not satisfy the selected secure-DNS policy.
+3. **No Internet** - Windows does not report normal Internet access.
+
+Technical causes remain available in diagnostics without expanding the simple top-level model.
+
+## Technology target
+
+- Windows 11
+- C#
+- .NET 11
+- WinUI 3
+- Windows App SDK
+- MSIX and Microsoft Store as first-class distribution goals
+- GitHub source and releases
+
+See `PRD.md` for the authoritative product requirements.
+
+## Roaming and captive Wi-Fi
+
+DNS Guardian is designed not to fight hotel, airport, conference, and guest Wi-Fi. It follows Windows connectivity state, allows captive-portal workflows to complete, and reevaluates DNS security after the network becomes usable. Network changes trigger observation, not automatic DNS rewriting.
+
+## Reactive protection monitoring
+
+DNS Guardian uses Windows network-change notifications to reevaluate protection after a network transition. If DNS remains secure, it stays quiet. If effective DNS protection changes, it updates the tray state and can notify the user. A network-change event never causes DNS to be rewritten automatically.
+
+## DNS change awareness
+
+DNS Guardian notices when the Windows DNS configuration changes, reevaluates protection, and can notify when DNS is no longer secured. It records configuration changes locally for troubleshooting, never DNS queries or browsing domains. If Windows does not provide reliable evidence about what caused a change, DNS Guardian says the source is unknown instead of guessing.

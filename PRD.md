@@ -1,0 +1,609 @@
+# DNS Guardian for Windows - Product Requirements Document
+
+**Owner:** AppThrive  
+**Product type:** Native Windows desktop utility  
+**Distribution goal:** Microsoft Store + GitHub  
+**Business model:** Free/open-source, donation and sponsorship supported  
+**Primary platform:** Windows 11  
+**Technology:** C#, .NET 11, WinUI 3, Windows App SDK  
+**License:** To be finalized before public release
+
+## 1. North Star
+
+> DNS Guardian is an independent, open-source Windows utility that tells users who is handling their DNS, whether it is private, and helps them fix it safely without inserting itself into their network traffic.
+
+Trust and truthful status reporting take precedence over a reassuring green icon.
+
+## 2. Product vision
+
+DNS Guardian answers one question: **Is my Windows DNS private and secure right now?**
+
+It observes Windows DNS state, explains it, verifies it, and when requested safely configures an approved encrypted DNS profile using Windows-native capabilities.
+
+DNS Guardian is not a resolver, VPN, DNS proxy, DNS query logger, packet filter, ad blocker, or network traffic inspection product.
+
+## 3. Core platform principle
+
+Do not recreate Windows functionality that Windows already provides adequately.
+
+- Windows determines network connectivity.
+- DNS Guardian consumes Windows native connectivity state.
+- Windows provides the DNS client and secure DNS mechanisms.
+- DNS Guardian configures and verifies those capabilities.
+- DNS Guardian adds understanding, safety, restoration, policy evaluation, and UX.
+
+DNS Guardian MUST NOT implement its own general-purpose Internet connectivity detector or depend on AppThrive-controlled connectivity probes.
+
+## 4. Primary consumer states
+
+The product exposes exactly three top-level states.
+
+### DNS Secured
+Windows reports normal Internet access AND DNS Guardian verifies that DNS satisfies the selected secure-DNS policy.
+
+### DNS Not Secured
+Windows reports normal Internet access but DNS Guardian determines that DNS does not satisfy the selected secure-DNS policy.
+
+### No Internet
+Windows does not report normal Internet access.
+
+Internally, retain more detailed state for diagnostics, including Windows connectivity level, DNS resolution status, configured resolver, encryption status, VPN state, managed/corporate indications, and verification outcome.
+
+Unknown or inconclusive DNS security checks MUST NOT become `DNS Secured`.
+
+## 5. Native Windows connectivity requirement
+
+Implement `WindowsConnectivityMonitor` using native Windows connectivity APIs and connectivity-change notifications.
+
+The application should preserve Windows-reported connectivity distinctions internally, including no connectivity, local-only access, constrained Internet access, and Internet access.
+
+Requirements:
+
+- Event-driven monitoring.
+- Debounce rapid network transitions.
+- No periodic pings merely to recreate Windows connectivity state.
+- No AppThrive connectivity endpoint.
+- No public-site polling as the normal mechanism for connectivity determination.
+- Diagnostic UI may explain the Windows-reported state.
+
+Native Internet connectivity and DNS security are separate concepts. Windows connectivity state never by itself means `DNS Secured`.
+
+## 6. Transactional DNS changes and rollback
+
+Every DNS change initiated by DNS Guardian is a safety transaction.
+
+### Before change
+
+1. Read native Windows connectivity state.
+2. In the normal consumer workflow, proceed only when Windows reports normal Internet access.
+3. Capture the complete relevant DNS configuration.
+4. Persist enough state for reliable rollback.
+5. Record the configuration as the pre-change known-good candidate.
+
+If baseline Internet access is unavailable, do not change DNS in V1. Explain that the change was withheld because a working baseline could not be established.
+
+### Apply
+
+1. Apply only an approved, validated DNS profile.
+2. Apply the intended DNS encryption policy.
+3. Wait for Windows networking state to settle using event-driven state changes and bounded timeouts.
+
+### Post-change
+
+1. Read native Windows connectivity state again.
+2. If Internet access remains available, perform DNS-specific verification.
+3. Verify configured DNS servers.
+4. Verify expected encryption configuration.
+5. Verify any provider-specific checks that are documented and reliable.
+6. Commit the new state only when required checks succeed.
+
+### Automatic rollback
+
+If Windows reported Internet access before the DNS change and no longer reports normal Internet access after it, automatically attempt to restore the captured DNS configuration.
+
+After rollback:
+
+1. Observe Windows connectivity state again.
+2. Verify the restored DNS configuration where possible.
+3. Report whether rollback and connectivity recovery were verified.
+
+Never claim that Internet connectivity was restored unless Windows reports the appropriate state.
+
+A rollback whose outcome cannot be verified is a high-severity application condition.
+
+## 6A. Captive portal and roaming Wi-Fi safety
+
+Captive portals are a first-class consumer scenario, especially on hotel, airport, conference, coffee-shop, and guest Wi-Fi networks.
+
+DNS Guardian must rely on native Windows connectivity/captive-network state rather than implementing a competing captive-portal detector. Windows may report constrained or non-Internet connectivity until the user completes the portal workflow.
+
+Requirements:
+
+- Treat constrained/local-only connectivity as `No Internet` at the top level.
+- Never describe the DNS as secured merely because a secure resolver remains configured while Windows does not report normal Internet access.
+- Never automatically reapply Quad9 or another public resolver while Windows is in a constrained/captive state.
+- Never interfere with the Windows captive-portal experience or attempt to replace Windows' portal UI.
+- Preserve enough pre-change DNS state to restore DHCP/network-provided DNS safely.
+- Recognize that a guest network may require its network-provided DNS behavior for portal discovery or authentication. When Internet access is constrained after joining a new network, DNS Guardian must favor compatibility and user recovery over enforcing the preferred public resolver.
+- When policy and implementation can do so safely, provide a user action such as `Temporarily use network DNS` that restores automatic/network-provided DNS for the active network so the user can complete the portal. This action is a DNS mutation and follows the normal snapshot/elevation/verification rules.
+- After Windows reports a transition to normal Internet access, trigger a debounced DNS-security reevaluation. Do not silently reapply the preferred secure DNS profile.
+- If the resulting DNS is not secure, report `DNS Not Secured` and let the user explicitly re-enable the preferred secure profile.
+
+A network-change event is an observation trigger, never authorization to mutate DNS.
+
+### Captive-portal user experience
+
+Example flow:
+
+1. User joins hotel Wi-Fi.
+2. Windows reports constrained/local-only rather than normal Internet access.
+3. DNS Guardian displays `No Internet` and, when appropriate, explains that the network may require sign-in or acceptance of terms.
+4. DNS Guardian does not fight Windows by continuously restoring Quad9.
+5. If network-provided DNS is needed, the user can restore/use automatic DNS through an explicit action.
+6. Windows handles the captive-portal experience.
+7. When Windows signals the network-state change and reports normal Internet access, DNS Guardian reevaluates DNS security.
+8. If secure DNS is not active, DNS Guardian transitions to `DNS Not Secured` and may notify the user once.
+9. The user can explicitly select `Secure my DNS` to run the normal transactional provider-switch workflow.
+
+## 7. Platform requirements
+
+Target Windows 11 only for V1.
+
+Choose the minimum supported Windows 11 build based on the actual APIs and Windows App SDK release used. Do not claim support for a release until tested.
+
+## 8. Technology stack
+
+Use:
+
+- C#
+- .NET 11
+- WinUI 3
+- Windows App SDK
+- XAML
+- async/await for I/O
+- nullable reference types
+- solution-wide analyzers
+- structured local logging
+- dependency injection only where it materially improves boundaries or testability
+
+Prefer Microsoft-supported Windows APIs over shelling out or adding dependencies when practical.
+
+## 9. Native DNS architecture
+
+DNS Guardian configures and observes Windows DNS rather than becoming part of the DNS traffic path.
+
+MUST NOT:
+
+- operate a local DNS proxy;
+- install a packet interception driver;
+- run an AppThrive resolver;
+- tunnel user traffic;
+- require traffic to pass through an AppThrive process.
+
+## 10. Primary UI and tray experience
+
+DNS Guardian normally lives in the Windows notification area/system tray and does not require a persistent taskbar window.
+
+Top-level visual states:
+
+- Green: DNS Secured
+- Red: DNS Not Secured
+- Gray/neutral: No Internet
+
+Color is never the sole accessibility signal. Always provide text.
+
+Opening the app shows:
+
+- Overall state
+- Resolver
+- Encryption
+- IPv4 status
+- IPv6 status
+- Active connection
+- Unexpected resolver status
+- VPN indication
+- Corporate/managed DNS indication
+- Last evaluation time
+
+Primary actions:
+
+- Verify now
+- Explain my DNS
+- Change DNS provider
+- Restore previous settings
+- Settings
+
+## 11. Explain My DNS
+
+Provide deterministic, local, plain-language explanations derived from observed state.
+
+No cloud AI is required. No DNS configuration details are sent to AppThrive.
+
+Advanced technical details should be expandable.
+
+## 12. DNS provider model
+
+Provider support must be data-driven where practical and independent of a single company.
+
+A DNS profile should contain at least:
+
+- provider ID;
+- display name;
+- description;
+- IPv4 resolvers;
+- IPv6 resolvers;
+- DNS-over-HTTPS template;
+- supported encryption behavior;
+- filtering characteristics;
+- documented verification capability;
+- official documentation URL.
+
+Quad9 Secure is the recommended initial profile, not the product identity.
+
+Evaluate Cloudflare and custom secure DNS after the profile architecture is stable.
+
+## 13. Encryption policy
+
+Profiles may support:
+
+- **Encryption Required** - do not silently downgrade to plaintext.
+- **Encryption Preferred** - encryption is preferred and plaintext fallback is explicitly permitted.
+
+The UI must explain the difference. DNS Guardian MUST NOT display encrypted/secured status when required encryption is not observed.
+
+## 14. DNS monitoring
+
+Observe DNS and network changes without continuously rewriting configuration.
+
+Relevant triggers include adapter, address, DNS, Wi-Fi, Ethernet, VPN, and resume changes.
+
+Debounce event bursts.
+
+Monitoring runs unelevated when possible.
+
+## 14A. Network-change reevaluation and announcements
+
+Windows network-change notifications are a primary trigger for DNS protection reevaluation.
+
+When Windows reports a network status change, DNS Guardian must:
+
+1. Debounce rapid or duplicate notifications so the network has time to settle.
+2. Re-read native Windows connectivity state.
+3. If Windows does not report normal Internet access, set the primary state to `No Internet`.
+4. If Windows reports normal Internet access, reevaluate the effective DNS configuration and required encryption policy.
+5. Recalculate the primary state as `DNS Secured` or `DNS Not Secured`.
+6. Update the tray icon, tooltip/status text, and open UI.
+7. Notify the user only when the effective protection state materially changes.
+
+Network-change events are observation triggers. They never authorize an automatic DNS mutation.
+
+### Notification policy
+
+DNS Guardian should remain quiet when a network change occurs but the effective protection state is unchanged.
+
+Material examples:
+
+- `DNS Secured` -> `DNS Not Secured`: notify once that DNS is no longer secured and offer to open DNS Guardian.
+- `DNS Not Secured` -> `DNS Secured`: a brief recovery notification may be shown.
+- Any state -> `No Internet`: update status; avoid framing ordinary connectivity loss as a security incident.
+- `No Internet` -> `DNS Secured` or `DNS Not Secured`: update immediately after Windows reports normal Internet access and DNS reevaluation completes. Notify when useful, especially when protection has not returned.
+
+Notification suppression must prevent repeated alerts for the same unchanged effective state during event bursts.
+
+## 14B. DNS configuration drift and change attribution
+
+DNS Guardian must detect when the effective Windows DNS client configuration changes after a previously observed or verified state. This is a core product capability.
+
+### Required V1 behavior
+
+When a DNS configuration change is observed, DNS Guardian must:
+
+1. Capture the newly observed DNS configuration.
+2. Compare it with the previous observed configuration.
+3. Record a concise local configuration-change event.
+4. Reevaluate the current three-state protection result.
+5. Update the tray/UI accordingly.
+6. Notify the user when the change materially reduces DNS protection.
+7. Never automatically undo an externally initiated DNS change solely because drift was detected.
+
+Configuration events may record:
+
+- timestamp;
+- stable adapter identity;
+- previous resolver configuration;
+- new resolver configuration;
+- previous/new encryption state;
+- reevaluation trigger;
+- whether DNS Guardian itself initiated the mutation;
+- attribution evidence and confidence when available.
+
+Configuration history is not DNS query history. Never store domains queried or browsing history.
+
+### Change attribution
+
+DNS Guardian must never claim that a specific process changed DNS unless reliable evidence supports that conclusion.
+
+Attribution states should be explicit and conservative:
+
+- **DNS Guardian** - confirmed because the change was made by a DNS Guardian transaction.
+- **System/network context** - evidence supports association with a network, DHCP, VPN, policy, or similar system transition without proving a specific process.
+- **Process identified** - use only if a supported Windows mechanism provides sufficiently reliable process attribution.
+- **Unknown** - DNS changed but reliable attribution is unavailable. This is a normal and acceptable state.
+
+Do not infer attribution merely because a process was running at the same time. Correlation is not attribution.
+
+### Attribution feasibility requirement
+
+Milestone 0 must investigate current Windows-supported mechanisms for DNS-configuration-change observation and process attribution, including their permission, performance, privacy, packaging, and Microsoft Store implications.
+
+Do not install, configure, or depend upon a system-wide auditing product solely to obtain attribution unless a later explicit product/security decision approves it.
+
+V1 must ship with DNS drift detection even if reliable process attribution is not feasible.
+
+## 15. Adapter policy
+
+Default management candidates are active physical Wi-Fi and Ethernet adapters.
+
+Treat VPN, Hyper-V, WSL, loopback, Bluetooth, tunnel, disabled, and clearly virtual adapters conservatively.
+
+Do not identify adapters solely by display name. Provide diagnostic reasons for inclusion/exclusion.
+
+## 16. Corporate and managed Windows safety
+
+Before applying public DNS, assess whether organization-managed DNS may be required.
+
+Investigate signals including AD domain membership, Entra join state, hybrid join state, enterprise suffixes, organization-provided DNS, VPN DNS, NRPT, and policy-managed networking.
+
+No single ambiguous signal should be treated as definitive.
+
+If organization-managed DNS appears likely, do not automatically replace it. Explain the risk and leave configuration unchanged.
+
+Split DNS and enterprise DNS rewriting are outside V1.
+
+## 17. VPN awareness
+
+Do not assume DNS Guardian owns DNS while a VPN is active.
+
+Reevaluate state, identify potentially VPN-managed DNS, avoid automatic repair, and never call a different resolver malicious merely because it is unexpected.
+
+## 18. Privilege model
+
+Use two privilege zones.
+
+### Normal WinUI application
+Runs unelevated and owns UI, tray interaction, monitoring, evaluation, diagnostics, provider metadata, explanations, preferences, and orchestration.
+
+### Elevated configuration helper
+Runs only when a DNS mutation is required and exposes only validated operations such as:
+
+- `ApplyApprovedDnsProfile`
+- `RestorePreviousDnsConfiguration`
+- `ResetToAutomaticDns`
+
+No arbitrary shell, PowerShell, executable, registry, or command interface.
+
+Terminate after the privileged operation unless future security review compellingly justifies a persistent component.
+
+## 19. UAC
+
+Request elevation only when Windows configuration actually needs modification.
+
+Reading state, monitoring, viewing diagnostics, explanations, and ordinary verification should not trigger elevation when the platform allows them unelevated.
+
+Explain why elevation is needed before Windows displays the UAC prompt.
+
+## 20. Snapshot and restoration
+
+Before mutation, capture enough state to restore the previous DNS configuration, including stable adapter identity, interface metadata, DNS source, IPv4/IPv6 resolvers, relevant encryption state, timestamp, and app version.
+
+Do not rely on interface index as a stable identity.
+
+`Restore previous DNS configuration` and `Use automatic DNS` are separate operations.
+
+## 21. DNS-specific verification
+
+After Windows connectivity is established, evaluate DNS security separately.
+
+Verification should cover, where reliable:
+
+- expected resolver addresses;
+- expected encryption state;
+- unexpected resolver configuration;
+- IPv4/IPv6 policy requirements;
+- provider-specific documented verification.
+
+`Configured` is not synonymous with `Verified`.
+
+## 22. Browser DNS awareness
+
+Investigate reliable local detection of browsers or applications bypassing Windows DNS. Do not manipulate browser settings or install extensions in V1.
+
+## 23. Privacy
+
+V1 requirements:
+
+- no account;
+- no ads;
+- no behavioral tracking;
+- no DNS query collection;
+- no browsing-history collection;
+- no domain logging;
+- no third-party analytics SDK;
+- no AppThrive cloud dependency for normal operation;
+- no AppThrive connectivity probe.
+
+Logs may record configuration/application events necessary for support, but not domains visited or DNS queries made by the user.
+
+## 24. Telemetry
+
+Default: no application telemetry.
+
+Any future crash reporting or optional diagnostics require a separate privacy review and explicit design decision.
+
+## 25. Local data
+
+Store only settings, selected profile, adapter preferences, rollback snapshots, required application state, and non-sensitive diagnostics.
+
+Prefer understandable application data formats over registry-heavy configuration when practical.
+
+## 26. Startup behavior
+
+Start-with-Windows is optional. On startup, observe and evaluate first. Do not mutate DNS merely because the app launched.
+
+## 27. Microsoft Store goal
+
+Microsoft Store distribution is a first-class goal.
+
+Target MSIX packaging. Declare only capabilities actually required. Validate Store/package feasibility early, including WinUI 3 packaging, tray lifecycle, startup, elevation helper architecture, clean uninstall, and restoration behavior.
+
+Do not defer Store feasibility testing until release.
+
+## 28. GitHub distribution
+
+GitHub must contain complete source, tagged releases, release notes, build instructions, security policy, contributor guidance, architecture documentation, and reproducible-build guidance where achievable.
+
+Packaging may differ from Store distribution, but core application behavior must not fork.
+
+## 29. Open-source and code quality requirements
+
+The repository must remain understandable without AI.
+
+Optimize for readability, correctness, security, testability, maintainability, then performance.
+
+Use descriptive names. Avoid unexplained abbreviations, clever control flow, speculative frameworks, reflection, dynamic execution, and generic privileged command systems.
+
+Comments explain why, security boundaries, Windows behavior, and non-obvious decisions. They do not narrate syntax.
+
+Public APIs and security-sensitive interfaces receive useful XML documentation.
+
+## 30. Proposed solution
+
+- `DnsGuardian.App` - WinUI 3 UI, tray, lifecycle, presentation
+- `DnsGuardian.Core` - provider models, state evaluation, explanations, adapter policy, snapshots, transaction orchestration
+- `DnsGuardian.Windows` - Windows connectivity integration, adapter discovery, DNS inspection, DoH inspection, network events, managed-environment signals
+- `DnsGuardian.ElevatedHelper` - validated privileged mutation and restore operations
+- `DnsGuardian.Core.Tests`
+- `DnsGuardian.Windows.Tests`
+
+Privilege separation is mandatory even if project boundaries evolve.
+
+## 31. Test philosophy
+
+Tests should read like documentation. Examples:
+
+- `WindowsInternetAccessAndSecureDns_IsDnsSecured`
+- `WindowsInternetAccessAndPlaintextDns_IsDnsNotSecured`
+- `WindowsNoInternet_IsNoInternetRegardlessOfDnsConfiguration`
+- `FailedDnsChange_RestoresPreviousDnsConfiguration`
+- `MissingBaselineInternet_PreventsAutomaticDnsChange`
+- `VpnManagedAdapter_IsNotAutomaticallyModified`
+- `CorporateDnsConfiguration_IsNotAutomaticallyReplaced`
+
+## 32. Required scenarios
+
+Test Ethernet, Wi-Fi, simultaneous adapters, Wi-Fi switching, sleep/resume, DHCP/static DNS, IPv4-only, working/broken IPv6, VPN transitions, Hyper-V, WSL, captive portals, unavailable resolvers, DoH failure, encryption fallback policies, UAC rejection, helper failure, crash/reboot, upgrade/uninstall, domain-joined, Entra-managed, and policy-managed environments where test infrastructure permits.
+
+## 33. Accessibility and design
+
+Use a native Windows 11/Fluent feel. Support keyboard use, screen readers, accessible status names, scalable UI, adequate contrast, and light/dark themes.
+
+Keep the product calm. Avoid dashboards, vanity metrics, security theater, gamification, and repetitive notifications.
+
+## 34. Notifications
+
+Notify only for material state changes or requested operations. No marketing or donation notifications.
+
+## 35. Donation model
+
+All consumer privacy/security functionality remains free. Provide an unobtrusive `Support this project` action, potentially linked to GitHub Sponsors and the project site.
+
+Donation status must not affect functionality, privacy, resolver support, security, or updates.
+
+## 36. Future commercial opportunity
+
+Enterprise deployment assistance, Intune integration, managed policy, fleet reporting, organization-specific DNS configuration, SLA support, and custom engineering are future possibilities, not consumer MVP requirements.
+
+## 37. Competitive differentiation
+
+DNS Guardian is not trying to become Cloudflare WARP, NextDNS, Control D, AdGuard, YogaDNS, dnscrypt-proxy, or a self-hosted DNS server.
+
+Its differentiated role is independent visibility into Windows DNS privacy plus safe configuration of native Windows DNS capabilities.
+
+## 38. Documentation requirements
+
+Maintain:
+
+- `README.md`
+- `START-HERE.md`
+- `AUTONOMOUS-DEVELOPMENT.md`
+- `.github/copilot-instructions.md`
+- `docs/owner-acceptance-testing.md`
+- `LICENSE`
+- `SECURITY.md`
+- `CONTRIBUTING.md`
+- `CODE_OF_CONDUCT.md`
+- `AGENTS.md`
+- `CHANGELOG.md`
+- `docs/architecture.md`
+- `docs/security-model.md`
+- `docs/dns-behavior.md`
+- `docs/provider-profiles.md`
+- `docs/windows-dns.md`
+- `docs/privacy.md`
+- `docs/building.md`
+- `docs/testing.md`
+- `docs/store-release.md`
+- `docs/troubleshooting.md`
+- `docs/product-decisions.md`
+
+## 39. Implementation milestones
+
+### M0 - platform feasibility
+Validate .NET 11 + WinUI 3, Windows App SDK, tray lifecycle, MSIX, Store path, startup, native connectivity monitoring, read-only DNS discovery, narrowly scoped elevation, IPC with helper, install/uninstall. Produce a feasibility report before product implementation.
+
+### M1 - read-only DNS Guardian
+Implement tray/UI, `WindowsConnectivityMonitor`, adapter/DNS discovery, IPv4/IPv6 and DoH state, and diagnostics. No DNS mutation.
+
+### M2 - state evaluation
+Implement the three consumer states and detailed diagnostic model.
+
+### M3 - explanation engine
+Implement deterministic local `Explain my DNS`.
+
+### M4 - provider profiles
+Implement profile architecture and Quad9 Secure.
+
+### M5 - transactional safe configuration
+Implement baseline check, snapshot, elevation, approved profile application, post-change Windows connectivity observation, DNS verification, automatic rollback, and rollback verification.
+
+### M6 - monitoring
+Implement event-driven connectivity/network reevaluation and useful notifications. No automatic DNS repair.
+
+### M7 - corporate/VPN safety
+Implement conservative signals and warnings.
+
+### M8 - additional providers
+Add only after architecture and verification are stable.
+
+### M9 - release hardening
+Accessibility, privacy review, threat model, security review, packaging, upgrades, uninstall/recovery, documentation, GitHub release process, Store submission preparation.
+
+## 40. MVP exit criteria
+
+A normal Windows 11 user can:
+
+1. install DNS Guardian;
+2. immediately see one of three understandable states;
+3. understand which resolver Windows is configured to use;
+4. understand whether DNS meets the selected privacy/security policy;
+5. see why a state is not secured;
+6. safely select an approved provider;
+7. approve elevation only when required;
+8. have a pre-change DNS snapshot created;
+9. have connectivity reevaluated using native Windows state after the change;
+10. have a failed change automatically rolled back when the pre-change state had Internet access;
+11. restore previous DNS settings manually;
+12. survive normal network changes without constant rewriting;
+13. uninstall without leaving unexplained broken networking.
+
+A technical reviewer must be able to audit every security-sensitive step in the source repository.
