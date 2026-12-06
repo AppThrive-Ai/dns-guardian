@@ -764,4 +764,104 @@ public sealed class DnsProfileValidatorTests
         Assert.Contains(result.Problems, problem => problem.Contains("Quad9", StringComparison.Ordinal));
         Assert.Contains(result.Problems, problem => problem.Contains("Cloudflare", StringComparison.Ordinal));
     }
+
+    // ---- A well-known provider added as itself ------------------------------------------
+
+    [Theory]
+    [InlineData("Cloudflare", "1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "https://cloudflare-dns.com/dns-query")]
+    [InlineData("Google Public DNS", "8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "https://dns.google/dns-query")]
+    public void AWellKnownProvider_CanBeAddedAsItself(string providerName, string firstIpv4, string secondIpv4, string ipv6, string dnsOverHttpsTemplate)
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", providerName, [firstIpv4, secondIpv4], [ipv6], dnsOverHttpsTemplate, DnsProfile.BuiltIn);
+
+        Assert.Empty(result.Problems);
+        Assert.NotNull(result.Profile);
+        Assert.Equal(providerName, result.Profile.DisplayName);
+        Assert.False(result.Profile.IsBuiltIn);
+        Assert.Equal(ProfileEncryptionBehavior.EncryptionRequired, result.Profile.EncryptionBehavior);
+    }
+
+    [Fact]
+    public void AWellKnownProvidersServers_CannotBeAddedUnderAnotherName()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "My fast DNS", ["1.1.1.1"], [], "https://cloudflare-dns.com/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+        Assert.Contains("These DNS servers belong to Cloudflare. Use the name Cloudflare.", result.Problems);
+    }
+
+    [Fact]
+    public void AWellKnownProvidersServers_CannotBeAddedWithAnotherDnsOverHttpsAddress()
+    {
+        // Otherwise lookups shown as "Cloudflare" could be sent to someone else's server.
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Cloudflare", ["1.1.1.1"], [], "https://dns.example/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+        Assert.Contains("The DNS over HTTPS address of Cloudflare is https://cloudflare-dns.com/dns-query.", result.Problems);
+    }
+
+    [Fact]
+    public void AWellKnownProvidersName_StillCannotBeGivenToOtherServers()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Cloudflare", ["203.0.113.5"], [], "https://dns.example/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+    }
+
+    [Fact]
+    public void ServersOfTwoWellKnownProviders_CannotBeMixedInOneProvider()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Cloudflare", ["1.1.1.1", "8.8.8.8"], [], "https://cloudflare-dns.com/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+    }
+
+    [Fact]
+    public void Quad9_WhichIsAlreadyOffered_CannotBeAddedAgain()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Quad9", ["9.9.9.9"], [], "https://dns.quad9.net/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+    }
+
+    [Fact]
+    public void AWellKnownProvider_CannotBeAddedTwice()
+    {
+        DnsProfile cloudflare = DnsProfileValidator.Validate(
+            "user-first", "Cloudflare", ["1.1.1.1"], [], "https://cloudflare-dns.com/dns-query", DnsProfile.BuiltIn).Profile!;
+
+        DnsProfileValidationResult second = DnsProfileValidator.Validate(
+            "user-second", "Cloudflare", ["1.0.0.1"], [], "https://cloudflare-dns.com/dns-query", [.. DnsProfile.BuiltIn, cloudflare]);
+
+        Assert.Null(second.Profile);
+    }
+
+    [Theory]
+    [InlineData("1.1.1.1", "Cloudflare")]
+    [InlineData(" 1.0.0.1 ", "Cloudflare")]
+    [InlineData("2606:4700:4700::1111", "Cloudflare")]
+    [InlineData("8.8.4.4", "Google Public DNS")]
+    [InlineData("2001:4860:4860::8844", "Google Public DNS")]
+    public void TheFormIsFilledIn_ForAnAddressOfAWellKnownProvider(string enteredText, string expectedProviderName)
+    {
+        Assert.Equal(expectedProviderName, DnsProfileValidator.FindWellKnownProviderForAddress(enteredText)?.ProviderName);
+    }
+
+    [Theory]
+    [InlineData("9.9.9.9")]
+    [InlineData("203.0.113.5")]
+    [InlineData("1.1.1")]
+    [InlineData("cloudflare")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void TheFormIsNotFilledIn_ForQuad9_ForOtherAddresses_OrForTextThatIsNotAnAddress(string? enteredText)
+    {
+        Assert.Null(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
+    }
 }

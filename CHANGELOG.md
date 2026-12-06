@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Milestone 8 - well-known providers in "Add a provider"
+
+- Quad9 stays the only provider DNS Guardian offers (owner decision). No other provider gets a built-in button.
+- `Add a provider` now accepts Cloudflare and Google Public DNS, which Windows also knows, but only as themselves: their own servers, under their own name, with their own DNS over HTTPS address. Before, their servers were refused outright.
+- When a DNS server of one of them is entered in the form, DNS Guardian fills in the name, the other servers and the DNS over HTTPS address for the user to check. Nothing typed is overwritten, and nothing is added until `Add provider` is chosen.
+- The details come from a fixed list inside DNS Guardian that matches what Windows ships. The list Windows holds on the PC is not read, because programs with administrator rights can add to it.
+- Known limitations: the form fill and the resulting `Use <name>` button have not been tried by hand; the app does not describe how these providers handle query data and points to their own privacy policies.
+
 ### Milestone 7 - organization and VPN safety
 
 - DNS Guardian now looks for signs that an organization or a VPN may need this PC's DNS left as it is: a domain join, a Microsoft Entra ID join, device management enrollment, DNS settings or name-resolution rules made by policy, an added work or school account, locally set name-resolution rules, and an active VPN or virtual adapter with its own DNS servers.

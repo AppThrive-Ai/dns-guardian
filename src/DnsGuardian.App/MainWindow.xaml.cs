@@ -561,6 +561,68 @@ public sealed partial class MainWindow : Window
         NewProviderProblemsText.Text = $"{validationResult.Profile.DisplayName} was added. Nothing was changed in Windows.";
     }
 
+    /// <summary>
+    /// When the address just entered belongs to a well-known provider, fills in the empty
+    /// fields of the form with that provider's details. Nothing is added or changed until
+    /// the user presses Add provider, and nothing the user typed is overwritten.
+    /// </summary>
+    private void OnNewProviderAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
+    {
+        string enteredText = ((TextBox)sender).Text;
+        if (DnsProvider.Quad9.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText.Trim()))
+        {
+            NewProviderProblemsText.Text = "That is a Quad9 server. Quad9 is already offered: choose Use Quad9 under Change DNS.";
+            return;
+        }
+
+        DnsProvider? wellKnownProvider = DnsProfileValidator.FindWellKnownProviderForAddress(enteredText);
+        if (wellKnownProvider is null)
+        {
+            return;
+        }
+
+        List<string> ipv4Addresses = wellKnownProvider.ServerAddresses
+            .Where(serverAddress => serverAddress.AddressFamily == AddressFamily.InterNetwork)
+            .Select(serverAddress => serverAddress.ToString())
+            .ToList();
+        List<string> ipv6Addresses = wellKnownProvider.ServerAddresses
+            .Where(serverAddress => serverAddress.AddressFamily == AddressFamily.InterNetworkV6)
+            .Select(serverAddress => serverAddress.ToString())
+            .ToList();
+
+        FillAddressBoxes(NewProviderIpv4PreferredBox, NewProviderIpv4AlternateBox, ipv4Addresses);
+        FillAddressBoxes(NewProviderIpv6PreferredBox, NewProviderIpv6AlternateBox, ipv6Addresses);
+        FillWhenEmpty(NewProviderNameBox, wellKnownProvider.ProviderName);
+        FillWhenEmpty(NewProviderTemplateBox, wellKnownProvider.DnsOverHttpsTemplate);
+
+        NewProviderProblemsText.Text = $"That is a {wellKnownProvider.ProviderName} server. The rest was filled in with the details Windows carries for {wellKnownProvider.ProviderName}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
+    }
+
+    /// <summary>Puts the provider's addresses the user has not entered into the boxes that are still empty.</summary>
+    private static void FillAddressBoxes(TextBox preferredBox, TextBox alternateBox, List<string> providerAddresses)
+    {
+        List<string> addressesNotEntered = providerAddresses
+            .Where(address => preferredBox.Text.Trim() != address && alternateBox.Text.Trim() != address)
+            .ToList();
+
+        foreach (TextBox addressBox in new[] { preferredBox, alternateBox })
+        {
+            if (string.IsNullOrWhiteSpace(addressBox.Text) && addressesNotEntered.Count > 0)
+            {
+                addressBox.Text = addressesNotEntered[0];
+                addressesNotEntered.RemoveAt(0);
+            }
+        }
+    }
+
+    private static void FillWhenEmpty(TextBox textBox, string text)
+    {
+        if (string.IsNullOrWhiteSpace(textBox.Text))
+        {
+            textBox.Text = text;
+        }
+    }
+
     private void OnRemoveProviderClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         string profileId = (string)((Button)sender).Tag;
