@@ -277,6 +277,16 @@ public sealed class ElevatedHelperRequestValidatorTests
     // ---- FindApprovedProfile ---------------------------------------------------------
 
     [Fact]
+    public void TheProfilesAppliedWithoutAConfirmationWindow_AreExactlyTheTwoQuad9Services()
+    {
+        // SECURITY: a profile in this list is applied by the elevated helper after the
+        // Windows prompt alone. This test fails when the list grows, so that adding to it
+        // is always a deliberate decision.
+        Assert.Equal(["quad9-secure", "quad9-unfiltered"], DnsProfile.BuiltIn.Select(profile => profile.ProfileId));
+        Assert.Same(DnsProfile.Quad9WithoutMalwareBlocking, ElevatedHelperRequestValidator.FindApprovedProfile("quad9-unfiltered"));
+    }
+
+    [Fact]
     public void FindApprovedProfile_ForQuad9Identifier_IsTheBuiltInQuad9Profile()
     {
         Assert.Same(DnsProfile.Quad9Secure, ElevatedHelperRequestValidator.FindApprovedProfile("quad9-secure"));

@@ -919,4 +919,62 @@ public sealed class DnsProfileValidatorTests
     {
         Assert.Null(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText));
     }
+
+    // ---- Names that could pass for another provider (security review, Milestone 9) ------
+
+    [Theory]
+    [InlineData("Quad９")]            // full-width digit nine
+    [InlineData("Quad9ㅤ")]           // invisible Hangul filler, which counts as a letter
+    [InlineData("Ｃloudflare")]       // full-width C
+    [InlineData("Quаd9")]            // Cyrillic a
+    [InlineData("Home​DNS")]         // zero-width space
+    [InlineData("Café DNS")]         // any letter outside plain English
+    public void NameWithAnythingButPlainEnglishLettersDigitsAndAFewMarks_IsRejected(string displayName)
+    {
+        // The elevated helper is built without Unicode normalization, so lookalikes are
+        // kept out by allowing only characters that have none.
+        AssertRejected(Validate(displayName: displayName));
+    }
+
+    [Theory]
+    [InlineData("Home DNS")]
+    [InlineData("Office (2nd floor) - Smith & Co.")]
+    [InlineData("Dad's server")]
+    public void NameInPlainEnglishLettersDigitsAndTheAllowedMarks_IsAccepted(string displayName)
+    {
+        Assert.NotNull(Validate(displayName: displayName).Profile);
+    }
+
+    [Theory]
+    [InlineData("Quad9 Secure")]
+    [InlineData("My Cloudflare DNS")]
+    [InlineData("Google DNS")]
+    [InlineData("AdGuard Family")]
+    [InlineData("quad-9 (recommended)")]
+    public void NameThatContainsAWellKnownProvidersName_OnSomeoneElsesService_IsRejected(string displayName)
+    {
+        AssertRejected(Validate(displayName: displayName));
+    }
+
+    [Theory]
+    [InlineData("Quad9 ECS", "9.9.9.11", "https://dns11.quad9.net/dns-query")]
+    [InlineData("AdGuard Family", "94.140.14.15", "https://family.adguard-dns.com/dns-query")]
+    public void AnotherServiceOfAWellKnownProvider_CanCarryThatProvidersName_BecauseItsAddressIsInTheProvidersDomain(
+        string displayName, string ipv4Server, string dnsOverHttpsTemplate)
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-other-service", displayName, [ipv4Server], [], dnsOverHttpsTemplate, DnsProfile.BuiltIn);
+
+        Assert.Empty(result.Problems);
+        Assert.NotNull(result.Profile);
+    }
+
+    [Theory]
+    [InlineData("https://dns.quad9.net.example.com/dns-query")]
+    [InlineData("https://cloudflare-dns.com.evil.example/dns-query")]
+    [InlineData("https://dns.google.example.org/dns-query")]
+    public void DnsOverHttpsAddressThatOnlyLooksLikeAWellKnownProviders_IsRejected(string dnsOverHttpsTemplate)
+    {
+        AssertRejected(Validate(dnsOverHttpsTemplate: dnsOverHttpsTemplate));
+    }
 }

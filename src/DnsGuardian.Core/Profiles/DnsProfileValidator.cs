@@ -100,7 +100,7 @@ public static class DnsProfileValidator
             }
         }
 
-        AddDisplayNameProblems(trimmedDisplayName, existingProfiles, wellKnownProviderBeingAdded, problems);
+        AddDisplayNameProblems(trimmedDisplayName, trimmedTemplate, existingProfiles, wellKnownProviderBeingAdded, problems);
 
         int problemCountBeforeAddresses = problems.Count;
         problems.AddRange(addressProblems);
@@ -205,6 +205,7 @@ public static class DnsProfileValidator
 
     private static void AddDisplayNameProblems(
         string trimmedDisplayName,
+        string trimmedTemplate,
         IReadOnlyList<DnsProfile> existingProfiles,
         DnsProvider? wellKnownProviderBeingAdded,
         List<string> problems)
@@ -220,45 +221,71 @@ public static class DnsProfileValidator
             problems.Add($"The name is too long. Use at most {MaximumDisplayNameLength} characters.");
         }
 
-        if (trimmedDisplayName.Any(IsInvisibleOrLayoutCharacter))
+        // SECURITY: the name is shown in the elevated confirmation window, above the servers
+        // an administrator is asked to approve. Only plain English letters, digits and a few
+        // marks are allowed, so that no invisible character, full-width digit or letter of
+        // another alphabet can make one name look like another. The elevated helper cannot
+        // rely on Unicode normalization: it is built without the tables normalization needs.
+        if (!trimmedDisplayName.All(IsAllowedNameCharacter))
         {
-            problems.Add("The name contains characters that cannot be shown.");
+            problems.Add("The name can use only English letters, digits, spaces, and these marks: period, hyphen, round brackets, ampersand and apostrophe.");
+            return;
         }
 
         // A user-added provider must not be able to pass itself off as one DNS Guardian
         // already names, so the names of existing and well-known providers are taken. Names
-        // are compared without spaces, punctuation, case, or lookalike forms such as
-        // full-width digits. Letters from another alphabet that merely look the same are
-        // not caught (a documented limitation).
+        // are compared without spaces, punctuation or case.
         string comparableName = ToComparableName(trimmedDisplayName);
         IEnumerable<string> takenNames = existingProfiles.Select(profile => profile.DisplayName)
             .Concat(DnsProvider.BuiltIn.Where(provider => provider != wellKnownProviderBeingAdded).Select(provider => provider.ProviderName));
         if (takenNames.Any(takenName => string.Equals(ToComparableName(takenName), comparableName, StringComparison.Ordinal)))
         {
             problems.Add($"There is already a provider called {trimmedDisplayName}. Choose another name.");
+            return;
+        }
+
+        // Nor may a name merely contain a well-known provider's name ("Quad9 Secure",
+        // "Cloudflare DNS") unless lookups really go to that provider. That is so when the
+        // DNS-over-HTTPS address is in the provider's own domain: encryption is required
+        // for every provider the user adds, and Windows then accepts only a server that
+        // proves it is that address. Other services of the same provider stay addable.
+        string templateHost = Uri.TryCreate(trimmedTemplate, UriKind.Absolute, out Uri? templateAddress)
+            ? templateAddress.Host
+            : string.Empty;
+        foreach (DnsProvider wellKnownProvider in DnsProvider.BuiltIn.Where(provider => provider != wellKnownProviderBeingAdded))
+        {
+            string providerWord = wellKnownProvider.ProviderName.Split(' ')[0];
+            string providerDomain = GetDomain(wellKnownProvider);
+            if (comparableName.Contains(ToComparableName(providerWord), StringComparison.Ordinal) && !IsHostInDomain(templateHost, providerDomain))
+            {
+                problems.Add($"A name with {providerWord} in it can be used only with a DNS over HTTPS address of {providerWord}'s own, ending in {providerDomain}. Choose another name.");
+                return;
+            }
         }
     }
 
-    /// <summary>
-    /// Characters that take no space or change how the text around them is laid out: control
-    /// and formatting characters (zero-width spaces, right-to-left overrides) and line
-    /// separators. They could make one name look like another.
-    /// </summary>
-    private static bool IsInvisibleOrLayoutCharacter(char character)
+    private static bool IsAllowedNameCharacter(char character)
     {
-        return char.GetUnicodeCategory(character) is UnicodeCategory.Control
-            or UnicodeCategory.Format
-            or UnicodeCategory.LineSeparator
-            or UnicodeCategory.ParagraphSeparator
-            or UnicodeCategory.Surrogate
-            or UnicodeCategory.PrivateUse
-            or UnicodeCategory.OtherNotAssigned;
+        return character is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9')
+            or ' ' or '.' or '-' or '(' or ')' or '&' or '\'';
     }
 
     private static string ToComparableName(string name)
     {
-        string compatibilityForm = name.Normalize(NormalizationForm.FormKC);
-        return new string(compatibilityForm.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+        return new string(name.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+    }
+
+    /// <summary>The last two parts of the host of a well-known provider's DNS-over-HTTPS address, for example "quad9.net".</summary>
+    private static string GetDomain(DnsProvider wellKnownProvider)
+    {
+        string[] hostParts = new Uri(wellKnownProvider.DnsOverHttpsTemplate).Host.Split('.');
+        return string.Join('.', hostParts.TakeLast(2));
+    }
+
+    private static bool IsHostInDomain(string host, string domain)
+    {
+        return string.Equals(host, domain, StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase);
     }
 
     private static List<IPAddress> ParseResolvers(
@@ -422,6 +449,19 @@ public static class DnsProfileValidator
         if (templateAddress!.IsLoopback || templateAddress.Port == 0)
         {
             problems.Add("The DNS over HTTPS address must name the provider's server, not this PC.");
+        }
+
+        // An address that only looks like a well-known provider's, with that provider's
+        // domain somewhere other than at the end ("dns.quad9.net.example.com"), is refused.
+        foreach (DnsProvider wellKnownProvider in DnsProvider.BuiltIn)
+        {
+            string providerDomain = GetDomain(wellKnownProvider);
+            bool containsDomain = ("." + templateAddress.Host + ".").Contains("." + providerDomain + ".", StringComparison.OrdinalIgnoreCase);
+            if (containsDomain && !IsHostInDomain(templateAddress.Host, providerDomain))
+            {
+                problems.Add($"That DNS over HTTPS address looks like one of {wellKnownProvider.ProviderName.Split(' ')[0]}'s but is not. Check it against what the provider publishes.");
+                break;
+            }
         }
 
         // A provider the user adds must not claim the DNS-over-HTTPS address of a provider

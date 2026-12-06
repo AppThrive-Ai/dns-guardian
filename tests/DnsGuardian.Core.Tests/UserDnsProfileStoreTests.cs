@@ -80,7 +80,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
             dnsOverHttpsTemplate: "https://home-server.example:8443/dns-query?mode=strict");
         DnsProfile ipv6OnlyProfile = CreateUserProfile(
             "user-ipv6-only",
-            "Fournisseur été — 名前 \"quoted\" <b>&</b>",
+            "Summer provider (IPv6) & Co. - it's",
             ipv4ResolverTexts: [],
             ipv6ResolverTexts: ["2a0d:2a00:1::2"],
             dnsOverHttpsTemplate: "https://dns.ipv6-only.example/dns-query");
