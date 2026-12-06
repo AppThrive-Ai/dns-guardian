@@ -246,6 +246,9 @@ internal static class ElevatedHelperSession
             case ElevatedHelperOperation.RestorePreviousDnsSettings:
                 return dnsChanger.RestorePrevious();
 
+            case ElevatedHelperOperation.ForgetConfirmedDnsProviders:
+                return dnsChanger.ForgetConfirmedUserProfiles();
+
             default:
                 // Unreachable while the validator and this switch agree; kept so that a newly
                 // added operation without a handler is refused rather than silently ignored.

@@ -109,6 +109,7 @@ public sealed class ElevatedHelperRequestValidatorTests
     [InlineData(ElevatedHelperOperation.ReportHelperStatus)]
     [InlineData(ElevatedHelperOperation.UseAutomaticDns)]
     [InlineData(ElevatedHelperOperation.RestorePreviousDnsSettings)]
+    [InlineData(ElevatedHelperOperation.ForgetConfirmedDnsProviders)]
     [InlineData(ElevatedHelperOperation.KeepAppliedChange)]
     [InlineData(ElevatedHelperOperation.RollBackAppliedChange)]
     public void OperationThatTakesNoProfile_IsAcceptedWithoutOne_AndRejectedWithOne(ElevatedHelperOperation operation)
@@ -136,6 +137,7 @@ public sealed class ElevatedHelperRequestValidatorTests
             ElevatedHelperOperation.KeepAppliedChange,
             ElevatedHelperOperation.RollBackAppliedChange,
             ElevatedHelperOperation.ApplyUserAddedDnsProfile,
+            ElevatedHelperOperation.ForgetConfirmedDnsProviders,
         ];
 
         Assert.Equal(expectedOperations, Enum.GetValues<ElevatedHelperOperation>());
@@ -262,6 +264,7 @@ public sealed class ElevatedHelperRequestValidatorTests
     [InlineData(ElevatedHelperOperation.ApplyApprovedDnsProfile, "quad9-secure")]
     [InlineData(ElevatedHelperOperation.UseAutomaticDns, null)]
     [InlineData(ElevatedHelperOperation.RestorePreviousDnsSettings, null)]
+    [InlineData(ElevatedHelperOperation.ForgetConfirmedDnsProviders, null)]
     [InlineData(ElevatedHelperOperation.KeepAppliedChange, null)]
     [InlineData(ElevatedHelperOperation.RollBackAppliedChange, null)]
     public void EveryOtherOperation_RefusesProviderDetails(ElevatedHelperOperation operation, string? profileId)
@@ -313,6 +316,7 @@ public sealed class ElevatedHelperRequestValidatorTests
     [InlineData(ElevatedHelperOperation.ApplyApprovedDnsProfile, false)]
     [InlineData(ElevatedHelperOperation.UseAutomaticDns, false)]
     [InlineData(ElevatedHelperOperation.RestorePreviousDnsSettings, false)]
+    [InlineData(ElevatedHelperOperation.ForgetConfirmedDnsProviders, false)]
     [InlineData((ElevatedHelperOperation)9999, false)]
     public void IsDecision_IsTrueOnlyForKeepAndRollBack(ElevatedHelperOperation operation, bool expectedIsDecision)
     {

@@ -186,4 +186,41 @@ public sealed class PrivilegedDnsChangerUserProfileTests
         Assert.Contains("2001:db8::53", question, StringComparison.Ordinal);
         Assert.Contains("https://dns.home-provider.example/dns-query", question, StringComparison.Ordinal);
     }
+
+    // ---- Forgetting confirmations --------------------------------------------------------
+
+    [Fact]
+    public void ForgettingConfirmedProviders_EmptiesTheList_ChangesNoDnsSetting_AndTheProviderIsAskedAboutAgain()
+    {
+        DnsProfile userProfile = CreateUserProfile();
+        environment.ConfirmedUserProfiles = [userProfile];
+
+        PrivilegedDnsChangeResult forgetResult = dnsChanger.ForgetConfirmedUserProfiles();
+
+        Assert.Equal(ElevatedHelperOutcome.Succeeded, forgetResult.Outcome);
+        Assert.Null(forgetResult.AppliedChange);
+        Assert.Empty(environment.ConfirmedUserProfiles!);
+        AssertNothingWasWritten();
+
+        environment.AdministratorConfirms = false;
+        PrivilegedDnsChangeResult applyResult = dnsChanger.ApplyUserAddedProfile(userProfile);
+
+        Assert.Equal(ElevatedHelperOutcome.NotConfirmedByAdministrator, applyResult.Outcome);
+        Assert.Single(environment.ProfilesAdministratorWasAskedAbout);
+        AssertNothingWasWritten();
+    }
+
+    [Fact]
+    public void ForgettingConfirmedProviders_WhenTheListCannotBeSavedSafely_Fails_AndKeepsTheList()
+    {
+        DnsProfile userProfile = CreateUserProfile();
+        environment.ConfirmedUserProfiles = [userProfile];
+        environment.CanConfirmedUserProfilesBeSaved = false;
+
+        PrivilegedDnsChangeResult result = dnsChanger.ForgetConfirmedUserProfiles();
+
+        Assert.Equal(ElevatedHelperOutcome.Failed, result.Outcome);
+        Assert.Single(environment.ConfirmedUserProfiles!);
+        AssertNothingWasWritten();
+    }
 }

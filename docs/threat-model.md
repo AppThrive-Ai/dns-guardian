@@ -239,7 +239,7 @@ which can include a router's or an organization's internal addresses. They stay 
 
 An independent review of the privilege boundary found no way to run code elevated, write a
 file as administrator, apply servers with no confirmation at all, or drop encryption
-silently. It found the following. The first three are open.
+silently. It found the following. The first and the third are open.
 
 1. **The confirmation window can be covered (medium, open).** A program running as the user
    can place its own always-on-top window over the text of the helper's confirmation
@@ -248,7 +248,10 @@ silently. It found the following. The first three are open.
    separate desktop the helper creates; that is not built. Until it is, the confirmation
    window protects against a wrong or careless entry, not against a program that is
    actively deceiving the user. Owner decision needed: build it, or accept the risk.
-2. **Confirmed providers are never forgotten (low, open).** Servers confirmed once stay in
+2. **Confirmed providers are never forgotten (low, fixed).** `Forget confirmed providers`
+   under `DNS providers` now asks the helper to empty the list (new operation
+   `ForgetConfirmedDnsProviders`, which takes nothing and changes no DNS setting). What it
+   was: Servers confirmed once stay in
    `confirmed-dns-providers.json` after the provider is removed in the app and after
    uninstalling. A program running as the user can ask for them again and needs only the
    Windows prompt. A helper operation that empties the list, offered in the app, would

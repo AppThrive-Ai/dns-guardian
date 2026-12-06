@@ -306,6 +306,23 @@ internal sealed class PrivilegedDnsChanger
     }
 
     /// <summary>
+    /// Empties the administrator-only list of confirmed user-added providers. No DNS
+    /// setting is read or written.
+    /// </summary>
+    /// <remarks>
+    /// SECURITY: confirmations are otherwise kept for good, also after the provider is
+    /// removed in the app or the app is uninstalled, and a confirmed provider can be set
+    /// again with the Windows prompt alone. Emptying the list only ever makes the helper
+    /// ask again, so it is safe whoever asks for it.
+    /// </remarks>
+    internal PrivilegedDnsChangeResult ForgetConfirmedUserProfiles()
+    {
+        return environment.TrySaveConfirmedUserProfiles([])
+            ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The list of confirmed providers was emptied. No DNS setting was changed.")
+            : Failed("The list of confirmed providers could not be emptied safely. Nothing was changed.");
+    }
+
+    /// <summary>
     /// Puts back the settings saved before the most recent change, for every saved adapter
     /// that is still present.
     /// </summary>

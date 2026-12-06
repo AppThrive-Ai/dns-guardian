@@ -178,6 +178,13 @@
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                         <TextBlock x:Name="ProvidersProblemText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
 
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Confirmed providers" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                            <TextBlock TextWrapping="Wrap" Text="The first time you use a provider you added, a window asks you to confirm its servers. After that DNS Guardian can set those servers again without asking, even if you remove the provider from this list. Forgetting them makes DNS Guardian ask again. It needs your approval in a Windows prompt and changes no DNS setting." />
+                            <Button x:Name="ForgetConfirmedProvidersButton" Content="Forget confirmed providers" Click="OnForgetConfirmedProvidersClicked" />
+                            <TextBlock x:Name="ForgetConfirmedProvidersResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </StackPanel>
+
                         <TextBlock Text="Add a provider" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed." />
                         <!--

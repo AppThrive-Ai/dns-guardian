@@ -67,4 +67,11 @@ public enum ElevatedHelperOperation
     /// <see cref="ApplyApprovedDnsProfile"/> does.
     /// </summary>
     ApplyUserAddedDnsProfile = 7,
+
+    /// <summary>
+    /// Empties the list of user-added providers an administrator confirmed on this PC, so
+    /// that each is asked about again before it is next used. Changes no DNS setting. The
+    /// request carries nothing; the worst a hostile caller achieves is that question.
+    /// </summary>
+    ForgetConfirmedDnsProviders = 8,
 }

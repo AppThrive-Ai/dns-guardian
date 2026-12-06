@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
     private ManagedEnvironmentSignals managedEnvironmentSignals = ManagedEnvironmentSignals.NothingKnown;
 
     private string lastAnnouncedState = string.Empty;
+    private bool isForgettingConfirmedProviders;
 
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
@@ -799,6 +800,37 @@ public sealed partial class MainWindow : Window
 
     private async void OnUseQuad9WithoutMalwareBlockingClicked(object sender, RoutedEventArgs routedEventArguments)
     {
+        // This gives up a protection, so it is confirmed before Windows shows its own
+        // prompt. The dialog guards against choosing it by accident; it is not a security
+        // boundary, because the helper applies this built-in profile without it.
+        ContentDialog confirmationDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Use Quad9 without malware blocking?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Text = "Your lookups stay encrypted and go to Quad9, as before. What you lose: websites known to spread malware or steal passwords are no longer blocked. Choose this only when Quad9's blocking stops a website you are sure is safe. Use Quad9 (recommended) turns the blocking back on.",
+            },
+            PrimaryButtonText = "Use without blocking",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        try
+        {
+            if (await confirmationDialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another dialog is already open in this window. Nothing is changed.
+            return;
+        }
+
         await ApplyProfileChosenByUserAsync(DnsProfile.Quad9WithoutMalwareBlocking);
     }
 
@@ -1006,6 +1038,50 @@ public sealed partial class MainWindow : Window
         UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;
+    }
+
+    /// <summary>
+    /// Asks the elevated helper to empty its list of confirmed providers. Changes no DNS
+    /// setting; afterwards each provider the user added is confirmed again before use.
+    /// </summary>
+    private async void OnForgetConfirmedProvidersClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        if (isDnsChangeRunning || isForgettingConfirmedProviders)
+        {
+            return;
+        }
+
+        isForgettingConfirmedProviders = true;
+        ShowForgetConfirmedProvidersResult("Waiting for your approval in the Windows prompt.");
+
+        try
+        {
+            ElevatedHelperRequest request = new(
+                ElevatedHelperProtocolConstants.CurrentProtocolVersion,
+                Guid.NewGuid(),
+                ElevatedHelperOperation.ForgetConfirmedDnsProviders);
+
+            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunAsync(request, decideWhetherToKeepAsync: null);
+
+            ShowForgetConfirmedProvidersResult(launchResult.Response?.Outcome == ElevatedHelperOutcome.Succeeded
+                ? "Confirmed providers were forgotten. DNS Guardian will ask you to confirm a provider you added the next time you use it. No DNS setting was changed."
+                : $"Confirmed providers were not forgotten. Nothing was changed. Technical detail: {launchResult.Status}; {launchResult.Response?.Detail ?? launchResult.Detail}");
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            ShowForgetConfirmedProvidersResult($"Confirmed providers were not forgotten. Nothing was changed. Technical detail: {unexpectedException.GetType().Name}.");
+        }
+        finally
+        {
+            isForgettingConfirmedProviders = false;
+        }
+    }
+
+    private void ShowForgetConfirmedProvidersResult(string message)
+    {
+        ForgetConfirmedProvidersResultText.Text = message;
+        AnnounceToScreenReader(ForgetConfirmedProvidersResultText, message, "DnsGuardianForgetConfirmedProviders");
     }
 
     private async void OnCheckElevatedHelperClicked(object sender, RoutedEventArgs routedEventArguments)
