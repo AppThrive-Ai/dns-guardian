@@ -302,3 +302,11 @@ Not tested automatically, and checked by hand or not at all so far:
 - the warning dialog itself, its default button, and that `Cancel` changes nothing; this
   logic is in the window (`ConfirmChangeDespiteOrganizationOrVpnAsync`);
 - that the signals are read again immediately before a provider is set.
+
+## Milestone 8 and 9 tests (well-known providers, security review)
+
+- `DnsProfileValidatorTests`: a well-known provider can be added only as itself; names are limited to plain English letters, digits and a few marks; a name containing a well-known provider's name needs that provider's own DNS over HTTPS domain; lookalike addresses are refused.
+- `ElevatedHelperRequestValidatorTests`: one test lists the profiles applied without a confirmation window (the two Quad9 services) and fails if that list grows; one lists every helper operation and fails when an operation is added without the tables above it being extended.
+- `PrivilegedDnsChangerUserProfileTests`: forgetting confirmed providers empties the list, writes no DNS setting, and makes the helper ask again; it fails without change when the list cannot be saved safely.
+
+Not covered by automated tests: the helper's confirmation window itself (OK and Cancel, the Y key), every accessibility behavior (announcements, focus, scaling, contrast), the dialogs, and the tray menu. These are in `docs/owner-acceptance-testing.md`, "Milestone 9".

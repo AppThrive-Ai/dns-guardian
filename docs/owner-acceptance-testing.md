@@ -477,7 +477,37 @@ f. Before typing anything, read the `Add a provider` form. Expected: no provider
 g. In `DNS over HTTPS address` type `https://dns.google/dns-query` and press Tab. Expected: the name and all four servers are filled in.
 h. Type `9.9.9.10` in `IPv4 DNS server` and press Tab. Expected: a note that Quad9 is already offered, with and without malware blocking; nothing is filled in.
 i. Under `Change DNS`, read the text beside `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`. Expected: it is clear that the second gives up the blocking of malicious sites and nothing else.
-j. Choose `Use Quad9 without malware blocking`. Expected: the Windows prompt, no extra confirmation window, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
+j. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, with `Cancel` as the default (since Milestone 9); after `Use without blocking`, the Windows prompt, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
 k. Type `94.140.14.14` in `IPv4 DNS server` and press Tab. Expected: the name `AdGuard`, the second IPv4 server, both IPv6 servers and its DNS over HTTPS address are filled in.
 
 Not tested by hand before this round: the form fill and the buttons above.
+
+## Milestone 9 release-hardening build
+
+One round. Steps a to h change nothing on the PC. Steps i to m show a Windows prompt.
+
+Keyboard and layout
+
+a. Start DNS Guardian and look at the taskbar button and Alt+Tab. Expected: the title names the state, for example `DNS Guardian - DNS Secured`.
+b. Without the mouse, press Tab through the whole window and open each section with Space or Enter. Expected: every button and field can be reached, the focus rectangle is always visible, and nothing traps the focus.
+c. Make the window as narrow and as short as it goes. Expected: it stops at about 420 by 400, the `Add a provider` form shrinks with it, and nothing is cut off sideways.
+d. In Windows Settings, Accessibility, Text size, set 200% or more and look at the window and at one dialog (`Use automatic DNS`, then `Cancel`). Expected: text wraps, and the dialog's buttons are readable. Set the text size back.
+e. Turn on a contrast theme (Settings, Accessibility, Contrast themes). Expected: all text, the state bar and the focus rectangle remain visible. Turn it off again.
+f. Right-click the tray icon. Expected: `Open DNS Guardian` in bold and `Exit`; with the menu open, the O and X keys choose them. The icon is sharp.
+g. Under `Settings`, choose `Exit DNS Guardian`, then `Don't exit`. Expected: the same question as Exit in the tray menu, and the app keeps running.
+
+Screen reader
+
+h. Start Narrator (Ctrl+Win+Enter) and choose `Verify now`. Expected: Narrator says the state when it changes, not on every check. Move by heading (H): `Signs of an organization`, `Add a provider` and the other sub-headings are found. In `Add a provider`, type `9.9.9.9` and press Tab: the note is spoken. Stop Narrator.
+
+Changes (Windows prompt)
+
+i. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, `Cancel` as the default. Choose `Cancel`: nothing happens and no Windows prompt appears.
+j. Under `DNS providers`, choose `Forget confirmed providers` and approve the Windows prompt. Expected: "Confirmed providers were forgotten ... No DNS setting was changed", and the status at the top does not change.
+k. Add a provider of your own (for example Cloudflare, by typing `1.1.1.1`) and choose `Use Cloudflare`. Expected: after the Windows prompt, a window from the helper with `OK` and `Cancel`, the name labelled "typed by whoever added it", and the servers. Press the Y key: nothing happens. Choose `Cancel`: nothing is changed.
+l. In `Add a provider`, try the name `Quad9 Secure` with servers and a DNS over HTTPS address that are not Quad9's. Expected: refused, with a sentence that says a name with Quad9 in it needs an address ending in `quad9.net`. Try a name with an accented letter. Expected: refused, with the list of allowed characters.
+m. Start a change with the keyboard (Tab to `Use Quad9 (recommended)`, Enter) and complete it. Expected: progress is shown under `Change DNS`, and afterwards the focus is back on the button you pressed.
+
+Not tested by hand before this round: everything above. Tested only by reading the running window through Windows' accessibility interface: that build 0.1.1031.0 starts and shows the state.
+
+Not built in this milestone, and why: visual polish beyond the plain layout; `Support this project` (needs the owner's link); the confirmation window on a separate desktop (deferred by the owner, decision 69); testing with Windows Administrator Protection and a standard user account (needs a second account and a person at the prompts).
