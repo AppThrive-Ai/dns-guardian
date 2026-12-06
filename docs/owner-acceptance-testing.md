@@ -186,3 +186,26 @@ of what is being tested.
 
 Known limitations: adding your own provider arrives in Milestone 4; no notifications yet; a
 VPN that directs DNS without listing servers on its adapter is still not detected.
+
+## Milestone 3 explanation build
+
+This build adds the `Explain my DNS` button. It still cannot change DNS.
+
+One round of checks:
+
+1. **Open the explanation.** Choose `Explain my DNS`. A section should open under the
+   buttons with "What this means", "Who answers your lookups", "Why", and "What you can
+   do". With your normal settings it should say your DNS points to an address on your
+   local network, usually your router.
+2. **Read it as a non-technical person would.** Is anything unclear, alarming, or wrong?
+   Copy any sentence you would change into your report.
+3. **Technical details.** Expand `Technical details`. It should list the state, your
+   connection, the DNS servers, and when it was checked.
+4. **It follows changes.** Leave the explanation open and disconnect the network. The
+   explanation should change to say there is no Internet and that this is a connection
+   matter. Reconnect: it should change back by itself.
+5. **Close it.** Choose `Explain my DNS` again. The section should close.
+
+Optional, if you want to see the other wordings: set Quad9 with DNS over HTTPS as in the
+Milestone 2 checks (green: "Nothing needs doing"), then turn fallback on (yellow: how to
+turn it off). Restore your settings afterwards.

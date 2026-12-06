@@ -78,7 +78,43 @@
 
                 <StackPanel Spacing="8">
                     <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                    <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" Style="{StaticResource AccentButtonStyle}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" Style="{StaticResource AccentButtonStyle}" />
+                        <ToggleButton x:Name="ExplainMyDnsButton" Content="Explain my DNS" Click="OnExplainMyDnsClicked" />
+                    </StackPanel>
+                </StackPanel>
+
+                <!--
+                    The explanation is written on this PC from what was observed. It is
+                    rewritten after every check while it is open, so it never describes an
+                    older state than the one shown above.
+                -->
+                <StackPanel x:Name="ExplanationPanel" Spacing="12" Visibility="Collapsed">
+                    <TextBlock Text="Explain my DNS" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="What this means" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Who answers your lookups" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="ExplanationProviderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel x:Name="ExplanationReasonsPanel" Spacing="4">
+                        <TextBlock Text="Why" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="ExplanationReasonsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="What you can do" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Expander Header="Technical details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                        <TextBlock x:Name="ExplanationTechnicalDetailsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    </Expander>
+                    <TextBlock
+                        Text="This explanation is written on this PC from your current settings. Nothing about your DNS is sent anywhere."
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
                 </StackPanel>
 
                 <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
