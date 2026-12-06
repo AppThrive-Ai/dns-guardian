@@ -48,8 +48,8 @@ public sealed record DnsProvider(
 
     /// <summary>
     /// The providers recognized without the user adding anything: Quad9, the two other
-    /// services Windows itself ships DNS-over-HTTPS settings for, and Quad9's service
-    /// without malware blocking. Providers the user adds are supplied alongside these
+    /// services Windows itself ships DNS-over-HTTPS settings for, Quad9's service
+    /// without malware blocking, and AdGuard. Providers the user adds are supplied alongside these
     /// (Milestone 4).
     /// </summary>
     public static IReadOnlyList<DnsProvider> BuiltIn { get; } =
@@ -66,6 +66,14 @@ public sealed record DnsProvider(
             "https://dns.google/dns-query",
             IsInWindowsKnownServerList: true),
         Quad9WithoutMalwareBlocking,
+
+        // AdGuard DNS's default service, with the details AdGuard publishes. Windows does
+        // not carry it in its own list. Named when in use and filled in when the user adds
+        // it; never offered with a button of its own (owner decision).
+        new DnsProvider(
+            "AdGuard",
+            ParseAddresses("94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"),
+            "https://dns.adguard-dns.com/dns-query"),
     ];
 
     private static List<IPAddress> ParseAddresses(params string[] addressTexts)

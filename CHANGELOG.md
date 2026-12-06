@@ -9,6 +9,7 @@
 - When a DNS server of one of them is entered in the form, DNS Guardian fills in the name, the other servers and the DNS over HTTPS address for the user to check. Nothing typed is overwritten, and nothing is added until `Add provider` is chosen.
 - Entering one of those providers' DNS over HTTPS addresses fills in the form in the same way.
 - New button `Use Quad9 without malware blocking` under `Change DNS`, next to `Use Quad9 (recommended)`. It sets Quad9's `9.9.9.10` service: same provider, encryption and privacy, but no website is blocked. The text beside each button explains the difference, and the status names it `Quad9 (no malware blocking)`. It cannot also be added by hand.
+- AdGuard (its default service) is recognized in the same way as Cloudflare and Google: named when found in use, filled in when one of its servers or its DNS over HTTPS address is entered, and never given a button unless the user adds it. Its details are the ones AdGuard publishes; Windows does not carry them.
 - The form names no other provider until the user has typed one of its DNS servers or its DNS over HTTPS address.
 - The details come from a fixed list inside DNS Guardian that matches what Windows ships. The list Windows holds on the PC is not read, because programs with administrator rights can add to it.
 - Known limitations: the form fill and the resulting `Use <name>` button have not been tried by hand; the app does not describe how these providers handle query data and points to their own privacy policies.

@@ -478,5 +478,6 @@ g. In `DNS over HTTPS address` type `https://dns.google/dns-query` and press Tab
 h. Type `9.9.9.10` in `IPv4 DNS server` and press Tab. Expected: a note that Quad9 is already offered, with and without malware blocking; nothing is filled in.
 i. Under `Change DNS`, read the text beside `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`. Expected: it is clear that the second gives up the blocking of malicious sites and nothing else.
 j. Choose `Use Quad9 without malware blocking`. Expected: the Windows prompt, no extra confirmation window, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
+k. Type `94.140.14.14` in `IPv4 DNS server` and press Tab. Expected: the name `AdGuard`, the second IPv4 server, both IPv6 servers and its DNS over HTTPS address are filled in.
 
 Not tested by hand before this round: the form fill and the buttons above.

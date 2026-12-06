@@ -619,7 +619,7 @@ public sealed partial class MainWindow : Window
         FillWhenEmpty(NewProviderNameBox, wellKnownProvider.ProviderName);
         FillWhenEmpty(NewProviderTemplateBox, wellKnownProvider.DnsOverHttpsTemplate);
 
-        NewProviderProblemsText.Text = $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details Windows carries for {wellKnownProvider.ProviderName}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
+        NewProviderProblemsText.Text = $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details {(wellKnownProvider.IsInWindowsKnownServerList ? $"Windows carries for {wellKnownProvider.ProviderName}" : $"{wellKnownProvider.ProviderName} publishes")}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
     }
 
     /// <summary>Puts the provider's addresses the user has not entered into the boxes that are still empty.</summary>

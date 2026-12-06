@@ -19,8 +19,8 @@ public sealed class DnsProfileTests
     private const string UserProviderName = "Home DNS";
     private const string UserProviderDnsOverHttpsTemplate = "https://dns.home-provider.example/dns-query";
 
-    private static readonly IPAddress UserProviderIpv4Address = IPAddress.Parse("94.140.14.14");
-    private static readonly IPAddress UserProviderIpv6Address = IPAddress.Parse("2a10:50c0::ad1:ff");
+    private static readonly IPAddress UserProviderIpv4Address = IPAddress.Parse("194.242.2.2");
+    private static readonly IPAddress UserProviderIpv6Address = IPAddress.Parse("2a07:e340::ad1:ff");
 
     private static readonly DateTimeOffset ObservationTime = new(2026, 3, 14, 9, 26, 53, TimeSpan.Zero);
 
@@ -112,7 +112,7 @@ public sealed class DnsProfileTests
     [Fact]
     public void GetRecognizedProviders_IsTheBuiltInProvidersFollowedByTheUserProfilesInOrder()
     {
-        DnsProfile firstUserProfile = CreateUserProfile("user-first", "First provider", "94.140.14.14");
+        DnsProfile firstUserProfile = CreateUserProfile("user-first", "First provider", "194.242.2.2");
         DnsProfile secondUserProfile = CreateUserProfile("user-second", "Second provider", "76.76.2.0");
 
         IReadOnlyList<DnsProvider> recognizedProviders = DnsProfile.GetRecognizedProviders([firstUserProfile, secondUserProfile]);

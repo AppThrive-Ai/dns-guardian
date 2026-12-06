@@ -37,7 +37,7 @@ public sealed class DnsProtectionEvaluatorTests
     private static readonly IPAddress CloudflareSecondaryIpv4 = IPAddress.Parse("1.0.0.1");
     private static readonly IPAddress GooglePrimaryIpv4 = IPAddress.Parse("8.8.8.8");
     private static readonly IPAddress GoogleSecondaryIpv4 = IPAddress.Parse("8.8.4.4");
-    private static readonly IPAddress UnrecognizedProviderAddress = IPAddress.Parse("94.140.14.14");
+    private static readonly IPAddress UnrecognizedProviderAddress = IPAddress.Parse("194.242.2.2");
     private static readonly IPAddress RouterAddress = IPAddress.Parse("192.168.1.1");
     private static readonly IPAddress VpnDnsAddress = IPAddress.Parse("10.0.0.1");
     private static readonly IPAddress InternetProviderIpv6Address = IPAddress.Parse("2001:db8::53");
@@ -1495,10 +1495,10 @@ public sealed class DnsProtectionEvaluatorTests
     }
 
     [Fact]
-    public void TheBuiltInProviders_AreQuad9_CloudflareAndGooglePublicDns_AndQuad9WithoutMalwareBlocking()
+    public void TheBuiltInProviders_AreQuad9_CloudflareAndGooglePublicDns_Quad9WithoutMalwareBlocking_AndAdGuard()
     {
         Assert.Equal(
-            new[] { Quad9Name, CloudflareName, GoogleName, "Quad9 (no malware blocking)" },
+            new[] { Quad9Name, CloudflareName, GoogleName, "Quad9 (no malware blocking)", "AdGuard" },
             DnsProvider.BuiltIn.Select(provider => provider.ProviderName));
         Assert.Same(DnsProvider.Quad9, DnsProvider.BuiltIn[0]);
     }

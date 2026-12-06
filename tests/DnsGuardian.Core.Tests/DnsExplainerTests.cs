@@ -33,7 +33,7 @@ public sealed class DnsExplainerTests
     private static readonly IPAddress Quad9SecondaryIpv4 = IPAddress.Parse("149.112.112.112");
     private static readonly IPAddress Quad9PrimaryIpv6 = IPAddress.Parse("2620:fe::fe");
     private static readonly IPAddress CloudflarePrimaryIpv4 = IPAddress.Parse("1.1.1.1");
-    private static readonly IPAddress UnrecognizedProviderAddress = IPAddress.Parse("94.140.14.14");
+    private static readonly IPAddress UnrecognizedProviderAddress = IPAddress.Parse("194.242.2.2");
     private static readonly IPAddress RouterAddress = IPAddress.Parse("192.168.1.1");
     private static readonly IPAddress VpnDnsAddress = IPAddress.Parse("10.0.0.1");
 
@@ -362,7 +362,7 @@ public sealed class DnsExplainerTests
                 ipv4DnsServers: [UnrecognizedProviderAddress],
                 dnsOverHttpsServerSettings: CreateExplicitTemplateSettings([UnrecognizedProviderAddress], UnrecognizedProviderDnsOverHttpsTemplate))));
 
-        Assert.Contains("94.140.14.14, which DNS Guardian does not recognize", explanation.WhoAnswersYourLookups);
+        Assert.Contains("194.242.2.2, which DNS Guardian does not recognize", explanation.WhoAnswersYourLookups);
         Assert.Contains("does not mean it is unsafe", explanation.WhoAnswersYourLookups);
         Assert.DoesNotContain("local network", explanation.WhoAnswersYourLookups);
     }

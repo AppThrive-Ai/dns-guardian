@@ -69,8 +69,8 @@ public sealed class UserDnsProfileStoreTests : IDisposable
         DnsProfile dualStackProfile = CreateUserProfile(
             "user-dual-stack",
             "Dual stack provider",
-            ipv4ResolverTexts: ["94.140.14.14", "94.140.15.15"],
-            ipv6ResolverTexts: ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"],
+            ipv4ResolverTexts: ["194.242.2.2", "194.242.2.3"],
+            ipv6ResolverTexts: ["2a07:e340::ad1:ff", "2a07:e340::ad2:ff"],
             dnsOverHttpsTemplate: "https://dns.dual-stack.example/dns-query");
         DnsProfile ipv4OnlyProfile = CreateUserProfile(
             "user-ipv4-only",
@@ -100,7 +100,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     [Fact]
     public void SaveThenLoad_ThroughAnotherStoreOnTheSameFile_GivesTheSameProviders()
     {
-        DnsProfile savedProfile = CreateUserProfile("user-home-dns", "Home DNS", ["94.140.14.14"], []);
+        DnsProfile savedProfile = CreateUserProfile("user-home-dns", "Home DNS", ["194.242.2.2"], []);
 
         store.Save([savedProfile]);
         UserDnsProfileLoadResult loadResult = new UserDnsProfileStore(profileFilePath).Load();
@@ -123,7 +123,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     [Fact]
     public void Save_ReplacesTheWholeSavedList()
     {
-        DnsProfile firstProfile = CreateUserProfile("user-first", "First provider", ["94.140.14.14"], []);
+        DnsProfile firstProfile = CreateUserProfile("user-first", "First provider", ["194.242.2.2"], []);
         DnsProfile secondProfile = CreateUserProfile("user-second", "Second provider", ["76.76.2.0"], []);
 
         store.Save([firstProfile, secondProfile]);
@@ -159,7 +159,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     [Fact]
     public void Save_RejectsABuiltInProfile_AndWritesNothing()
     {
-        DnsProfile userProfile = CreateUserProfile("user-home-dns", "Home DNS", ["94.140.14.14"], []);
+        DnsProfile userProfile = CreateUserProfile("user-home-dns", "Home DNS", ["194.242.2.2"], []);
 
         Assert.Throws<ArgumentException>(() => store.Save([userProfile, DnsProfile.Quad9Secure]));
 
@@ -185,7 +185,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     [Fact]
     public void Save_LeavesNoTemporaryFileBehind()
     {
-        DnsProfile savedProfile = CreateUserProfile("user-home-dns", "Home DNS", ["94.140.14.14"], []);
+        DnsProfile savedProfile = CreateUserProfile("user-home-dns", "Home DNS", ["194.242.2.2"], []);
 
         store.Save([savedProfile]);
         store.Save([]);
@@ -199,7 +199,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     public void Save_ReplacesAFileThatCouldNotBeRead()
     {
         WriteProfileFile("this is not JSON");
-        DnsProfile savedProfile = CreateUserProfile("user-home-dns", "Home DNS", ["94.140.14.14"], []);
+        DnsProfile savedProfile = CreateUserProfile("user-home-dns", "Home DNS", ["194.242.2.2"], []);
 
         store.Save([savedProfile]);
         UserDnsProfileLoadResult loadResult = store.Load();
@@ -369,7 +369,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     [Theory]
     [InlineData("ProfileId", "7")]
     [InlineData("DisplayName", "[\"Home DNS\"]")]
-    [InlineData("Ipv4Resolvers", "\"94.140.14.14\"")]
+    [InlineData("Ipv4Resolvers", "\"194.242.2.2\"")]
     [InlineData("Ipv4Resolvers", "[94]")]
     [InlineData("DnsOverHttpsTemplate", "{}")]
     public void Load_WithAMemberOfTheWrongKindInAnEntry_IsEmpty_AndReportsAProblem(string memberName, string wrongValueJson)
@@ -482,8 +482,8 @@ public sealed class UserDnsProfileStoreTests : IDisposable
                 {
                   "ProfileId": "user-home-dns",
                   "DisplayName": "  Home DNS  ",
-                  "Ipv4Resolvers": [ "94.140.14.14", "", null ],
-                  "Ipv6Resolvers": [ "2A10:50C0:0:0:0:0:AD1:FF" ],
+                  "Ipv4Resolvers": [ "194.242.2.2", "", null ],
+                  "Ipv6Resolvers": [ "2A07:E340:0:0:0:0:AD1:FF" ],
                   "DnsOverHttpsTemplate": " https://dns.home-provider.example/dns-query "
                 }
               ]
@@ -496,8 +496,8 @@ public sealed class UserDnsProfileStoreTests : IDisposable
         DnsProfile loadedProfile = Assert.Single(loadResult.Profiles);
         Assert.Equal("user-home-dns", loadedProfile.ProfileId);
         Assert.Equal("Home DNS", loadedProfile.DisplayName);
-        Assert.Equal(new[] { IPAddress.Parse("94.140.14.14") }, loadedProfile.Ipv4Resolvers);
-        Assert.Equal(new[] { IPAddress.Parse("2a10:50c0::ad1:ff") }, loadedProfile.Ipv6Resolvers);
+        Assert.Equal(new[] { IPAddress.Parse("194.242.2.2") }, loadedProfile.Ipv4Resolvers);
+        Assert.Equal(new[] { IPAddress.Parse("2a07:e340::ad1:ff") }, loadedProfile.Ipv6Resolvers);
         Assert.Equal("https://dns.home-provider.example/dns-query", loadedProfile.DnsOverHttpsTemplate);
     }
 
@@ -524,7 +524,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     [InlineData("224.0.0.1")]
     [InlineData("9")]
     [InlineData("not an address")]
-    [InlineData("2a10:50c0::ad1:ff")]
+    [InlineData("2a07:e340::ad1:ff")]
     public void Load_WithOneValidEntryAndOneWithABadAddress_GivesTheValidOne_AndReportsAProblem(string badIpv4ResolverText)
     {
         WriteProfileFileWithEntries(
@@ -670,7 +670,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
             .Select(entryIndex => CreateEntryJson(
                 profileId: CreateNumberedText("user-provider-", entryIndex),
                 displayName: CreateNumberedText("Provider ", entryIndex),
-                ipv4ResolverText: CreateNumberedText("94.140.14.", entryIndex + 1)))
+                ipv4ResolverText: CreateNumberedText("194.242.2.", entryIndex + 1)))
             .ToArray();
         WriteProfileFileWithEntries(entryJsons);
 
@@ -711,7 +711,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     {
         // Save does not write the encryption behaviour, so a profile cannot be made to
         // permit unencrypted fallback by passing through the file.
-        DnsProfile validProfile = CreateUserProfile("user-home-dns", "Home DNS", ["94.140.14.14"], []);
+        DnsProfile validProfile = CreateUserProfile("user-home-dns", "Home DNS", ["194.242.2.2"], []);
         DnsProfile profilePermittingFallback = validProfile with { EncryptionBehavior = ProfileEncryptionBehavior.EncryptionPreferred };
 
         store.Save([profilePermittingFallback]);
@@ -737,7 +737,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
         DnsProfile loadedProfile = Assert.Single(loadResult.Profiles);
         Assert.Equal("user-home-dns", loadedProfile.ProfileId);
         Assert.Equal("Home DNS", loadedProfile.DisplayName);
-        Assert.Equal(new[] { IPAddress.Parse("94.140.14.14") }, loadedProfile.Ipv4Resolvers);
+        Assert.Equal(new[] { IPAddress.Parse("194.242.2.2") }, loadedProfile.Ipv4Resolvers);
         Assert.Equal(ValidDnsOverHttpsTemplate, loadedProfile.DnsOverHttpsTemplate);
         Assert.False(string.IsNullOrWhiteSpace(loadResult.Problem));
     }
@@ -784,7 +784,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
             .Select(profileIndex => CreateUserProfile(
                 CreateNumberedText("user-provider-", profileIndex),
                 CreateNumberedText("Provider ", profileIndex),
-                [CreateNumberedText("94.140.14.", profileIndex + 1)],
+                [CreateNumberedText("194.242.2.", profileIndex + 1)],
                 []))
             .ToList();
     }
@@ -801,7 +801,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
     private static string CreateEntryJson(
         string profileId = "user-home-dns",
         string displayName = "Home DNS",
-        string ipv4ResolverText = "94.140.14.14",
+        string ipv4ResolverText = "194.242.2.2",
         string dnsOverHttpsTemplate = ValidDnsOverHttpsTemplate)
     {
         return $$"""{"ProfileId":"{{profileId}}","DisplayName":"{{displayName}}","Ipv4Resolvers":["{{ipv4ResolverText}}"],"Ipv6Resolvers":[],"DnsOverHttpsTemplate":"{{dnsOverHttpsTemplate}}"}""";
@@ -829,7 +829,7 @@ public sealed class UserDnsProfileStoreTests : IDisposable
         [
             new("ProfileId", "\"ProfileId\":\"user-home-dns\""),
             new("DisplayName", "\"DisplayName\":\"Home DNS\""),
-            new("Ipv4Resolvers", "\"Ipv4Resolvers\":[\"94.140.14.14\"]"),
+            new("Ipv4Resolvers", "\"Ipv4Resolvers\":[\"194.242.2.2\"]"),
             new("Ipv6Resolvers", "\"Ipv6Resolvers\":[]"),
             new("DnsOverHttpsTemplate", "\"DnsOverHttpsTemplate\":\"" + ValidDnsOverHttpsTemplate + "\""),
         ];
