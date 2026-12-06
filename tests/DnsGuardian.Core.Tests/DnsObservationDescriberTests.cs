@@ -81,8 +81,7 @@ public sealed class DnsObservationDescriberTests
         string everythingShown = string.Join(
             ' ',
             DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetwork),
-            DnsObservationDescriber.DescribeAllAdapters(observation),
-            DnsObservationDescriber.DescribeForTooltip(observation));
+            DnsObservationDescriber.DescribeAllAdapters(observation));
 
         Assert.DoesNotContain("secured", everythingShown, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("protected", everythingShown, StringComparison.OrdinalIgnoreCase);
@@ -131,6 +130,7 @@ public sealed class DnsObservationDescriberTests
             DateTimeOffset.UnixEpoch,
             ObservationTrigger.UserRequested,
             new WindowsConnectivityState(WindowsConnectivityLevel.InternetAccess, DateTimeOffset.UnixEpoch),
-            adapters.Select(adapter => new ObservedNetworkAdapter(adapter, AdapterPolicy.Assess(adapter))).ToList());
+            adapters.Select(adapter => new ObservedNetworkAdapter(adapter, AdapterPolicy.Assess(adapter))).ToList(),
+            DnsOverHttpsSystemPolicy.NotConfigured);
     }
 }

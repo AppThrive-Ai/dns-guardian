@@ -94,3 +94,18 @@ Known limitations:
   ruled out.
 - Classification covers the kind of adapter only. Corporate or managed-DNS signals are
   Milestone 7.
+
+## Computer-wide DNS over HTTPS policy
+
+The Group Policy setting "Configure DNS over HTTPS (DoH) name resolution" is stored as
+`DoHPolicy` under `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient`
+(1 = prohibit, 2 = allow, 3 = require). It overrides per-connection settings. DNS Guardian
+reads it, unelevated, on every observation. "Prohibit" makes the state `DNS Not Secured`;
+an unrecognized value does too, because its effect is unknown.
+
+Known limitation: when a connection is set to use Windows' own list of known DNS over HTTPS
+servers, DNS Guardian does not see which address Windows will use. For the server of a
+recognized provider it trusts that list to hold the provider's entry; an administrator can
+edit the list. For any other server it does not trust the list, and the state is
+`DNS Not Secured` with "could not confirm". Reading the list is planned with the provider
+work in Milestone 4.

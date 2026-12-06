@@ -45,21 +45,6 @@ public static class DnsObservationDescriber
         };
     }
 
-    /// <summary>A short status line for the tray icon's tooltip.</summary>
-    public static string DescribeForTooltip(DnsObservation observation)
-    {
-        ArgumentNullException.ThrowIfNull(observation);
-
-        string connectivityText = observation.WindowsConnectivityState.ConnectivityLevel switch
-        {
-            WindowsConnectivityLevel.InternetAccess => "Internet access",
-            WindowsConnectivityLevel.ConstrainedInternetAccess => "Limited Internet access",
-            _ => "No Internet",
-        };
-
-        return $"DNS Guardian - {connectivityText} (reported by Windows)";
-    }
-
     /// <summary>Names the active hardware Wi-Fi and Ethernet connections.</summary>
     public static string DescribeActiveConnections(DnsObservation observation)
     {

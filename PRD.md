@@ -36,20 +36,25 @@ DNS Guardian MUST NOT implement its own general-purpose Internet connectivity de
 
 ## 4. Primary consumer states
 
-The product exposes exactly three top-level states.
+The product exposes exactly four top-level states. (Revised 2026-12-05 by the owner: a fourth state, `DNS Partly Secured`, was added, and the states no longer depend on a selected policy.)
+
+The app states whether DNS is secured and, where it can tell, by whom. It does not speak to the user about policies.
 
 ### DNS Secured
-Windows reports normal Internet access AND DNS Guardian verifies that DNS satisfies the selected secure-DNS policy.
+Windows reports normal Internet access AND DNS Guardian verifies that every DNS server in use is set up for encrypted lookups with no unencrypted fallback. This holds whoever the provider is. The provider is named when DNS Guardian recognizes it.
+
+### DNS Partly Secured
+Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as potentially unsafe because the fallback is not private.
 
 ### DNS Not Secured
-Windows reports normal Internet access but DNS Guardian determines that DNS does not satisfy the selected secure-DNS policy.
+Windows reports normal Internet access but some DNS lookups are not set up to be encrypted, or DNS Guardian could not establish that they are.
 
 ### No Internet
 Windows does not report normal Internet access.
 
 Internally, retain more detailed state for diagnostics, including Windows connectivity level, DNS resolution status, configured resolver, encryption status, VPN state, managed/corporate indications, and verification outcome.
 
-Unknown or inconclusive DNS security checks MUST NOT become `DNS Secured`.
+Unknown or inconclusive DNS security checks MUST NOT become `DNS Secured` or `DNS Partly Secured`.
 
 ## 5. Native Windows connectivity requirement
 
@@ -187,6 +192,7 @@ DNS Guardian normally lives in the Windows notification area/system tray and doe
 Top-level visual states:
 
 - Green: DNS Secured
+- Yellow: DNS Partly Secured
 - Red: DNS Not Secured
 - Gray/neutral: No Internet
 
@@ -240,7 +246,7 @@ A DNS profile should contain at least:
 
 Quad9 Secure is the recommended initial profile, not the product identity.
 
-Evaluate Cloudflare and custom secure DNS after the profile architecture is stable.
+(Revised 2026-12-05 by the owner.) Quad9 is the only provider the app offers by default. The user can add another secure DNS provider themselves. The app recognizes the addresses of a few well-known providers so that it can name them, but recognizing a provider is not the same as offering it.
 
 ## 13. Encryption policy
 
@@ -250,6 +256,8 @@ Profiles may support:
 - **Encryption Preferred** - encryption is preferred and plaintext fallback is explicitly permitted.
 
 The UI must explain the difference. DNS Guardian MUST NOT display encrypted/secured status when required encryption is not observed.
+
+(Revised 2026-12-05 by the owner.) When unencrypted fallback is permitted, the state shown is `DNS Partly Secured`, never `DNS Secured`.
 
 ## 14. DNS monitoring
 
@@ -271,7 +279,7 @@ When Windows reports a network status change, DNS Guardian must:
 2. Re-read native Windows connectivity state.
 3. If Windows does not report normal Internet access, set the primary state to `No Internet`.
 4. If Windows reports normal Internet access, reevaluate the effective DNS configuration and required encryption policy.
-5. Recalculate the primary state as `DNS Secured` or `DNS Not Secured`.
+5. Recalculate the primary state as `DNS Secured`, `DNS Partly Secured`, or `DNS Not Secured`.
 6. Update the tray icon, tooltip/status text, and open UI.
 7. Notify the user only when the effective protection state materially changes.
 
@@ -301,7 +309,7 @@ When a DNS configuration change is observed, DNS Guardian must:
 1. Capture the newly observed DNS configuration.
 2. Compare it with the previous observed configuration.
 3. Record a concise local configuration-change event.
-4. Reevaluate the current three-state protection result.
+4. Reevaluate the current protection state.
 5. Update the tray/UI accordingly.
 6. Notify the user when the change materially reduces DNS protection.
 7. Never automatically undo an externally initiated DNS change solely because drift was detected.
@@ -565,7 +573,7 @@ Validate .NET 11 + WinUI 3, Windows App SDK, tray lifecycle, MSIX, Store path, s
 Implement tray/UI, `WindowsConnectivityMonitor`, adapter/DNS discovery, IPv4/IPv6 and DoH state, and diagnostics. No DNS mutation.
 
 ### M2 - state evaluation
-Implement the three consumer states and detailed diagnostic model.
+Implement the consumer states and detailed diagnostic model.
 
 ### M3 - explanation engine
 Implement deterministic local `Explain my DNS`.
@@ -593,7 +601,7 @@ Accessibility, privacy review, threat model, security review, packaging, upgrade
 A normal Windows 11 user can:
 
 1. install DNS Guardian;
-2. immediately see one of three understandable states;
+2. immediately see one of four understandable states;
 3. understand which resolver Windows is configured to use;
 4. understand whether DNS meets the selected privacy/security policy;
 5. see why a state is not secured;

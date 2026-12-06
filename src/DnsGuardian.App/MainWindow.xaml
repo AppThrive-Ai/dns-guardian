@@ -14,26 +14,38 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Read-only preview">
+        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Preview">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>
         </TitleBar>
 
         <!--
-            Milestone 1: read-only view of what Windows reports. Every value is text, so
-            nothing depends on color. There is deliberately no "secured" verdict yet: the
-            evaluation that decides it arrives in Milestone 2.
+            The state is one of exactly four, and is always given as text. The colored bar
+            is an addition to the words, never a replacement for them. Nothing on this page
+            can change DNS.
         -->
         <ScrollViewer Grid.Row="1" Padding="24,8,24,24">
             <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
 
                 <InfoBar
+                    x:Name="StateInfoBar"
                     IsOpen="True"
                     IsClosable="False"
                     Severity="Informational"
-                    Title="Read-only preview"
-                    Message="This version shows what Windows reports about your DNS. It does not yet judge whether your DNS is secured, and it never changes DNS settings." />
+                    Title="Checking"
+                    AutomationProperties.LiveSetting="Polite" />
+
+                <StackPanel x:Name="FindingsPanel" Spacing="4" Visibility="Collapsed">
+                    <TextBlock Text="Why" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <TextBlock
+                    Text="This preview only checks. It cannot change DNS settings."
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
 
                 <StackPanel Spacing="4">
                     <TextBlock Text="Internet connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />

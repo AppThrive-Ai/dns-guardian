@@ -10,7 +10,7 @@ DNS Guardian is a Windows DNS observer/configurator, not part of the DNS traffic
 WinUI 3 UI, tray integration, lifecycle, presentation, and orchestration. Runs unelevated.
 
 ### DnsGuardian.Core
-Provider profiles, three-state evaluation, explanations, adapter policy, snapshots, and safe-change transaction logic. Keep OS-independent where practical.
+Provider profiles, state evaluation, explanations, adapter policy, snapshots, and safe-change transaction logic. Keep OS-independent where practical.
 
 ### DnsGuardian.Windows
 Windows-specific integration:
@@ -30,8 +30,9 @@ Short-lived elevated process for validated DNS mutation and restoration only.
 Top-level state is intentionally simple:
 
 1. `NoInternet` when Windows does not report normal Internet access.
-2. `DnsNotSecured` when Windows reports Internet access but DNS policy verification fails or is insufficient.
-3. `DnsSecured` only when Windows reports Internet access and all required DNS-security checks pass.
+2. `DnsNotSecured` when Windows reports Internet access but some DNS lookups are not set up to be encrypted, or verification is insufficient.
+3. `DnsPartlySecured` when every DNS server is set up for encryption but unencrypted fallback is allowed.
+4. `DnsSecured` only when Windows reports Internet access and all DNS-security checks pass.
 
 Detailed diagnostic state remains orthogonal.
 
@@ -43,7 +44,7 @@ DNS Guardian does not maintain a second generic Internet reachability engine. It
 
 Native Windows connectivity state is authoritative for recognizing constrained/no-Internet transitions. DNS Guardian does not implement a second captive-portal detection service.
 
-On a network change: debounce, observe Windows state, update the three-state model, and reevaluate DNS security only when normal Internet access is available. Network change never authorizes automatic DNS mutation.
+On a network change: debounce, observe Windows state, update the state model, and reevaluate DNS security only when normal Internet access is available. Network change never authorizes automatic DNS mutation.
 
 If a captive/guest network requires network-provided DNS, DNS Guardian favors restoring automatic DNS through an explicit safe user action rather than fighting the network. After portal completion, reevaluate and report `DNS Not Secured` if appropriate; do not silently force the preferred resolver back on.
 
@@ -51,7 +52,7 @@ If a captive/guest network requires network-provided DNS, DNS Guardian favors re
 
 The Windows network-status event is the canonical trigger for reevaluation while the application is active. The pipeline is:
 
-`Windows event -> debounce -> read native connectivity -> evaluate DNS security when Internet is available -> calculate three-state result -> update UI -> notify only on material state transition`
+`Windows event -> debounce -> read native connectivity -> evaluate DNS security when Internet is available -> calculate the state -> update UI -> notify only on material state transition`
 
 The event does not grant permission to mutate DNS. Captive portal, VPN, corporate, and guest-network safety rules still apply.
 
@@ -121,3 +122,56 @@ The flow is:
 - No corporate or managed-DNS indication (Milestone 7).
 - No DNS drift history. Each observation replaces the one before it on screen; the old and
   new configurations are not yet compared or recorded.
+
+## State evaluation (Milestone 2)
+
+`DnsProtectionEvaluator` (in `DnsGuardian.Core`) turns one observation into one of the four
+states, the names of the DNS providers in use, and a list of findings. It is a pure
+function with no access to the system.
+
+Order of decisions:
+
+1. **Connectivity first.** If Windows does not report normal Internet access the state is
+   `No Internet` and DNS is not judged at all.
+2. **Computer-wide policy.** If a Windows policy forbids DNS over HTTPS, or has a value DNS
+   Guardian does not recognize, a finding is raised.
+3. **Each active Wi-Fi or Ethernet connection.** Every DNS server must have DNS over HTTPS
+   set up. Windows may use any server on the list, so one unencrypted server is enough. A
+   server whose encryption allows falling back to unencrypted DNS raises a milder finding.
+   An encryption setting that cannot be confirmed counts as not secured: a DNS-over-HTTPS
+   address that is not an https address, or a setting that relies on Windows' own
+   known-server list for a server DNS Guardian does not recognize.
+4. **Every other active adapter with its own DNS.** A VPN or virtual adapter, a tethered
+   phone, or an adapter Windows could not classify may be answering lookups. The same test
+   is applied and reported as one finding per adapter, worded without blaming the VPN. If
+   its settings could not be read, that is what the finding says.
+
+Each finding carries the best state it still allows. The state shown is the lowest of them:
+
+| Findings | State | Color |
+|---|---|---|
+| None | `DNS Secured` | Green |
+| Only "unencrypted fallback allowed" | `DNS Partly Secured` | Yellow |
+| Anything else, including anything unreadable or not understood | `DNS Not Secured` | Red |
+
+So an inconclusive check cannot come out as Secured or Partly Secured.
+
+**The provider does not decide the state.** Any provider reached with required encryption
+is Secured. The app says who it is when it recognizes the addresses: Quad9, the other two
+services Windows itself knows (Cloudflare and Google Public DNS), and, from Milestone 4,
+providers the user adds. Anything else is described as a provider DNS Guardian does not
+recognize, with its address, and never as unsafe. A provider's address reached through some
+other DNS-over-HTTPS address is not credited to that provider. The servers of a VPN or
+other active adapter count too, because lookups may go through them; the tray tooltip names
+a provider only when there is exactly one and nothing unrecognized.
+
+What "Secured" means, precisely: Windows is *configured* for encrypted lookups with no
+unencrypted fallback. Windows offers no way to observe individual lookups. This is the one
+configuration in which Windows fails a lookup rather than send it unencrypted.
+
+`DnsProtectionDescriber` produces the wording. The app does not speak of policies. The
+state is shown as text in the window and the tray tooltip ("DNS Secured by Quad9"). The
+tray icon differs by symbol as well as color (check mark, ring, exclamation mark, bar).
+
+Not in this milestone: notifications (M6), "Explain my DNS" (M3), adding or choosing a
+provider (M4), changing DNS (M5), organization and VPN safety signals beyond the above (M7).

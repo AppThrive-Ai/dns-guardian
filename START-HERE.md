@@ -254,7 +254,7 @@ At that point, install it on a noncritical Windows test PC first.
 At minimum, manually exercise:
 
 1. Start with normal home Internet access.
-2. Confirm the app's three-state model is understandable.
+2. Confirm the app's four-state model is understandable.
 3. Inspect current DNS without changing it.
 4. Enable the approved Quad9 profile.
 5. Confirm UAC appears only for the mutation.

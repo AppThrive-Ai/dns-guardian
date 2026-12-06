@@ -1,12 +1,15 @@
 # DNS Behavior
 
-## Three user-facing states
+## Four user-facing states
 
 ### DNS Secured
-Native Windows state reports normal Internet access and DNS Guardian verifies the selected DNS security policy.
+Native Windows state reports normal Internet access and every DNS server in use is set up for encrypted lookups with no unencrypted fallback, whoever the provider is.
+
+### DNS Partly Secured
+Every DNS server in use is set up for encrypted lookups, but Windows may fall back to unencrypted DNS. Shown as potentially unsafe.
 
 ### DNS Not Secured
-Native Windows state reports normal Internet access, but DNS configuration/encryption does not satisfy policy or cannot be verified sufficiently.
+Native Windows state reports normal Internet access, but some DNS lookups are not set up to be encrypted, or this cannot be verified sufficiently.
 
 ### No Internet
 Windows does not report normal Internet access. Detailed diagnostics may distinguish disconnected, local-only, or constrained connectivity.

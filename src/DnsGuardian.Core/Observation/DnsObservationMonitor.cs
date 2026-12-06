@@ -18,6 +18,16 @@ public interface INetworkAdapterDnsReader
 }
 
 /// <summary>
+/// Reads computer-wide Windows policy settings that affect DNS.
+/// </summary>
+/// <remarks>A real operating-system boundary. Implementations are read-only and need no elevation.</remarks>
+public interface ISystemDnsPolicyReader
+{
+    /// <summary>Reads the computer-wide policy setting for DNS over HTTPS.</summary>
+    DnsOverHttpsSystemPolicy ReadDnsOverHttpsSystemPolicy();
+}
+
+/// <summary>
 /// Signals that Windows DNS configuration may have changed.
 /// </summary>
 /// <remarks>
@@ -54,6 +64,7 @@ public sealed class DnsObservationMonitor : IDisposable
 
     private readonly IWindowsConnectivityMonitor windowsConnectivityMonitor;
     private readonly INetworkAdapterDnsReader networkAdapterDnsReader;
+    private readonly ISystemDnsPolicyReader systemDnsPolicyReader;
     private readonly IDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier;
     private readonly TimeProvider timeProvider;
     private readonly ObservationDebouncer debouncer;
@@ -64,6 +75,7 @@ public sealed class DnsObservationMonitor : IDisposable
     /// <summary>Creates the monitor and starts listening for change signals.</summary>
     /// <param name="windowsConnectivityMonitor">The source of the connectivity state Windows reports.</param>
     /// <param name="networkAdapterDnsReader">Reads adapter DNS configuration.</param>
+    /// <param name="systemDnsPolicyReader">Reads computer-wide DNS policy settings.</param>
     /// <param name="dnsConfigurationChangeNotifier">Signals possible DNS configuration changes.</param>
     /// <param name="timeProvider">The clock and timer source.</param>
     /// <param name="settleInterval">How long signals must be quiet before reading again.</param>
@@ -71,6 +83,7 @@ public sealed class DnsObservationMonitor : IDisposable
     public DnsObservationMonitor(
         IWindowsConnectivityMonitor windowsConnectivityMonitor,
         INetworkAdapterDnsReader networkAdapterDnsReader,
+        ISystemDnsPolicyReader systemDnsPolicyReader,
         IDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier,
         TimeProvider timeProvider,
         TimeSpan settleInterval,
@@ -78,11 +91,13 @@ public sealed class DnsObservationMonitor : IDisposable
     {
         ArgumentNullException.ThrowIfNull(windowsConnectivityMonitor);
         ArgumentNullException.ThrowIfNull(networkAdapterDnsReader);
+        ArgumentNullException.ThrowIfNull(systemDnsPolicyReader);
         ArgumentNullException.ThrowIfNull(dnsConfigurationChangeNotifier);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         this.windowsConnectivityMonitor = windowsConnectivityMonitor;
         this.networkAdapterDnsReader = networkAdapterDnsReader;
+        this.systemDnsPolicyReader = systemDnsPolicyReader;
         this.dnsConfigurationChangeNotifier = dnsConfigurationChangeNotifier;
         this.timeProvider = timeProvider;
         debouncer = new ObservationDebouncer(timeProvider, settleInterval, maximumDelay, ObserveAfterSignalsSettled);
@@ -120,7 +135,12 @@ public sealed class DnsObservationMonitor : IDisposable
                 observedAdapters.Add(new ObservedNetworkAdapter(adapterConfiguration, AdapterPolicy.Assess(adapterConfiguration)));
             }
 
-            observation = new DnsObservation(timeProvider.GetUtcNow(), trigger, connectivityState, observedAdapters);
+            observation = new DnsObservation(
+                timeProvider.GetUtcNow(),
+                trigger,
+                connectivityState,
+                observedAdapters,
+                systemDnsPolicyReader.ReadDnsOverHttpsSystemPolicy());
         }
 
         ObservationMade?.Invoke(this, observation);
