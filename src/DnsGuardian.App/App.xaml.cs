@@ -37,6 +37,7 @@ public partial class App : Application
             notificationAreaIcon.SetIcon(evaluation.State switch
             {
                 DnsProtectionState.DnsSecured => "StateSecured.ico",
+                DnsProtectionState.DnsPartlySecured => "StatePartlySecured.ico",
                 DnsProtectionState.DnsNotSecured => "StateNotSecured.ico",
                 _ => "StateNoInternet.ico",
             });

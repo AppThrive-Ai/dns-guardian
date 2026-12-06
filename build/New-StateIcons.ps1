@@ -1,11 +1,13 @@
 <#
 .SYNOPSIS
-    Draws the three notification-area state icons and writes them to the app's Assets folder.
+    Draws the four notification-area state icons and writes them to the app's Assets folder.
 
 .DESCRIPTION
-    The icons are plain and functional: a colored disc with a white symbol.
+    The icons are plain and functional: a colored disc with a symbol. The symbol is white,
+    except on the yellow disc, where white would be too faint and a dark symbol is used.
 
         StateSecured.ico      green disc, check mark
+        StatePartlySecured.ico  yellow disc, dark hollow ring
         StateNotSecured.ico   red disc, exclamation mark
         StateNoInternet.ico   gray disc, horizontal bar
 
@@ -26,7 +28,7 @@ $assetsDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DnsGuardian
 $iconSizes = 16, 20, 24, 32, 48
 
 function New-StateBitmap {
-    param([int] $Size, [System.Drawing.Color] $DiscColor, [string] $Symbol)
+    param([int] $Size, [System.Drawing.Color] $DiscColor, [string] $Symbol, [System.Drawing.Color] $SymbolColor)
 
     $bitmap = [System.Drawing.Bitmap]::new($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
@@ -36,7 +38,7 @@ function New-StateBitmap {
     $discBrush = [System.Drawing.SolidBrush]::new($DiscColor)
     $graphics.FillEllipse($discBrush, 0.5, 0.5, $Size - 1, $Size - 1)
 
-    $symbolPen = [System.Drawing.Pen]::new([System.Drawing.Color]::White, [Math]::Max(1.6, $Size / 8.0))
+    $symbolPen = [System.Drawing.Pen]::new($SymbolColor, [Math]::Max(1.6, $Size / 8.0))
     $symbolPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
     $symbolPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
     $symbolPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
@@ -52,9 +54,13 @@ function New-StateBitmap {
         'Exclamation' {
             $graphics.DrawLine($symbolPen, $Size * 0.5, $Size * 0.24, $Size * 0.5, $Size * 0.56)
             $dotSize = [Math]::Max(1.8, $Size / 7.0)
-            $whiteBrush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::White)
-            $graphics.FillEllipse($whiteBrush, ($Size * 0.5) - ($dotSize / 2), ($Size * 0.76) - ($dotSize / 2), $dotSize, $dotSize)
-            $whiteBrush.Dispose()
+            $dotBrush = [System.Drawing.SolidBrush]::new($SymbolColor)
+            $graphics.FillEllipse($dotBrush, ($Size * 0.5) - ($dotSize / 2), ($Size * 0.76) - ($dotSize / 2), $dotSize, $dotSize)
+            $dotBrush.Dispose()
+        }
+        'Ring' {
+            $ringInset = $Size * 0.3
+            $graphics.DrawEllipse($symbolPen, $ringInset, $ringInset, $Size - (2 * $ringInset), $Size - (2 * $ringInset))
         }
         'Bar' {
             $graphics.DrawLine($symbolPen, $Size * 0.28, $Size * 0.5, $Size * 0.72, $Size * 0.5)
@@ -107,10 +113,14 @@ function ConvertTo-IconImageBytes {
 }
 
 function Write-StateIcon {
-    param([string] $FileName, [System.Drawing.Color] $DiscColor, [string] $Symbol)
+    param(
+        [string] $FileName,
+        [System.Drawing.Color] $DiscColor,
+        [string] $Symbol,
+        [System.Drawing.Color] $SymbolColor = [System.Drawing.Color]::White)
 
     $images = foreach ($iconSize in $iconSizes) {
-        $bitmap = New-StateBitmap -Size $iconSize -DiscColor $DiscColor -Symbol $Symbol
+        $bitmap = New-StateBitmap -Size $iconSize -DiscColor $DiscColor -Symbol $Symbol -SymbolColor $SymbolColor
         [pscustomobject]@{ Size = $iconSize; Bytes = (ConvertTo-IconImageBytes -Bitmap $bitmap) }
         $bitmap.Dispose()
     }
@@ -145,5 +155,6 @@ function Write-StateIcon {
 }
 
 Write-StateIcon -FileName 'StateSecured.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 16, 124, 16)) -Symbol 'Check'
+Write-StateIcon -FileName 'StatePartlySecured.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 255, 185, 0)) -Symbol 'Ring' -SymbolColor ([System.Drawing.Color]::FromArgb(255, 32, 32, 32))
 Write-StateIcon -FileName 'StateNotSecured.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 196, 43, 28)) -Symbol 'Exclamation'
 Write-StateIcon -FileName 'StateNoInternet.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 110, 110, 110)) -Symbol 'Bar'

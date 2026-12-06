@@ -4,11 +4,12 @@
 
 ### Milestone 2 - state evaluation
 
-- Added the three states: `DNS Secured`, `DNS Not Secured`, and `No Internet`, shown as text in the window and the tray tooltip.
-- Added tray icons that differ by symbol as well as color for the three states.
-- Added `DnsProtectionEvaluator`, which judges the observed configuration against a policy and lists every reason the state is not Secured. The state is Secured only when there are no findings.
-- Added the built-in `Quad9 Secure` policy with Encryption Required. Provider choice arrives in Milestone 4.
-- Added reading of the computer-wide Windows policy for DNS over HTTPS. A policy that forbids it prevents `DNS Secured`.
+- Added four states, shown as text in the window and the tray tooltip: `DNS Secured` (green), `DNS Partly Secured` (yellow), `DNS Not Secured` (red), and `No Internet` (gray). The PRD was revised from three states at the owner's direction.
+- `DNS Partly Secured` is shown when lookups are set up to be encrypted but Windows may fall back to unencrypted DNS.
+- The app says who provides DNS when it recognizes the provider (Quad9, Cloudflare, Google Public DNS). Encrypted DNS from any provider is Secured; an unrecognized provider is described as such, never as unsafe.
+- Added tray icons that differ by symbol as well as color for the four states.
+- Added `DnsProtectionEvaluator`, which lists every reason the state is not Secured. Anything missing, unreadable or not understood results in Not Secured.
+- Added reading of the computer-wide Windows policy for DNS over HTTPS. A policy that forbids it results in Not Secured.
 - Still no DNS changes and no notifications.
 
 ### Milestone 1 - read-only DNS Guardian

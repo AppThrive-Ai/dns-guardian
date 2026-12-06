@@ -111,16 +111,16 @@ public sealed partial class MainWindow : Window
 
     private void ShowObservation(DnsObservation observation)
     {
-        // Milestone 2 judges against one built-in policy. Choosing a provider arrives with
-        // the profile model in Milestone 4.
-        SecureDnsPolicy policy = SecureDnsPolicy.Quad9Secure;
-        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, policy);
+        // Providers the user adds will be recognized alongside the built-in ones once
+        // adding a provider exists (Milestone 4).
+        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
 
         StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
         StateInfoBar.Message = DnsProtectionDescriber.DescribeSummary(evaluation);
         StateInfoBar.Severity = evaluation.State switch
         {
             DnsProtectionState.DnsSecured => InfoBarSeverity.Success,
+            DnsProtectionState.DnsPartlySecured => InfoBarSeverity.Warning,
             DnsProtectionState.DnsNotSecured => InfoBarSeverity.Error,
             _ => InfoBarSeverity.Informational,
         };
@@ -128,10 +128,6 @@ public sealed partial class MainWindow : Window
         FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
         FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        string encryptionRuleText = policy.EncryptionRequirement == EncryptionRequirement.Required
-            ? "Encryption required: lookups must use DNS over HTTPS, and Windows must not be allowed to fall back to unencrypted DNS."
-            : "Encryption preferred: lookups should use DNS over HTTPS, and falling back to unencrypted DNS is permitted.";
-        PolicyText.Text = $"{policy.PolicyName}. DNS servers: {string.Join(", ", policy.ApprovedIpv4Resolvers.Concat(policy.ApprovedIpv6Resolvers))}. {encryptionRuleText}";
 
         ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
         ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);

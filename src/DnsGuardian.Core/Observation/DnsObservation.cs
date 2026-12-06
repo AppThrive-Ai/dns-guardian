@@ -112,15 +112,21 @@ public sealed record ObservedNetworkAdapter(
 
     private DnsServerEncryptionConfiguration DetermineEncryptionConfiguration(IPAddress serverAddress)
     {
-        DnsOverHttpsServerSetting? matchingSetting = Configuration.DnsOverHttpsServerSettings
-            .FirstOrDefault(setting => setting.ServerAddress.Equals(serverAddress));
+        List<DnsOverHttpsServerSetting> matchingSettings = Configuration.DnsOverHttpsServerSettings
+            .Where(setting => setting.ServerAddress.Equals(serverAddress))
+            .ToList();
 
-        if (matchingSetting is null)
+        // Kept in step with DnsProtectionEvaluator: one setting is expected, and if Windows
+        // reports more the least protective one is shown. A setting that names no
+        // DNS-over-HTTPS address and does not use Windows' known-server list encrypts nothing.
+        bool hasUnusableSetting = matchingSettings.Any(setting =>
+            string.IsNullOrWhiteSpace(setting.DnsOverHttpsTemplate) && !setting.UsesWindowsKnownServerTemplate);
+        if (matchingSettings.Count == 0 || hasUnusableSetting)
         {
             return DnsServerEncryptionConfiguration.NotConfigured;
         }
 
-        return matchingSetting.AllowsFallbackToPlaintext
+        return matchingSettings.Any(setting => setting.AllowsFallbackToPlaintext)
             ? DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback
             : DnsServerEncryptionConfiguration.DnsOverHttpsRequired;
     }

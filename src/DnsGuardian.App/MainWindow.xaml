@@ -21,7 +21,7 @@
         </TitleBar>
 
         <!--
-            The state is one of exactly three, and is always given as text. The colored bar
+            The state is one of exactly four, and is always given as text. The colored bar
             is an addition to the words, never a replacement for them. Nothing on this page
             can change DNS.
         -->
@@ -41,15 +41,11 @@
                     <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Policy" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="PolicyText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock
-                        Text="This preview only checks. It cannot change DNS settings."
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
-                </StackPanel>
+                <TextBlock
+                    Text="This preview only checks. It cannot change DNS settings."
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
 
                 <StackPanel Spacing="4">
                     <TextBlock Text="Internet connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />

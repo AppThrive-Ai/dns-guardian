@@ -2,20 +2,30 @@ using System.Net;
 
 namespace DnsGuardian.Core.Evaluation;
 
-/// <summary>The three states the product shows (PRD section 4). There are exactly three.</summary>
+/// <summary>The four states the product shows (PRD section 4). There are exactly four.</summary>
+/// <remarks>The numeric order is the order of protection, lowest first.</remarks>
 public enum DnsProtectionState
 {
-    /// <summary>Windows does not report normal Internet access.</summary>
+    /// <summary>Windows does not report normal Internet access. Shown gray.</summary>
     NoInternet = 0,
 
     /// <summary>
-    /// Windows reports normal Internet access, but the DNS configuration does not satisfy
-    /// the policy, or DNS Guardian could not establish that it does.
+    /// Windows reports normal Internet access, but some DNS lookups are sent unencrypted, or
+    /// DNS Guardian could not establish that they are not. Shown red.
     /// </summary>
     DnsNotSecured = 1,
 
-    /// <summary>Windows reports normal Internet access and the DNS configuration satisfies the policy.</summary>
-    DnsSecured = 2,
+    /// <summary>
+    /// Encryption is set up for every DNS server, but Windows is allowed to fall back to
+    /// unencrypted DNS, so lookups are potentially unsafe. Shown yellow.
+    /// </summary>
+    DnsPartlySecured = 2,
+
+    /// <summary>
+    /// Windows reports normal Internet access and every DNS server is set up for encrypted
+    /// lookups with no unencrypted fallback. Shown green.
+    /// </summary>
+    DnsSecured = 3,
 }
 
 /// <summary>One reason the state is not <see cref="DnsProtectionState.DnsSecured"/>.</summary>
@@ -36,33 +46,38 @@ public enum ProtectionFindingKind
     /// <summary>Windows could not report a connection's DNS settings.</summary>
     DnsSettingsUnreadable = 4,
 
-    /// <summary>A DNS server in use is not one of the policy's servers. This is not a claim that it is harmful.</summary>
-    ResolverNotInPolicy = 5,
-
     /// <summary>No encryption is configured for a DNS server.</summary>
-    EncryptionNotConfigured = 6,
+    EncryptionNotConfigured = 5,
 
-    /// <summary>Encryption is configured, but Windows may fall back to unencrypted DNS, which the policy does not allow.</summary>
-    PlaintextFallbackAllowed = 7,
+    /// <summary>Encryption is configured for a DNS server, but Windows may fall back to unencrypted DNS.</summary>
+    PlaintextFallbackAllowed = 6,
 
-    /// <summary>Encryption is configured through a different DNS-over-HTTPS address than the policy's.</summary>
-    DnsOverHttpsTemplateNotInPolicy = 8,
-
-    /// <summary>An active VPN or virtual network adapter uses DNS servers that do not satisfy the policy.</summary>
-    VpnOrVirtualAdapterUsesOtherDns = 9,
+    /// <summary>An active VPN or virtual network adapter uses DNS servers that are not set up for encryption.</summary>
+    VpnOrVirtualAdapterUsesUnencryptedDns = 7,
 
     /// <summary>
     /// Another active connection that DNS Guardian does not manage (for example a tethered
-    /// phone, or an adapter Windows could not classify) uses DNS servers that do not satisfy
-    /// the policy.
+    /// phone, or an adapter Windows could not classify) uses DNS servers that are not set up
+    /// for encryption.
     /// </summary>
-    OtherConnectionUsesOtherDns = 12,
+    OtherConnectionUsesUnencryptedDns = 8,
+
+    /// <summary>An adapter DNS Guardian does not manage has encryption set up, but with unencrypted fallback allowed.</summary>
+    UnmanagedAdapterAllowsPlaintextFallback = 9,
 
     /// <summary>A Windows policy setting on this PC forbids DNS over HTTPS, so the encryption settings have no effect.</summary>
     SystemPolicyProhibitsDnsOverHttps = 10,
 
     /// <summary>A Windows policy setting for DNS over HTTPS has a value DNS Guardian does not recognize.</summary>
     SystemPolicyNotUnderstood = 11,
+
+    /// <summary>
+    /// A DNS server has an encryption setting, but DNS Guardian could not confirm that it
+    /// leads to encrypted lookups: the DNS-over-HTTPS address is not a valid https address,
+    /// or the setting relies on Windows' own known-server list for a server DNS Guardian
+    /// does not recognize.
+    /// </summary>
+    EncryptionCouldNotBeConfirmed = 12,
 }
 
 /// <summary>One finding, with the connection and server it concerns when there is one.</summary>
@@ -72,18 +87,39 @@ public enum ProtectionFindingKind
 public sealed record ProtectionFinding(
     ProtectionFindingKind Kind,
     string? AdapterDisplayName = null,
-    IPAddress? ServerAddress = null);
+    IPAddress? ServerAddress = null)
+{
+    /// <summary>
+    /// The best state possible while this finding stands. Only the two fallback findings
+    /// leave lookups encrypted in the normal case, so only they allow Partly Secured.
+    /// Everything else, including everything that could not be established, is Not Secured.
+    /// </summary>
+    public DnsProtectionState BestPossibleState => Kind switch
+    {
+        ProtectionFindingKind.WindowsReportsNoInternet or ProtectionFindingKind.WindowsReportsLimitedInternet
+            => DnsProtectionState.NoInternet,
+        ProtectionFindingKind.PlaintextFallbackAllowed or ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback
+            => DnsProtectionState.DnsPartlySecured,
+        _ => DnsProtectionState.DnsNotSecured,
+    };
+}
 
 /// <summary>
-/// The result of judging one observation against a policy: one of the three states, and
-/// every reason the state is not Secured.
+/// The result of evaluating one observation: one of the four states, who provides DNS when
+/// that could be told, and every reason the state is not Secured.
 /// </summary>
 /// <param name="State">The state to show.</param>
-/// <param name="PolicyName">The policy the configuration was judged against.</param>
+/// <param name="ProviderNames">
+/// The recognized providers of the DNS servers on every active adapter that has its own
+/// DNS servers (the user's connections and any VPN or other adapter), without duplicates.
+/// Empty when none was recognized or when DNS was not evaluated.
+/// </param>
+/// <param name="UnrecognizedServerAddresses">DNS servers on those adapters that belong to no recognized provider.</param>
 /// <param name="Findings">Every reason the state is not Secured. Empty exactly when the state is Secured.</param>
 /// <param name="EvaluatedAtUtc">When the underlying observation was made.</param>
 public sealed record DnsProtectionEvaluation(
     DnsProtectionState State,
-    string PolicyName,
+    IReadOnlyList<string> ProviderNames,
+    IReadOnlyList<IPAddress> UnrecognizedServerAddresses,
     IReadOnlyList<ProtectionFinding> Findings,
     DateTimeOffset EvaluatedAtUtc);
