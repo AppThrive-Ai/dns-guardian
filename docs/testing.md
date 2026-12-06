@@ -156,3 +156,52 @@ covers saving and loading, and that a damaged or hand-edited file is refused or 
 without the app failing.
 
 Not covered by automated tests: the DNS providers section of the window.
+
+## Milestone 5 tests (transactional DNS change)
+
+**Core tests** (no Windows calls):
+
+- The settings model: what is written for Quad9 (explicit DNS-over-HTTPS address, no
+  unencrypted fallback), when two sets of settings count as the same, and every reason
+  settings are refused before a write.
+- The snapshot: it survives saving and loading unchanged, and a file that is damaged,
+  hand-edited, oversized, or carries anything unexpected is refused as a whole.
+- The helper protocol: only `quad9-secure` is accepted as a profile, and a request with any
+  extra member, such as server addresses, is rejected.
+- `DnsChangeCoordinator`, with a simulated helper and simulated Windows connectivity:
+  nothing starts without Internet access or for a user-added provider; a change is not kept
+  before 8 seconds; it is rolled back at 30 seconds without Internet access; `Use automatic
+  DNS` works without Internet access; and no outcome other than success is ever worded as
+  success.
+
+**Helper tests** (against a simulated system, `FakePrivilegedDnsEnvironment`; no real
+setting is touched):
+
+- Only active hardware Wi-Fi and Ethernet adapters are written.
+- Nothing is written unless the snapshot was saved first.
+- A write that fails, or is accepted but does not read back, puts back every adapter
+  touched so far.
+- Keep, roll back, and restore, including failures of the rollback itself.
+- The pipe exchange: keep, roll back, and every way a decision can be missing or wrong (the
+  app closing its end, garbage, an unexpected message), each of which ends in a rollback.
+- A helper that is not elevated, not compiled to native code, or not in a protected folder
+  refuses every DNS-changing operation.
+- The folder-protection rule, the snapshot file refusing a folder an ordinary user can
+  write to, and the pipe's access rules.
+
+**Real-write tests** (`RealAdapterDnsChangeTests`, two tests): these are the only tests
+that change DNS settings. They set a real adapter's servers through Windows, read them
+back, and put the original settings back. They run only when the environment variable
+`DNSGUARDIAN_RUN_DNS_CHANGE_TESTS` is `1`, which only the CI workflow sets, on a throwaway
+virtual machine. Everywhere else, including a developer's PC, they are reported as skipped.
+
+Not covered by automated tests, and so part of the owner checklist:
+
+- The real elevation prompt and the installed native helper.
+- A change on a real Windows 11 PC with Wi-Fi.
+- Windows actually losing Internet access after a change, and the automatic rollback that
+  follows.
+- The helper's 60-second wait running out for real.
+- Windows Administrator Protection, and a standard user elevating with another
+  administrator's credentials. Not tested anywhere yet.
+- The `Change DNS` section of the window.

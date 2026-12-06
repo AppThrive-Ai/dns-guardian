@@ -6,12 +6,15 @@ non-critical Windows 11 PC. See BUILD-INFO.txt for the exact version.
 
 What this build does
 --------------------
-A read-only build. It only observes and shows:
-  - the connectivity state Windows reports,
-  - your active connections, their DNS servers and DNS-over-HTTPS settings,
-  - every network adapter, with the reason it is or is not treated as one of
-    your connections.
-It does NOT judge whether DNS is secured and it NEVER changes DNS settings.
+It shows whether your DNS is secured and by whom, explains why, and from
+this build on it can change DNS settings, but only when you ask it to:
+  - "Use Quad9" sets Quad9 with encryption on your Wi-Fi and Ethernet
+    connections. Windows asks for administrator approval first.
+  - Your current settings are saved before a change and put back
+    automatically if Windows stops reporting Internet access.
+  - "Restore previous settings" and "Use automatic DNS" undo a change.
+It never changes DNS by itself. See BUILD-INFO.txt: only a package whose
+"Helper" line says "native" is able to change DNS settings.
 
 Install
 -------
@@ -34,8 +37,11 @@ Uninstall / recovery
 --------------------
 Run from an elevated PowerShell in this folder:
      powershell -ExecutionPolicy Bypass -File .\Uninstall-DnsGuardianTestPackage.ps1
-This removes the app and the test certificate. This build never changes DNS,
-so there is nothing to restore.
+This removes the app and the test certificate. DNS settings you applied with
+the app are Windows settings and stay in place. To return to automatic DNS,
+choose "Use automatic DNS" in the app before uninstalling, or afterwards go to
+Windows Settings > Network & internet > your connection > DNS server
+assignment > Edit > Automatic.
 
 What to check
 -------------

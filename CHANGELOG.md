@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Milestone 5 - transactional safe configuration
+
+- Added `Change DNS` to the window: `Use Quad9`, `Restore previous settings`, and `Use automatic DNS`. This is the first build that changes a Windows setting, and only when the user chooses one of these.
+- A change is a transaction: Windows must report Internet access, the current settings are saved, the change is applied to the active Wi-Fi and Ethernet connections, Windows connectivity is watched, and the previous settings are put back automatically if Windows stops reporting Internet access.
+- The elevated helper now changes DNS through `SetInterfaceDnsSettings`. It chooses the adapters itself, applies Quad9 only (owner decision), keeps its snapshot in a folder only administrators can change, reads back every write, and rolls back by itself if the app does not confirm the change within 60 seconds.
+- The helper that ships is compiled to native code and refuses to change DNS otherwise, or when run from outside a protected folder. The pipe to it now admits administrators only.
+- Quad9 is applied with encryption required. After a change the app reports what Windows shows, not what the helper said.
+- Known limitations: Windows Administrator Protection and standard-user elevation are not tested yet; the write path has run only on the CI virtual machine before the owner's checks; a provider the user added cannot be applied by the app; no notifications (Milestone 6) and no organization or VPN checks before a change (Milestone 7).
+
 ### Milestone 4 - provider profiles
 
 - Added the provider profile model. Quad9 is the one provider DNS Guardian offers.

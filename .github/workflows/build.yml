@@ -33,8 +33,14 @@ jobs:
       - name: Build
         run: dotnet build DnsGuardian.slnx --configuration Release --no-restore -p:Platform=x64 -p:DnsGuardianBuildNumber=${{ github.run_number }}
 
-      # The Windows tests read the runner's real network configuration. They change nothing.
+      # The Windows tests read the runner's real network configuration. Two of them also
+      # change it: they set DNS servers on the runner's network adapter through Windows, read
+      # them back, and restore the original settings. That is the only way to prove the write
+      # path, and it is acceptable here because the runner is a throwaway virtual machine.
+      # The variable below is what allows them; they are skipped everywhere else.
       - name: Test
+        env:
+          DNSGUARDIAN_RUN_DNS_CHANGE_TESTS: '1'
         run: dotnet test --solution DnsGuardian.slnx --configuration Release --no-build -p:Platform=x64 --report-trx --results-directory artifacts/test-results
 
       - name: Upload test results
@@ -45,6 +51,8 @@ jobs:
           path: artifacts/test-results
           if-no-files-found: warn
 
+      # The package step also compiles the elevated helper to native code and checks that it
+      # runs on its own. Only that helper is able to change DNS (docs/security-model.md).
       # Signed with a certificate created and destroyed inside this job. No signing secret exists.
       # A pull request from a fork is unreviewed code. It is built and tested, but it never
       # produces an "installable test package" that could be mistaken for a trusted one.

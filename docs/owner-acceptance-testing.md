@@ -233,3 +233,66 @@ One round of checks:
 Optional: with the provider added, set Windows to use its servers with DNS over HTTPS and no
 fallback (as in the Milestone 2 checks). The state should read `DNS Secured` and name your
 provider. Restore your settings afterwards.
+
+## Milestone 5 safe-change build
+
+This is the first build that changes a Windows setting. It adds the `Change DNS` section
+with three buttons: `Use Quad9`, `Restore previous settings`, and `Use automatic DNS`.
+
+Before you start:
+
+- **Install the package built by CI**, not one built on the development PC. A locally built
+  package contains a helper that refuses to change DNS.
+- Be on your normal home Wi-Fi or Ethernet, with **no VPN connected**.
+- The manual way back always exists: `Use automatic DNS` in the app, or Windows Settings >
+  Network & internet > your connection > DNS server assignment > Edit > Automatic.
+- If anything is unexpected, copy the exact text shown after "Technical detail:" into your
+  report, with the step letter.
+
+One round of checks:
+
+a. **The helper is the right one.** Open `Diagnostics` and choose `Check administrator
+   helper`. Approve the Windows prompt. The result should say this build of the helper is
+   able to change DNS settings. If it says it will refuse, stop and report the text.
+b. **Declining changes nothing.** Open `Change DNS`, choose `Use Quad9`, and answer No to
+   the Windows prompt. The message should say nothing was changed, and the state should be
+   as before.
+c. **Use Quad9.** Choose `Use Quad9` and approve. After roughly 10 seconds the message
+   should say Quad9 is now set and Windows still reports Internet access. The state should
+   become `DNS Secured`, provided by Quad9, unless a VPN or another adapter is listed as a
+   reason. Browsing should work. Windows Settings should show `9.9.9.9` for your connection
+   with DNS over HTTPS on.
+d. **Use Quad9 again.** Approve. The message should say your connections were already set
+   to Quad9 and nothing was changed.
+e. **Restore previous settings.** Approve. The message should say your previous settings
+   were put back. The state and Windows Settings should be as they were before step c.
+f. **Restore again.** Approve. The message should say there are no previous settings to put
+   back.
+g. **Automatic DNS and back.** Choose `Use Quad9` and approve. Then choose `Use automatic
+   DNS`: a dialog should ask you to confirm; confirm and approve. The state should become
+   `DNS Not Secured`. Then choose `Restore previous settings` and approve: you should be
+   back on Quad9, `DNS Secured`.
+h. **Finish where you want to stay.** Leave Quad9 on, or use `Use automatic DNS` to return
+   to your router's DNS. Either is fine. The setting stays if you uninstall DNS Guardian.
+
+Also worth a look while you do this: is every message understandable without knowing what
+DNS is? Copy any sentence you would change.
+
+Optional and more involved. These two have not been tested on any machine, and must be
+before a public release, but they are not needed to accept this milestone:
+
+- **Windows Administrator Protection.** Turn it on (Windows Security > Account protection,
+  on Windows versions that have it; it needs a restart), then repeat steps a, c and e.
+- **Standard account.** Sign in to a Windows account that is not an administrator, install
+  the package there, and repeat steps a, c and e, entering an administrator's name and
+  password at the prompt.
+
+Not possible to check by hand without special equipment: the automatic rollback when
+Windows loses Internet access after a change. It is covered by automated tests against a
+simulated system only.
+
+Known limitations: only Quad9 can be applied by the app; a provider you added is set in
+Windows Settings; a DNS server set for one Wi-Fi network in Windows Settings may override
+what the app sets, which the app then reports; no notifications yet (Milestone 6); no
+organization or VPN checks before a change yet (Milestone 7), so do not use `Use Quad9` on
+a work PC that needs its company DNS.

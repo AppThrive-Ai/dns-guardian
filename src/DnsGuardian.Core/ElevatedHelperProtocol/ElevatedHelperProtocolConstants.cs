@@ -7,7 +7,7 @@ public static class ElevatedHelperProtocolConstants
     /// Incremented whenever the message shape changes. The app and helper ship in the same
     /// package, so a mismatch indicates a broken or tampered installation and is rejected.
     /// </summary>
-    public const int CurrentProtocolVersion = 1;
+    public const int CurrentProtocolVersion = 2;
 
     /// <summary>
     /// Upper bound for one serialized message. Messages are small; the limit stops a
@@ -15,8 +15,21 @@ public static class ElevatedHelperProtocolConstants
     /// </summary>
     public const int MaximumMessageSizeInBytes = 64 * 1024;
 
-    /// <summary>How long either side waits for the other before giving up.</summary>
+    /// <summary>How long either side waits for the other's next message before giving up.</summary>
     public static readonly TimeSpan PeerResponseTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long the helper waits, after changing settings, to be told whether to keep them.
+    /// When the time runs out the helper puts the previous settings back by itself, so a
+    /// change is never left unconfirmed because the app stopped.
+    /// </summary>
+    public static readonly TimeSpan HelperDecisionTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// The longest the app may take to decide. Shorter than <see cref="HelperDecisionTimeout"/>
+    /// so the app's decision always reaches a helper that is still waiting for it.
+    /// </summary>
+    public static readonly TimeSpan AppDecisionDeadline = TimeSpan.FromSeconds(40);
 
     /// <summary>The helper's executable file name, located next to the app's own executable.</summary>
     public const string HelperExecutableFileName = "DnsGuardian.ElevatedHelper.exe";

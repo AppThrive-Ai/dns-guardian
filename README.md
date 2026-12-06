@@ -47,3 +47,7 @@ DNS Guardian uses Windows network-change notifications to reevaluate protection 
 ## DNS change awareness
 
 DNS Guardian notices when the Windows DNS configuration changes, reevaluates protection, and can notify when DNS is no longer secured. It records configuration changes locally for troubleshooting, never DNS queries or browsing domains. If Windows does not provide reliable evidence about what caused a change, DNS Guardian says the source is unknown instead of guessing.
+
+## Changing DNS safely
+
+When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access, it puts your previous settings back by itself. `Restore previous settings` and `Use automatic DNS` are always available. DNS Guardian never changes DNS unless you choose one of these actions.

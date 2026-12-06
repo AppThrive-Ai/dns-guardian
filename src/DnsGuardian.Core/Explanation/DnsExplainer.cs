@@ -200,7 +200,8 @@ public static class DnsExplainer
             && (findingKinds.Contains(ProtectionFindingKind.EncryptionNotConfigured)
                 || findingKinds.Contains(ProtectionFindingKind.EncryptionCouldNotBeConfirmed)))
         {
-            suggestions.Add("To encrypt your DNS lookups yourself: open Windows Settings > Network & internet, choose your connection, edit DNS server assignment, enter a DNS provider that supports encryption (for example Quad9: 9.9.9.9 and 149.112.112.112), and set DNS over HTTPS to On with fallback to plaintext off.");
+            suggestions.Add("DNS Guardian can set this up for you: open Change DNS and choose Use Quad9. Windows asks for your approval, your current settings are saved first, and they are put back if the Internet stops working.");
+            suggestions.Add("To do it yourself, or to use a different provider: open Windows Settings > Network & internet, choose your connection, edit DNS server assignment, enter a DNS provider that supports encryption (for example Quad9: 9.9.9.9 and 149.112.112.112), and set DNS over HTTPS to On with fallback to plaintext off.");
         }
 
         if (!isUnderSystemPolicy && findingKinds.Contains(ProtectionFindingKind.PlaintextFallbackAllowed))
@@ -210,7 +211,7 @@ public static class DnsExplainer
 
         if (canUserImproveOwnConnection)
         {
-            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, set DNS server assignment back to Automatic, sign in, and check again.");
+            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open Change DNS and choose Use automatic DNS, sign in, and check again.");
         }
 
         if (findingKinds.Contains(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns))
@@ -229,11 +230,6 @@ public static class DnsExplainer
             || findingKinds.Contains(ProtectionFindingKind.NoConnectionToEvaluate))
         {
             suggestions.Add("Choose Verify now to check again. If the result stays the same, the technical details below show what Windows reported.");
-        }
-
-        if (canUserImproveOwnConnection)
-        {
-            suggestions.Add("This version of DNS Guardian only checks. A later version will be able to make the change for you, with your approval, and undo it if anything goes wrong.");
         }
 
         return suggestions;

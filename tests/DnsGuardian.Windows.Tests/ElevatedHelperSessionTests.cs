@@ -7,11 +7,21 @@ namespace DnsGuardian.Windows.Tests;
 
 /// <summary>
 /// Exercises the helper's request handling over a real named pipe, inside the test process.
-/// No elevation prompt is shown and nothing on the system is changed.
+/// No elevation prompt is shown and nothing on the system is changed: the helper's DNS-changing
+/// code is given a <see cref="FakePrivilegedDnsEnvironment"/>.
 /// </summary>
 public sealed class ElevatedHelperSessionTests
 {
+    private static readonly HelperSafetyFacts SafeElevatedHelper = new(IsProcessElevated: true, IsCompiledAheadOfTime: true, IsRunningFromProtectedFolder: true);
+
+    private readonly FakePrivilegedDnsEnvironment environment = new();
+
     private static CancellationToken TestCancellationToken => TestContext.Current.CancellationToken;
+
+    private Task<ElevatedHelperExitCode> RunHelperAsync(string pipeName, string trustedAppExecutablePath, HelperSafetyFacts safetyFacts)
+    {
+        return ElevatedHelperSession.RunAsync(pipeName, trustedAppExecutablePath, safetyFacts, new PrivilegedDnsChanger(environment), TestCancellationToken);
+    }
 
     private static string CreatePipeName()
     {
@@ -39,8 +49,7 @@ public sealed class ElevatedHelperSessionTests
         using NamedPipeServerStream appSidePipe = CreateAppSidePipe(pipeName);
 
         // The test process plays the app, so its own executable is the trusted caller.
-        Task<ElevatedHelperExitCode> helperTask = ElevatedHelperSession.RunAsync(
-            pipeName, Environment.ProcessPath!, isProcessElevated: true, TestCancellationToken);
+        Task<ElevatedHelperExitCode> helperTask = RunHelperAsync(pipeName, Environment.ProcessPath!, SafeElevatedHelper);
 
         await appSidePipe.WaitForConnectionAsync(TestCancellationToken);
         await ElevatedHelperMessageSerializer.WriteRequestAsync(appSidePipe, request, TestCancellationToken);
@@ -57,12 +66,12 @@ public sealed class ElevatedHelperSessionTests
         string pipeName = CreatePipeName();
         using NamedPipeServerStream appSidePipe = CreateAppSidePipe(pipeName);
 
-        Task<ElevatedHelperExitCode> helperTask = ElevatedHelperSession.RunAsync(
-            pipeName, @"C:\Program Files\SomewhereElse\DnsGuardian.App.exe", isProcessElevated: true, TestCancellationToken);
+        Task<ElevatedHelperExitCode> helperTask = RunHelperAsync(pipeName, @"C:\Program Files\SomewhereElse\DnsGuardian.App.exe", SafeElevatedHelper);
 
         await appSidePipe.WaitForConnectionAsync(TestCancellationToken);
 
         Assert.Equal(ElevatedHelperExitCode.UntrustedCaller, await helperTask);
+        Assert.Empty(environment.CallLog);
     }
 
     [Fact]
@@ -71,20 +80,30 @@ public sealed class ElevatedHelperSessionTests
         string pipeName = CreatePipeName();
         using NamedPipeServerStream appSidePipe = CreateAppSidePipe(pipeName);
 
-        Task<ElevatedHelperExitCode> helperTask = ElevatedHelperSession.RunAsync(
-            pipeName, Environment.ProcessPath!, isProcessElevated: true, TestCancellationToken);
+        Task<ElevatedHelperExitCode> helperTask = RunHelperAsync(pipeName, Environment.ProcessPath!, SafeElevatedHelper);
 
         await appSidePipe.WaitForConnectionAsync(TestCancellationToken);
         await appSidePipe.WriteAsync(new byte[] { 0xFF, 0xFF, 0xFF, 0x7F }, TestCancellationToken);
 
         Assert.Equal(ElevatedHelperExitCode.ExchangeFailed, await helperTask);
+        Assert.Empty(environment.CallLog);
     }
 
     [Fact]
-    public void HelperThatIsNotElevated_RefusesToAct()
+    public async Task HelperThatIsNotElevated_RefusesToActAndSaysItIsNotElevated()
     {
-        ElevatedHelperResponse response = ElevatedHelperSession.HandleRequest(CreateStatusRequest(), isProcessElevated: false);
+        string pipeName = CreatePipeName();
+        ElevatedHelperRequest request = CreateStatusRequest();
+        using NamedPipeServerStream appSidePipe = CreateAppSidePipe(pipeName);
+        HelperSafetyFacts notElevatedHelper = SafeElevatedHelper with { IsProcessElevated = false };
 
+        Task<ElevatedHelperExitCode> helperTask = RunHelperAsync(pipeName, Environment.ProcessPath!, notElevatedHelper);
+
+        await appSidePipe.WaitForConnectionAsync(TestCancellationToken);
+        await ElevatedHelperMessageSerializer.WriteRequestAsync(appSidePipe, request, TestCancellationToken);
+        ElevatedHelperResponse response = await ElevatedHelperMessageSerializer.ReadResponseAsync(appSidePipe, TestCancellationToken);
+
+        Assert.Equal(ElevatedHelperExitCode.ResponseSent, await helperTask);
         Assert.Equal(ElevatedHelperOutcome.RejectedNotElevated, response.Outcome);
         Assert.False(response.IsHelperProcessElevated);
     }
@@ -94,9 +113,11 @@ public sealed class ElevatedHelperSessionTests
     {
         ElevatedHelperRequest invalidRequest = CreateStatusRequest() with { Operation = (ElevatedHelperOperation)9999 };
 
-        ElevatedHelperResponse response = ElevatedHelperSession.HandleRequest(invalidRequest, isProcessElevated: true);
+        PrivilegedDnsChangeResult result = ElevatedHelperSession.HandleFirstRequest(invalidRequest, SafeElevatedHelper, new PrivilegedDnsChanger(environment));
 
-        Assert.Equal(ElevatedHelperOutcome.RejectedInvalidRequest, response.Outcome);
+        Assert.Equal(ElevatedHelperOutcome.RejectedInvalidRequest, result.Outcome);
+        Assert.Null(result.AppliedChange);
+        Assert.Empty(environment.CallLog);
     }
 
     [Theory]

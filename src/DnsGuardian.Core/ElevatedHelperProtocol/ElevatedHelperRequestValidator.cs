@@ -1,3 +1,5 @@
+using DnsGuardian.Core.Profiles;
+
 namespace DnsGuardian.Core.ElevatedHelperProtocol;
 
 /// <summary>
@@ -36,6 +38,42 @@ public static class ElevatedHelperRequestValidator
             return "The requested operation is not one the helper supports.";
         }
 
+        if (request.Operation == ElevatedHelperOperation.ApplyApprovedDnsProfile)
+        {
+            return FindApprovedProfile(request.ProfileId) is null
+                ? "The request does not name a DNS profile the helper is approved to apply."
+                : null;
+        }
+
+        if (request.ProfileId is not null)
+        {
+            return "This operation does not take a DNS profile.";
+        }
+
         return null;
+    }
+
+    /// <summary>
+    /// Returns the approved profile with the given identifier, or null when there is none.
+    /// </summary>
+    /// <remarks>
+    /// SECURITY BOUNDARY: this is the helper's whole table of DNS settings it may apply. It
+    /// is the list compiled into the product. A provider the user added is not in it, and a
+    /// request has no way to add one (docs/security-model.md, owner decision of 2026-12-06).
+    /// </remarks>
+    public static DnsProfile? FindApprovedProfile(string? profileId)
+    {
+        if (profileId is null)
+        {
+            return null;
+        }
+
+        return DnsProfile.BuiltIn.FirstOrDefault(profile => string.Equals(profile.ProfileId, profileId, StringComparison.Ordinal));
+    }
+
+    /// <summary>True for the two operations that answer the helper's "awaiting decision" response.</summary>
+    public static bool IsDecision(ElevatedHelperOperation operation)
+    {
+        return operation is ElevatedHelperOperation.KeepAppliedChange or ElevatedHelperOperation.RollBackAppliedChange;
     }
 }

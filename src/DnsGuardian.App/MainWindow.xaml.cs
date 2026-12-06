@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Sockets;
+using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
@@ -16,8 +17,10 @@ using Windows.ApplicationModel;
 namespace DnsGuardian.App;
 
 /// <summary>
-/// The DNS Guardian window. In Milestone 1 it is a read-only view of what Windows reports:
-/// connectivity, the active connections, their DNS servers and encryption settings.
+/// The DNS Guardian window: what Windows reports about connectivity, the active connections,
+/// their DNS servers and encryption settings, and the actions that change DNS settings.
+/// The window itself never changes a setting. A change is made only by the elevated helper,
+/// only when the user chose one of the actions under "Change DNS".
 /// Closing the window hides it; the app keeps running in the notification area.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The monitors live as long as the window and are disposed in CloseForExit. A XAML Window is closed, not disposed.")]
@@ -30,6 +33,7 @@ public sealed partial class MainWindow : Window
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
 
     private readonly DnsObservationMonitor observationMonitor;
+    private readonly DnsChangeCoordinator dnsChangeCoordinator;
 
     // The providers the user added. Kept in the app's own data folder. Nothing privileged
     // reads that file, and every entry is checked again each time it is loaded.
@@ -69,6 +73,8 @@ public sealed partial class MainWindow : Window
         // Observations caused by change signals are made on a timer thread; the UI is
         // updated on its own thread.
         observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
+
+        dnsChangeCoordinator = new DnsChangeCoordinator(elevatedHelperLauncher, windowsConnectivityMonitor);
 
         LoadUserDnsProfiles();
 
@@ -308,6 +314,95 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnUseQuad9Clicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        DnsProfile profile = DnsProfile.Quad9Secure;
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.ApplyProfileAsync(profile));
+        if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
+        {
+            return;
+        }
+
+        // Configured is not the same as verified (PRD section 21): Windows is read again and
+        // the result is only reported as it stands there.
+        DnsObservation observationAfterChange = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        string? verificationProblem = DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterChange, profile);
+        if (verificationProblem is not null)
+        {
+            DnsChangeResultText.Text = verificationProblem;
+        }
+    }
+
+    private async void OnRestorePreviousSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        await RunDnsChangeAsync(dnsChangeCoordinator.RestorePreviousSettingsAsync);
+    }
+
+    private async void OnUseAutomaticDnsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // This lowers protection, so it is confirmed before Windows shows its own prompt.
+        ContentDialog confirmationDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Use automatic DNS?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted, and the status will show DNS Not Secured. Your current settings are saved first and can be restored.",
+            },
+            PrimaryButtonText = "Use automatic DNS",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await confirmationDialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        await RunDnsChangeAsync(dnsChangeCoordinator.UseAutomaticDnsAsync);
+    }
+
+    /// <summary>
+    /// Runs one DNS change the user chose, shows its result, and reads Windows again so the
+    /// status on the page is what Windows reports afterwards, whatever the helper said.
+    /// </summary>
+    /// <returns>The result, or null when the change could not be run at all.</returns>
+    private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync)
+    {
+        SetDnsChangeButtonsEnabled(false);
+        DnsChangeResultText.Text = "Waiting for your approval in the Windows prompt. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.";
+        DnsChangeDetailText.Text = string.Empty;
+
+        try
+        {
+            DnsChangeResult changeResult = await runChangeAsync();
+
+            DnsChangeResultText.Text = changeResult.Message;
+            DnsChangeDetailText.Text = changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail;
+            return changeResult;
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            DnsChangeResultText.Text = "DNS Guardian could not confirm what happened. The status shown is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.";
+            DnsChangeDetailText.Text = "Technical detail: " + unexpectedException.GetType().Name;
+            return null;
+        }
+        finally
+        {
+            observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+            SetDnsChangeButtonsEnabled(true);
+        }
+    }
+
+    private void SetDnsChangeButtonsEnabled(bool isEnabled)
+    {
+        UseQuad9Button.IsEnabled = isEnabled;
+        RestorePreviousSettingsButton.IsEnabled = isEnabled;
+        UseAutomaticDnsButton.IsEnabled = isEnabled;
+    }
+
     private async void OnCheckElevatedHelperClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         CheckElevatedHelperButton.IsEnabled = false;
@@ -320,7 +415,7 @@ public sealed partial class MainWindow : Window
                 Guid.NewGuid(),
                 ElevatedHelperOperation.ReportHelperStatus);
 
-            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunSingleRequestAsync(request, CancellationToken.None);
+            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunAsync(request, decideWhetherToKeepAsync: null);
 
             ElevatedHelperResultText.Text = launchResult.Response is null
                 ? $"{launchResult.Status}: {launchResult.Detail}"

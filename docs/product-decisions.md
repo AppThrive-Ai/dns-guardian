@@ -34,3 +34,10 @@ These decisions are normative unless the PRD is explicitly revised.
 29. (Owner, 2026-12-05) Quad9 is the only provider offered by default. The user can add another secure DNS provider themselves.
 30. `DNS Secured` means verified configuration. Windows cannot report how an individual lookup travelled.
 31. The state is DNS Secured only when the evaluation raised no finding at all, and anything inconclusive allows at best DNS Not Secured.
+32. (Owner, 2026-12-06) The elevated helper applies Quad9 only. A provider the user added is recognized and named, and the user sets it in Windows Settings themselves. Registering a user-added provider through its own elevated step may be added later.
+33. A DNS change is kept only when Windows reports normal Internet access after the connection has been watched for at least 8 seconds. If Windows has not reported Internet access by 30 seconds, the previous settings are put back.
+34. A profile is applied only while Windows reports normal Internet access. `Use automatic DNS` is allowed without it, because it is the way out on a network whose sign-in page will not open. It is confirmed in the app first because it lowers protection.
+35. `Restore previous settings` is a single step without a connectivity watch. The app reports what Windows shows afterwards.
+36. If a change is kept but Windows does not then report the provider with encryption, that is reported plainly and the change is not rolled back. Rollback is for lost connectivity.
+37. DNS settings applied through DNS Guardian are Windows settings and stay in place after the app is closed or uninstalled. The app says so before a change.
+38. The saved "previous settings" hold, per adapter, only the settings from before the most recent change. They are kept by the elevated helper in a folder only administrators can change.

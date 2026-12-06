@@ -24,6 +24,8 @@ DNS Guardian lets Windows own connectivity detection. DNS Guardian owns interpre
 
 A provider switch is transactional: baseline, snapshot, apply, observe, verify, commit or rollback.
 
+As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; the change is kept once Windows has reported Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds. `Restore previous settings` and `Use automatic DNS` are separate actions. Only Quad9 can be applied by the app; a provider the user added is set in Windows Settings.
+
 ## Automatic behavior
 
 Observe automatically. Do not automatically rewrite DNS merely because state drift or a network change is detected.

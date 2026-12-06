@@ -8,7 +8,9 @@ Validated in Milestone 0. See `docs/feasibility-report.md` for what was and was 
 - .NET SDK 11.0.100 or a later 11.0 feature band (`global.json` pins it).
 - PowerShell 7 (`pwsh`) for the packaging script.
 
-Nothing else. Visual Studio is optional. The Windows App SDK (2.7.0), `makeappx`, and
+For building and testing, nothing else. Building a test package that can change DNS also
+needs the Visual Studio C++ build tools (the "Desktop development with C++" workload), see
+below. The Windows App SDK (2.7.0), `makeappx`, and
 `signtool` are restored from NuGet. Package versions are pinned in `Directory.Packages.props`.
 
 ## Build and test
@@ -17,7 +19,9 @@ Nothing else. Visual Studio is optional. The Windows App SDK (2.7.0), `makeappx`
     dotnet test --solution DnsGuardian.slnx -p:Platform=x64
 
 Warnings are errors. The Windows tests read the real network configuration of the machine
-they run on. They never change DNS or any other setting.
+they run on. They never change DNS or any other setting, with one exception that does not
+run on a developer's PC: two tests that write real DNS settings run only in CI
+(`docs/testing.md`, "Milestone 5 tests").
 
 ## Run the app while developing
 
@@ -36,6 +40,17 @@ an elevated terminal, so that it runs without administrator rights as designed.
 The result is in `artifacts/test-package`: the signed `.msix`, the Windows App Runtime it
 depends on, the public test certificate, install and uninstall scripts, and `BUILD-INFO.txt`.
 
+The script first publishes the elevated helper as native code (ahead-of-time compiled) and
+checks that it runs on its own. Only that helper is able to change DNS
+(`docs/security-model.md`). Native compilation needs the Visual Studio C++ build tools. On
+a PC without them:
+
+    pwsh ./build/New-TestPackage.ps1 -BuildNumber 1 -AllowManagedHelper
+
+builds a package with the ordinary helper. Such a package shows DNS status and everything
+else, but its helper refuses every DNS change. `BUILD-INFO.txt` says which helper a package
+contains. An ordinary `dotnet build` also produces the helper that refuses.
+
 The package is signed with a certificate the script creates and destroys. The private key is
 never exported, never placed in the output folder, and deleted before the script ends. Never commit signing material; `.gitignore` blocks the usual file
 types.
@@ -48,7 +63,8 @@ harmless for test packages.
 
 `.github/workflows/build.yml` restores, builds, tests, and runs the same packaging script on
 every push to `main` and every pull request. The installable package is uploaded as a
-workflow artifact named with its version. The workflow has no secrets.
+workflow artifact named with its version. The workflow has no secrets. CI always builds
+the native helper, so the CI package is the one to install for testing DNS changes.
 
 ## Versioning
 

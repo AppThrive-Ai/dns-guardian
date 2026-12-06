@@ -5,9 +5,11 @@ namespace DnsGuardian.Core.ElevatedHelperProtocol;
 /// </summary>
 /// <remarks>
 /// SECURITY BOUNDARY: the helper runs with administrator rights. An operation is a fixed
-/// enumeration value, never a command line, script, executable path, or registry path. Adding
-/// a value here widens what elevated code can be asked to do and requires a security review
-/// (PRD section 18, docs/security-model.md).
+/// enumeration value, never a command line, script, executable path, or registry path. No
+/// operation lets the caller choose DNS server addresses or the adapters to change: the
+/// helper takes addresses from the profiles compiled into it and chooses the adapters
+/// itself. Adding a value here widens what elevated code can be asked to do and requires a
+/// security review (PRD section 18, docs/security-model.md).
 /// </remarks>
 [System.Text.Json.Serialization.JsonConverter(typeof(ElevatedHelperOperationJsonConverter))]
 public enum ElevatedHelperOperation
@@ -17,7 +19,40 @@ public enum ElevatedHelperOperation
 
     /// <summary>
     /// Asks the helper to report whether it is running elevated. It changes nothing on the
-    /// system. Milestone 0 uses it to prove the elevation and IPC path end to end.
+    /// system.
     /// </summary>
     ReportHelperStatus = 1,
+
+    /// <summary>
+    /// Sets the active Wi-Fi and Ethernet adapters to the approved profile the request names
+    /// by identifier. The helper captures the previous settings first, then waits for
+    /// <see cref="KeepAppliedChange"/> or <see cref="RollBackAppliedChange"/>.
+    /// </summary>
+    ApplyApprovedDnsProfile = 2,
+
+    /// <summary>
+    /// Sets the active Wi-Fi and Ethernet adapters to take their DNS servers from the
+    /// network. The helper captures the previous settings first, then waits for
+    /// <see cref="KeepAppliedChange"/> or <see cref="RollBackAppliedChange"/>.
+    /// </summary>
+    UseAutomaticDns = 3,
+
+    /// <summary>
+    /// Puts back the settings the helper captured before its most recent change. The
+    /// request cannot carry settings: only what the helper itself captured is restored.
+    /// </summary>
+    RestorePreviousDnsSettings = 4,
+
+    /// <summary>
+    /// Second message of a change: keep what was just applied. Accepted only directly after
+    /// the helper answered <see cref="ElevatedHelperOutcome.ChangeAppliedAwaitingDecision"/>.
+    /// </summary>
+    KeepAppliedChange = 5,
+
+    /// <summary>
+    /// Second message of a change: put the captured settings back. Accepted only directly
+    /// after the helper answered <see cref="ElevatedHelperOutcome.ChangeAppliedAwaitingDecision"/>.
+    /// The helper also does this by itself when no decision arrives in time.
+    /// </summary>
+    RollBackAppliedChange = 6,
 }

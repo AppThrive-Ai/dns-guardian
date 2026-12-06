@@ -1,6 +1,5 @@
-using DnsGuardian.Core.ElevatedHelperProtocol;
 
-namespace DnsGuardian.Windows.ElevatedHelper;
+namespace DnsGuardian.Core.ElevatedHelperProtocol;
 
 /// <summary>What happened when the app tried to run the elevated helper.</summary>
 public enum ElevatedHelperLaunchStatus

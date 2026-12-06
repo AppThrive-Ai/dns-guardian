@@ -1,6 +1,8 @@
 using System.IO.Pipes;
 using System.Security.Principal;
+using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Profiles;
 using DnsGuardian.Windows.ElevatedHelper;
 
 namespace DnsGuardian.ElevatedHelper;
@@ -17,40 +19,82 @@ internal enum ElevatedHelperExitCode
     /// <summary>The process that created the pipe is not the DNS Guardian app.</summary>
     UntrustedCaller = 3,
 
-    /// <summary>The exchange with the app failed or timed out.</summary>
+    /// <summary>The exchange with the app failed or timed out. No setting was left changed by this run.</summary>
     ExchangeFailed = 4,
+
+    /// <summary>
+    /// A change was applied and the app did not say whether to keep it, so the helper put
+    /// the previous settings back by itself, and confirmed them.
+    /// </summary>
+    RolledBackWithoutDecision = 5,
+
+    /// <summary>
+    /// A change was applied, no decision arrived, and the helper could not confirm that the
+    /// previous settings were put back.
+    /// </summary>
+    RollbackWithoutDecisionFailed = 6,
 }
 
 /// <summary>
-/// Handles the helper's single request: connect, confirm the caller, read, validate, act, answer.
+/// What the helper established about itself before it will change anything.
+/// </summary>
+/// <param name="IsProcessElevated">The process holds administrator rights.</param>
+/// <param name="IsCompiledAheadOfTime">
+/// The helper was compiled to native code. A helper running on the .NET runtime can be made
+/// to load other code through environment variables an unelevated program controls, so only
+/// the natively compiled build may change DNS (docs/security-model.md, release gate 1).
+/// </param>
+/// <param name="IsRunningFromProtectedFolder">
+/// The helper's own folder can be changed only by administrators, as the installed app's
+/// folder can. A copy placed anywhere else does not act (release gate 2).
+/// </param>
+internal sealed record HelperSafetyFacts(
+    bool IsProcessElevated,
+    bool IsCompiledAheadOfTime,
+    bool IsRunningFromProtectedFolder)
+{
+    /// <summary>True when every condition for changing DNS holds.</summary>
+    internal bool MayChangeDns => IsProcessElevated && IsCompiledAheadOfTime && IsRunningFromProtectedFolder;
+}
+
+/// <summary>
+/// Handles the helper's one operation: connect, confirm the caller, read, validate, act,
+/// answer, and for a DNS change wait to be told whether to keep it.
 /// </summary>
 /// <remarks>
+/// <para>
 /// SECURITY BOUNDARY: everything received from the pipe is untrusted until validated. The
 /// helper performs at most one operation from the fixed <see cref="ElevatedHelperOperation"/>
 /// list and then ends. It never runs commands, scripts, or other executables.
+/// </para>
+/// <para>
+/// DEADLINES: reading and validating can time out, and nothing has been changed then. Once
+/// the helper starts changing settings it does not look at any timer or cancellation until
+/// every adapter is either changed or put back. After a change it waits a limited time for
+/// the decision, and puts the previous settings back by itself when none arrives.
+/// </para>
 /// </remarks>
 internal static class ElevatedHelperSession
 {
     /// <summary>
-    /// Runs one exchange.
+    /// Runs one operation.
     /// </summary>
     /// <param name="pipeName">The one-time pipe name received on the command line.</param>
     /// <param name="trustedAppExecutablePath">The only executable the helper accepts requests from.</param>
-    /// <param name="isProcessElevated">Whether this process holds administrator rights.</param>
-    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <param name="safetyFacts">What the helper established about itself.</param>
+    /// <param name="dnsChanger">The code that changes DNS settings.</param>
+    /// <param name="cancellationToken">Cancels waiting for the first request only.</param>
     internal static async Task<ElevatedHelperExitCode> RunAsync(
         string pipeName,
         string trustedAppExecutablePath,
-        bool isProcessElevated,
+        HelperSafetyFacts safetyFacts,
+        PrivilegedDnsChanger dnsChanger,
         CancellationToken cancellationToken)
     {
         if (!IsValidPipeName(pipeName))
         {
             return ElevatedHelperExitCode.InvalidCommandLine;
         }
-
-        using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(ElevatedHelperProtocolConstants.PeerResponseTimeout);
 
         // The pipe server is an unelevated process. Anonymous impersonation level ensures it
         // can never borrow this process's administrator identity through the connection.
@@ -61,8 +105,13 @@ internal static class ElevatedHelperSession
             PipeOptions.Asynchronous,
             TokenImpersonationLevel.Anonymous);
 
+        PrivilegedDnsChangeResult firstResult;
+        Guid firstRequestId;
         try
         {
+            using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutSource.CancelAfter(ElevatedHelperProtocolConstants.PeerResponseTimeout);
+
             await clientPipe.ConnectAsync(timeoutSource.Token).ConfigureAwait(false);
 
             // Defence in depth only. This stops a casual program from starting the helper
@@ -78,44 +127,185 @@ internal static class ElevatedHelperSession
             }
 
             ElevatedHelperRequest request = await ElevatedHelperMessageSerializer.ReadRequestAsync(clientPipe, timeoutSource.Token).ConfigureAwait(false);
-            ElevatedHelperResponse response = HandleRequest(request, isProcessElevated);
-            await ElevatedHelperMessageSerializer.WriteResponseAsync(clientPipe, response, timeoutSource.Token).ConfigureAwait(false);
 
-            return ElevatedHelperExitCode.ResponseSent;
+            // From here until the response is ready nothing is cancelled: a change that has
+            // started is finished or put back, never abandoned part-way.
+            firstRequestId = request.RequestId;
+            firstResult = HandleFirstRequestWithoutThrowing(request, safetyFacts, dnsChanger);
+
         }
         catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException or OperationCanceledException or TimeoutException or UnauthorizedAccessException)
         {
             return ElevatedHelperExitCode.ExchangeFailed;
         }
+
+        try
+        {
+            await WriteResponseAsync(clientPipe, firstRequestId, firstResult, safetyFacts).ConfigureAwait(false);
+        }
+        catch (Exception exchangeException) when (exchangeException is IOException or OperationCanceledException or ObjectDisposedException)
+        {
+            // The answer could not be delivered. When a change was applied this is not the
+            // end: the decision step below finds the pipe closed and rolls the change back.
+            if (firstResult.AppliedChange is null)
+            {
+                return ElevatedHelperExitCode.ExchangeFailed;
+            }
+        }
+
+        if (firstResult.AppliedChange is null)
+        {
+            return ElevatedHelperExitCode.ResponseSent;
+        }
+
+        return await CompleteAppliedChangeAsync(clientPipe, firstResult.AppliedChange, safetyFacts, dnsChanger).ConfigureAwait(false);
     }
 
-    /// <summary>Validates the request and performs the one requested operation.</summary>
-    internal static ElevatedHelperResponse HandleRequest(ElevatedHelperRequest request, bool isProcessElevated)
+    /// <summary>
+    /// Performs the first request and turns an unexpected error into a failure answer, so
+    /// the app is told to re-read the settings instead of being left waiting.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PrivilegedDnsChanger"/> does not throw once it has written to an adapter,
+    /// so an error that arrives here happened before any change, while reading.
+    /// </remarks>
+    private static PrivilegedDnsChangeResult HandleFirstRequestWithoutThrowing(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger)
+    {
+        try
+        {
+            return HandleFirstRequest(request, safetyFacts, dnsChanger);
+        }
+#pragma warning disable CA1031 // The helper must answer whatever went wrong.
+        catch (Exception unexpectedException)
+#pragma warning restore CA1031
+        {
+            return new PrivilegedDnsChangeResult(
+                ElevatedHelperOutcome.Failed,
+                $"The helper stopped on an unexpected error while reading the current settings ({unexpectedException.GetType().Name}). Nothing was changed.");
+        }
+    }
+
+    /// <summary>Validates the first request of a run and performs it.</summary>
+    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger)
     {
         string? rejectionReason = ElevatedHelperRequestValidator.FindRejectionReason(request);
         if (rejectionReason is not null)
         {
-            return new ElevatedHelperResponse(request.RequestId, ElevatedHelperOutcome.RejectedInvalidRequest, isProcessElevated, rejectionReason);
+            return new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, rejectionReason);
         }
 
-        if (!isProcessElevated)
+        if (ElevatedHelperRequestValidator.IsDecision(request.Operation))
         {
-            return new ElevatedHelperResponse(request.RequestId, ElevatedHelperOutcome.RejectedNotElevated, isProcessElevated, "The helper is not running with administrator rights.");
+            return new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, "There is no applied change to keep or roll back.");
         }
 
-        return request.Operation switch
+        if (!safetyFacts.IsProcessElevated)
         {
-            ElevatedHelperOperation.ReportHelperStatus => new ElevatedHelperResponse(
-                request.RequestId,
+            return new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedNotElevated, "The helper is not running with administrator rights.");
+        }
+
+        if (request.Operation == ElevatedHelperOperation.ReportHelperStatus)
+        {
+            return new PrivilegedDnsChangeResult(
                 ElevatedHelperOutcome.Succeeded,
-                isProcessElevated,
-                "The helper is running with administrator rights. No system setting was changed."),
+                "The helper is running with administrator rights. No system setting was changed. "
+                + (safetyFacts.MayChangeDns
+                    ? "This build of the helper is able to change DNS settings."
+                    : $"This build of the helper will refuse to change DNS settings (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)})."));
+        }
 
-            // Unreachable while the validator and this switch agree; kept so that a newly
-            // added operation without a handler is refused rather than silently ignored.
-            _ => new ElevatedHelperResponse(request.RequestId, ElevatedHelperOutcome.RejectedInvalidRequest, isProcessElevated, "The requested operation is not implemented."),
+        // SECURITY: every operation below changes DNS settings.
+        if (!safetyFacts.MayChangeDns)
+        {
+            return new PrivilegedDnsChangeResult(
+                ElevatedHelperOutcome.RejectedUnsafeHelper,
+                $"This copy of the helper is not allowed to change DNS settings (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)}). Nothing was changed.");
+        }
+
+        switch (request.Operation)
+        {
+            case ElevatedHelperOperation.ApplyApprovedDnsProfile:
+                // The validator already confirmed the identifier; it is looked up again here
+                // so that the settings applied can only ever come from the approved table.
+                DnsProfile? approvedProfile = ElevatedHelperRequestValidator.FindApprovedProfile(request.ProfileId);
+                return approvedProfile is null
+                    ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, "The request does not name an approved DNS profile.")
+                    : dnsChanger.Apply(AdapterDnsSettings.ForProfile(approvedProfile));
+
+            case ElevatedHelperOperation.UseAutomaticDns:
+                return dnsChanger.Apply(AdapterDnsSettings.Automatic);
+
+            case ElevatedHelperOperation.RestorePreviousDnsSettings:
+                return dnsChanger.RestorePrevious();
+
+            default:
+                // Unreachable while the validator and this switch agree; kept so that a newly
+                // added operation without a handler is refused rather than silently ignored.
+                return new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, "The requested operation is not implemented.");
+        }
+    }
+
+    /// <summary>
+    /// Waits for the decision about an applied change and carries it out. Only a valid
+    /// "keep" that arrives in time keeps the change. Everything else (a rollback request,
+    /// silence, a closed pipe, a malformed or unexpected message) puts the previous settings back.
+    /// </summary>
+    private static async Task<ElevatedHelperExitCode> CompleteAppliedChangeAsync(
+        NamedPipeClientStream clientPipe,
+        AppliedDnsChange appliedChange,
+        HelperSafetyFacts safetyFacts,
+        PrivilegedDnsChanger dnsChanger)
+    {
+        ElevatedHelperRequest? decisionRequest = null;
+        try
+        {
+            using CancellationTokenSource decisionTimeoutSource = new(ElevatedHelperProtocolConstants.HelperDecisionTimeout);
+            decisionRequest = await ElevatedHelperMessageSerializer.ReadRequestAsync(clientPipe, decisionTimeoutSource.Token).ConfigureAwait(false);
+        }
+        catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Handled below: no decision means roll back.
+        }
+
+        bool isValidKeepDecision =
+            decisionRequest is not null
+            && ElevatedHelperRequestValidator.FindRejectionReason(decisionRequest) is null
+            && decisionRequest.Operation == ElevatedHelperOperation.KeepAppliedChange;
+
+        PrivilegedDnsChangeResult finalResult = isValidKeepDecision
+            ? PrivilegedDnsChanger.Keep(appliedChange)
+            : dnsChanger.RollBack(appliedChange);
+
+        bool wasDecisionReceived = decisionRequest is not null && ElevatedHelperRequestValidator.FindRejectionReason(decisionRequest) is null;
+        if (wasDecisionReceived)
+        {
+            try
+            {
+                await WriteResponseAsync(clientPipe, decisionRequest!.RequestId, finalResult, safetyFacts).ConfigureAwait(false);
+                return ElevatedHelperExitCode.ResponseSent;
+            }
+            catch (Exception exchangeException) when (exchangeException is IOException or OperationCanceledException or ObjectDisposedException)
+            {
+                // The work is done either way; only the report could not be delivered.
+            }
+        }
+
+        return finalResult.Outcome switch
+        {
+            ElevatedHelperOutcome.Succeeded => ElevatedHelperExitCode.ResponseSent,
+            ElevatedHelperOutcome.RolledBack => ElevatedHelperExitCode.RolledBackWithoutDecision,
+            _ => ElevatedHelperExitCode.RollbackWithoutDecisionFailed,
         };
     }
+
+    private static async Task WriteResponseAsync(NamedPipeClientStream clientPipe, Guid requestId, PrivilegedDnsChangeResult result, HelperSafetyFacts safetyFacts)
+    {
+        using CancellationTokenSource timeoutSource = new(ElevatedHelperProtocolConstants.PeerResponseTimeout);
+        ElevatedHelperResponse response = new(requestId, result.Outcome, safetyFacts.IsProcessElevated, result.Detail);
+        await ElevatedHelperMessageSerializer.WriteResponseAsync(clientPipe, response, timeoutSource.Token).ConfigureAwait(false);
+    }
+
+    private static string DescribeYesNo(bool value) => value ? "yes" : "no";
 
     /// <summary>
     /// Accepts only the exact shape the app generates: the fixed prefix followed by a GUID

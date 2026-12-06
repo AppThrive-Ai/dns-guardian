@@ -228,8 +228,74 @@ full-width forms or invisible characters are.
 
 In this milestone a profile is only used to *name* the provider in use: the evaluator is
 given the well-known providers plus the user's. Adding or removing a profile never changes
-DNS. Applying a profile belongs to Milestone 5.
+DNS. Applying Quad9 arrived in Milestone 5 (below).
 
-Open question for Milestone 5, recorded in `docs/security-model.md`: the elevated helper
-must not accept server addresses from a request, and it must not read per-user files. How a
-user-added provider can be applied within those rules is an owner decision.
+The elevated helper must not accept server addresses from a request, and it must not read
+per-user files, so it cannot apply a user-added provider. Decided by the owner on
+2026-12-06: the helper applies Quad9 only, and the user sets a provider they added in
+Windows Settings (`docs/security-model.md`).
+
+## Transactional DNS change (Milestone 5)
+
+From this milestone DNS Guardian can change DNS settings, only when the user chooses one of
+three actions under `Change DNS`: `Use Quad9`, `Restore previous settings`, or
+`Use automatic DNS`. The security rules are in `docs/security-model.md`, "How a DNS change
+works". The pieces:
+
+In `DnsGuardian.Core` (no Windows calls, runs unelevated):
+
+- `AdapterDnsSettings`: what a person can set on one adapter, namely the manual IPv4 and
+  IPv6 servers and each server's DNS-over-HTTPS setting. An empty list means automatic. It
+  is both what is written and what is captured. `FindProblem` checks it before any write.
+- `DnsSettingsSnapshot` and `DnsSettingsSnapshotSerializer`: the "previous settings" per
+  adapter, and their strict on-disk form. A file that is not valid in every detail is not
+  used at all.
+- `DnsChangeCoordinator`: carries out one change for the app. It checks that Windows reports
+  Internet access, starts the helper through `IElevatedHelperClient`, watches the
+  connectivity Windows reports, decides keep or roll back, and turns the outcome into a
+  plain-language `DnsChangeResult`. It never contacts any server itself.
+- The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
+  outcomes, and the validator that holds the approved profile table.
+
+In `DnsGuardian.Windows`:
+
+- `ElevatedHelperLauncher` implements `IElevatedHelperClient`: the elevation prompt, the
+  one-time pipe, and the two-message exchange with its deadlines.
+- `WindowsAdapterDnsSettingsAccess` reads and writes `AdapterDnsSettings` for one adapter.
+  The write goes through `InterfaceDnsSettingsWriter`, the only place that calls
+  `SetInterfaceDnsSettings`.
+- `AdministratorOnlyLocation` checks, and creates, folders only administrators can change.
+  `AdministratorOnlySnapshotFile` keeps the snapshot in such a folder.
+
+In `DnsGuardian.ElevatedHelper` (the only elevated code):
+
+- `HelperSafetyFacts`: what the helper established about itself: elevated, compiled to
+  native code, running from a protected folder. All three are required to change DNS.
+- `PrivilegedDnsChanger`: the only code that changes DNS settings. Apply, keep, roll back,
+  restore.
+- `IPrivilegedDnsEnvironment`: everything outside the process that the changer touches
+  (adapters, settings, snapshot file). `WindowsPrivilegedDnsEnvironment` is the real one;
+  tests use a simulated one so the rollback rules can be exercised without touching a real
+  adapter.
+- `ElevatedHelperSession`: the pipe exchange and the wait for the decision.
+
+One change, in order:
+
+1. The user chooses an action. For `Use automatic DNS` the app asks for confirmation.
+2. For a profile, the coordinator checks that Windows reports normal Internet access, and
+   stops otherwise without any prompt.
+3. The launcher shows the Windows elevation prompt and starts the helper.
+4. The helper validates the request and its own safety facts.
+5. The helper reads the current settings, saves the snapshot, writes the new settings and
+   reads them back; on any failure it puts back what it touched.
+6. The helper answers that the change is applied and waits for the decision.
+7. The coordinator watches Windows connectivity (8 to 30 seconds) and sends keep or roll back.
+8. The helper keeps the change, or puts the snapshot back and confirms it, and exits.
+9. The app reads Windows again and shows the state it finds, with the result message.
+
+The helper that ships is compiled to native code by the package script. An ordinary
+`dotnet build` produces a managed helper that answers the status check and refuses to
+change DNS.
+
+Not in this milestone: notifications and drift history (M6), organization and VPN safety
+checks before a change (M7), applying a user-added provider.

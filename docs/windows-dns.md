@@ -28,12 +28,17 @@ Process attribution is a separate feasibility question. Only expose a process na
 | Manual/automatic source, DoH settings | `GetInterfaceDnsSettings` with `DNS_INTERFACE_SETTINGS3` | No |
 | What kind of adapter this is (added in Milestone 1) | `GetIfEntry2` with `MIB_IF_ROW2` | No |
 | DNS change hint | `RegNotifyChangeKeyValue` on the Tcpip, Tcpip6, and Dnscache interface keys | No |
-| Writing DNS and DoH (planned, M5) | `SetInterfaceDnsSettings` | Yes (documentation is silent; to be confirmed in M5) |
+| Writing DNS and DoH (Milestone 5) | `SetInterfaceDnsSettings` with `DNS_INTERFACE_SETTINGS3` | Yes. Called only by the elevated helper |
+| Which executable a process runs (helper's caller check) | `QueryFullProcessImageName` | No |
 
 Rules that follow from the findings:
 
 - Read and write DoH only through the documented API. The registry is watched for change
   hints and never parsed or written.
+- Each write call sets the server list and the DoH properties of one address family (IPv4
+  or IPv6) on one adapter, and nothing else: suffixes, registration and per-network-profile
+  servers are left untouched. An empty server list means the adapter takes its servers from
+  the network. Every write is read back with `GetInterfaceDnsSettings`.
 - Windows has no API that reports the transport actually used for a query. DNS Guardian
   verifies configuration. Encryption is only guaranteed when plaintext fallback is not allowed.
 - DNS over TLS has no documented per-adapter API and is out of scope for V1.
@@ -109,3 +114,23 @@ recognized provider it trusts that list to hold the provider's entry; an adminis
 edit the list. For any other server it does not trust the list, and the state is
 `DNS Not Secured` with "could not confirm". Reading the list is planned with the provider
 work in Milestone 4.
+
+## Writing DNS settings (Milestone 5)
+
+`InterfaceDnsSettingsWriter` is the only code that calls `SetInterfaceDnsSettings`. It is
+reached only from the elevated helper, after the previous settings were saved.
+
+Known limitations:
+
+- **Per-network DNS in Windows Settings.** Windows lets a DNS server be set for one Wi-Fi
+  network (a network profile) as well as for the adapter. DNS Guardian writes the adapter
+  setting only. A per-network setting may take precedence, in which case the check after
+  the change reports that Windows does not show Quad9 on that connection.
+- **What a restore reproduces.** The servers, whether each uses DNS over HTTPS, the
+  DNS-over-HTTPS address or Windows' own list, and whether unencrypted fallback is allowed.
+  Other per-server options Windows may hold are not captured.
+- **Where it has run.** The write path is exercised by two tests on the CI virtual machine
+  only (Windows Server, wired virtual adapter). It has not yet run on a Windows 11 PC with
+  Wi-Fi; the owner's Milestone 5 acceptance round is the first time.
+- Windows documentation does not say how to clear an adapter's manual servers. An empty
+  server list is used; the read-back after the write is what confirms it worked.

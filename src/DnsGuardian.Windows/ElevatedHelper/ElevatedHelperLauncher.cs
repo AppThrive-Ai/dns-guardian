@@ -3,26 +3,33 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 
 namespace DnsGuardian.Windows.ElevatedHelper;
 
 /// <summary>
-/// Runs the elevated helper for exactly one request and returns its response.
+/// Runs the elevated helper for one operation and returns its last response.
 /// </summary>
 /// <remarks>
 /// <para>
-/// SIDE EFFECT: calling <see cref="RunSingleRequestAsync"/> makes Windows show an elevation
+/// SIDE EFFECT: calling <see cref="RunAsync"/> makes Windows show an elevation
 /// (UAC) prompt. Call it only for an action the user explicitly asked for, after the UI has
 /// explained why elevation is needed (PRD section 19).
 /// </para>
 /// <para>
 /// SECURITY BOUNDARY: this class runs in the unelevated app. It starts one fixed executable
 /// that ships next to the app; the path is never taken from user input. The helper is given
-/// only the name of a one-time pipe. The helper lives only as long as the single exchange.
+/// only the name of a one-time pipe. The helper lives only as long as the one operation.
+/// </para>
+/// <para>
+/// DEADLINES: once the request has been sent nothing here can be cancelled, so a change is
+/// never abandoned part-way by the app. The app's decision is due within
+/// <see cref="ElevatedHelperProtocolConstants.AppDecisionDeadline"/>, which is shorter than
+/// the time the helper waits for it.
 /// </para>
 /// </remarks>
-public sealed class ElevatedHelperLauncher
+public sealed class ElevatedHelperLauncher : IElevatedHelperClient
 {
     private const int WindowsErrorCancelledByUser = 1223;
 
@@ -41,9 +48,14 @@ public sealed class ElevatedHelperLauncher
     }
 
     /// <summary>
-    /// Starts the helper with a Windows elevation prompt, sends one request, and waits for one response.
+    /// Starts the helper with a Windows elevation prompt, sends the request, and returns the
+    /// helper's last response. When the helper applied a change and waits to be told whether
+    /// to keep it, <paramref name="decideWhetherToKeepAsync"/> is asked and its answer sent.
     /// </summary>
-    public async Task<ElevatedHelperLaunchResult> RunSingleRequestAsync(ElevatedHelperRequest request, CancellationToken cancellationToken)
+    /// <inheritdoc cref="IElevatedHelperClient.RunAsync" path="/param"/>
+    public async Task<ElevatedHelperLaunchResult> RunAsync(
+        ElevatedHelperRequest request,
+        Func<Task<ElevatedHelperOperation>>? decideWhetherToKeepAsync)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -94,7 +106,7 @@ public sealed class ElevatedHelperLauncher
 
         using (helperProcess)
         {
-            return await ExchangeWithHelperAsync(serverPipe, helperProcess, request, cancellationToken).ConfigureAwait(false);
+            return await ExchangeWithHelperAsync(serverPipe, helperProcess, request, decideWhetherToKeepAsync).ConfigureAwait(false);
         }
     }
 
@@ -102,54 +114,115 @@ public sealed class ElevatedHelperLauncher
         NamedPipeServerStream serverPipe,
         Process helperProcess,
         ElevatedHelperRequest request,
-        CancellationToken cancellationToken)
+        Func<Task<ElevatedHelperOperation>>? decideWhetherToKeepAsync)
     {
-        using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(ElevatedHelperProtocolConstants.PeerResponseTimeout);
-
         try
         {
-            // Only the process this method just started may take part in the exchange. Any
-            // other process that connects is disconnected and the wait continues, so that
-            // another program cannot block the helper merely by connecting first.
-            bool wasUnexpectedPeerSeen = false;
-            while (true)
+            if (!await WaitForHelperConnectionAsync(serverPipe, helperProcess).ConfigureAwait(false))
             {
-                try
-                {
-                    await serverPipe.WaitForConnectionAsync(timeoutSource.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (wasUnexpectedPeerSeen && !cancellationToken.IsCancellationRequested)
-                {
-                    return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.UnexpectedPeerRejected, null, "Only unexpected processes connected to the helper channel." + DescribeHelperExit(helperProcess));
-                }
-
-                if (NamedPipePeerIdentity.TryGetClientProcessId(serverPipe) == helperProcess.Id)
-                {
-                    break;
-                }
-
-                wasUnexpectedPeerSeen = true;
-                serverPipe.Disconnect();
+                return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.UnexpectedPeerRejected, null, "Only unexpected processes connected to the helper channel." + DescribeHelperExit(helperProcess));
             }
 
-            await ElevatedHelperMessageSerializer.WriteRequestAsync(serverPipe, request, timeoutSource.Token).ConfigureAwait(false);
-            ElevatedHelperResponse response = await ElevatedHelperMessageSerializer.ReadResponseAsync(serverPipe, timeoutSource.Token).ConfigureAwait(false);
+            ElevatedHelperResponse response = await SendAndReceiveAsync(serverPipe, request).ConfigureAwait(false);
 
-            if (response.RequestId != request.RequestId)
+            if (response.Outcome == ElevatedHelperOutcome.ChangeAppliedAwaitingDecision)
             {
-                return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The helper answered a different request.");
+                ElevatedHelperOperation decision = await DecideWithinDeadlineAsync(decideWhetherToKeepAsync).ConfigureAwait(false);
+                ElevatedHelperRequest decisionRequest = new(ElevatedHelperProtocolConstants.CurrentProtocolVersion, Guid.NewGuid(), decision);
+                response = await SendAndReceiveAsync(serverPipe, decisionRequest).ConfigureAwait(false);
             }
 
             return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperResponded, response, response.Detail);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The elevated helper did not respond in time." + DescribeHelperExit(helperProcess));
         }
         catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException)
         {
             return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The exchange with the elevated helper failed." + DescribeHelperExit(helperProcess));
+        }
+    }
+
+    /// <summary>
+    /// Waits for the helper this launcher started to connect.
+    /// </summary>
+    /// <returns>False when the time ran out and only other processes had connected.</returns>
+    /// <exception cref="OperationCanceledException">Nothing connected in time.</exception>
+    private static async Task<bool> WaitForHelperConnectionAsync(NamedPipeServerStream serverPipe, Process helperProcess)
+    {
+        using CancellationTokenSource timeoutSource = new(ElevatedHelperProtocolConstants.PeerResponseTimeout);
+
+        // Only the process this launcher just started may take part in the exchange. Any
+        // other process that connects is disconnected and the wait continues, so that
+        // another program cannot block the helper merely by connecting first.
+        bool wasUnexpectedPeerSeen = false;
+        while (true)
+        {
+            try
+            {
+                await serverPipe.WaitForConnectionAsync(timeoutSource.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (wasUnexpectedPeerSeen)
+            {
+                return false;
+            }
+
+            if (NamedPipePeerIdentity.TryGetClientProcessId(serverPipe) == helperProcess.Id)
+            {
+                return true;
+            }
+
+            wasUnexpectedPeerSeen = true;
+            serverPipe.Disconnect();
+        }
+    }
+
+    /// <summary>Sends one request and reads the response to it, each exchange with its own time limit.</summary>
+    private static async Task<ElevatedHelperResponse> SendAndReceiveAsync(NamedPipeServerStream serverPipe, ElevatedHelperRequest request)
+    {
+        using CancellationTokenSource timeoutSource = new(ElevatedHelperProtocolConstants.PeerResponseTimeout);
+
+        await ElevatedHelperMessageSerializer.WriteRequestAsync(serverPipe, request, timeoutSource.Token).ConfigureAwait(false);
+        ElevatedHelperResponse response = await ElevatedHelperMessageSerializer.ReadResponseAsync(serverPipe, timeoutSource.Token).ConfigureAwait(false);
+
+        if (response.RequestId != request.RequestId)
+        {
+            throw new InvalidDataException("The helper answered a different request.");
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// Asks the caller whether the applied change stays. Anything other than a clear "keep"
+    /// in time (no decision function, a late answer, an error, an unexpected value) means
+    /// the previous settings are put back.
+    /// </summary>
+    private static async Task<ElevatedHelperOperation> DecideWithinDeadlineAsync(Func<Task<ElevatedHelperOperation>>? decideWhetherToKeepAsync)
+    {
+        if (decideWhetherToKeepAsync is null)
+        {
+            return ElevatedHelperOperation.RollBackAppliedChange;
+        }
+
+        try
+        {
+            // WaitAsync throws TimeoutException when the deadline passes, which the catch
+            // below turns into a rollback.
+            ElevatedHelperOperation decision = await decideWhetherToKeepAsync()
+                .WaitAsync(ElevatedHelperProtocolConstants.AppDecisionDeadline)
+                .ConfigureAwait(false);
+
+            return decision == ElevatedHelperOperation.KeepAppliedChange
+                ? ElevatedHelperOperation.KeepAppliedChange
+                : ElevatedHelperOperation.RollBackAppliedChange;
+        }
+#pragma warning disable CA1031 // Any failure to decide must end in a rollback, whatever its type.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return ElevatedHelperOperation.RollBackAppliedChange;
         }
     }
 
@@ -172,23 +245,23 @@ public sealed class ElevatedHelperLauncher
     }
 
     /// <summary>
-    /// Creates the pipe the helper connects to. Access is granted to the current user and to
-    /// the local Administrators group only.
+    /// Creates the pipe the helper connects to. Only the local Administrators group may
+    /// connect, and never from another computer.
     /// </summary>
     /// <remarks>
-    /// Administrators is included because a standard user elevates by entering a different
-    /// administrator's credentials; the helper then runs as that administrator, not as the
-    /// current user, and must still be able to connect.
+    /// The elevated helper always holds the Administrators group, whether the current user
+    /// approved the prompt, a standard user entered another administrator's credentials, or
+    /// Windows Administrator Protection ran it under its own account. The current user is
+    /// deliberately not granted access: the unelevated app already holds the server end, and
+    /// no other program running as the user has any business connecting.
     /// </remarks>
-    private static NamedPipeServerStream CreateSingleUsePipe(string pipeName)
+    internal static NamedPipeServerStream CreateSingleUsePipe(string pipeName)
     {
-        using WindowsIdentity currentUser = WindowsIdentity.GetCurrent();
-
         PipeSecurity pipeSecurity = new();
         pipeSecurity.AddAccessRule(new PipeAccessRule(
-            currentUser.User!,
+            new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
             PipeAccessRights.FullControl,
-            AccessControlType.Allow));
+            AccessControlType.Deny));
         pipeSecurity.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
             PipeAccessRights.ReadWrite,
