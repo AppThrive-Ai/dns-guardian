@@ -69,6 +69,31 @@ place and not be asked.
 If the app was closed by a crash, by Windows, or by shutting down the PC, it could not
 ask, and your DNS settings are as they were.
 
+## DNS Guardian asks me to confirm every time I set a provider
+
+Before it sets a provider, DNS Guardian looks for signs that an organization or a VPN may
+need your DNS left as it is. When it finds one, it asks first, every time. `Organization or
+VPN` on the main page lists what it found. Common causes on a personal PC:
+
+- a VPN is connected and uses its own DNS servers;
+- a virtual network adapter with its own DNS servers is active, as Hyper-V, WSL or a
+  virtual machine product can create;
+- a work or school account was added to the PC (Windows Settings > Accounts > Access work
+  or school);
+- a VPN product left name-resolution rules on the PC.
+
+On a personal PC these are usually harmless and you can choose `Change to <name> anyway`.
+Lookups that go through the VPN keep using the VPN's DNS. On a PC your employer or school
+runs, ask your IT support first. `Restore previous settings` and `Use automatic DNS` are
+never questioned this way.
+
+## Work websites or file shares stopped working after changing DNS
+
+An organization often uses its own DNS servers so that internal names resolve. A public
+provider does not know those names. Open DNS Guardian, then `Change DNS`, and choose
+`Restore previous settings`. If that is not available, choose `Use automatic DNS`. If the
+PC is run by your organization, tell your IT support what was changed.
+
 ## No notification appeared
 
 Check these in order:

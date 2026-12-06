@@ -115,7 +115,7 @@ What these tests cannot cover:
   methods on its test doubles. That the installed app leaves DNS untouched is also confirmed
   by the owner comparing with Windows Settings.
 - **Things Milestone 1 did not have.** (Notifications and the change history were added in Milestone 6; see "Milestone 6 tests".) The secured/not-secured verdict (Milestone 2),
-  notifications (Milestone 6), corporate or managed-DNS indication (Milestone 7), and DNS
+  notifications (Milestone 6), corporate or managed-DNS indication (added in Milestone 7), and DNS
   drift history are not built, so the state, notification, and drift tests listed earlier in
   this document do not exist yet.
 
@@ -276,3 +276,29 @@ Not covered by automated tests, and so part of the owner checklist:
 
 The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 6 monitoring
 build".
+
+## Milestone 7 tests (organization and VPN safety)
+
+- `OrganizationManagementAssessorTests` (Core): a personal PC without a VPN shows no
+  indication and gets no warning; each sign that an organization runs the PC or its DNS,
+  and any DNS over HTTPS policy, makes it likely; a sign personal PCs also show is only
+  ever a possibility, and all of them together still are; an active VPN is a possibility
+  and the warning never calls it unsafe; signals Windows could not report count for
+  nothing; the warning explains the risk, lists what was found and says how to go back;
+  the wording says "appears" and "may", never that an organization does manage DNS; every
+  sign has its own description. Two tests carry the scenario names of PRD section 31:
+  `CorporateDnsConfiguration_IsNotAutomaticallyReplaced` and
+  `VpnManagedAdapter_IsNotAutomaticallyModified`.
+- `WindowsManagedEnvironmentReaderTests` (Windows): a domain is joined and a workgroup is
+  not; a status Windows could not determine is unknown; a joined device and an added work
+  account are told apart; reading the signals on the test machine succeeds without
+  elevation and gives defined values.
+
+Not tested automatically, and checked by hand or not at all so far:
+
+- a PC that is really domain-joined, Entra-joined, or enrolled in Intune; the reader has
+  only run on PCs that are none of these;
+- policy-set name-resolution rules and policy-set DNS servers on a real PC;
+- the warning dialog itself, its default button, and that `Cancel` changes nothing; this
+  logic is in the window (`ConfirmChangeDespiteOrganizationOrVpnAsync`);
+- that the signals are read again immediately before a provider is set.

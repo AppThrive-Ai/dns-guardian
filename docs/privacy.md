@@ -89,3 +89,16 @@ list` under `Recent DNS changes` removes the list of changes. It keeps the setti
 seen, so that the next change is still noticed.
 
 Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.
+
+## Signs of an organization or VPN
+
+Before it sets a DNS provider, DNS Guardian checks whether an organization or a VPN may
+need this PC's DNS left as it is. For that it asks Windows whether the PC is joined to a
+domain or to Microsoft Entra ID, whether a work or school account was added, whether the
+PC is enrolled in device management, and whether policy or local rules set DNS servers,
+DNS suffixes, or name-resolution rules.
+
+Only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
+name of the domain, of the organization, and of the account are not kept or shown. Nothing
+about this is written to disk, added to the change history, or sent anywhere. The result is
+shown under `Organization or VPN` and, in raw form, under `Diagnostics`.

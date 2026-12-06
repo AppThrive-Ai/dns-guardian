@@ -27,6 +27,10 @@ It also watches for changes while it runs:
   - "Recent DNS changes" lists the changes of DNS settings it has seen,
     on this PC only. It holds settings, never your lookups or websites.
   - It reports a change. It never puts a setting back by itself.
+It is careful on work PCs and with VPNs:
+  - If the PC appears to be run by an organization, or a VPN with its own
+    DNS is active, "Use Quad9" explains the risk and asks you to confirm
+    first. Cancel is the default. Going back is never questioned.
 It never changes DNS by itself. See BUILD-INFO.txt: only a package whose
 "Helper" line says "native" is able to change DNS settings.
 

@@ -138,7 +138,7 @@ can be selected with the mouse.
 - Adapter classification has been verified on one PC only.
 - There is no secured/not-secured verdict yet (Milestone 2).
 - This build has no notifications (added in Milestone 6) and no corporate or managed-DNS indication
-  (Milestone 7).
+  (added in Milestone 7).
 - DNS changes are shown as they happen, but no history of them is recorded yet.
 - A network that needs sign-in (hotel or guest Wi-Fi) is shown as "Limited" with a note that
   it may require you to sign in. If you happen to use such a network, record what the page
@@ -333,8 +333,8 @@ read it, so answer No whenever it appears without your having pressed a `Use` bu
 the checkbox off, nothing is asked and nothing changes when the app is ended by a crash,
 by Windows, or by shutting down the PC; a DNS server set for one Wi-Fi network in Windows Settings may override
 what the app sets, which the app then reports; no notifications in this build (added in Milestone 6); no
-organization or VPN checks before a change yet (Milestone 7), so do not use `Use Quad9` on
-a work PC that needs its company DNS.
+organization or VPN checks before a change in this build (added in Milestone 7), so do not
+use `Use Quad9` on a work PC that needs its company DNS.
 
 ## Milestone 6 monitoring build
 
@@ -419,5 +419,47 @@ ten seconds after a change, not instantly; a notification has no buttons, and on
 later from the Windows notification center may not open the app; Windows does not say which
 program changed DNS, so changes DNS Guardian did not make are "not known" unless the
 network supplied the servers; the first check ever made on a PC is not announced; no
-organization or VPN checks before a change yet (Milestone 7), so do not use `Use Quad9` on
-a work PC that needs its company DNS.
+organization or VPN checks before a change in this build (added in Milestone 7), so do not
+use `Use Quad9` on a work PC that needs its company DNS.
+
+## Milestone 7 organization and VPN build
+
+This build looks for signs that an organization or a VPN may need your DNS left as it is,
+shows them, and asks you to confirm before it sets a provider when it finds any. It never
+blocks you and never changes anything by itself.
+
+Install as for Milestone 1. All checks are in the one list below.
+
+a. **The page matches the PC.** Under `Organization or VPN` on the main page, read the
+   text. On a personal PC with no VPN it should say no sign was found. Open `Diagnostics`,
+   `Signs of an organization`: domain, Microsoft Entra ID and device management should
+   match what you know about this PC. Report any line that is wrong.
+b. **No signs, no extra question.** If step a showed no sign: open `Change DNS` and choose
+   `Use Quad9`. The Windows approval prompt should appear straight away, with no DNS
+   Guardian question before it. (You may decline the Windows prompt.)
+c. **A sign, a question.** Connect a VPN, or use a PC that shows a sign in step a. Choose
+   `Verify now`; `Organization or VPN` should now list the sign. Choose `Use Quad9`. A
+   dialog titled `Change DNS to Quad9 on this PC?` should explain the risk and list what
+   was found, with `Cancel` highlighted as the default.
+d. **Cancel changes nothing.** Choose `Cancel`. No Windows prompt should appear, the result
+   text should say `Nothing was changed.`, and the DNS servers shown should be as before.
+e. **Change anyway proceeds.** Choose `Use Quad9` again, then `Change to Quad9 anyway`. The
+   Windows approval prompt should appear, and the change should then go as in Milestone 5.
+f. **Going back is never questioned.** With the sign still present, choose `Restore
+   previous settings`, and later `Use automatic DNS`. Neither should show the organization
+   or VPN dialog. (`Use automatic DNS` still shows its own short confirmation.)
+g. **A provider you added.** If you added one, its `Use <name>` button should show the same
+   dialog, with its name, while a sign is present.
+h. **Wording.** Does the text read as advice, without calling your VPN or its DNS unsafe?
+   Copy any sentence you would change.
+
+Could not be tested automatically or on real hardware: a domain-joined, Entra-joined or
+Intune-enrolled PC; DNS settings made by Group Policy; the dialog itself. If you have
+access to a work PC, step a there is the most useful check, but do not change its DNS
+without your IT support's agreement.
+
+Known limitations: the question is advice, and you can always choose to go on; a VPN or
+virtual adapter with its own DNS servers (Hyper-V and WSL can create one) causes the
+question every time; a VPN that directs DNS without its own adapter or rules is not found;
+DNS suffixes and private DNS server addresses are deliberately not treated as signs; split
+DNS is outside this version.
