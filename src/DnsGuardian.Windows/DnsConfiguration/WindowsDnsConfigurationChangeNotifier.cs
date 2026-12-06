@@ -21,7 +21,7 @@ namespace DnsGuardian.Windows.DnsConfiguration;
 /// </para>
 /// <para>Runs unelevated: the keys are opened read-only.</para>
 /// </remarks>
-public sealed class WindowsDnsConfigurationChangeNotifier : IDisposable
+public sealed class WindowsDnsConfigurationChangeNotifier : DnsGuardian.Core.Observation.IDnsConfigurationChangeNotifier, IDisposable
 {
     /// <summary>Registry keys (under HKEY_LOCAL_MACHINE) where Windows stores per-adapter DNS configuration.</summary>
     internal static readonly IReadOnlyList<string> WatchedRegistryKeyPaths =

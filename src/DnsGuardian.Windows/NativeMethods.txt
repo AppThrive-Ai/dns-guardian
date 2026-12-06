@@ -9,3 +9,8 @@ DNS_SERVER_PROPERTY_VERSION*
 RegNotifyChangeKeyValue
 GetNamedPipeServerProcessId
 GetNamedPipeClientProcessId
+GetIfEntry2
+ConvertInterfaceGuidToLuid
+MIB_IF_ROW2
+Windows.Win32.NetworkManagement.Ndis.NDIS_PHYSICAL_MEDIUM
+IF_TYPE_*

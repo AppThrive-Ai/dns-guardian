@@ -29,6 +29,10 @@ public partial class App : Application
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
         notificationAreaIcon.ExitRequested += (_, _) => ExitApplication();
 
+        // The tooltip carries the current status as text.
+        mainWindow.StatusSummaryChanged += (_, statusSummary) => notificationAreaIcon.SetTooltipText(statusSummary);
+        mainWindow.StartObserving();
+
         // A second launch (for example from the Start menu) is redirected here by Program.Main.
         AppInstance.GetCurrent().Activated += (_, _) =>
             mainWindow.DispatcherQueue.TryEnqueue(mainWindow.ShowAndBringToFront);

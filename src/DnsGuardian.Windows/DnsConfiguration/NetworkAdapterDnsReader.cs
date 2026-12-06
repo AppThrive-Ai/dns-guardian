@@ -58,7 +58,8 @@ public static class NetworkAdapterDnsReader
             SelectAddressFamily(effectiveDnsServers, AddressFamily.InterNetworkV6),
             DetermineDnsServerSource(ipv4Settings),
             DetermineDnsServerSource(ipv6Settings),
-            dnsOverHttpsServerSettings);
+            dnsOverHttpsServerSettings,
+            InterfaceHardwareFactsReader.TryRead(adapterId));
     }
 
     /// <summary>
@@ -82,4 +83,13 @@ public static class NetworkAdapterDnsReader
     {
         return addresses.Where(address => address.AddressFamily == addressFamily).ToList();
     }
+}
+
+/// <summary>
+/// The <see cref="DnsGuardian.Core.Observation.INetworkAdapterDnsReader"/> backed by Windows. Read-only; needs no elevation.
+/// </summary>
+public sealed class WindowsNetworkAdapterDnsReader : DnsGuardian.Core.Observation.INetworkAdapterDnsReader
+{
+    /// <inheritdoc />
+    public IReadOnlyList<NetworkAdapterDnsConfiguration> ReadAllAdapters() => NetworkAdapterDnsReader.ReadAllAdapters();
 }

@@ -1,8 +1,7 @@
 using System.Globalization;
-using System.Text;
-using DnsGuardian.Core.Connectivity;
-using DnsGuardian.Core.DnsConfiguration;
+using System.Net.Sockets;
 using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Observation;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
@@ -13,7 +12,8 @@ using Windows.ApplicationModel;
 namespace DnsGuardian.App;
 
 /// <summary>
-/// Milestone 0 diagnostics window. Shows what the platform spikes observe on this machine.
+/// The DNS Guardian window. In Milestone 1 it is a read-only view of what Windows reports:
+/// connectivity, the active connections, their DNS servers and encryption settings.
 /// Closing the window hides it; the app keeps running in the notification area.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The monitors live as long as the window and are disposed in CloseForExit. A XAML Window is closed, not disposed.")]
@@ -25,8 +25,7 @@ public sealed partial class MainWindow : Window
     private readonly WindowsDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier = new();
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
 
-    private int windowsNetworkStatusChangeCount;
-    private int dnsConfigurationChangeSignalCount;
+    private readonly DnsObservationMonitor observationMonitor;
     private bool isExiting;
 
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
@@ -39,22 +38,31 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.Closing += OnWindowClosing;
 
-        // Both notifications arrive on background threads; the UI is updated on its own thread.
-        // Each notification only triggers a fresh read. Nothing is ever changed in response.
-        windowsConnectivityMonitor.WindowsNetworkStatusChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            windowsNetworkStatusChangeCount++;
-            RefreshObservedState();
-        });
-        dnsConfigurationChangeNotifier.DnsConfigurationMayHaveChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            dnsConfigurationChangeSignalCount++;
-            RefreshObservedState();
-        });
+        // The monitor only ever reads. A change signal from Windows leads to a fresh
+        // observation after the signals settle, and to nothing else.
+        observationMonitor = new DnsObservationMonitor(
+            windowsConnectivityMonitor,
+            new WindowsNetworkAdapterDnsReader(),
+            dnsConfigurationChangeNotifier,
+            TimeProvider.System,
+            DnsObservationMonitor.DefaultSettleInterval,
+            DnsObservationMonitor.DefaultMaximumDelay);
+
+        // Observations caused by change signals are made on a timer thread; the UI is
+        // updated on its own thread.
+        observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
 
         BuildInformationText.Text = DescribeBuild();
-        RefreshObservedState();
         _ = RefreshStartupTaskStateAsync();
+    }
+
+    /// <summary>Raised on the UI thread with a short status line whenever a new observation is shown.</summary>
+    public event EventHandler<string>? StatusSummaryChanged;
+
+    /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
+    public void StartObserving()
+    {
+        observationMonitor.ObserveNow(ObservationTrigger.Startup);
     }
 
     /// <summary>Shows the window (it may be hidden in the tray) and brings it to the front.</summary>
@@ -68,6 +76,7 @@ public sealed partial class MainWindow : Window
     public void CloseForExit()
     {
         isExiting = true;
+        observationMonitor.Dispose();
         windowsConnectivityMonitor.Dispose();
         dnsConfigurationChangeNotifier.Dispose();
         Close();
@@ -85,58 +94,27 @@ public sealed partial class MainWindow : Window
         sender.Hide();
     }
 
-    private void OnReadAgainClicked(object sender, RoutedEventArgs routedEventArguments)
+    private void OnVerifyNowClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        RefreshObservedState();
+        // "Verify now" re-reads Windows immediately. It changes nothing.
+        observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
     }
 
-    private void RefreshObservedState()
+    private void ShowObservation(DnsObservation observation)
     {
-        WindowsConnectivityState connectivityState = windowsConnectivityMonitor.ReadCurrentConnectivityState();
-        WindowsConnectivityText.Text = string.Create(
-            CultureInfo.CurrentCulture,
-            $"{connectivityState.ConnectivityLevel} (normal Internet access: {(connectivityState.HasNormalInternetAccess ? "yes" : "no")}), read at {connectivityState.ObservedAtUtc.ToLocalTime():T}");
+        ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
+        ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);
+        Ipv4DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetwork);
+        Ipv6DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6);
+        VpnIndicationText.Text = DnsObservationDescriber.DescribeVpnIndication(observation);
+        LastCheckedText.Text = string.Create(CultureInfo.CurrentCulture, $"Last checked: {observation.ObservedAtUtc.ToLocalTime():T}");
 
+        AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
         ChangeNotificationText.Text = string.Create(
             CultureInfo.CurrentCulture,
-            $"Windows network status changes: {windowsNetworkStatusChangeCount}. DNS configuration change signals: {dnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} registry keys{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}).");
+            $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} registry keys{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check caused by: {observation.Trigger}.");
 
-        AdapterConfigurationText.Text = DescribeAdapters(NetworkAdapterDnsReader.ReadAllAdapters());
-    }
-
-    private static string DescribeAdapters(IReadOnlyList<NetworkAdapterDnsConfiguration> adapters)
-    {
-        StringBuilder description = new();
-
-        // Adapters that are up come first; they are the ones a reader cares about.
-        foreach (NetworkAdapterDnsConfiguration adapter in adapters.OrderByDescending(adapter => adapter.IsOperational))
-        {
-            description.AppendLine(CultureInfo.CurrentCulture, $"{adapter.AdapterDisplayName}  [{adapter.AdapterTypeName}, {(adapter.IsOperational ? "up" : "down")}]");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  {adapter.AdapterDescription}");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  Adapter ID: {adapter.AdapterId}");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  IPv4 DNS ({adapter.Ipv4DnsServerSource}): {JoinOrNone(adapter.EffectiveIpv4DnsServers)}");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  IPv6 DNS ({adapter.Ipv6DnsServerSource}): {JoinOrNone(adapter.EffectiveIpv6DnsServers)}");
-
-            foreach (DnsOverHttpsServerSetting dnsOverHttpsSetting in adapter.DnsOverHttpsServerSettings)
-            {
-                string templateDescription = dnsOverHttpsSetting.UsesWindowsKnownServerTemplate
-                    ? "template from the Windows known-server list"
-                    : dnsOverHttpsSetting.DnsOverHttpsTemplate ?? "no template";
-                string fallbackDescription = dnsOverHttpsSetting.AllowsFallbackToPlaintext
-                    ? "unencrypted fallback allowed"
-                    : "unencrypted fallback not allowed";
-                description.AppendLine(CultureInfo.CurrentCulture, $"  DNS over HTTPS configured for {dnsOverHttpsSetting.ServerAddress}: {templateDescription}; {fallbackDescription}");
-            }
-
-            description.AppendLine();
-        }
-
-        return description.ToString();
-    }
-
-    private static string JoinOrNone<TItem>(IReadOnlyList<TItem> items)
-    {
-        return items.Count == 0 ? "none" : string.Join(", ", items);
+        StatusSummaryChanged?.Invoke(this, DnsObservationDescriber.DescribeForTooltip(observation));
     }
 
     private static string DescribeBuild()

@@ -1,4 +1,5 @@
 using System.Net;
+using DnsGuardian.Core.Adapters;
 
 namespace DnsGuardian.Core.DnsConfiguration;
 
@@ -22,6 +23,7 @@ namespace DnsGuardian.Core.DnsConfiguration;
 /// <param name="Ipv4DnsServerSource">Whether the IPv4 servers are manual or network-provided.</param>
 /// <param name="Ipv6DnsServerSource">Whether the IPv6 servers are manual or network-provided.</param>
 /// <param name="DnsOverHttpsServerSettings">Per-server DoH settings configured on this adapter.</param>
+/// <param name="HardwareFacts">What Windows reports the adapter physically is, or null when Windows could not say.</param>
 public sealed record NetworkAdapterDnsConfiguration(
     Guid AdapterId,
     string AdapterDisplayName,
@@ -32,4 +34,5 @@ public sealed record NetworkAdapterDnsConfiguration(
     IReadOnlyList<IPAddress> EffectiveIpv6DnsServers,
     DnsServerSource Ipv4DnsServerSource,
     DnsServerSource Ipv6DnsServerSource,
-    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings);
+    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings,
+    NetworkAdapterHardwareFacts? HardwareFacts);
