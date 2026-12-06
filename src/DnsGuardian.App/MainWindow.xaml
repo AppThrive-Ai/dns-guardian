@@ -14,15 +14,16 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Platform feasibility build">
+        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Read-only preview">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>
         </TitleBar>
 
         <!--
-            Milestone 0 diagnostics page. It proves the platform capabilities work from an
-            installed package. It is not the product UI and shows no "secured" verdict.
+            Milestone 1: read-only view of what Windows reports. Every value is text, so
+            nothing depends on color. There is deliberately no "secured" verdict yet: the
+            evaluation that decides it arrives in Milestone 2.
         -->
         <ScrollViewer Grid.Row="1" Padding="24,8,24,24">
             <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
@@ -31,46 +32,95 @@
                     IsOpen="True"
                     IsClosable="False"
                     Severity="Informational"
-                    Title="Feasibility build"
-                    Message="This build only observes. It does not evaluate whether DNS is secured and it never changes DNS settings." />
+                    Title="Read-only preview"
+                    Message="This version shows what Windows reports about your DNS. It does not yet judge whether your DNS is secured, and it never changes DNS settings." />
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Build" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock Text="Internet connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="ConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Connectivity reported by Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="WindowsConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock Text="Active connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="ActiveConnectionText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Change notifications received" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="ChangeNotificationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock Text="DNS servers and encryption settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="IPv4" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="Ipv4DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock Text="IPv6" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,4,0,0" />
+                    <TextBlock x:Name="Ipv6DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock
+                        Text="These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        Margin="0,4,0,0" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="VPN or virtual network" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Start with Windows" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="EnableStartupTaskButton" Content="Turn on start with Windows" Click="OnEnableStartupTaskClicked" />
-                        <Button x:Name="DisableStartupTaskButton" Content="Turn off start with Windows" Click="OnDisableStartupTaskClicked" />
+                    <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+
+                <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock TextWrapping="Wrap" Text="When this is on, DNS Guardian starts in the notification area when you sign in. It only observes; starting never changes DNS." />
+                        <!--
+                            The tooltip is on this wrapper, not on the switch: a disabled control
+                            shows no tooltip, and disabled is exactly when the explanation matters.
+                        -->
+                        <Grid x:Name="StartupTaskSwitchArea" Background="Transparent" HorizontalAlignment="Left">
+                            <ToggleSwitch
+                                x:Name="StartupTaskSwitch"
+                                AutomationProperties.Name="Start with Windows"
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="OnStartupTaskSwitchToggled" />
+                        </Grid>
+                        <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <Button
+                            x:Name="OpenWindowsStartupSettingsButton"
+                            Content="Open Windows startup settings"
+                            Visibility="Collapsed"
+                            Click="OnOpenWindowsStartupSettingsClicked" />
                     </StackPanel>
-                </StackPanel>
+                </Expander>
 
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Elevated helper" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <TextBlock TextWrapping="Wrap"
-                               Text="Changing DNS settings requires administrator approval. This check starts the helper that will make those changes, so Windows will ask for approval. The check itself changes nothing." />
-                    <Button x:Name="CheckElevatedHelperButton" Content="Check elevated helper" Click="OnCheckElevatedHelperClicked" />
-                    <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
+                <Expander Header="Diagnostics" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap" Text="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." />
+                            <TextBlock x:Name="AdapterDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontFamily="Consolas" />
+                        </StackPanel>
 
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Network adapters and DNS configuration" Style="{StaticResource SubtitleTextBlockStyle}" />
-                    <Button Content="Read again" Click="OnReadAgainClicked" />
-                    <TextBlock x:Name="AdapterConfigurationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontFamily="Consolas" />
-                </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Change notifications" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock x:Name="ChangeNotificationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Build" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Administrator helper check" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="Changing DNS settings will need administrator approval. This check starts the helper that will make those changes, so Windows asks for approval. The check itself changes nothing." />
+                            <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
+                            <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
 
             </StackPanel>
         </ScrollViewer>

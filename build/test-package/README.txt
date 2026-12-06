@@ -6,10 +6,11 @@ non-critical Windows 11 PC. See BUILD-INFO.txt for the exact version.
 
 What this build does
 --------------------
-Milestone 0 "platform feasibility" build. It only observes:
+A read-only build. It only observes and shows:
   - the connectivity state Windows reports,
-  - each network adapter's DNS servers and DNS-over-HTTPS settings,
-  - change notifications from Windows.
+  - your active connections, their DNS servers and DNS-over-HTTPS settings,
+  - every network adapter, with the reason it is or is not treated as one of
+    your connections.
 It does NOT judge whether DNS is secured and it NEVER changes DNS settings.
 
 Install
@@ -38,4 +39,4 @@ so there is nothing to restore.
 
 What to check
 -------------
-See docs/owner-acceptance-testing.md, section "Milestone 0 feasibility build".
+See docs/owner-acceptance-testing.md, the section for the newest milestone.

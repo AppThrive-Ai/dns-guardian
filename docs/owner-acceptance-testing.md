@@ -39,7 +39,8 @@ cannot:
    and `Exit`. Double-click opens the window. Clicking elsewhere dismisses the menu.
 2. **Close to tray.** Closing the window leaves the icon; `Open DNS Guardian` brings the
    window back. `Exit` removes the icon.
-3. **Elevated helper.** Press `Check elevated helper`. Windows shows a UAC prompt naming
+3. **Elevated helper.** Press `Check elevated helper` (named `Check administrator helper`
+   under Diagnostics from Milestone 1 on). Windows shows a UAC prompt naming
    DNS Guardian's helper. Approve it. Expected text: `HelperResponded: outcome Succeeded,
    helper elevated: yes`. Press it again and decline: expected `ElevationDeclinedByUser`.
    Nothing on the PC is changed either way. If the result is anything else, record the full
@@ -55,3 +56,90 @@ cannot:
 
 If Administrator Protection is turned on in Windows Security, repeat step 3 and record the
 result: that configuration could not be tested during development.
+
+## Milestone 1 read-only build
+
+This build shows what Windows reports about your connection and DNS. It still has no
+"secured" or "not secured" verdict (that is Milestone 2), and it cannot change DNS. The
+window is intentionally plain; visual polish is planned for Milestone 9.
+
+All manual checks for this milestone are in the one list below. Run it once, in order, and
+report the results together.
+
+### Install
+
+Follow the `README.txt` inside the test package. In short: extract the folder, open an
+ordinary PowerShell window in it (not "Run as administrator"), and run the install script.
+Do not double-click the `.msix` file: Windows shows its installer with the Install button
+disabled, because the test build is signed with a temporary certificate.
+
+Before you start, open Windows Settings > Network & internet, open your Wi-Fi or Ethernet
+connection, and note the DNS servers shown there. If you have changed DNS by hand, note the
+values so you can put them back after step 3.
+
+### Checklist
+
+1. **Status page matches Windows.** Open DNS Guardian. `Internet connection` says
+   "Connected. Windows reports Internet access." `Active connection` names the Wi-Fi or
+   Ethernet connection you are really using. Under `DNS servers and encryption settings`,
+   the IPv4 and IPv6 server addresses are the same as in Windows Settings. Each server is
+   followed by its encryption setting ("no encryption configured", "DNS over HTTPS,
+   unencrypted fallback allowed", or "DNS over HTTPS required") and by where it came from
+   ("Provided by the network." or "Set manually on this PC."). "none" for IPv6 is correct if
+   your network has no IPv6 DNS.
+2. **Adapter list is sensible.** Open `Diagnostics` and read `All network adapters`. An
+   adapter is a network connection device; Windows also creates software ones. Your physical
+   Wi-Fi or Ethernet adapter in use should say "Included". A physical one that is unplugged
+   or switched off should say "Not in use". VPN, Hyper-V, WSL, Bluetooth, and loopback
+   adapters should say "Left alone" with a reason. If any adapter looks wrong, select and
+   copy its whole entry (all lines, including `Device` and `Adapter ID`) into your report.
+   This matters: classification has been verified on one PC only.
+3. **A DNS change shows up by itself.** Leave the DNS Guardian window open. In Windows
+   Settings, change a DNS server for your connection (for example set IPv4 DNS to manual
+   with `9.9.9.9`). Do not press anything in DNS Guardian. Within a few seconds the page
+   should show the new server and "Set manually on this PC.", and `Last checked` should
+   change. Then put your original setting back and confirm the page follows again.
+4. **Disconnecting shows up.** Turn off Wi-Fi or unplug the cable. Within a few seconds
+   `Internet connection` should start with "No Internet", and resting the mouse on the tray
+   icon should show "DNS Guardian - No Internet (reported by Windows)". Reconnect. Both
+   should return to Internet access.
+5. **VPN indication (only if you have a VPN).** With no VPN connected, note what
+   `VPN or virtual network` says. It may already say "Possibly in use" and name a Hyper-V or
+   WSL adapter; that is expected, because it is an indication and not proof. Connect the
+   VPN. The line should say "Possibly in use" and name the VPN's adapter. Some VPNs,
+   Tailscale among them, direct DNS without putting DNS servers on their adapter; this
+   version does not detect those and says so on the page. Either way, copy the VPN
+   adapter's entry from the adapter list into your report. Disconnect the VPN.
+6. **Verify now.** Press `Verify now`. The time after `Last checked` updates.
+7. **Tray behaviour is unchanged.** Left click and right click on the tray icon each open a
+   menu with `Open DNS Guardian` and `Exit`. Double-click opens the window. Closing the
+   window leaves the icon in the tray. `Exit` removes it.
+8. **Start with Windows.** Open `Settings` in the window and turn the `Start with Windows`
+   switch on. The line under it should read "On. DNS Guardian will start in the notification
+   area when you sign in." Sign out of Windows and sign in again. DNS Guardian should be in
+   the tray with no window open. Turn the switch off again if not wanted; the line should
+   then read "Off."
+   Then disable DNS Guardian in Task Manager > Startup apps and click back on the DNS
+   Guardian window. The switch should turn off and go grey, and the text under it (also
+   shown when you rest the mouse on the switch) should explain that it can only be turned
+   back on in Task Manager or Windows Settings. `Open Windows startup settings` should open
+   that page. Enable it there, click back on DNS Guardian, and the switch should be usable
+   again.
+9. **Nothing changed your DNS.** At the end, open Windows Settings again. The DNS servers
+   should be exactly what you noted before you started (after undoing your own change from
+   step 3). DNS Guardian must never have changed them, and apart from the optional
+   `Check administrator helper` button it must never have shown an administrator prompt.
+
+For every item, report pass or fail. For a failure, copy the text the page shows; all of it
+can be selected with the mouse.
+
+### Known limitations of this build
+
+- Adapter classification has been verified on one PC only.
+- There is no secured/not-secured verdict yet (Milestone 2).
+- There are no notifications (Milestone 6) and no corporate or managed-DNS indication
+  (Milestone 7).
+- DNS changes are shown as they happen, but no history of them is recorded yet.
+- A network that needs sign-in (hotel or guest Wi-Fi) is shown as "Limited" with a note that
+  it may require you to sign in. If you happen to use such a network, record what the page
+  showed; it is not a required check for this round.

@@ -1,19 +1,20 @@
 using System.Globalization;
-using System.Text;
-using DnsGuardian.Core.Connectivity;
-using DnsGuardian.Core.DnsConfiguration;
+using System.Net.Sockets;
 using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Observation;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel;
 
 namespace DnsGuardian.App;
 
 /// <summary>
-/// Milestone 0 diagnostics window. Shows what the platform spikes observe on this machine.
+/// The DNS Guardian window. In Milestone 1 it is a read-only view of what Windows reports:
+/// connectivity, the active connections, their DNS servers and encryption settings.
 /// Closing the window hides it; the app keeps running in the notification area.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The monitors live as long as the window and are disposed in CloseForExit. A XAML Window is closed, not disposed.")]
@@ -25,9 +26,9 @@ public sealed partial class MainWindow : Window
     private readonly WindowsDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier = new();
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
 
-    private int windowsNetworkStatusChangeCount;
-    private int dnsConfigurationChangeSignalCount;
+    private readonly DnsObservationMonitor observationMonitor;
     private bool isExiting;
+    private bool isShowingStartupTaskState;
 
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
     public MainWindow()
@@ -39,22 +40,36 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.Closing += OnWindowClosing;
 
-        // Both notifications arrive on background threads; the UI is updated on its own thread.
-        // Each notification only triggers a fresh read. Nothing is ever changed in response.
-        windowsConnectivityMonitor.WindowsNetworkStatusChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            windowsNetworkStatusChangeCount++;
-            RefreshObservedState();
-        });
-        dnsConfigurationChangeNotifier.DnsConfigurationMayHaveChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
-        {
-            dnsConfigurationChangeSignalCount++;
-            RefreshObservedState();
-        });
+        // Start with Windows can be changed outside DNS Guardian, in Task Manager or Windows
+        // Settings. Windows sends no notification of that, so the state is read again each
+        // time the user comes back to this window.
+        Activated += OnWindowActivated;
+
+        // The monitor only ever reads. A change signal from Windows leads to a fresh
+        // observation after the signals settle, and to nothing else.
+        observationMonitor = new DnsObservationMonitor(
+            windowsConnectivityMonitor,
+            new WindowsNetworkAdapterDnsReader(),
+            dnsConfigurationChangeNotifier,
+            TimeProvider.System,
+            DnsObservationMonitor.DefaultSettleInterval,
+            DnsObservationMonitor.DefaultMaximumDelay);
+
+        // Observations caused by change signals are made on a timer thread; the UI is
+        // updated on its own thread.
+        observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
 
         BuildInformationText.Text = DescribeBuild();
-        RefreshObservedState();
         _ = RefreshStartupTaskStateAsync();
+    }
+
+    /// <summary>Raised on the UI thread with a short status line whenever a new observation is shown.</summary>
+    public event EventHandler<string>? StatusSummaryChanged;
+
+    /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
+    public void StartObserving()
+    {
+        observationMonitor.ObserveNow(ObservationTrigger.Startup);
     }
 
     /// <summary>Shows the window (it may be hidden in the tray) and brings it to the front.</summary>
@@ -68,6 +83,7 @@ public sealed partial class MainWindow : Window
     public void CloseForExit()
     {
         isExiting = true;
+        observationMonitor.Dispose();
         windowsConnectivityMonitor.Dispose();
         dnsConfigurationChangeNotifier.Dispose();
         Close();
@@ -85,58 +101,27 @@ public sealed partial class MainWindow : Window
         sender.Hide();
     }
 
-    private void OnReadAgainClicked(object sender, RoutedEventArgs routedEventArguments)
+    private void OnVerifyNowClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        RefreshObservedState();
+        // "Verify now" re-reads Windows immediately. It changes nothing.
+        observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
     }
 
-    private void RefreshObservedState()
+    private void ShowObservation(DnsObservation observation)
     {
-        WindowsConnectivityState connectivityState = windowsConnectivityMonitor.ReadCurrentConnectivityState();
-        WindowsConnectivityText.Text = string.Create(
-            CultureInfo.CurrentCulture,
-            $"{connectivityState.ConnectivityLevel} (normal Internet access: {(connectivityState.HasNormalInternetAccess ? "yes" : "no")}), read at {connectivityState.ObservedAtUtc.ToLocalTime():T}");
+        ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
+        ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);
+        Ipv4DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetwork);
+        Ipv6DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6);
+        VpnIndicationText.Text = DnsObservationDescriber.DescribeVpnIndication(observation);
+        LastCheckedText.Text = string.Create(CultureInfo.CurrentCulture, $"Last checked: {observation.ObservedAtUtc.ToLocalTime():T}");
 
+        AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
         ChangeNotificationText.Text = string.Create(
             CultureInfo.CurrentCulture,
-            $"Windows network status changes: {windowsNetworkStatusChangeCount}. DNS configuration change signals: {dnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} registry keys{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}).");
+            $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
-        AdapterConfigurationText.Text = DescribeAdapters(NetworkAdapterDnsReader.ReadAllAdapters());
-    }
-
-    private static string DescribeAdapters(IReadOnlyList<NetworkAdapterDnsConfiguration> adapters)
-    {
-        StringBuilder description = new();
-
-        // Adapters that are up come first; they are the ones a reader cares about.
-        foreach (NetworkAdapterDnsConfiguration adapter in adapters.OrderByDescending(adapter => adapter.IsOperational))
-        {
-            description.AppendLine(CultureInfo.CurrentCulture, $"{adapter.AdapterDisplayName}  [{adapter.AdapterTypeName}, {(adapter.IsOperational ? "up" : "down")}]");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  {adapter.AdapterDescription}");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  Adapter ID: {adapter.AdapterId}");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  IPv4 DNS ({adapter.Ipv4DnsServerSource}): {JoinOrNone(adapter.EffectiveIpv4DnsServers)}");
-            description.AppendLine(CultureInfo.CurrentCulture, $"  IPv6 DNS ({adapter.Ipv6DnsServerSource}): {JoinOrNone(adapter.EffectiveIpv6DnsServers)}");
-
-            foreach (DnsOverHttpsServerSetting dnsOverHttpsSetting in adapter.DnsOverHttpsServerSettings)
-            {
-                string templateDescription = dnsOverHttpsSetting.UsesWindowsKnownServerTemplate
-                    ? "template from the Windows known-server list"
-                    : dnsOverHttpsSetting.DnsOverHttpsTemplate ?? "no template";
-                string fallbackDescription = dnsOverHttpsSetting.AllowsFallbackToPlaintext
-                    ? "unencrypted fallback allowed"
-                    : "unencrypted fallback not allowed";
-                description.AppendLine(CultureInfo.CurrentCulture, $"  DNS over HTTPS configured for {dnsOverHttpsSetting.ServerAddress}: {templateDescription}; {fallbackDescription}");
-            }
-
-            description.AppendLine();
-        }
-
-        return description.ToString();
-    }
-
-    private static string JoinOrNone<TItem>(IReadOnlyList<TItem> items)
-    {
-        return items.Count == 0 ? "none" : string.Join(", ", items);
+        StatusSummaryChanged?.Invoke(this, DnsObservationDescriber.DescribeForTooltip(observation));
     }
 
     private static string DescribeBuild()
@@ -186,21 +171,44 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnEnableStartupTaskClicked(object sender, RoutedEventArgs routedEventArguments)
+    private async void OnWindowActivated(object sender, WindowActivatedEventArgs windowActivatedEventArguments)
     {
+        if (windowActivatedEventArguments.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            await RefreshStartupTaskStateAsync();
+        }
+    }
+
+    private async void OnOpenWindowsStartupSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // A fixed address of a Windows Settings page. Nothing here comes from input.
+        await global::Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
+    }
+
+    private async void OnStartupTaskSwitchToggled(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // The switch is also set from code when the state is shown. Only a change made by
+        // the user is a request.
+        if (isShowingStartupTaskState)
+        {
+            return;
+        }
+
         StartupTask? startupTask = await TryGetStartupTaskAsync();
         if (startupTask is not null)
         {
-            await startupTask.RequestEnableAsync();
+            if (StartupTaskSwitch.IsOn)
+            {
+                await startupTask.RequestEnableAsync();
+            }
+            else
+            {
+                startupTask.Disable();
+            }
         }
 
-        await RefreshStartupTaskStateAsync();
-    }
-
-    private async void OnDisableStartupTaskClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        StartupTask? startupTask = await TryGetStartupTaskAsync();
-        startupTask?.Disable();
+        // Windows has the final say (the user or an organization may have blocked startup),
+        // so the switch is set back to whatever Windows now reports.
         await RefreshStartupTaskStateAsync();
     }
 
@@ -208,11 +216,33 @@ public sealed partial class MainWindow : Window
     {
         StartupTask? startupTask = await TryGetStartupTaskAsync();
 
-        EnableStartupTaskButton.IsEnabled = startupTask is not null;
-        DisableStartupTaskButton.IsEnabled = startupTask is not null;
-        StartupTaskStateText.Text = startupTask is null
-            ? "Unavailable: start with Windows needs an installed package."
-            : $"Windows reports: {startupTask.State}";
+        bool isOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+        bool canBeChangedHere = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
+
+        isShowingStartupTaskState = true;
+        StartupTaskSwitch.IsOn = isOn;
+        StartupTaskSwitch.IsEnabled = canBeChangedHere;
+        isShowingStartupTaskState = false;
+
+        string stateDescription = startupTask?.State switch
+        {
+            null => "Not available: start with Windows needs an installed copy of DNS Guardian.",
+            StartupTaskState.Enabled => "On. DNS Guardian will start in the notification area when you sign in.",
+            StartupTaskState.Disabled => "Off. DNS Guardian starts only when you open it.",
+
+            // Windows does not let an app undo a choice made in Task Manager or Windows
+            // Settings, so the switch is disabled and the user is told where to go.
+            StartupTaskState.DisabledByUser => "Off. This was turned off in Task Manager or Windows Settings. Windows only lets it be turned back on there: open Task Manager > Startup apps, or Settings > Apps > Startup, and enable DNS Guardian.",
+            StartupTaskState.DisabledByPolicy => "Off. Your organization does not allow apps to start with Windows.",
+            StartupTaskState.EnabledByPolicy => "On. Your organization requires this, so it cannot be turned off here.",
+            _ => $"Windows reports: {startupTask.State}.",
+        };
+
+        StartupTaskStateText.Text = stateDescription;
+        ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription);
+        OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private static async Task<StartupTask?> TryGetStartupTaskAsync()
