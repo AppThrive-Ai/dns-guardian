@@ -238,8 +238,9 @@ public static class DnsProtectionEvaluator
             return ProtectionFindingKind.EncryptionNotConfigured;
         }
 
-        bool isRecognizedProviderAddress = recognizedProviders.Any(provider => provider.ServerAddresses.Contains(serverAddress));
-        if (dnsOverHttpsSettings.Any(setting => !CanConfirmEncryption(setting, isRecognizedProviderAddress)))
+        bool isInWindowsKnownServerList = recognizedProviders.Any(provider =>
+            provider.IsInWindowsKnownServerList && provider.ServerAddresses.Contains(serverAddress));
+        if (dnsOverHttpsSettings.Any(setting => !CanConfirmEncryption(setting, isInWindowsKnownServerList)))
         {
             return ProtectionFindingKind.EncryptionCouldNotBeConfirmed;
         }
@@ -258,14 +259,15 @@ public static class DnsProtectionEvaluator
     /// <remarks>
     /// A setting that names its DNS-over-HTTPS address is confirmed when that is an absolute
     /// https address. A setting that leaves the address to Windows' own known-server list is
-    /// confirmed only for a recognized provider's server: DNS Guardian does not read that
-    /// list, so for any other server it cannot tell whether Windows has an entry at all.
+    /// confirmed only for a server of a provider Windows ships settings for: DNS Guardian
+    /// does not read that list, so for any other server, including one of a provider the
+    /// user added, it cannot tell whether Windows has an entry at all.
     /// </remarks>
-    private static bool CanConfirmEncryption(DnsOverHttpsServerSetting dnsOverHttpsSetting, bool isRecognizedProviderAddress)
+    private static bool CanConfirmEncryption(DnsOverHttpsServerSetting dnsOverHttpsSetting, bool isInWindowsKnownServerList)
     {
         if (string.IsNullOrWhiteSpace(dnsOverHttpsSetting.DnsOverHttpsTemplate))
         {
-            return dnsOverHttpsSetting.UsesWindowsKnownServerTemplate && isRecognizedProviderAddress;
+            return dnsOverHttpsSetting.UsesWindowsKnownServerTemplate && isInWindowsKnownServerList;
         }
 
         return Uri.TryCreate(dnsOverHttpsSetting.DnsOverHttpsTemplate, UriKind.Absolute, out Uri? templateAddress)

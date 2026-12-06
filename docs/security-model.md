@@ -77,6 +77,23 @@ Consequences for every DNS-changing operation:
 - The app never reports success because the helper said so. It re-reads the configuration
   from Windows and reports what it observes. "No response" means "state unknown: re-observe".
 
+### Open question: applying a provider the user added
+
+Since Milestone 4 the user can add their own DNS provider. The rules above mean the helper
+cannot apply one as things stand: a request may not carry addresses, the helper's table is
+compiled in, and the helper does not read per-user files. Until the owner decides, only the
+built-in Quad9 profile can be applied by the helper; a user-added provider is recognized
+and named, and the user sets it in Windows Settings themselves.
+
+Options, for the owner to choose before Milestone 5 adds applying:
+
+1. Keep it that way: the helper applies Quad9 only.
+2. Registering a provider becomes its own elevated step. The helper shows the addresses in
+   its own window, the user confirms there, and the helper keeps the provider in its
+   administrator-only store. Applying then names it by identifier as for Quad9.
+3. Let a request carry addresses. This removes the protection described above and is not
+   recommended.
+
 ## Before the helper may change DNS
 
 These are release gates for Milestone 5. No DNS-changing operation may be added to the

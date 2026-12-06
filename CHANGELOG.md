@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Milestone 4 - provider profiles
+
+- Added the provider profile model. Quad9 is the one provider DNS Guardian offers.
+- Added `DNS providers` to the window: the user can add and remove their own secure DNS provider. Details are checked, encryption is always required, and only an https DNS-over-HTTPS address is accepted.
+- A user-added provider is named in the state and the explanation when Windows is set to use it.
+- Adding or removing a provider does not change DNS. Still no DNS changes and no notifications.
+
 ### Milestone 3 - Explain my DNS
 
 - Added `Explain my DNS`: a plain-language explanation of the current state, who answers DNS lookups, why the state is not Secured, and what the user can do, with expandable technical details.

@@ -4,6 +4,7 @@ using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
 using DnsGuardian.Core.Observation;
+using DnsGuardian.Core.Profiles;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
@@ -29,6 +30,13 @@ public sealed partial class MainWindow : Window
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
 
     private readonly DnsObservationMonitor observationMonitor;
+
+    // The providers the user added. Kept in the app's own data folder. Nothing privileged
+    // reads that file, and every entry is checked again each time it is loaded.
+    private readonly UserDnsProfileStore userDnsProfileStore = new(
+        Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "user-dns-providers.json"));
+    private List<DnsProfile> userDnsProfiles = [];
+    private IReadOnlyList<DnsProvider> recognizedProviders = DnsProvider.BuiltIn;
     private bool isExiting;
     private bool isShowingStartupTaskState;
 
@@ -61,6 +69,8 @@ public sealed partial class MainWindow : Window
         // Observations caused by change signals are made on a timer thread; the UI is
         // updated on its own thread.
         observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
+
+        LoadUserDnsProfiles();
 
         BuildInformationText.Text = DescribeBuild();
         _ = RefreshStartupTaskStateAsync();
@@ -112,9 +122,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowObservation(DnsObservation observation)
     {
-        // Providers the user adds will be recognized alongside the built-in ones once
-        // adding a provider exists (Milestone 4).
-        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
+        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, recognizedProviders);
 
         StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
         StateInfoBar.Message = DnsProtectionDescriber.DescribeSummary(evaluation);
@@ -144,6 +152,127 @@ public sealed partial class MainWindow : Window
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
         EvaluationShown?.Invoke(this, evaluation);
+    }
+
+    private void LoadUserDnsProfiles()
+    {
+        UserDnsProfileLoadResult loadResult = userDnsProfileStore.Load();
+        userDnsProfiles = [.. loadResult.Profiles];
+        recognizedProviders = DnsProfile.GetRecognizedProviders(userDnsProfiles);
+
+        ProvidersProblemText.Text = loadResult.Problem ?? string.Empty;
+        ProvidersProblemText.Visibility = loadResult.Problem is null ? Visibility.Collapsed : Visibility.Visible;
+        ShowProviders();
+    }
+
+    /// <summary>Lists Quad9 and the providers the user added, each of the latter with a Remove button.</summary>
+    private void ShowProviders()
+    {
+        ProvidersPanel.Children.Clear();
+
+        foreach (DnsProfile profile in DnsProfile.BuiltIn.Concat(userDnsProfiles))
+        {
+            StackPanel profilePanel = new() { Spacing = 2 };
+            profilePanel.Children.Add(new TextBlock
+            {
+                Text = profile.IsBuiltIn ? $"{profile.DisplayName} (offered by DNS Guardian)" : $"{profile.DisplayName} (added by you)",
+                Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            });
+            profilePanel.Children.Add(new TextBlock
+            {
+                Text = $"{profile.Description} {profile.FilteringDescription}",
+                TextWrapping = TextWrapping.Wrap,
+            });
+            profilePanel.Children.Add(new TextBlock
+            {
+                Text = $"DNS servers: {string.Join(", ", profile.AllResolvers)}. DNS over HTTPS address: {profile.DnsOverHttpsTemplate}. Encryption required.",
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            });
+
+            if (!profile.IsBuiltIn)
+            {
+                Button removeButton = new() { Content = $"Remove {profile.DisplayName}", Tag = profile.ProfileId };
+                removeButton.Click += OnRemoveProviderClicked;
+                profilePanel.Children.Add(removeButton);
+            }
+
+            ProvidersPanel.Children.Add(profilePanel);
+        }
+    }
+
+    private void OnAddProviderClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        if (userDnsProfiles.Count >= UserDnsProfileStore.MaximumProfileCount)
+        {
+            NewProviderProblemsText.Text = "You have added the most providers DNS Guardian keeps. Remove one first.";
+            return;
+        }
+
+        DnsProfileValidationResult validationResult = DnsProfileValidator.Validate(
+            DnsProfile.UserProfileIdPrefix + Guid.NewGuid().ToString("N"),
+            NewProviderNameBox.Text,
+            new string[] { NewProviderIpv4PreferredBox.Text, NewProviderIpv4AlternateBox.Text },
+            new string[] { NewProviderIpv6PreferredBox.Text, NewProviderIpv6AlternateBox.Text },
+            NewProviderTemplateBox.Text,
+            DnsProfile.BuiltIn.Concat(userDnsProfiles).ToList());
+
+        if (validationResult.Profile is null)
+        {
+            NewProviderProblemsText.Text = string.Join(Environment.NewLine, validationResult.Problems);
+            return;
+        }
+
+        if (!TrySaveUserDnsProfiles([.. userDnsProfiles, validationResult.Profile]))
+        {
+            return;
+        }
+
+        NewProviderNameBox.Text = string.Empty;
+        NewProviderIpv4PreferredBox.Text = string.Empty;
+        NewProviderIpv4AlternateBox.Text = string.Empty;
+        NewProviderIpv6PreferredBox.Text = string.Empty;
+        NewProviderIpv6AlternateBox.Text = string.Empty;
+        NewProviderTemplateBox.Text = string.Empty;
+        NewProviderProblemsText.Text = $"{validationResult.Profile.DisplayName} was added. Nothing was changed in Windows.";
+    }
+
+    private void OnRemoveProviderClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        string profileId = (string)((Button)sender).Tag;
+        DnsProfile? removedProfile = userDnsProfiles.FirstOrDefault(profile => profile.ProfileId == profileId);
+        if (removedProfile is null)
+        {
+            return;
+        }
+
+        if (TrySaveUserDnsProfiles(userDnsProfiles.Where(profile => profile.ProfileId != profileId).ToList()))
+        {
+            NewProviderProblemsText.Text = $"{removedProfile.DisplayName} was removed from this list. Nothing was changed in Windows.";
+        }
+    }
+
+    /// <summary>
+    /// Saves the list, shows it, and checks DNS again so that the state names the right
+    /// provider. Adding or removing a provider never changes DNS settings.
+    /// </summary>
+    private bool TrySaveUserDnsProfiles(List<DnsProfile> newUserDnsProfiles)
+    {
+        try
+        {
+            userDnsProfileStore.Save(newUserDnsProfiles);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            NewProviderProblemsText.Text = "The list of providers could not be saved, so nothing was changed.";
+            return false;
+        }
+
+        userDnsProfiles = newUserDnsProfiles;
+        recognizedProviders = DnsProfile.GetRecognizedProviders(userDnsProfiles);
+        ShowProviders();
+        observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        return true;
     }
 
     private void ShowExplanation(DnsExplanation explanation)
