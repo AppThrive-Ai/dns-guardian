@@ -51,7 +51,7 @@ public sealed class DnsMonitoringStateStoreTests : IDisposable
                 DnsChangeAttribution.DnsGuardian))
             .ToList();
 
-        return new DnsMonitoringState(true, [rememberedAdapter], DnsProtectionState.DnsSecured, "Quad9||", "Quad9", changes);
+        return new DnsMonitoringState(true, [rememberedAdapter], DnsProtectionState.DnsSecured, "Quad9||", "Quad9", "9.9.9.9", changes);
     }
 
     private DnsMonitoringState SaveAndLoad(DnsMonitoringState state)
@@ -77,6 +77,8 @@ public sealed class DnsMonitoringStateStoreTests : IDisposable
         Assert.Equal(DnsProtectionState.DnsSecured, loaded.LastStateWithInternet);
         Assert.Equal("Quad9||", loaded.LastProviderKey);
         Assert.Equal("Quad9", loaded.LastProviderDescription);
+        Assert.Equal("9.9.9.9", loaded.LastDnsServerKey);
+        Assert.DoesNotContain("HasDnsServers", File.ReadAllText(FilePath), StringComparison.Ordinal);
         Assert.Equal(state.LastObservedAdapters, loaded.LastObservedAdapters);
         Assert.Equal(state.RecentChanges, loaded.RecentChanges);
     }

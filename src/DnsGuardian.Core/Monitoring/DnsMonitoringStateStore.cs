@@ -78,6 +78,7 @@ public sealed class DnsMonitoringStateStore
             && (state.LastStateWithInternet is null || Enum.IsDefined(state.LastStateWithInternet.Value))
             && state.LastProviderKey is null or { Length: <= MaximumProviderTextLength }
             && state.LastProviderDescription is null or { Length: <= MaximumProviderTextLength }
+            && state.LastDnsServerKey is null or { Length: <= MaximumProviderTextLength }
             && state.LastObservedAdapters.All(IsUsable)
             && state.RecentChanges.All(change =>
                 change is not null

@@ -17,6 +17,7 @@ namespace DnsGuardian.Core.Monitoring;
 /// <param name="LastStateWithInternet">The state when Windows last reported Internet access, or null when there was no such evaluation yet.</param>
 /// <param name="LastProviderKey">Who provided DNS then, for comparison, or null when DNS was not secured.</param>
 /// <param name="LastProviderDescription">The same, in words for the user.</param>
+/// <param name="LastDnsServerKey">The DNS server addresses in use then, for comparison, or null when there was no such evaluation yet.</param>
 /// <param name="RecentChanges">The change history, oldest first, at most <see cref="MaximumChangeCount"/> entries.</param>
 public sealed record DnsMonitoringState(
     bool HasObservedBefore,
@@ -24,13 +25,14 @@ public sealed record DnsMonitoringState(
     DnsProtectionState? LastStateWithInternet,
     string? LastProviderKey,
     string? LastProviderDescription,
+    string? LastDnsServerKey,
     IReadOnlyList<DnsConfigurationChangeEvent> RecentChanges)
 {
     /// <summary>The most changes kept. Older ones are dropped.</summary>
     public const int MaximumChangeCount = 100;
 
     /// <summary>Nothing seen yet.</summary>
-    public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, []);
+    public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, null, []);
 }
 
 /// <summary>What one observation led to.</summary>
@@ -61,14 +63,19 @@ public static class DnsProtectionWatch
     /// <param name="evaluation">The evaluation of <paramref name="observation"/>.</param>
     /// <param name="wasChangeMadeByDnsGuardian">
     /// True only for the observation made at the end of a change DNS Guardian itself made
-    /// at the user's request. The user asked for that change and is shown its result, so it
-    /// is recorded but not announced.
+    /// at the user's request. Decides how the change is recorded.
+    /// </param>
+    /// <param name="isResultOfUsersOwnChange">
+    /// True from the end of such a change until the first observation with Internet access.
+    /// The user asked for that change and is shown its result, so the state it led to is
+    /// taken as the one to compare with, without a notification.
     /// </param>
     public static DnsMonitoringStep Advance(
         DnsMonitoringState state,
         DnsObservation observation,
         DnsProtectionEvaluation evaluation,
-        bool wasChangeMadeByDnsGuardian)
+        bool wasChangeMadeByDnsGuardian,
+        bool isResultOfUsersOwnChange)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(observation);
@@ -83,13 +90,16 @@ public static class DnsProtectionWatch
         DnsProtectionState? stateWithInternet = state.LastStateWithInternet;
         string? providerKey = state.LastProviderKey;
         string? providerDescription = state.LastProviderDescription;
+        string? dnsServerKey = state.LastDnsServerKey;
         ProtectionNotification? notification = null;
 
         // While Windows reports no Internet access DNS is not evaluated, so the last state
         // with Internet access stays the one to compare with (PRD section 14A).
         if (evaluation.State != DnsProtectionState.NoInternet)
         {
-            if (!wasChangeMadeByDnsGuardian)
+            string currentDnsServerKey = ComposeDnsServerKey(drift.LastObservedAdapters, observation);
+
+            if (!isResultOfUsersOwnChange)
             {
                 List<string> namesOfAdaptersChangedByOthers = drift.Changes
                     .Where(change => change.Attribution != DnsChangeAttribution.DnsGuardian)
@@ -102,8 +112,11 @@ public static class DnsProtectionWatch
                     state.LastProviderKey,
                     state.LastProviderDescription,
                     evaluation,
-                    namesOfAdaptersChangedByOthers);
+                    namesOfAdaptersChangedByOthers,
+                    haveDnsServersChanged: state.LastDnsServerKey is not null && state.LastDnsServerKey != currentDnsServerKey);
             }
+
+            dnsServerKey = currentDnsServerKey;
 
             bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;
             stateWithInternet = evaluation.State;
@@ -123,14 +136,37 @@ public static class DnsProtectionWatch
             stateWithInternet,
             providerKey,
             providerDescription,
+            dnsServerKey,
             recentChanges);
 
         bool shouldSave = !state.HasObservedBefore
             || drift.Changes.Count > 0
             || stateWithInternet != state.LastStateWithInternet
             || providerKey != state.LastProviderKey
+            || dnsServerKey != state.LastDnsServerKey
             || !drift.LastObservedAdapters.SequenceEqual(state.LastObservedAdapters);
 
         return new DnsMonitoringStep(newState, drift.Changes, notification, shouldSave);
+    }
+
+    /// <summary>
+    /// The DNS server addresses of the adapters that are connected now, without duplicates
+    /// and in a fixed order, so that only a real difference in servers changes the result.
+    /// </summary>
+    private static string ComposeDnsServerKey(IReadOnlyList<RecordedAdapterDnsConfiguration> lastObservedAdapters, DnsObservation observation)
+    {
+        HashSet<Guid> connectedAdapterIds = observation.Adapters
+            .Where(adapter => adapter.Configuration.IsOperational)
+            .Select(adapter => adapter.Configuration.AdapterId)
+            .ToHashSet();
+
+        IEnumerable<string> serverAddresses = lastObservedAdapters
+            .Where(adapter => connectedAdapterIds.Contains(adapter.AdapterId))
+            .SelectMany(adapter => adapter.Ipv4Servers.Concat(adapter.Ipv6Servers))
+            .Select(server => server.ServerAddress)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        return string.Join("|", serverAddresses);
     }
 }

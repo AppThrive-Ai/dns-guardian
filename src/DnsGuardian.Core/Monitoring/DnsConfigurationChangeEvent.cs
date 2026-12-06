@@ -63,6 +63,7 @@ public sealed record RecordedAdapterDnsConfiguration(
     public const int MaximumTextLength = 512;
 
     /// <summary>True when the adapter has at least one DNS server.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool HasDnsServers => Ipv4Servers.Count > 0 || Ipv6Servers.Count > 0;
 
     /// <summary>Records what was observed for one adapter.</summary>

@@ -44,7 +44,12 @@ public static class ProtectionNotificationPolicy
     /// <param name="evaluation">The evaluation now.</param>
     /// <param name="namesOfAdaptersChangedByOthers">
     /// The connections whose DNS configuration was just seen to change, other than by DNS
-    /// Guardian itself.
+    /// Guardian itself. Used only to say what changed.
+    /// </param>
+    /// <param name="haveDnsServersChanged">
+    /// True when the DNS server addresses in use differ from those in use at the last state
+    /// with Internet access. A provider is only reported as changed when they do: giving a
+    /// name to servers already in use is not a change.
     /// </param>
     /// <returns>The notification to show, or null to stay quiet.</returns>
     public static ProtectionNotification? Decide(
@@ -52,7 +57,8 @@ public static class ProtectionNotificationPolicy
         string? lastProviderKey,
         string? lastProviderDescription,
         DnsProtectionEvaluation evaluation,
-        IReadOnlyList<string> namesOfAdaptersChangedByOthers)
+        IReadOnlyList<string> namesOfAdaptersChangedByOthers,
+        bool haveDnsServersChanged)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
         ArgumentNullException.ThrowIfNull(namesOfAdaptersChangedByOthers);
@@ -77,7 +83,7 @@ public static class ProtectionNotificationPolicy
                 ? new ProtectionNotification(
                     ProtectionNotificationKind.DnsNoLongerSecured,
                     stateName,
-                    $"{cause}DNS was secured before and is not now. Select this message to open DNS Guardian and see why.")
+                    $"{cause}DNS was {(lastStateWithInternet == DnsProtectionState.DnsSecured ? "secured" : "partly secured")} before and is not secured now. Select this message to open DNS Guardian and see why.")
                 : new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionReduced,
                     stateName,
@@ -98,11 +104,13 @@ public static class ProtectionNotificationPolicy
         }
 
         // Same state. While DNS is not secured there is nothing more to say. While it is
-        // secured, a different provider put there by something else is worth knowing about:
-        // the state alone would not show it.
+        // secured, a different provider is worth knowing about: the state alone would not
+        // show it. The caller does not ask when DNS Guardian itself made the change. The
+        // message does not say who did: that is only ever known for DNS Guardian's own
+        // completed changes.
         bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;
         if (isEncrypted
-            && namesOfAdaptersChangedByOthers.Count > 0
+            && haveDnsServersChanged
             && lastProviderKey is not null
             && lastProviderKey != ComposeProviderKey(evaluation))
         {
@@ -110,7 +118,7 @@ public static class ProtectionNotificationPolicy
             return new ProtectionNotification(
                 ProtectionNotificationKind.DnsProviderChanged,
                 "DNS provider changed",
-                $"DNS is now provided by {providers}.{before} DNS Guardian did not make this change.");
+                $"DNS is now provided by {providers}.{before} Select this message to open DNS Guardian.");
         }
 
         return null;

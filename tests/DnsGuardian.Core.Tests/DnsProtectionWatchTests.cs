@@ -25,12 +25,13 @@ public sealed class DnsProtectionWatchTests
         NetworkAdapterDnsConfiguration adapter,
         WindowsConnectivityLevel connectivityLevel = WindowsConnectivityLevel.InternetAccess,
         bool wasChangeMadeByDnsGuardian = false,
-        ObservationTrigger trigger = ObservationTrigger.DnsConfigurationChangeSignal)
+        ObservationTrigger trigger = ObservationTrigger.DnsConfigurationChangeSignal,
+        bool? isResultOfUsersOwnChange = null)
     {
         currentTime = currentTime.AddMinutes(1);
         DnsObservation observation = MonitoringTestData.Observe(currentTime, trigger, connectivityLevel, adapter);
 
-        DnsMonitoringStep step = DnsProtectionWatch.Advance(state, observation, MonitoringTestData.Evaluate(observation), wasChangeMadeByDnsGuardian);
+        DnsMonitoringStep step = DnsProtectionWatch.Advance(state, observation, MonitoringTestData.Evaluate(observation), wasChangeMadeByDnsGuardian, isResultOfUsersOwnChange ?? wasChangeMadeByDnsGuardian);
         state = step.NewState;
         return step;
     }
@@ -144,6 +145,49 @@ public sealed class DnsProtectionWatchTests
         Assert.Equal(DnsProtectionState.DnsSecured, step.NewState.LastStateWithInternet);
         Assert.Equal(ProtectionNotificationKind.DnsProviderChanged, step.Notification?.Kind);
         Assert.Contains("203.0.113.5", step.Notification!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AProviderReplacedWhileThereWasNoInternetAccess_IsAnnouncedWhenInternetAccessReturns()
+    {
+        See(MonitoringTestData.EthernetWithQuad9());
+
+        NetworkAdapterDnsConfiguration otherProvider = MonitoringTestData.EthernetWithEncryptedServers([IPAddress.Parse("203.0.113.5")], "https://dns.example/dns-query");
+        DnsMonitoringStep withoutInternet = See(otherProvider, WindowsConnectivityLevel.ConstrainedInternetAccess);
+        DnsMonitoringStep withInternetAgain = See(otherProvider);
+        DnsMonitoringStep later = See(otherProvider);
+
+        Assert.Null(withoutInternet.Notification);
+        Assert.Single(withoutInternet.NewChanges);
+        Assert.Equal(ProtectionNotificationKind.DnsProviderChanged, withInternetAgain.Notification?.Kind);
+        Assert.Null(later.Notification);
+    }
+
+    [Fact]
+    public void WhenTheUsersOwnChangeIsFirstSeenWithoutInternetAccess_ItsResultIsStillNotAnnouncedLater()
+    {
+        See(MonitoringTestData.EthernetWithQuad9());
+
+        // The app keeps saying "result of the user's own change" until Internet access is back.
+        DnsMonitoringStep withoutInternet = See(
+            MonitoringTestData.EthernetWithNetworkDns(), WindowsConnectivityLevel.None, wasChangeMadeByDnsGuardian: true, isResultOfUsersOwnChange: true);
+        DnsMonitoringStep withInternetAgain = See(MonitoringTestData.EthernetWithNetworkDns(), isResultOfUsersOwnChange: true);
+        DnsMonitoringStep later = See(MonitoringTestData.EthernetWithNetworkDns());
+
+        Assert.Equal(DnsChangeAttribution.DnsGuardian, Assert.Single(withoutInternet.NewChanges).Attribution);
+        Assert.Null(withInternetAgain.Notification);
+        Assert.Null(later.Notification);
+    }
+
+    [Fact]
+    public void AnotherIpAddressOfTheSameProvider_IsNotAnnouncedAsAProviderChange()
+    {
+        See(MonitoringTestData.EthernetWithQuad9());
+
+        DnsMonitoringStep step = See(MonitoringTestData.EthernetWithEncryptedServers([IPAddress.Parse("9.9.9.9")], "https://dns.quad9.net/dns-query"));
+
+        Assert.Single(step.NewChanges);
+        Assert.Null(step.Notification);
     }
 
     [Fact]

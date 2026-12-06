@@ -65,6 +65,11 @@ public sealed partial class MainWindow : Window
     // were only passing through, so it is not compared.
     private DateTimeOffset ownChangeFinishedAtUtc = DateTimeOffset.MinValue;
     private bool isNextObservationAfterOwnChange;
+
+    // The result of the user's own change is not announced to them. That lasts until an
+    // observation with Internet access, because only then is the resulting state known.
+    private bool isAwaitingStateAfterOwnChange;
+    private DateTimeOffset lastWatchedObservationAtUtc = DateTimeOffset.MinValue;
     private bool isExiting;
     private bool isShowingStartupTaskState;
 
@@ -212,15 +217,23 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void WatchForChanges(DnsObservation observation, DnsProtectionEvaluation evaluation)
     {
-        if (isDnsChangeRunning || observation.ObservedAtUtc < ownChangeFinishedAtUtc)
+        // Observations are made on two threads and can arrive out of order. One older than
+        // the last one compared would look like a change back.
+        if (isDnsChangeRunning
+            || observation.ObservedAtUtc < ownChangeFinishedAtUtc
+            || observation.ObservedAtUtc < lastWatchedObservationAtUtc)
         {
             return;
         }
 
-        bool wasChangeMadeByDnsGuardian = isNextObservationAfterOwnChange;
-        isNextObservationAfterOwnChange = false;
+        lastWatchedObservationAtUtc = observation.ObservedAtUtc;
 
-        DnsMonitoringStep monitoringStep = DnsProtectionWatch.Advance(monitoringState, observation, evaluation, wasChangeMadeByDnsGuardian);
+        bool wasChangeMadeByDnsGuardian = isNextObservationAfterOwnChange;
+        bool isResultOfUsersOwnChange = isAwaitingStateAfterOwnChange;
+        isNextObservationAfterOwnChange = false;
+        isAwaitingStateAfterOwnChange = isAwaitingStateAfterOwnChange && evaluation.State == DnsProtectionState.NoInternet;
+
+        DnsMonitoringStep monitoringStep = DnsProtectionWatch.Advance(monitoringState, observation, evaluation, wasChangeMadeByDnsGuardian, isResultOfUsersOwnChange);
         monitoringState = monitoringStep.NewState;
 
         if (monitoringStep.ShouldSave)
@@ -705,6 +718,7 @@ public sealed partial class MainWindow : Window
             // that it changed the settings and left them changed.
             ownChangeFinishedAtUtc = TimeProvider.System.GetUtcNow();
             isNextObservationAfterOwnChange = changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.RollbackFailed;
+            isAwaitingStateAfterOwnChange = isNextObservationAfterOwnChange;
 
             SetDnsChangeButtonsEnabled(true);
 

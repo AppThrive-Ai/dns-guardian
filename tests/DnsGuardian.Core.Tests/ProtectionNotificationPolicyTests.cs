@@ -25,7 +25,7 @@ public sealed class ProtectionNotificationPolicyTests
 
     private static ProtectionNotification? DecideForTransition(DnsProtectionState? before, DnsProtectionState after)
     {
-        return ProtectionNotificationPolicy.Decide(before, "Quad9||", "Quad9", CreateEvaluation(after, "Quad9"), NoAdaptersChanged);
+        return ProtectionNotificationPolicy.Decide(before, "Quad9||", "Quad9", CreateEvaluation(after, "Quad9"), NoAdaptersChanged, haveDnsServersChanged: false);
     }
 
     [Theory]
@@ -77,11 +77,20 @@ public sealed class ProtectionNotificationPolicyTests
     public void WhenDnsIsNoLongerSecured_TheMessageNamesTheConnectionThatChanged_AndOffersToOpenTheApp()
     {
         ProtectionNotification? notification = ProtectionNotificationPolicy.Decide(
-            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured), ["Wi-Fi"]);
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured), ["Wi-Fi"], haveDnsServersChanged: true);
 
         Assert.NotNull(notification);
         Assert.Contains("The DNS settings of Wi-Fi changed.", notification.Message, StringComparison.Ordinal);
         Assert.Contains("open DNS Guardian", notification.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenPartlySecuredDnsStopsBeingSecured_TheMessageDoesNotSayItWasSecured()
+    {
+        ProtectionNotification? notification = DecideForTransition(DnsProtectionState.DnsPartlySecured, DnsProtectionState.DnsNotSecured);
+
+        Assert.NotNull(notification);
+        Assert.Contains("DNS was partly secured before and is not secured now.", notification.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,16 +105,19 @@ public sealed class ProtectionNotificationPolicyTests
     // ---- A different provider while the state stays the same -----------------------------
 
     [Fact]
-    public void ADifferentProviderPutThereBySomethingElse_IsAnnounced_EvenThoughTheStateIsTheSame()
+    public void ADifferentProviderOnDifferentServers_IsAnnounced_EvenThoughTheStateIsTheSame()
     {
         ProtectionNotification? notification = ProtectionNotificationPolicy.Decide(
-            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsSecured, "Another provider"), ["Ethernet"]);
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsSecured, "Another provider"), [], haveDnsServersChanged: true);
 
         Assert.NotNull(notification);
         Assert.Equal(ProtectionNotificationKind.DnsProviderChanged, notification.Kind);
         Assert.Contains("Another provider", notification.Message, StringComparison.Ordinal);
         Assert.Contains("Before, it was Quad9.", notification.Message, StringComparison.Ordinal);
-        Assert.Contains("DNS Guardian did not make this change.", notification.Message, StringComparison.Ordinal);
+
+        // Who made a change is only ever known for DNS Guardian's own completed changes,
+        // so the message says nothing about it.
+        Assert.DoesNotContain("did not make", notification.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -118,7 +130,8 @@ public sealed class ProtectionNotificationPolicyTests
             "||203.0.113.5",
             "a provider DNS Guardian does not recognize (203.0.113.5)",
             CreateEvaluation(DnsProtectionState.DnsSecured, "My provider"),
-            NoAdaptersChanged);
+            NoAdaptersChanged,
+            haveDnsServersChanged: false);
 
         Assert.Null(notification);
     }
@@ -127,7 +140,7 @@ public sealed class ProtectionNotificationPolicyTests
     public void TheSameProviderAfterAChangeOfDnsSettings_IsNotAnnounced()
     {
         ProtectionNotification? notification = ProtectionNotificationPolicy.Decide(
-            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsSecured, "Quad9"), ["Ethernet"]);
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsSecured, "Quad9"), ["Ethernet"], haveDnsServersChanged: true);
 
         Assert.Null(notification);
     }
@@ -137,7 +150,7 @@ public sealed class ProtectionNotificationPolicyTests
     {
         // Roaming between networks that all supply unencrypted DNS must stay quiet.
         ProtectionNotification? notification = ProtectionNotificationPolicy.Decide(
-            DnsProtectionState.DnsNotSecured, null, null, CreateEvaluation(DnsProtectionState.DnsNotSecured), ["Wi-Fi"]);
+            DnsProtectionState.DnsNotSecured, null, null, CreateEvaluation(DnsProtectionState.DnsNotSecured), ["Wi-Fi"], haveDnsServersChanged: true);
 
         Assert.Null(notification);
     }
@@ -171,7 +184,7 @@ public sealed class ProtectionNotificationPolicyTests
     public void EveryNotification_FitsWhatWindowsShows(DnsProtectionState before, DnsProtectionState after)
     {
         ProtectionNotification? notification = ProtectionNotificationPolicy.Decide(
-            before, "Quad9||", "Quad9", CreateEvaluation(after, "Cloudflare"), ["Ethernet"]);
+            before, "Quad9||", "Quad9", CreateEvaluation(after, "Cloudflare"), ["Ethernet"], haveDnsServersChanged: true);
 
         Assert.NotNull(notification);
         Assert.InRange(notification.Title.Length, 1, LongestTitleWindowsShows);
