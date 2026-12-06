@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Milestone 3 - Explain my DNS
+
+- Added `Explain my DNS`: a plain-language explanation of the current state, who answers DNS lookups, why the state is not Secured, and what the user can do, with expandable technical details.
+- The explanation is written on the PC from observed settings. Nothing is sent anywhere and no AI service is used.
+- Still no DNS changes and no notifications.
+
 ### Milestone 2 - state evaluation
 
 - Added four states, shown as text in the window and the tray tooltip: `DNS Secured` (green), `DNS Partly Secured` (yellow), `DNS Not Secured` (red), and `No Internet` (gray). The PRD was revised from three states at the owner's direction.

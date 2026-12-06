@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Sockets;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
+using DnsGuardian.Core.Explanation;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
@@ -128,6 +129,7 @@ public sealed partial class MainWindow : Window
         FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
         FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
+        ShowExplanation(DnsExplainer.Explain(observation, evaluation));
 
         ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
         ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);
@@ -142,6 +144,21 @@ public sealed partial class MainWindow : Window
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
         EvaluationShown?.Invoke(this, evaluation);
+    }
+
+    private void ShowExplanation(DnsExplanation explanation)
+    {
+        ExplanationMeaningText.Text = explanation.WhatThisMeans;
+        ExplanationProviderText.Text = explanation.WhoAnswersYourLookups;
+        ExplanationReasonsText.Text = string.Join(Environment.NewLine, explanation.Reasons);
+        ExplanationReasonsPanel.Visibility = explanation.Reasons.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ExplanationSuggestionsText.Text = string.Join(Environment.NewLine + Environment.NewLine, explanation.WhatYouCanDo);
+        ExplanationTechnicalDetailsText.Text = string.Join(Environment.NewLine, explanation.TechnicalDetails);
+    }
+
+    private void OnExplainMyDnsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        ExplanationPanel.Visibility = ExplainMyDnsButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string DescribeBuild()

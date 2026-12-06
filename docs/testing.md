@@ -135,3 +135,13 @@ real value on the test machine.
 
 Not covered by automated tests: the window and tray icon themselves, and a PC that really
 is configured for encrypted DNS (the owner checklist covers that by hand).
+
+## Milestone 3 tests (Explain my DNS)
+
+`DnsExplainerTests` covers that the explanation is deterministic, each of the four states,
+the suggestions for every kind of finding, how the provider or router is described, which
+addresses count as local-network, the technical details, and wording guards (nothing
+alarmist, no claim that anything is changed automatically, no unrecognized provider called
+unsafe).
+
+Not covered by automated tests: the button and panel in the window.

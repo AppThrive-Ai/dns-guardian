@@ -1,0 +1,286 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using DnsGuardian.Core.Evaluation;
+using DnsGuardian.Core.Observation;
+
+namespace DnsGuardian.Core.Explanation;
+
+/// <summary>
+/// The "Explain my DNS" text for one observation (PRD section 11).
+/// </summary>
+/// <param name="StateName">The name of the state being explained, for example "DNS Secured".</param>
+/// <param name="WhatThisMeans">What the state means for the user, in plain language.</param>
+/// <param name="WhoAnswersYourLookups">Who provides DNS, as far as DNS Guardian can tell.</param>
+/// <param name="Reasons">Every reason the state is not Secured, one sentence each. Empty when it is Secured.</param>
+/// <param name="WhatYouCanDo">Steps the user can take. Never empty.</param>
+/// <param name="TechnicalDetails">The observed facts behind the explanation, for the expandable section.</param>
+public sealed record DnsExplanation(
+    string StateName,
+    string WhatThisMeans,
+    string WhoAnswersYourLookups,
+    IReadOnlyList<string> Reasons,
+    IReadOnlyList<string> WhatYouCanDo,
+    IReadOnlyList<string> TechnicalDetails);
+
+/// <summary>
+/// Writes the "Explain my DNS" text from what was observed and how it was evaluated.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Deterministic and local: the same observation always produces the same text, and nothing
+/// is computed anywhere but on this PC. Pure: it reads its arguments and has no access to
+/// the system or the network (PRD sections 11 and 23).
+/// </para>
+/// <para>
+/// The explanation only restates what was observed. It never claims to know what happens to
+/// an individual lookup, never calls an unrecognized provider unsafe, and never suggests
+/// that DNS Guardian will change anything by itself.
+/// </para>
+/// </remarks>
+public static class DnsExplainer
+{
+    /// <summary>Explains one observation and its evaluation.</summary>
+    /// <param name="observation">What was read from Windows.</param>
+    /// <param name="evaluation">The evaluation of that same observation.</param>
+    public static DnsExplanation Explain(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+        ArgumentNullException.ThrowIfNull(evaluation);
+
+        return new DnsExplanation(
+            DnsProtectionDescriber.DescribeState(evaluation.State),
+            ExplainWhatThisMeans(evaluation.State),
+            ExplainWhoAnswers(observation, evaluation),
+            evaluation.Findings.Select(DnsProtectionDescriber.DescribeFinding).ToList(),
+            SuggestWhatToDo(evaluation),
+            ListTechnicalDetails(observation, evaluation));
+    }
+
+    /// <summary>
+    /// Whether an address belongs to a local network rather than the public Internet. Such
+    /// a DNS server is usually the home router, which forwards lookups to someone else.
+    /// </summary>
+    public static bool IsLocalNetworkAddress(IPAddress serverAddress)
+    {
+        ArgumentNullException.ThrowIfNull(serverAddress);
+
+        if (serverAddress.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return serverAddress.IsIPv6LinkLocal || serverAddress.IsIPv6UniqueLocal || serverAddress.IsIPv6SiteLocal;
+        }
+
+        byte[] addressBytes = serverAddress.GetAddressBytes();
+        byte firstByte = addressBytes[0];
+        byte secondByte = addressBytes[1];
+
+        // The private ranges (10/8, 172.16/12, 192.168/16), link-local (169.254/16), and the
+        // range Internet providers use on their own side of a shared connection (100.64/10).
+        return firstByte == 10
+            || (firstByte == 172 && secondByte >= 16 && secondByte <= 31)
+            || (firstByte == 192 && secondByte == 168)
+            || (firstByte == 169 && secondByte == 254)
+            || (firstByte == 100 && secondByte >= 64 && secondByte <= 127);
+    }
+
+    private static string ExplainWhatThisMeans(DnsProtectionState state)
+    {
+        const string whatDnsIs =
+            "Every time you open a website or an app connects, your PC first asks a DNS service where to find it. Those questions are called DNS lookups, and they show which sites and services you use.";
+
+        return state switch
+        {
+            DnsProtectionState.DnsSecured =>
+                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.",
+            DnsProtectionState.DnsPartlySecured =>
+                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.",
+            DnsProtectionState.DnsNotSecured =>
+                $"{whatDnsIs} On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
+            _ =>
+                "Windows does not report normal Internet access, so DNS Guardian is not checking DNS right now. This is a connection matter, not a security alarm. DNS will be checked again by itself when Windows reports Internet access.",
+        };
+    }
+
+    private static string ExplainWhoAnswers(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    {
+        if (evaluation.State == DnsProtectionState.NoInternet)
+        {
+            return "Not checked while there is no Internet access.";
+        }
+
+        if (evaluation.ProviderNames.Count == 0 && evaluation.UnrecognizedServerAddresses.Count == 0)
+        {
+            return "DNS Guardian found no DNS servers to name.";
+        }
+
+        List<string> sentences = [];
+
+        if (evaluation.ProviderNames.Count > 0)
+        {
+            sentences.Add($"Your DNS settings point to {JoinWithAnd(evaluation.ProviderNames)}.");
+        }
+
+        // Only a private address on the user's own Wi-Fi or Ethernet connection is likely to
+        // be the router. The same kind of address on a VPN adapter is the far end of the VPN.
+        HashSet<IPAddress> serversOfUsersConnections = observation.ManagementCandidates
+            .SelectMany(connection => connection.GetDnsServers(AddressFamily.InterNetwork)
+                .Concat(connection.GetDnsServers(AddressFamily.InterNetworkV6)))
+            .Select(server => server.ServerAddress)
+            .ToHashSet();
+
+        List<IPAddress> localNetworkServers = evaluation.UnrecognizedServerAddresses
+            .Where(address => IsLocalNetworkAddress(address) && serversOfUsersConnections.Contains(address))
+            .ToList();
+        List<IPAddress> serversOfOtherConnections = evaluation.UnrecognizedServerAddresses
+            .Where(address => !serversOfUsersConnections.Contains(address))
+            .ToList();
+        List<IPAddress> otherUnrecognizedServers = evaluation.UnrecognizedServerAddresses
+            .Except(localNetworkServers)
+            .Except(serversOfOtherConnections)
+            .ToList();
+
+        if (localNetworkServers.Count > 0)
+        {
+            sentences.Add(
+                $"They point to {JoinAddressesWithAnd(localNetworkServers)} on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network.");
+        }
+
+        if (otherUnrecognizedServers.Count > 0)
+        {
+            sentences.Add(
+                $"They point to {JoinAddressesWithAnd(otherUnrecognizedServers)}, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name.");
+        }
+
+        if (serversOfOtherConnections.Count > 0)
+        {
+            sentences.Add(
+                $"A VPN or other connection on this PC has its own DNS ({JoinAddressesWithAnd(serversOfOtherConnections)}), chosen by whoever provides that connection. Some lookups may go there.");
+        }
+
+        return string.Join(" ", sentences);
+    }
+
+    private static List<string> SuggestWhatToDo(DnsProtectionEvaluation evaluation)
+    {
+        HashSet<ProtectionFindingKind> findingKinds = evaluation.Findings.Select(finding => finding.Kind).ToHashSet();
+        List<string> suggestions = [];
+
+        if (evaluation.State == DnsProtectionState.DnsSecured)
+        {
+            suggestions.Add("Nothing needs doing. DNS Guardian keeps watching and will show here if this changes.");
+            return suggestions;
+        }
+
+        if (findingKinds.Contains(ProtectionFindingKind.WindowsReportsLimitedInternet))
+        {
+            suggestions.Add("If this is guest, hotel, or airport Wi-Fi, open your browser and sign in or accept the network's terms.");
+        }
+
+        if (findingKinds.Contains(ProtectionFindingKind.WindowsReportsNoInternet))
+        {
+            suggestions.Add("Check that Wi-Fi is on or the network cable is plugged in, and that your router or modem is online.");
+        }
+
+        // Under an organization's policy the user's own changes either have no effect or
+        // are not theirs to make, so no do-it-yourself steps are offered.
+        bool isUnderSystemPolicy =
+            findingKinds.Contains(ProtectionFindingKind.SystemPolicyProhibitsDnsOverHttps)
+            || findingKinds.Contains(ProtectionFindingKind.SystemPolicyNotUnderstood);
+        bool canUserImproveOwnConnection = !isUnderSystemPolicy
+            && (findingKinds.Contains(ProtectionFindingKind.EncryptionNotConfigured)
+                || findingKinds.Contains(ProtectionFindingKind.EncryptionCouldNotBeConfirmed)
+                || findingKinds.Contains(ProtectionFindingKind.PlaintextFallbackAllowed));
+
+        if (isUnderSystemPolicy)
+        {
+            suggestions.Add("If this PC belongs to your work or school, its DNS settings are theirs to decide. Ask your IT administrator before changing anything.");
+        }
+
+        if (!isUnderSystemPolicy
+            && (findingKinds.Contains(ProtectionFindingKind.EncryptionNotConfigured)
+                || findingKinds.Contains(ProtectionFindingKind.EncryptionCouldNotBeConfirmed)))
+        {
+            suggestions.Add("To encrypt your DNS lookups yourself: open Windows Settings > Network & internet, choose your connection, edit DNS server assignment, enter a DNS provider that supports encryption (for example Quad9: 9.9.9.9 and 149.112.112.112), and set DNS over HTTPS to On with fallback to plaintext off.");
+        }
+
+        if (!isUnderSystemPolicy && findingKinds.Contains(ProtectionFindingKind.PlaintextFallbackAllowed))
+        {
+            suggestions.Add("To close the gap: open Windows Settings > Network & internet, choose your connection, edit DNS server assignment, and turn Fallback to plaintext off for each DNS server.");
+        }
+
+        if (canUserImproveOwnConnection)
+        {
+            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, set DNS server assignment back to Automatic, sign in, and check again.");
+        }
+
+        if (findingKinds.Contains(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns))
+        {
+            suggestions.Add("A VPN or virtual network on this PC uses its own DNS. That is normal, especially for a work VPN, and its DNS is decided by whoever provides it. A VPN may protect those lookups in its own way, which DNS Guardian cannot see. Nothing here needs changing because of it.");
+        }
+
+        if (findingKinds.Contains(ProtectionFindingKind.OtherConnectionUsesUnencryptedDns)
+            || findingKinds.Contains(ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback))
+        {
+            suggestions.Add("Another connection on this PC, such as a tethered phone or a VPN, uses its own DNS, which DNS Guardian does not manage. If you do not need that connection, turning it off removes the gap.");
+        }
+
+        if (findingKinds.Contains(ProtectionFindingKind.DnsSettingsUnreadable)
+            || findingKinds.Contains(ProtectionFindingKind.NoDnsServersFound)
+            || findingKinds.Contains(ProtectionFindingKind.NoConnectionToEvaluate))
+        {
+            suggestions.Add("Choose Verify now to check again. If the result stays the same, the technical details below show what Windows reported.");
+        }
+
+        if (canUserImproveOwnConnection)
+        {
+            suggestions.Add("This version of DNS Guardian only checks. A later version will be able to make the change for you, with your approval, and undo it if anything goes wrong.");
+        }
+
+        return suggestions;
+    }
+
+    private static List<string> ListTechnicalDetails(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    {
+        List<string> details =
+        [
+            $"State: {DnsProtectionDescriber.DescribeState(evaluation.State)}",
+            $"Internet connection: {DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState)}",
+            $"Active connection: {DnsObservationDescriber.DescribeActiveConnections(observation)}",
+            $"IPv4 DNS: {DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetwork)}",
+            $"IPv6 DNS: {DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6)}",
+            $"VPN or virtual network: {DnsObservationDescriber.DescribeVpnIndication(observation)}",
+            $"Windows policy for DNS over HTTPS on this PC: {DescribeSystemPolicy(observation.DnsOverHttpsSystemPolicy)}",
+            string.Create(CultureInfo.InvariantCulture, $"Checked at {observation.ObservedAtUtc.UtcDateTime:yyyy-MM-dd HH:mm:ss} UTC, {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}."),
+            "DNS Guardian reads how Windows is set up. Windows offers no way to watch individual lookups, so this is not a record of what was sent.",
+        ];
+
+        return details;
+    }
+
+    private static string DescribeSystemPolicy(DnsOverHttpsSystemPolicy systemPolicy)
+    {
+        return systemPolicy switch
+        {
+            DnsOverHttpsSystemPolicy.NotConfigured => "not set",
+            DnsOverHttpsSystemPolicy.Prohibited => "DNS over HTTPS is turned off",
+            DnsOverHttpsSystemPolicy.Allowed => "DNS over HTTPS is allowed",
+            DnsOverHttpsSystemPolicy.Required => "DNS over HTTPS is required",
+            _ => "set to a value DNS Guardian does not recognize",
+        };
+    }
+
+    private static string JoinAddressesWithAnd(IReadOnlyList<IPAddress> addresses)
+    {
+        return JoinWithAnd(addresses.Select(address => address.ToString()).ToList());
+    }
+
+    private static string JoinWithAnd(IReadOnlyList<string> items)
+    {
+        return items.Count switch
+        {
+            0 => string.Empty,
+            1 => items[0],
+            _ => $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}",
+        };
+    }
+}

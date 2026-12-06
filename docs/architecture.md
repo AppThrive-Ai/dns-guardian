@@ -173,5 +173,30 @@ configuration in which Windows fails a lookup rather than send it unencrypted.
 state is shown as text in the window and the tray tooltip ("DNS Secured by Quad9"). The
 tray icon differs by symbol as well as color (check mark, ring, exclamation mark, bar).
 
-Not in this milestone: notifications (M6), "Explain my DNS" (M3), adding or choosing a
+Not in this milestone: notifications (M6), adding or choosing a
 provider (M4), changing DNS (M5), organization and VPN safety signals beyond the above (M7).
+
+## Explain my DNS (Milestone 3)
+
+`DnsExplainer` (in `DnsGuardian.Core`) turns one observation and its evaluation into a
+`DnsExplanation`: what the state means, who answers the lookups, why the state is not
+Secured, what the user can do, and the technical details behind it.
+
+It is a pure function. The same observation always gives the same text, nothing is
+computed off this PC, and no DNS detail is sent anywhere (PRD sections 11 and 23). No AI
+service is involved.
+
+Wording rules it keeps:
+
+- It restates what was observed and never claims to know how an individual lookup travelled.
+- A DNS server on the local network is described as "usually your router", which passes
+  lookups on to someone else.
+- A provider that is not recognized is said to be just that, with "that does not mean it is
+  unsafe".
+- A VPN's own DNS is described as normal and is not blamed.
+- A PC under an organization's policy is pointed to its IT administrator.
+- It never suggests DNS Guardian changes anything by itself.
+
+In the window, the `Explain my DNS` button opens the explanation under the status. It is
+rewritten after every check, so it never describes an older state than the one shown.
+Technical details are in an expander.
