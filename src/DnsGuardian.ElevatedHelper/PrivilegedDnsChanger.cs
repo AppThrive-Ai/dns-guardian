@@ -121,7 +121,7 @@ internal sealed class PrivilegedDnsChanger
             return Failed("The list of confirmed providers cannot be trusted: its folder can be changed by someone other than an administrator. Nothing was changed.");
         }
 
-        if (!confirmedProfiles.Any(confirmedProfile => HasSameServers(confirmedProfile, userProfile)))
+        if (!confirmedProfiles.Any(confirmedProfile => confirmedProfile.HasSameServersAs(userProfile)))
         {
             if (!environment.AskAdministratorToConfirm(userProfile))
             {
@@ -137,13 +137,6 @@ internal sealed class PrivilegedDnsChanger
         }
 
         return Apply(AdapterDnsSettings.ForProfile(userProfile));
-    }
-
-    private static bool HasSameServers(DnsProfile first, DnsProfile second)
-    {
-        return first.Ipv4Resolvers.SequenceEqual(second.Ipv4Resolvers)
-            && first.Ipv6Resolvers.SequenceEqual(second.Ipv6Resolvers)
-            && string.Equals(first.DnsOverHttpsTemplate, second.DnsOverHttpsTemplate, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -320,6 +313,34 @@ internal sealed class PrivilegedDnsChanger
         return environment.TrySaveConfirmedUserProfiles([])
             ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The list of confirmed providers was emptied. No DNS setting was changed.")
             : Failed("The list of confirmed providers could not be emptied safely. Nothing was changed.");
+    }
+
+    /// <summary>
+    /// Takes one provider out of the administrator-only list of confirmed user-added
+    /// providers: every entry with exactly its servers. No DNS setting is read or written.
+    /// </summary>
+    /// <remarks>
+    /// SECURITY: <paramref name="userProfile"/> was built from untrusted text. It is used
+    /// only to decide which entries to drop, so whatever it holds, the list can only get
+    /// shorter and the helper can only ask again.
+    /// </remarks>
+    internal PrivilegedDnsChangeResult ForgetConfirmedUserProfile(DnsProfile userProfile)
+    {
+        IReadOnlyList<DnsProfile>? confirmedProfiles = environment.TryLoadConfirmedUserProfiles();
+        if (confirmedProfiles is null)
+        {
+            return Failed("The list of confirmed providers cannot be trusted: its folder can be changed by someone other than an administrator. Nothing was changed.");
+        }
+
+        List<DnsProfile> remainingProfiles = confirmedProfiles.Where(confirmedProfile => !confirmedProfile.HasSameServersAs(userProfile)).ToList();
+        if (remainingProfiles.Count == confirmedProfiles.Count)
+        {
+            return new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The provider was not in the list of confirmed providers. Nothing was changed.");
+        }
+
+        return environment.TrySaveConfirmedUserProfiles(remainingProfiles)
+            ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The provider was taken out of the list of confirmed providers. No DNS setting was changed.")
+            : Failed("The list of confirmed providers could not be saved safely. Nothing was changed.");
     }
 
     /// <summary>

@@ -138,6 +138,7 @@ public sealed class ElevatedHelperRequestValidatorTests
             ElevatedHelperOperation.RollBackAppliedChange,
             ElevatedHelperOperation.ApplyUserAddedDnsProfile,
             ElevatedHelperOperation.ForgetConfirmedDnsProviders,
+            ElevatedHelperOperation.ForgetConfirmedDnsProvider,
         ];
 
         Assert.Equal(expectedOperations, Enum.GetValues<ElevatedHelperOperation>());
@@ -176,6 +177,20 @@ public sealed class ElevatedHelperRequestValidatorTests
         Assert.Equal("Home provider", profile.DisplayName);
         Assert.Equal(["203.0.113.53", "203.0.113.54"], profile.Ipv4Resolvers.Select(address => address.ToString()));
         Assert.Equal(["2001:db8::53"], profile.Ipv6Resolvers.Select(address => address.ToString()));
+    }
+
+    [Fact]
+    public void ForgettingOneConfirmedProvider_NeedsTheSameValidDetailsAsApplyingIt()
+    {
+        ElevatedHelperRequest request = CreateUserProfileRequest() with { Operation = ElevatedHelperOperation.ForgetConfirmedDnsProvider };
+
+        Assert.Null(ElevatedHelperRequestValidator.FindRejectionReason(request));
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request with { UserProfile = null }));
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request with { ProfileId = "quad9-secure" }));
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request with
+        {
+            UserProfile = new ElevatedHelperUserProfile("Quad9", ["9.9.9.9"], [], "https://dns.quad9.net/dns-query"),
+        }));
     }
 
     [Fact]
@@ -317,6 +332,7 @@ public sealed class ElevatedHelperRequestValidatorTests
     [InlineData(ElevatedHelperOperation.UseAutomaticDns, false)]
     [InlineData(ElevatedHelperOperation.RestorePreviousDnsSettings, false)]
     [InlineData(ElevatedHelperOperation.ForgetConfirmedDnsProviders, false)]
+    [InlineData(ElevatedHelperOperation.ForgetConfirmedDnsProvider, false)]
     [InlineData((ElevatedHelperOperation)9999, false)]
     public void IsDecision_IsTrueOnlyForKeepAndRollBack(ElevatedHelperOperation operation, bool expectedIsDecision)
     {

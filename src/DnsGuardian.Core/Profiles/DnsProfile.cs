@@ -106,6 +106,23 @@ public sealed record DnsProfile(
     }
 
     /// <summary>
+    /// True when the other profile has exactly this one's servers, in the same order, and
+    /// the same DNS-over-HTTPS address. The name and the identifier are not compared.
+    /// </summary>
+    /// <remarks>
+    /// SECURITY: this is what an administrator's confirmation of a user-added provider
+    /// covers. A confirmation is for servers, never for a name.
+    /// </remarks>
+    public bool HasSameServersAs(DnsProfile other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return Ipv4Resolvers.SequenceEqual(other.Ipv4Resolvers)
+            && Ipv6Resolvers.SequenceEqual(other.Ipv6Resolvers)
+            && string.Equals(DnsOverHttpsTemplate, other.DnsOverHttpsTemplate, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The providers the evaluator can name: the well-known ones DNS Guardian recognizes,
     /// followed by the ones the user added.
     /// </summary>

@@ -48,6 +48,10 @@ public sealed partial class MainWindow : Window
     private string lastAnnouncedState = string.Empty;
     private bool isForgettingConfirmedProviders;
 
+    // Read only, to know whether removing a provider also has a confirmation to remove.
+    // The app cannot change this file: only the elevated helper can.
+    private readonly DnsGuardian.Windows.Security.AdministratorOnlyApprovedProviderFile confirmedProviderFile = new();
+
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
 
@@ -727,19 +731,70 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnRemoveProviderClicked(object sender, RoutedEventArgs routedEventArguments)
+    /// <summary>
+    /// Removes a provider the user added: from the app's list, and from the elevated
+    /// helper's list of confirmed providers when it is there. Never changes DNS settings.
+    /// </summary>
+    private async void OnRemoveProviderClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         string profileId = (string)((Button)sender).Tag;
         DnsProfile? removedProfile = userDnsProfiles.FirstOrDefault(profile => profile.ProfileId == profileId);
-        if (removedProfile is null)
+        if (removedProfile is null || isDnsChangeRunning || isForgettingConfirmedProviders)
         {
             return;
         }
 
-        if (TrySaveUserDnsProfiles(userDnsProfiles.Where(profile => profile.ProfileId != profileId).ToList()))
+        if (!TrySaveUserDnsProfiles(userDnsProfiles.Where(profile => profile.ProfileId != profileId).ToList()))
         {
-            ShowAddProviderMessage($"{removedProfile.DisplayName} was removed from this list. Nothing was changed in Windows.");
-            AddProviderButton.Focus(FocusState.Programmatic);
+            return;
+        }
+
+        AddProviderButton.Focus(FocusState.Programmatic);
+        string removedMessage = $"{removedProfile.DisplayName} was removed from this list. No DNS setting was changed.";
+
+        // A confirmed provider's servers can be set again with the Windows prompt alone, so
+        // removing the provider must remove the confirmation too. Only the elevated helper
+        // can do that. When the list cannot be read, the helper is asked to make sure.
+        IReadOnlyList<DnsProfile>? confirmedProfiles = confirmedProviderFile.TryLoad();
+        if (confirmedProfiles is not null && !confirmedProfiles.Any(confirmedProfile => confirmedProfile.HasSameServersAs(removedProfile)))
+        {
+            ShowAddProviderMessage(removedMessage);
+            return;
+        }
+
+        isForgettingConfirmedProviders = true;
+        ShowAddProviderMessage($"{removedMessage} Its servers were confirmed on this PC earlier. Approve the Windows prompt to remove that confirmation too.");
+
+        try
+        {
+            ElevatedHelperRequest request = new(
+                ElevatedHelperProtocolConstants.CurrentProtocolVersion,
+                Guid.NewGuid(),
+                ElevatedHelperOperation.ForgetConfirmedDnsProvider,
+                ProfileId: removedProfile.ProfileId,
+                UserProfile: ElevatedHelperUserProfile.FromProfile(removedProfile));
+
+            // A provider saved by an older build can have a name today's rules refuse. The
+            // helper would refuse it as well, so no prompt is shown for it.
+            bool wasForgotten = false;
+            if (ElevatedHelperRequestValidator.TryReadUserProfile(request) is not null)
+            {
+                ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunAsync(request, decideWhetherToKeepAsync: null);
+                wasForgotten = launchResult.Response?.Outcome == ElevatedHelperOutcome.Succeeded;
+            }
+
+            ShowAddProviderMessage(wasForgotten
+                ? $"{removedMessage} Its confirmation was removed too: DNS Guardian will ask again if these servers are ever added and used."
+                : $"{removedMessage} Its confirmation was not removed, so these servers could be set again without the confirmation window. To remove it, choose Forget confirmed providers.");
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            ShowAddProviderMessage($"{removedMessage} Its confirmation was not removed. To remove it, choose Forget confirmed providers.");
+        }
+        finally
+        {
+            isForgettingConfirmedProviders = false;
         }
     }
 

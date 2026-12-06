@@ -223,4 +223,54 @@ public sealed class PrivilegedDnsChangerUserProfileTests
         Assert.Single(environment.ConfirmedUserProfiles!);
         AssertNothingWasWritten();
     }
+
+    [Fact]
+    public void ForgettingOneConfirmedProvider_RemovesOnlyTheEntriesWithItsServers_AndChangesNoDnsSetting()
+    {
+        DnsProfile removedProfile = CreateUserProfile();
+        DnsProfile sameServersUnderAnotherName = CreateUserProfile(profileId: "user-other-name", displayName: "Other name");
+        DnsProfile otherProfile = CreateUserProfile(profileId: "user-office-provider", displayName: "Office provider", ipv4Server: "203.0.113.99", dnsOverHttpsTemplate: "https://dns.office-provider.example/dns-query");
+        environment.ConfirmedUserProfiles = [removedProfile, otherProfile, sameServersUnderAnotherName];
+
+        PrivilegedDnsChangeResult result = dnsChanger.ForgetConfirmedUserProfile(removedProfile);
+
+        Assert.Equal(ElevatedHelperOutcome.Succeeded, result.Outcome);
+        Assert.Null(result.AppliedChange);
+        Assert.Equal([otherProfile], environment.ConfirmedUserProfiles!);
+        AssertNothingWasWritten();
+
+        // The removed provider is asked about again; the other one still is not.
+        environment.AdministratorConfirms = false;
+        Assert.Equal(ElevatedHelperOutcome.NotConfirmedByAdministrator, dnsChanger.ApplyUserAddedProfile(removedProfile).Outcome);
+        Assert.Single(environment.ProfilesAdministratorWasAskedAbout);
+    }
+
+    [Fact]
+    public void ForgettingOneConfirmedProvider_ThatWasNeverConfirmed_Succeeds_AndLeavesTheListAlone()
+    {
+        DnsProfile otherProfile = CreateUserProfile(profileId: "user-office-provider", displayName: "Office provider", ipv4Server: "203.0.113.99", dnsOverHttpsTemplate: "https://dns.office-provider.example/dns-query");
+        environment.ConfirmedUserProfiles = [otherProfile];
+        environment.CanConfirmedUserProfilesBeSaved = false;
+
+        PrivilegedDnsChangeResult result = dnsChanger.ForgetConfirmedUserProfile(CreateUserProfile());
+
+        Assert.Equal(ElevatedHelperOutcome.Succeeded, result.Outcome);
+        Assert.Equal([otherProfile], environment.ConfirmedUserProfiles!);
+        AssertNothingWasWritten();
+    }
+
+    [Fact]
+    public void ForgettingOneConfirmedProvider_WhenTheListCannotBeTrustedOrSaved_Fails_AndKeepsTheList()
+    {
+        DnsProfile removedProfile = CreateUserProfile();
+
+        environment.ConfirmedUserProfiles = null;
+        Assert.Equal(ElevatedHelperOutcome.Failed, dnsChanger.ForgetConfirmedUserProfile(removedProfile).Outcome);
+
+        environment.ConfirmedUserProfiles = [removedProfile];
+        environment.CanConfirmedUserProfilesBeSaved = false;
+        Assert.Equal(ElevatedHelperOutcome.Failed, dnsChanger.ForgetConfirmedUserProfile(removedProfile).Outcome);
+        Assert.Single(environment.ConfirmedUserProfiles!);
+        AssertNothingWasWritten();
+    }
 }

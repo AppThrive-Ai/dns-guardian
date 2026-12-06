@@ -74,4 +74,14 @@ public enum ElevatedHelperOperation
     /// request carries nothing; the worst a hostile caller achieves is that question.
     /// </summary>
     ForgetConfirmedDnsProviders = 8,
+
+    /// <summary>
+    /// Takes one user-added provider, whose details the request carries in
+    /// <see cref="ElevatedHelperRequest.UserProfile"/>, out of the list of providers an
+    /// administrator confirmed on this PC, so that it is asked about again before it is
+    /// next used. Sent when the user removes a provider. Changes no DNS setting. The
+    /// details are untrusted and are checked as for <see cref="ApplyUserAddedDnsProfile"/>;
+    /// the worst a hostile caller achieves is that question.
+    /// </summary>
+    ForgetConfirmedDnsProvider = 9,
 }

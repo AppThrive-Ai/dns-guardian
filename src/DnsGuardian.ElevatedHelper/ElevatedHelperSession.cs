@@ -249,6 +249,12 @@ internal static class ElevatedHelperSession
             case ElevatedHelperOperation.ForgetConfirmedDnsProviders:
                 return dnsChanger.ForgetConfirmedUserProfiles();
 
+            case ElevatedHelperOperation.ForgetConfirmedDnsProvider:
+                DnsProfile? profileToForget = ElevatedHelperRequestValidator.TryReadUserProfile(request);
+                return profileToForget is null
+                    ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, "The details of the provider are not valid.")
+                    : dnsChanger.ForgetConfirmedUserProfile(profileToForget);
+
             default:
                 // Unreachable while the validator and this switch agree; kept so that a newly
                 // added operation without a handler is refused rather than silently ignored.

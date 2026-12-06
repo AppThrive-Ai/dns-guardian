@@ -160,6 +160,7 @@ The helper accepts four DNS-changing operations and two decision messages:
 
 | Message | What it does |
 |---|---|
+| `ForgetConfirmedDnsProvider` | Takes one user-added provider out of the list of confirmed providers, when the user removes it. Carries the details of the provider, checked as for `ApplyUserAddedDnsProfile` and used only to choose which entries to drop. Reads and writes no DNS setting. |
 | `ForgetConfirmedDnsProviders` | Empties the list of confirmed user-added providers. Takes nothing; reads and writes no DNS setting. The worst a hostile caller achieves is that the user is asked to confirm again. |
 | `ApplyApprovedDnsProfile` | Sets the approved profile named by identifier (`quad9-secure`, or `quad9-unfiltered` for Quad9 without malware blocking). Waits for a decision. |
 | `ApplyUserAddedDnsProfile` | Sets a provider the user added, whose details the request carries, after an administrator confirmed its servers (see the decision above). Waits for a decision. |

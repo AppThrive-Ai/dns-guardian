@@ -180,7 +180,7 @@
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="Confirmed providers" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock TextWrapping="Wrap" Text="The first time you use a provider you added, a window asks you to confirm its servers. After that DNS Guardian can set those servers again without asking, even if you remove the provider from this list. Forgetting them makes DNS Guardian ask again. It needs your approval in a Windows prompt and changes no DNS setting." />
+                            <TextBlock TextWrapping="Wrap" Text="The first time you use a provider you added, a window asks you to confirm its servers. After that DNS Guardian can set those servers again without asking. Removing a provider also removes its confirmation, which needs your approval in a Windows prompt. This button forgets every confirmation at once, including any left from a provider removed earlier. It changes no DNS setting." />
                             <Button x:Name="ForgetConfirmedProvidersButton" Content="Forget confirmed providers" Click="OnForgetConfirmedProvidersClicked" />
                             <TextBlock x:Name="ForgetConfirmedProvidersResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>

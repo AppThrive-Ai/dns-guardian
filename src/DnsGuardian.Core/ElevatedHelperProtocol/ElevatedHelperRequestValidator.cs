@@ -38,7 +38,7 @@ public static class ElevatedHelperRequestValidator
             return "The requested operation is not one the helper supports.";
         }
 
-        if (request.Operation == ElevatedHelperOperation.ApplyUserAddedDnsProfile)
+        if (request.Operation is ElevatedHelperOperation.ApplyUserAddedDnsProfile or ElevatedHelperOperation.ForgetConfirmedDnsProvider)
         {
             return TryReadUserProfile(request) is null
                 ? "The details of the provider are missing or not valid."
@@ -67,7 +67,8 @@ public static class ElevatedHelperRequestValidator
 
     /// <summary>
     /// Builds the profile a request for <see cref="ElevatedHelperOperation.ApplyUserAddedDnsProfile"/>
-    /// describes, or returns null when any detail fails the checks.
+    /// or <see cref="ElevatedHelperOperation.ForgetConfirmedDnsProvider"/> describes, or
+    /// returns null when any detail fails the checks.
     /// </summary>
     /// <remarks>
     /// SECURITY BOUNDARY: the details are untrusted text from an unelevated process. They go
