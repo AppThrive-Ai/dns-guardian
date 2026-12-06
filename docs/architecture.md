@@ -486,7 +486,7 @@ One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, g
 - `Signs of an organization` under `Diagnostics`: each raw signal and the assessment.
 - Before a provider is set when the assessment is `Likely` or `Possible`: a dialog titled
   `Change DNS to <name> on this PC?` with the risk, what was found, and how to go back.
-  `Cancel` (the default) changes nothing. `Change to <name> anyway` continues to the
+  `Cancel` (the default) changes nothing. `Change anyway` continues to the
   ordinary change with its Windows approval prompt.
 
 ### Not in this milestone

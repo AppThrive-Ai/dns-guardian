@@ -82,7 +82,7 @@ VPN` on the main page lists what it found. Common causes on a personal PC:
   or school);
 - a VPN product left name-resolution rules on the PC.
 
-On a personal PC these are usually harmless and you can choose `Change to <name> anyway`.
+On a personal PC these are usually harmless and you can choose `Change anyway`.
 Lookups that go through the VPN keep using the VPN's DNS. On a PC your employer or school
 runs, ask your IT support first. `Restore previous settings` and `Use automatic DNS` are
 never questioned this way.

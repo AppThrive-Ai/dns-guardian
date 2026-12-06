@@ -234,7 +234,7 @@ only the certificate step.
   Package size is about 80 MB; reducing it is future work.
 - Test packages are signed by a certificate that is created, used, and destroyed inside the
   build script. The private key is never exported, committed, or stored as a secret.
-- Uninstall left nothing behind: package, process, app data, certificate, and startup entry
+- Uninstall left nothing behind in Milestone 0 (since Milestone 5 the folder `C:\ProgramData\AppThrive DNS Guardian` with the saved previous settings remains; see `docs/privacy.md`): package, process, app data, certificate, and startup entry
   were all gone.
 
 **MSIX cannot run code at uninstall.** DNS settings DNS Guardian applies will remain after

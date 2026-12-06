@@ -36,6 +36,16 @@ Technical causes remain available in diagnostics without expanding the simple to
 
 See `PRD.md` for the authoritative product requirements.
 
+## Project documents
+
+- `SECURITY.md`: how to report a security problem privately.
+- `CONTRIBUTING.md`: how to build, test and propose a change. The license is not yet chosen.
+- `CODE_OF_CONDUCT.md`: how people in the project treat each other.
+- `docs/threat-model.md`: what could go wrong, what the code does about it, and what is not yet tested.
+- `docs/privacy.md`: what is stored and what never leaves the PC, with the Milestone 9 privacy review.
+- `docs/releasing.md`: versions, test packages, upgrading, uninstalling and recovery.
+- `docs/store-release.md`: Microsoft Store preparation.
+
 ## Roaming and captive Wi-Fi
 
 DNS Guardian is designed not to fight hotel, airport, conference, and guest Wi-Fi. It follows Windows connectivity state, allows captive-portal workflows to complete, and reevaluates DNS security after the network becomes usable. Network changes trigger observation, not automatic DNS rewriting.

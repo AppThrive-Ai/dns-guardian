@@ -102,3 +102,84 @@ Only yes, no, a count, or "unknown" is kept, and only in memory while the app ru
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
 shown under `Organization or VPN` and, in raw form, under `Diagnostics`.
+
+## Privacy review (Milestone 9)
+
+Done by reading the source in `src` at the end of Milestone 8. It records what was found,
+not what is intended.
+
+### Every file DNS Guardian writes
+
+| File | Where | Written by | What is in it | Leaves the PC | What removes it |
+|---|---|---|---|---|---|
+| `preferences.json` | The app's own data folder in your user profile | The app | Three choices: keep DNS settings when the app is closed, the identifier of the provider last set through the app, show notifications | Never | Uninstalling DNS Guardian |
+| `user-dns-providers.json` | Same folder | The app | The providers you added: name, DNS server addresses, DNS-over-HTTPS address | Never | `Remove` beside a provider removes that entry; uninstalling removes the file |
+| `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
+| `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
+| `confirmed-dns-providers.json` | Same administrator-only folder | The elevated helper | Providers whose servers an administrator confirmed: name, server addresses, DNS-over-HTTPS address | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
+
+Each file is written to a temporary file beside it first and then moved into place, so a
+temporary file with the same content can exist for a moment in the same folder.
+
+Nothing else is written. There is no log file, no crash dump of the app's own making, no
+entry in the Windows event log, and no registry value written by DNS Guardian's code. The
+`Start with Windows` choice is kept by Windows as the state of the package's startup task,
+and the Windows settings DNS Guardian changes on request are DNS settings, through the
+documented Windows API.
+
+### Every network contact DNS Guardian makes
+
+The source was searched for HTTP clients, web requests, sockets, TCP and UDP clients, name
+lookups (`Dns.GetHostEntry` and similar) and pings. **None is used anywhere in `src`.** The
+app and the helper open no network connection of their own.
+
+What was found that could look like one, and is not:
+
+- The DNS-over-HTTPS addresses of Quad9, Cloudflare, Google Public DNS and AdGuard appear
+  as text. They are compared with what Windows reports and, for a provider being set,
+  handed to Windows as a setting. DNS Guardian does not connect to them.
+- Quad9's documentation address is stored with the built-in profiles as text.
+- The button that opens Windows' startup settings opens the Windows Settings page
+  `ms-settings:startupapps` on this PC.
+- The app starts one other program: its own elevated helper, installed beside it.
+- The pipe between the app and the helper is local and denies access from the network.
+
+Consequences worth stating plainly:
+
+- Connectivity is what Windows reports. DNS Guardian sends no probe of its own.
+- DNS Guardian does not test whether a DNS server answers, and does not check for updates.
+- After you set a provider, Windows sends your lookups to that provider. That is the
+  purpose of the setting, and it is Windows doing it, not DNS Guardian.
+
+The packages the product is built with are the Windows App SDK, the Windows SDK build
+tools, and CsWin32 (which generates the declarations for Windows functions). None is an
+analytics, advertising or crash-reporting library.
+
+### PRD section 23, checked against the code
+
+| Requirement | Found |
+|---|---|
+| No account | Met. There is no sign-in, no account, and no identifier of the user or the PC made by the app. |
+| No ads | Met. None in the app, and no advertising library. |
+| No behavioral tracking | Met. Nothing about how the app is used is recorded. |
+| No DNS query collection | Met. The app never sees lookups: it reads settings, not traffic. There is no proxy, filter driver or packet capture. |
+| No browsing-history collection | Met, for the same reason. |
+| No domain logging | Met. No file holds a domain you looked up. The files hold DNS server addresses and DNS-over-HTTPS addresses, which are settings. |
+| No third-party analytics SDK | Met. See the list of packages above. |
+| No AppThrive cloud dependency for normal operation | Met. The app makes no network connection. |
+| No AppThrive connectivity probe | Met. Connectivity comes from Windows (`WindowsConnectivityMonitor`). |
+| Logs hold configuration and application events only | Met. The only record is the DNS change history, which holds settings. |
+| No telemetry by default (section 24) | Met. There is none at all. |
+
+### Things a reader should know
+
+- The DNS change history and the saved previous settings hold DNS server addresses. On a
+  home network that is usually the router's address; at work it can be an organization's
+  internal address. The files stay on the PC.
+- Names of Wi-Fi networks are not recorded. Adapter names (for example "Wi-Fi") and
+  hardware descriptions are.
+- The two administrator-only files stay behind after uninstall, because a packaged app
+  cannot run code when it is uninstalled (`docs/releasing.md`).
+- There is no export of any of these files. If one is added later it needs its own review.
+- A Microsoft Store listing needs a privacy policy address. This document is the basis for
+  it; the published text is the owner's decision (`docs/store-release.md`).

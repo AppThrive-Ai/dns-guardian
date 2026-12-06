@@ -98,8 +98,11 @@ an administrator confirmed its servers.** How it works:
    two IPv6 server addresses, and its DNS-over-HTTPS address. This is untrusted text.
 2. The helper checks it with the same rules as when the user typed it
    (`DnsProfileValidator`): real server addresses only, an `https://` address, encryption
-   always required, and neither the name nor an address of a provider DNS Guardian already
-   knows. So the confirmation window can never show "Quad9" above other servers.
+   always required, and neither the name nor an address of a provider DNS Guardian offers
+   itself. A well-known provider that DNS Guardian only names (Cloudflare, Google Public
+   DNS, AdGuard) is accepted solely as itself: its own servers, under its own name, with
+   its own DNS-over-HTTPS address. So the confirmation window can never show "Quad9" or
+   "Cloudflare" above other servers, or another name above theirs.
 3. The helper looks in its list of confirmed providers,
    `AppThrive DNS Guardian\confirmed-dns-providers.json` under the computer-wide program
    data folder. The folder is the same administrator-only folder as the snapshot, checked
@@ -140,7 +143,7 @@ The helper accepts four DNS-changing operations and two decision messages:
 
 | Message | What it does |
 |---|---|
-| `ApplyApprovedDnsProfile` | Sets the approved profile named by identifier (only `quad9-secure` exists). Waits for a decision. |
+| `ApplyApprovedDnsProfile` | Sets the approved profile named by identifier (`quad9-secure`, or `quad9-unfiltered` for Quad9 without malware blocking). Waits for a decision. |
 | `ApplyUserAddedDnsProfile` | Sets a provider the user added, whose details the request carries, after an administrator confirmed its servers (see the decision above). Waits for a decision. |
 | `UseAutomaticDns` | Makes the connections take their DNS servers from the network. Waits for a decision. |
 | `RestorePreviousDnsSettings` | Puts back what the helper saved before its most recent change. One step, no decision. |

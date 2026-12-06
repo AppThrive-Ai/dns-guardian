@@ -296,11 +296,11 @@ k. **Exit with the checkbox on.** With a provider set and `Keep my DNS settings 
 l. **Exit with the checkbox off: "Don't exit".** Untick the checkbox. Choose Exit from the
    tray. A dialog should ask "Go back to automatic DNS before exiting?" with three choices.
    Choose `Don't exit`. The app should keep running and nothing should change.
-m. **"Exit and keep".** Choose Exit again and then `Exit and keep <provider>`. The app
+m. **"Exit, keep settings".** Choose Exit again and then `Exit, keep settings`. The app
    should end, with the provider still set. Start the app: no offer should appear, because
    the provider is still in use.
-n. **"Use automatic DNS and exit", then the offer at start.** Choose Exit and then `Use
-   automatic DNS and exit`. Approve the Windows prompt. After roughly 10 seconds the app
+n. **"Automatic DNS, then exit", then the offer at start.** Choose Exit and then
+   `Automatic DNS, then exit`. Approve the Windows prompt. After roughly 10 seconds the app
    should end. Windows Settings should show automatic DNS. Start the app again: the state
    should be `DNS Not Secured`, nothing should have been changed, and a bar near the top
    should offer `Use <provider>`. Choose it and approve: the provider should be set again,
@@ -443,7 +443,7 @@ c. **A sign, a question.** Connect a VPN, or use a PC that shows a sign in step 
    was found, with `Cancel` highlighted as the default.
 d. **Cancel changes nothing.** Choose `Cancel`. No Windows prompt should appear, the result
    text should say `Nothing was changed.`, and the DNS servers shown should be as before.
-e. **Change anyway proceeds.** Choose `Use Quad9` again, then `Change to Quad9 anyway`. The
+e. **Change anyway proceeds.** Choose `Use Quad9` again, then `Change anyway`. The
    Windows approval prompt should appear, and the change should then go as in Milestone 5.
 f. **Going back is never questioned.** With the sign still present, choose `Restore
    previous settings`, and later `Use automatic DNS`. Neither should show the organization
