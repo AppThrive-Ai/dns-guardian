@@ -7,6 +7,7 @@ using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Windows.ApplicationModel;
 
 namespace DnsGuardian.App;
@@ -38,6 +39,11 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.Closing += OnWindowClosing;
+
+        // Start with Windows can be changed outside DNS Guardian, in Task Manager or Windows
+        // Settings. Windows sends no notification of that, so the state is read again each
+        // time the user comes back to this window.
+        Activated += OnWindowActivated;
 
         // The monitor only ever reads. A change signal from Windows leads to a fresh
         // observation after the signals settle, and to nothing else.
@@ -165,6 +171,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnWindowActivated(object sender, WindowActivatedEventArgs windowActivatedEventArguments)
+    {
+        if (windowActivatedEventArguments.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            await RefreshStartupTaskStateAsync();
+        }
+    }
+
+    private async void OnOpenWindowsStartupSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // A fixed address of a Windows Settings page. Nothing here comes from input.
+        await global::Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
+    }
+
     private async void OnStartupTaskSwitchToggled(object sender, RoutedEventArgs routedEventArguments)
     {
         // The switch is also set from code when the state is shown. Only a change made by
@@ -204,16 +224,25 @@ public sealed partial class MainWindow : Window
         StartupTaskSwitch.IsEnabled = canBeChangedHere;
         isShowingStartupTaskState = false;
 
-        StartupTaskStateText.Text = startupTask?.State switch
+        string stateDescription = startupTask?.State switch
         {
             null => "Not available: start with Windows needs an installed copy of DNS Guardian.",
             StartupTaskState.Enabled => "On. DNS Guardian will start in the notification area when you sign in.",
             StartupTaskState.Disabled => "Off. DNS Guardian starts only when you open it.",
-            StartupTaskState.DisabledByUser => "Off. It was turned off in Windows Settings or Task Manager, so it can only be turned on again there (Settings > Apps > Startup).",
+
+            // Windows does not let an app undo a choice made in Task Manager or Windows
+            // Settings, so the switch is disabled and the user is told where to go.
+            StartupTaskState.DisabledByUser => "Off. This was turned off in Task Manager or Windows Settings. Windows only lets it be turned back on there: open Task Manager > Startup apps, or Settings > Apps > Startup, and enable DNS Guardian.",
             StartupTaskState.DisabledByPolicy => "Off. Your organization does not allow apps to start with Windows.",
             StartupTaskState.EnabledByPolicy => "On. Your organization requires this, so it cannot be turned off here.",
             _ => $"Windows reports: {startupTask.State}.",
         };
+
+        StartupTaskStateText.Text = stateDescription;
+        ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription);
+        OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private static async Task<StartupTask?> TryGetStartupTaskAsync()

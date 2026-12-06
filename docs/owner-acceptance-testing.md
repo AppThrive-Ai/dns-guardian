@@ -119,6 +119,12 @@ values so you can put them back after step 3.
    area when you sign in." Sign out of Windows and sign in again. DNS Guardian should be in
    the tray with no window open. Turn the switch off again if not wanted; the line should
    then read "Off."
+   Then disable DNS Guardian in Task Manager > Startup apps and click back on the DNS
+   Guardian window. The switch should turn off and go grey, and the text under it (also
+   shown when you rest the mouse on the switch) should explain that it can only be turned
+   back on in Task Manager or Windows Settings. `Open Windows startup settings` should open
+   that page. Enable it there, click back on DNS Guardian, and the switch should be usable
+   again.
 9. **Nothing changed your DNS.** At the end, open Windows Settings again. The DNS servers
    should be exactly what you noted before you started (after undoing your own change from
    step 3). DNS Guardian must never have changed them, and apart from the optional

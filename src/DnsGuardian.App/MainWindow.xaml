@@ -73,13 +73,24 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock TextWrapping="Wrap" Text="When this is on, DNS Guardian starts in the notification area when you sign in. It only observes; starting never changes DNS." />
-                        <ToggleSwitch
-                            x:Name="StartupTaskSwitch"
-                            AutomationProperties.Name="Start with Windows"
-                            OnContent="On"
-                            OffContent="Off"
-                            Toggled="OnStartupTaskSwitchToggled" />
+                        <!--
+                            The tooltip is on this wrapper, not on the switch: a disabled control
+                            shows no tooltip, and disabled is exactly when the explanation matters.
+                        -->
+                        <Grid x:Name="StartupTaskSwitchArea" Background="Transparent" HorizontalAlignment="Left">
+                            <ToggleSwitch
+                                x:Name="StartupTaskSwitch"
+                                AutomationProperties.Name="Start with Windows"
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="OnStartupTaskSwitchToggled" />
+                        </Grid>
                         <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <Button
+                            x:Name="OpenWindowsStartupSettingsButton"
+                            Content="Open Windows startup settings"
+                            Visibility="Collapsed"
+                            Click="OnOpenWindowsStartupSettingsClicked" />
                     </StackPanel>
                 </Expander>
 
