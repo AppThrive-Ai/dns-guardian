@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    Solution-wide build policy. Warnings are errors so that analyzer findings are
+    resolved when they are introduced rather than accumulating (PRD section 8).
+  -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Company>AppThrive</Company>
+    <Product>DNS Guardian</Product>
+    <!--
+      One version for every assembly and for the MSIX package identity.
+      CI overrides DnsGuardianBuildNumber so each test package is uniquely identifiable.
+    -->
+    <DnsGuardianBuildNumber Condition="'$(DnsGuardianBuildNumber)' == ''">0</DnsGuardianBuildNumber>
+    <VersionPrefix>0.1.$(DnsGuardianBuildNumber)</VersionPrefix>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The Windows SDK projection all Windows-specific projects compile against. -->
+    <DnsGuardianWindowsTargetFramework>net11.0-windows10.0.26100.0</DnsGuardianWindowsTargetFramework>
+    <!-- Windows 11 21H2. See docs/feasibility-report.md for why this is the floor and what was actually tested. -->
+    <DnsGuardianMinimumWindowsVersion>10.0.22000.0</DnsGuardianMinimumWindowsVersion>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,32 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/DnsGuardian.App/DnsGuardian.App.csproj">
+      <Platform Solution="x64" Project="x64" />
+      <Platform Solution="ARM64" Project="ARM64" />
+      <Deploy />
+    </Project>
+    <Project Path="src/DnsGuardian.Core/DnsGuardian.Core.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="src/DnsGuardian.ElevatedHelper/DnsGuardian.ElevatedHelper.csproj">
+      <Platform Solution="x64" Project="x64" />
+      <Platform Solution="ARM64" Project="ARM64" />
+    </Project>
+    <Project Path="src/DnsGuardian.Windows/DnsGuardian.Windows.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DnsGuardian.Core.Tests/DnsGuardian.Core.Tests.csproj">
+      <Platform Project="AnyCPU" />
+    </Project>
+    <Project Path="tests/DnsGuardian.Windows.Tests/DnsGuardian.Windows.Tests.csproj">
+      <Platform Solution="x64" Project="x64" />
+      <Platform Solution="ARM64" Project="ARM64" />
+    </Project>
+  </Folder>
+</Solution>

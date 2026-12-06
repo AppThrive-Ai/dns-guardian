@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SECURITY BOUNDARY: this is the only code in the product that runs with administrator
+    rights. It is started on demand for one request and exits. Keep its dependencies and its
+    accepted operations as small as possible (PRD section 18, docs/security-model.md).
+  -->
+  <PropertyGroup>
+    <!-- WinExe so that no console window flashes when Windows starts the helper. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(DnsGuardianWindowsTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>$(DnsGuardianMinimumWindowsVersion)</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>$(DnsGuardianMinimumWindowsVersion)</SupportedOSPlatformVersion>
+    <RootNamespace>DnsGuardian.ElevatedHelper</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <!-- The helper ships inside the app's self-contained folder and shares its .NET runtime. -->
+    <SelfContained>true</SelfContained>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DnsGuardian.Core\DnsGuardian.Core.csproj" />
+    <ProjectReference Include="..\DnsGuardian.Windows\DnsGuardian.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnsGuardian.Windows.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,35 @@
+using System.Net;
+
+namespace DnsGuardian.Core.DnsConfiguration;
+
+/// <summary>
+/// A read-only observation of one network adapter's DNS configuration.
+/// </summary>
+/// <remarks>
+/// Contains configuration metadata only. It never contains DNS queries or domain names
+/// the user visited (PRD section 23).
+/// </remarks>
+/// <param name="AdapterId">
+/// The adapter's interface GUID. This is the stable identity: the interface index and the
+/// display name can both change and must not be used to identify an adapter (PRD section 20).
+/// </param>
+/// <param name="AdapterDisplayName">The user-visible connection name, for display only.</param>
+/// <param name="AdapterDescription">The hardware or driver description, for diagnostics.</param>
+/// <param name="AdapterTypeName">The interface type Windows reports (for example Ethernet or Wireless80211).</param>
+/// <param name="IsOperational">True when Windows reports the adapter as up.</param>
+/// <param name="EffectiveIpv4DnsServers">The IPv4 DNS servers Windows currently uses for this adapter.</param>
+/// <param name="EffectiveIpv6DnsServers">The IPv6 DNS servers Windows currently uses for this adapter.</param>
+/// <param name="Ipv4DnsServerSource">Whether the IPv4 servers are manual or network-provided.</param>
+/// <param name="Ipv6DnsServerSource">Whether the IPv6 servers are manual or network-provided.</param>
+/// <param name="DnsOverHttpsServerSettings">Per-server DoH settings configured on this adapter.</param>
+public sealed record NetworkAdapterDnsConfiguration(
+    Guid AdapterId,
+    string AdapterDisplayName,
+    string AdapterDescription,
+    string AdapterTypeName,
+    bool IsOperational,
+    IReadOnlyList<IPAddress> EffectiveIpv4DnsServers,
+    IReadOnlyList<IPAddress> EffectiveIpv6DnsServers,
+    DnsServerSource Ipv4DnsServerSource,
+    DnsServerSource Ipv6DnsServerSource,
+    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings);
