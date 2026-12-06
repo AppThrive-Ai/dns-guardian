@@ -1,5 +1,56 @@
 # Building
 
-Target stack: Windows 11, C#, .NET 11, WinUI 3, Windows App SDK.
+Validated in Milestone 0. See `docs/feasibility-report.md` for what was and was not tested.
 
-Exact SDK, Windows App SDK, package, signing, and Visual Studio prerequisites are to be fixed after Milestone 0 validates the chosen stable toolchain. Do not guess versions in this document.
+## Prerequisites
+
+- Windows 11, x64.
+- .NET SDK 11.0.100 or a later 11.0 feature band (`global.json` pins it).
+- PowerShell 7 (`pwsh`) for the packaging script.
+
+Nothing else. Visual Studio is optional. The Windows App SDK (2.7.0), `makeappx`, and
+`signtool` are restored from NuGet. Package versions are pinned in `Directory.Packages.props`.
+
+## Build and test
+
+    dotnet build DnsGuardian.slnx -p:Platform=x64
+    dotnet test --solution DnsGuardian.slnx -p:Platform=x64
+
+Warnings are errors. The Windows tests read the real network configuration of the machine
+they run on. They never change DNS or any other setting.
+
+## Run the app while developing
+
+Developer Mode must be on (Windows Settings > System > For developers).
+
+    dotnet build src/DnsGuardian.App -p:Platform=x64
+    Add-AppxPackage -Register src\DnsGuardian.App\bin\x64\Debug\net11.0-windows10.0.26100.0\win-x64\AppxManifest.xml
+
+Then start DNS Guardian from the Start menu. Start it from the Start menu rather than from
+an elevated terminal, so that it runs without administrator rights as designed.
+
+## Build an installable test package
+
+    pwsh ./build/New-TestPackage.ps1 -BuildNumber 1
+
+The result is in `artifacts/test-package`: the signed `.msix`, the Windows App Runtime it
+depends on, the public test certificate, install and uninstall scripts, and `BUILD-INFO.txt`.
+
+The package is signed with a certificate the script creates and destroys. The private key is
+never exported, never placed in the output folder, and deleted before the script ends. Never commit signing material; `.gitignore` blocks the usual file
+types.
+
+On a machine without the Visual Studio C++ tools the build prints a warning that
+`mspdbcmf.exe` was not found and no symbols package is produced. That is expected and
+harmless for test packages.
+
+## Continuous integration
+
+`.github/workflows/build.yml` restores, builds, tests, and runs the same packaging script on
+every push to `main` and every pull request. The installable package is uploaded as a
+workflow artifact named with its version. The workflow has no secrets.
+
+## Versioning
+
+`0.1.<build number>.0`. The build number is the CI run number, or the `-BuildNumber` given
+to the packaging script. The same number is used for assemblies and for the package.

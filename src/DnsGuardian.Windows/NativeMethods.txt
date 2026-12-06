@@ -1,0 +1,11 @@
+GetInterfaceDnsSettings
+FreeInterfaceDnsSettings
+DNS_INTERFACE_SETTINGS3
+DNS_INTERFACE_SETTINGS_VERSION*
+DNS_SETTING_*
+DNS_DOH_SERVER_SETTINGS
+DNS_DOH_SERVER_SETTINGS_*
+DNS_SERVER_PROPERTY_VERSION*
+RegNotifyChangeKeyValue
+GetNamedPipeServerProcessId
+GetNamedPipeClientProcessId

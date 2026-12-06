@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Windows-specific integration: native connectivity state, adapter and DNS discovery,
+    change notifications, and the app side of the elevated-helper launch.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(DnsGuardianWindowsTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>$(DnsGuardianMinimumWindowsVersion)</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>$(DnsGuardianMinimumWindowsVersion)</SupportedOSPlatformVersion>
+    <RootNamespace>DnsGuardian.Windows</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Required by the CsWin32-generated P/Invoke declarations. Hand-written unsafe code is confined to the Interop folder. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DnsGuardian.Core\DnsGuardian.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Generates P/Invoke signatures from Microsoft's official Win32 metadata at build time. Not shipped at run time. -->
+    <PackageReference Include="Microsoft.Windows.CsWin32" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DnsGuardian.Windows.Tests" />
+  </ItemGroup>
+</Project>

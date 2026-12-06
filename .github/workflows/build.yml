@@ -1,0 +1,62 @@
+name: Build, test, and package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# The workflow only reads the repository. It publishes nothing and holds no secrets.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the .NET SDK pinned in global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        # Restore with the Release configuration: it adds the runtime pack that ReadyToRun compilation needs.
+        run: dotnet restore DnsGuardian.slnx -p:Platform=x64 -p:Configuration=Release
+
+      # Warnings are errors (Directory.Build.props), so this step is also the analyzer gate.
+      - name: Build
+        run: dotnet build DnsGuardian.slnx --configuration Release --no-restore -p:Platform=x64 -p:DnsGuardianBuildNumber=${{ github.run_number }}
+
+      # The Windows tests read the runner's real network configuration. They change nothing.
+      - name: Test
+        run: dotnet test --solution DnsGuardian.slnx --configuration Release --no-build -p:Platform=x64 --report-trx --results-directory artifacts/test-results
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-results
+          path: artifacts/test-results
+          if-no-files-found: warn
+
+      # Signed with a certificate created and destroyed inside this job. No signing secret exists.
+      # A pull request from a fork is unreviewed code. It is built and tested, but it never
+      # produces an "installable test package" that could be mistaken for a trusted one.
+      - name: Build test package
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        shell: pwsh
+        run: ./build/New-TestPackage.ps1 -BuildNumber ${{ github.run_number }} -Platform x64
+
+      - name: Upload installable test package
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v5
+        with:
+          name: DnsGuardian-test-package-0.1.${{ github.run_number }}.0-x64
+          path: artifacts/test-package
+          if-no-files-found: error

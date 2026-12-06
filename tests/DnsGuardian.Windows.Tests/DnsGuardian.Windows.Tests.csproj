@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    These tests run against the real Windows network stack of the machine they run on.
+    They only read state. No test changes DNS or any other system setting.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(DnsGuardianWindowsTargetFramework)</TargetFramework>
+    <TargetPlatformMinVersion>$(DnsGuardianMinimumWindowsVersion)</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>$(DnsGuardianMinimumWindowsVersion)</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DnsGuardian.Windows.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Platforms>x64;ARM64</Platforms>
+    <!-- Matches the elevated helper, which is a self-contained executable this project references. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <!-- Lets CI save test results as .trx files. -->
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DnsGuardian.Core\DnsGuardian.Core.csproj" />
+    <ProjectReference Include="..\..\src\DnsGuardian.Windows\DnsGuardian.Windows.csproj" />
+    <ProjectReference Include="..\..\src\DnsGuardian.ElevatedHelper\DnsGuardian.ElevatedHelper.csproj" />
+  </ItemGroup>
+</Project>

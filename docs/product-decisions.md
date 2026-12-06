@@ -24,3 +24,6 @@ These decisions are normative unless the PRD is explicitly revised.
 19. DNS drift triggers reevaluation and notification when protection materially degrades; it does not authorize automatic repair.
 20. Process attribution is evidence-based and may legitimately be Unknown. Correlation must never be presented as definite attribution.
 21. Milestone 0 must research native/supported Windows attribution feasibility and its Store, permission, privacy, and performance implications.
+22. Elevation is requested only when the user starts a DNS change, never at install or startup.
+23. Keep on-demand elevation through the in-package helper for the Store edition, and ask Microsoft to confirm its acceptability before Store submission (decided 2026-12-05; options in `docs/feasibility-report.md`).
+24. The elevated helper treats every request as hostile: profiles are named by identifier, and rollback snapshots are captured and kept by the helper (see `docs/security-model.md`).

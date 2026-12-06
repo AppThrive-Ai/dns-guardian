@@ -1,0 +1,114 @@
+using System.Net;
+using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Windows.DnsConfiguration;
+using DnsGuardian.Windows.Interop;
+using Xunit;
+
+namespace DnsGuardian.Windows.Tests;
+
+public sealed class NetworkAdapterDnsReaderTests(ITestOutputHelper testOutput)
+{
+    [Fact]
+    public void ReadingAllAdapters_ReturnsEveryAdapterWithAStableIdentity()
+    {
+        IReadOnlyList<NetworkAdapterDnsConfiguration> adapters = NetworkAdapterDnsReader.ReadAllAdapters();
+
+        foreach (NetworkAdapterDnsConfiguration adapter in adapters)
+        {
+            testOutput.WriteLine(
+                $"{adapter.AdapterTypeName} up={adapter.IsOperational} " +
+                $"ipv4Count={adapter.EffectiveIpv4DnsServers.Count} ({adapter.Ipv4DnsServerSource}) " +
+                $"ipv6Count={adapter.EffectiveIpv6DnsServers.Count} ({adapter.Ipv6DnsServerSource}) " +
+                $"dohSettings={adapter.DnsOverHttpsServerSettings.Count}");
+        }
+
+        Assert.NotEmpty(adapters);
+        Assert.All(adapters, adapter => Assert.NotEqual(Guid.Empty, adapter.AdapterId));
+        Assert.Equal(adapters.Count, adapters.Select(adapter => adapter.AdapterId).Distinct().Count());
+    }
+
+    [Fact]
+    public void ReadingAllAdapters_DeterminesTheDnsSourceOfAtLeastOneAdapter()
+    {
+        IReadOnlyList<NetworkAdapterDnsConfiguration> adapters = NetworkAdapterDnsReader.ReadAllAdapters();
+
+        // Proves GetInterfaceDnsSettings answers on this Windows build. If it never answered,
+        // every adapter would report an Unknown source.
+        Assert.Contains(adapters, adapter => adapter.Ipv4DnsServerSource != DnsServerSource.Unknown);
+        Assert.Contains(adapters, adapter => adapter.Ipv6DnsServerSource != DnsServerSource.Unknown);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void EmptyServerList_MeansNoManualServers(string? serverListText)
+    {
+        IReadOnlyList<IPAddress>? servers = InterfaceDnsSettingsReader.ParseServerList(serverListText);
+
+        Assert.NotNull(servers);
+        Assert.Empty(servers);
+    }
+
+    [Theory]
+    [InlineData("9.9.9.9,149.112.112.112")]
+    [InlineData("9.9.9.9 149.112.112.112")]
+    [InlineData(" 9.9.9.9 , 149.112.112.112 ")]
+    public void ServerListSeparatedByCommasOrSpaces_IsParsedInOrder(string serverListText)
+    {
+        IReadOnlyList<IPAddress>? servers = InterfaceDnsSettingsReader.ParseServerList(serverListText);
+
+        Assert.Equal([IPAddress.Parse("9.9.9.9"), IPAddress.Parse("149.112.112.112")], servers);
+    }
+
+    [Fact]
+    public void ServerListContainingTextThatIsNotAnAddress_IsRejectedAsAWhole()
+    {
+        // Dropping one entry would shift the positions DoH settings refer to.
+        Assert.Null(InterfaceDnsSettingsReader.ParseServerList("not-an-address,2620:fe::fe"));
+    }
+
+    [Theory]
+    [InlineData(0x2UL, true, false, false)]  // explicit template, encryption required
+    [InlineData(0x1UL, true, true, false)]   // Windows known-server template, encryption required
+    [InlineData(0x6UL, true, false, true)]   // explicit template, plaintext fallback allowed
+    [InlineData(0x5UL, true, true, true)]    // known-server template, plaintext fallback allowed
+    [InlineData(0x0UL, false, false, false)] // property present but DoH not enabled
+    [InlineData(0x10UL, false, false, false)] // resolver discovery only: not DoH configured
+    [InlineData(0x4UL, false, false, true)]  // fallback flag alone does not enable DoH
+    public void DnsOverHttpsFlags_ReportWhetherDohIsEnabledItsTemplateSourceAndPlaintextFallback(
+        ulong nativeFlags,
+        bool expectedIsDnsOverHttpsEnabled,
+        bool expectedUsesWindowsKnownServerTemplate,
+        bool expectedAllowsFallbackToPlaintext)
+    {
+        (bool isDnsOverHttpsEnabled, bool usesWindowsKnownServerTemplate, bool allowsFallbackToPlaintext) =
+            InterfaceDnsSettingsReader.InterpretDnsOverHttpsFlags(nativeFlags);
+
+        Assert.Equal(expectedIsDnsOverHttpsEnabled, isDnsOverHttpsEnabled);
+        Assert.Equal(expectedUsesWindowsKnownServerTemplate, usesWindowsKnownServerTemplate);
+        Assert.Equal(expectedAllowsFallbackToPlaintext, allowsFallbackToPlaintext);
+    }
+
+    [Fact]
+    public void AdapterWithoutManualServers_UsesNetworkProvidedDns()
+    {
+        InterfaceDnsSettings settings = new([], []);
+
+        Assert.Equal(DnsServerSource.AutomaticFromNetwork, NetworkAdapterDnsReader.DetermineDnsServerSource(settings));
+    }
+
+    [Fact]
+    public void AdapterWithManualServers_IsManuallyConfigured()
+    {
+        InterfaceDnsSettings settings = new([IPAddress.Parse("9.9.9.9")], []);
+
+        Assert.Equal(DnsServerSource.ManuallyConfigured, NetworkAdapterDnsReader.DetermineDnsServerSource(settings));
+    }
+
+    [Fact]
+    public void AdapterWhoseSettingsWindowsCouldNotReport_HasUnknownSource()
+    {
+        Assert.Equal(DnsServerSource.Unknown, NetworkAdapterDnsReader.DetermineDnsServerSource(null));
+    }
+}
