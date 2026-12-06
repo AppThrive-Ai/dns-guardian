@@ -568,9 +568,10 @@ public sealed partial class MainWindow : Window
     private void OnNewProviderAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
     {
         string enteredText = ((TextBox)sender).Text.Trim();
-        if (DnsProvider.Quad9.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText))
+        if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
+            .Any(provider => provider.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText)))
         {
-            NewProviderProblemsText.Text = "That is a Quad9 server. Quad9 is already offered: choose Use Quad9 under Change DNS.";
+            NewProviderProblemsText.Text = "That is a Quad9 server. Quad9 is already offered, with and without malware blocking: see Change DNS.";
             return;
         }
 
@@ -581,9 +582,10 @@ public sealed partial class MainWindow : Window
     private void OnNewProviderDnsOverHttpsAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
     {
         string enteredText = ((TextBox)sender).Text.Trim();
-        if (string.Equals(enteredText, DnsProvider.Quad9.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase))
+        if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
+            .Any(provider => string.Equals(enteredText, provider.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase)))
         {
-            NewProviderProblemsText.Text = "That is Quad9's address. Quad9 is already offered: choose Use Quad9 under Change DNS.";
+            NewProviderProblemsText.Text = "That is a Quad9 address. Quad9 is already offered, with and without malware blocking: see Change DNS.";
             return;
         }
 
@@ -617,9 +619,7 @@ public sealed partial class MainWindow : Window
         FillWhenEmpty(NewProviderNameBox, wellKnownProvider.ProviderName);
         FillWhenEmpty(NewProviderTemplateBox, wellKnownProvider.DnsOverHttpsTemplate);
 
-        NewProviderProblemsText.Text = wellKnownProvider == DnsProvider.Quad9WithoutMalwareBlocking
-            ? $"That {whatWasEntered} belongs to Quad9's service without malware blocking. The rest was filled in with the details Quad9 publishes. This service does not block malicious sites; Use Quad9 under Change DNS does. Check the details, then choose Add provider."
-            : $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details Windows carries for {wellKnownProvider.ProviderName}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
+        NewProviderProblemsText.Text = $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details Windows carries for {wellKnownProvider.ProviderName}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
     }
 
     /// <summary>Puts the provider's addresses the user has not entered into the boxes that are still empty.</summary>
@@ -721,6 +721,11 @@ public sealed partial class MainWindow : Window
     private async void OnUseQuad9Clicked(object sender, RoutedEventArgs routedEventArguments)
     {
         await ApplyProfileChosenByUserAsync(DnsProfile.Quad9Secure);
+    }
+
+    private async void OnUseQuad9WithoutMalwareBlockingClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        await ApplyProfileChosenByUserAsync(DnsProfile.Quad9WithoutMalwareBlocking);
     }
 
     /// <summary>
@@ -904,6 +909,7 @@ public sealed partial class MainWindow : Window
         }
 
         UseQuad9Button.IsEnabled = isEnabled;
+        UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;
     }

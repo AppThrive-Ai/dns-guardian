@@ -18,6 +18,6 @@ A user can add either through `Add a provider`. Entering one of their DNS server
 
 The details come from the fixed list in `DnsProvider.BuiltIn`. The list Windows holds on the PC is not read for this, because a program with administrator rights can add entries to it.
 
-The same applies to Quad9's service without malware blocking (`9.9.9.10`, `149.112.112.10`, `2620:fe::10`, `2620:fe::fe:10`, `https://dns10.quad9.net/dns-query`), whose details are the ones Quad9 publishes. It can be added only under the name `Quad9 (no malware blocking)`, and that is the name shown when it is in use. It is not in the list Windows carries, so a connection that relies on Windows' own list for these servers is not reported as encrypted.
+Quad9's service without malware blocking (`9.9.9.10`, `149.112.112.10`, `2620:fe::10`, `2620:fe::fe:10`, `https://dns10.quad9.net/dns-query`) is a second built-in profile, `quad9-unfiltered`, shown as `Quad9 (no malware blocking)`. It has its own button under `Change DNS`, with text that says what is lost. The elevated helper applies it like Quad9, by its fixed identifier. It cannot be added by hand, and the form is not filled in for its addresses. It is not in the list Windows carries, so a connection that relies on Windows' own list for these servers is not reported as encrypted.
 
 Entering a well-known provider's DNS-over-HTTPS address fills in the form in the same way as entering one of its servers. The form itself names no other provider until the user has typed one of these details.

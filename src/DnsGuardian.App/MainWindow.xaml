@@ -140,8 +140,13 @@
                                    Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
 
                         <StackPanel Spacing="4">
-                            <Button x:Name="UseQuad9Button" Content="Use Quad9" Click="OnUseQuad9Clicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required." />
+                            <Button x:Name="UseQuad9Button" Content="Use Quad9 (recommended)" Click="OnUseQuad9Clicked" />
+                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required. Quad9 blocks websites known to spread malware or steal passwords, and does not keep a record of your IP address." />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Button x:Name="UseQuad9WithoutMalwareBlockingButton" Content="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" />
+                            <TextBlock TextWrapping="Wrap" Text="The same provider, with the same encryption and the same privacy, but no website is blocked: you lose the protection against sites known to spread malware or steal passwords. Choose this only when Quad9's blocking stops a website you are sure is safe. Quad9 itself describes this service as for experts only." />
                         </StackPanel>
 
                         <!-- One "Use <name>" button for each provider the user added. Filled in code. -->

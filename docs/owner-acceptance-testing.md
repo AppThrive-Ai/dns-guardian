@@ -475,6 +475,8 @@ d. Fill the form for Cloudflare as in step a and choose `Add provider`. Expected
 e. Remove Cloudflare again if you do not want it listed.
 f. Before typing anything, read the `Add a provider` form. Expected: no provider other than Quad9 is named anywhere in it.
 g. In `DNS over HTTPS address` type `https://dns.google/dns-query` and press Tab. Expected: the name and all four servers are filled in.
-h. Clear the form, type `9.9.9.10` in `IPv4 DNS server` and press Tab. Expected: the name `Quad9 (no malware blocking)`, the other servers and `https://dns10.quad9.net/dns-query` are filled in, with a note that this service does not block malicious sites. Adding it under any other name is refused.
+h. Type `9.9.9.10` in `IPv4 DNS server` and press Tab. Expected: a note that Quad9 is already offered, with and without malware blocking; nothing is filled in.
+i. Under `Change DNS`, read the text beside `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`. Expected: it is clear that the second gives up the blocking of malicious sites and nothing else.
+j. Choose `Use Quad9 without malware blocking`. Expected: the Windows prompt, no extra confirmation window, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
 
 Not tested by hand before this round: the form fill and the buttons above.

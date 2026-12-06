@@ -140,7 +140,7 @@ public static class DnsProfileValidator
     /// <summary>
     /// Finds the well-known provider a DNS server address belongs to, for filling in the
     /// rest of the "Add a provider" form. Returns null for text that is not an address, for
-    /// an address of no well-known provider, and for Quad9, which is already offered.
+    /// an address of no well-known provider, and for the Quad9 services, which are already offered.
     /// </summary>
     /// <remarks>
     /// The details come from the fixed list in <see cref="DnsProvider.BuiltIn"/>, which
@@ -157,14 +157,24 @@ public static class DnsProfileValidator
     /// <summary>
     /// Finds the well-known provider a DNS-over-HTTPS address belongs to, for filling in
     /// the rest of the "Add a provider" form. Returns null for any other text and for
-    /// Quad9, which is already offered.
+    /// the Quad9 services, which are already offered.
     /// </summary>
     public static DnsProvider? FindWellKnownProviderForDnsOverHttpsAddress(string? dnsOverHttpsAddressText)
     {
         string trimmedText = (dnsOverHttpsAddressText ?? string.Empty).Trim();
         return DnsProvider.BuiltIn.FirstOrDefault(provider =>
-            provider != DnsProvider.Quad9
+            !IsOfferedByDnsGuardian(provider)
             && string.Equals(provider.DnsOverHttpsTemplate, trimmedText, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// True for the providers DNS Guardian offers with a button of their own. They cannot
+    /// also be added by hand, and the form is never filled in with their details.
+    /// </summary>
+    public static bool IsOfferedByDnsGuardian(DnsProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        return provider == DnsProvider.Quad9 || provider == DnsProvider.Quad9WithoutMalwareBlocking;
     }
 
     private static DnsProvider? FindWellKnownProviderOwningAll(List<IPAddress> resolvers)
@@ -172,7 +182,7 @@ public static class DnsProfileValidator
         return resolvers.Count == 0
             ? null
             : DnsProvider.BuiltIn.FirstOrDefault(provider =>
-                provider != DnsProvider.Quad9 && resolvers.All(provider.ServerAddresses.Contains));
+                !IsOfferedByDnsGuardian(provider) && resolvers.All(provider.ServerAddresses.Contains));
     }
 
     /// <summary>

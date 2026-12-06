@@ -867,19 +867,15 @@ public sealed class DnsProfileValidatorTests
     }
 
     [Fact]
-    public void Quad9WithoutMalwareBlocking_CanBeAddedUnderItsOwnHonestNameOnly()
+    public void Quad9WithoutMalwareBlocking_WhichIsAlreadyOffered_CannotBeAddedByHand()
     {
         DnsProfileValidationResult asItself = DnsProfileValidator.Validate(
             "user-quad9-unfiltered", "Quad9 (no malware blocking)", ["9.9.9.10", "149.112.112.10"], ["2620:fe::10", "2620:fe::fe:10"],
             "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
-        DnsProfileValidationResult asQuad9 = DnsProfileValidator.Validate(
-            "user-quad9-unfiltered", "Quad9", ["9.9.9.10"], [], "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
         DnsProfileValidationResult underAnotherName = DnsProfileValidator.Validate(
             "user-quad9-unfiltered", "Quad9 secure", ["9.9.9.10"], [], "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
 
-        Assert.Empty(asItself.Problems);
-        Assert.NotNull(asItself.Profile);
-        Assert.Null(asQuad9.Profile);
+        Assert.Null(asItself.Profile);
         Assert.Null(underAnotherName.Profile);
     }
 
@@ -895,15 +891,14 @@ public sealed class DnsProfileValidatorTests
     [InlineData("9.9.9.10")]
     [InlineData("149.112.112.10")]
     [InlineData("2620:fe::fe:10")]
-    public void TheFormIsFilledIn_ForAnAddressOfQuad9WithoutMalwareBlocking(string enteredText)
+    public void TheFormIsNotFilledIn_ForAnAddressOfQuad9WithoutMalwareBlocking_WhichIsAlreadyOffered(string enteredText)
     {
-        Assert.Same(DnsProvider.Quad9WithoutMalwareBlocking, DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
+        Assert.Null(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
     }
 
     [Theory]
     [InlineData("https://cloudflare-dns.com/dns-query", "Cloudflare")]
     [InlineData(" https://DNS.Google/dns-query ", "Google Public DNS")]
-    [InlineData("https://dns10.quad9.net/dns-query", "Quad9 (no malware blocking)")]
     public void TheFormIsFilledIn_ForTheDnsOverHttpsAddressOfAWellKnownProvider(string enteredText, string expectedProviderName)
     {
         Assert.Equal(expectedProviderName, DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText)?.ProviderName);
@@ -911,6 +906,7 @@ public sealed class DnsProfileValidatorTests
 
     [Theory]
     [InlineData("https://dns.quad9.net/dns-query")]
+    [InlineData("https://dns10.quad9.net/dns-query")]
     [InlineData("https://dns.example/dns-query")]
     [InlineData("cloudflare")]
     [InlineData("")]

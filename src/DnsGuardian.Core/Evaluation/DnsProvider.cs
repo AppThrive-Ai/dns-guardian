@@ -38,8 +38,8 @@ public sealed record DnsProvider(
     /// <summary>
     /// Quad9's service without malware blocking, which Quad9 publishes for experts. Same
     /// operator and privacy policy as <see cref="Quad9"/>, and DNSSEC validation, but
-    /// malicious sites are not blocked. It is named, never offered: a user may add it
-    /// through "Add a provider". Windows does not carry it in its own list.
+    /// malicious sites are not blocked. DNS Guardian offers it as a second choice next to
+    /// Quad9. Windows does not carry it in its own list.
     /// </summary>
     public static DnsProvider Quad9WithoutMalwareBlocking { get; } = new(
         "Quad9 (no malware blocking)",
