@@ -73,11 +73,13 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock TextWrapping="Wrap" Text="When this is on, DNS Guardian starts in the notification area when you sign in. It only observes; starting never changes DNS." />
-                        <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="EnableStartupTaskButton" Content="Turn on start with Windows" Click="OnEnableStartupTaskClicked" />
-                            <Button x:Name="DisableStartupTaskButton" Content="Turn off start with Windows" Click="OnDisableStartupTaskClicked" />
-                        </StackPanel>
+                        <ToggleSwitch
+                            x:Name="StartupTaskSwitch"
+                            AutomationProperties.Name="Start with Windows"
+                            OnContent="On"
+                            OffContent="Off"
+                            Toggled="OnStartupTaskSwitchToggled" />
+                        <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Expander>
 

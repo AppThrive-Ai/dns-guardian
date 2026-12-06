@@ -27,6 +27,7 @@ public sealed partial class MainWindow : Window
 
     private readonly DnsObservationMonitor observationMonitor;
     private bool isExiting;
+    private bool isShowingStartupTaskState;
 
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
     public MainWindow()
@@ -164,21 +165,30 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async void OnEnableStartupTaskClicked(object sender, RoutedEventArgs routedEventArguments)
+    private async void OnStartupTaskSwitchToggled(object sender, RoutedEventArgs routedEventArguments)
     {
+        // The switch is also set from code when the state is shown. Only a change made by
+        // the user is a request.
+        if (isShowingStartupTaskState)
+        {
+            return;
+        }
+
         StartupTask? startupTask = await TryGetStartupTaskAsync();
         if (startupTask is not null)
         {
-            await startupTask.RequestEnableAsync();
+            if (StartupTaskSwitch.IsOn)
+            {
+                await startupTask.RequestEnableAsync();
+            }
+            else
+            {
+                startupTask.Disable();
+            }
         }
 
-        await RefreshStartupTaskStateAsync();
-    }
-
-    private async void OnDisableStartupTaskClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        StartupTask? startupTask = await TryGetStartupTaskAsync();
-        startupTask?.Disable();
+        // Windows has the final say (the user or an organization may have blocked startup),
+        // so the switch is set back to whatever Windows now reports.
         await RefreshStartupTaskStateAsync();
     }
 
@@ -186,11 +196,24 @@ public sealed partial class MainWindow : Window
     {
         StartupTask? startupTask = await TryGetStartupTaskAsync();
 
-        EnableStartupTaskButton.IsEnabled = startupTask is not null;
-        DisableStartupTaskButton.IsEnabled = startupTask is not null;
-        StartupTaskStateText.Text = startupTask is null
-            ? "Unavailable: start with Windows needs an installed package."
-            : $"Windows reports: {startupTask.State}";
+        bool isOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
+        bool canBeChangedHere = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
+
+        isShowingStartupTaskState = true;
+        StartupTaskSwitch.IsOn = isOn;
+        StartupTaskSwitch.IsEnabled = canBeChangedHere;
+        isShowingStartupTaskState = false;
+
+        StartupTaskStateText.Text = startupTask?.State switch
+        {
+            null => "Not available: start with Windows needs an installed copy of DNS Guardian.",
+            StartupTaskState.Enabled => "On. DNS Guardian will start in the notification area when you sign in.",
+            StartupTaskState.Disabled => "Off. DNS Guardian starts only when you open it.",
+            StartupTaskState.DisabledByUser => "Off. It was turned off in Windows Settings or Task Manager, so it can only be turned on again there (Settings > Apps > Startup).",
+            StartupTaskState.DisabledByPolicy => "Off. Your organization does not allow apps to start with Windows.",
+            StartupTaskState.EnabledByPolicy => "On. Your organization requires this, so it cannot be turned off here.",
+            _ => $"Windows reports: {startupTask.State}.",
+        };
     }
 
     private static async Task<StartupTask?> TryGetStartupTaskAsync()

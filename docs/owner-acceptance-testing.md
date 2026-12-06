@@ -114,9 +114,11 @@ values so you can put them back after step 3.
 7. **Tray behaviour is unchanged.** Left click and right click on the tray icon each open a
    menu with `Open DNS Guardian` and `Exit`. Double-click opens the window. Closing the
    window leaves the icon in the tray. `Exit` removes it.
-8. **Start with Windows.** Open `Settings` in the window and press
-   `Turn on start with Windows`. Sign out of Windows and sign in again. DNS Guardian should
-   be in the tray with no window open. Turn it off again if not wanted.
+8. **Start with Windows.** Open `Settings` in the window and turn the `Start with Windows`
+   switch on. The line under it should read "On. DNS Guardian will start in the notification
+   area when you sign in." Sign out of Windows and sign in again. DNS Guardian should be in
+   the tray with no window open. Turn the switch off again if not wanted; the line should
+   then read "Off."
 9. **Nothing changed your DNS.** At the end, open Windows Settings again. The DNS servers
    should be exactly what you noted before you started (after undoing your own change from
    step 3). DNS Guardian must never have changed them, and apart from the optional
