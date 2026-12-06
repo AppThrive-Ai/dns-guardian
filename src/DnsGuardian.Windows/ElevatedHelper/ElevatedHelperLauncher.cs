@@ -120,11 +120,29 @@ public sealed class ElevatedHelperLauncher
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The elevated helper did not respond in time.");
+            return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The elevated helper did not respond in time." + DescribeHelperExit(helperProcess));
         }
         catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException)
         {
-            return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The exchange with the elevated helper failed.");
+            return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperDidNotRespond, null, "The exchange with the elevated helper failed." + DescribeHelperExit(helperProcess));
+        }
+    }
+
+    /// <summary>
+    /// Adds the helper's exit code to a failure message when the helper has already ended.
+    /// The exit code says which of the helper's own checks stopped it.
+    /// </summary>
+    private static string DescribeHelperExit(Process helperProcess)
+    {
+        try
+        {
+            return helperProcess.WaitForExit(TimeSpan.FromSeconds(2))
+                ? $" The helper ended with exit code {helperProcess.ExitCode}."
+                : " The helper is still running.";
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            return " The helper's exit code could not be read.";
         }
     }
 

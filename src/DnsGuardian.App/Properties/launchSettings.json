@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "DnsGuardian.App (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "DnsGuardian.App (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

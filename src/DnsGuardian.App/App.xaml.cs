@@ -1,0 +1,53 @@
+using DnsGuardian.App.Tray;
+using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+
+namespace DnsGuardian.App;
+
+/// <summary>
+/// Application lifecycle: one hidden-by-default window plus a notification-area (tray) icon.
+/// The process keeps running in the tray when the window is closed.
+/// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The tray icon lives for the whole process and is disposed in ExitApplication. A XAML Application object is never disposed by the framework.")]
+public partial class App : Application
+{
+    private MainWindow? mainWindow;
+    private NotificationAreaIcon? notificationAreaIcon;
+
+    /// <summary>Creates the application object.</summary>
+    public App()
+    {
+        InitializeComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        mainWindow = new MainWindow();
+
+        notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
+        notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
+        notificationAreaIcon.ExitRequested += (_, _) => ExitApplication();
+
+        // A second launch (for example from the Start menu) is redirected here by Program.Main.
+        AppInstance.GetCurrent().Activated += (_, _) =>
+            mainWindow.DispatcherQueue.TryEnqueue(mainWindow.ShowAndBringToFront);
+
+        // When Windows starts the app at sign-in, stay quietly in the tray. On startup the
+        // app only observes; it never changes DNS because it launched (PRD section 26).
+        bool wasStartedByWindowsAtSignIn =
+            AppInstance.GetCurrent().GetActivatedEventArgs().Kind == ExtendedActivationKind.StartupTask;
+
+        if (!wasStartedByWindowsAtSignIn)
+        {
+            mainWindow.ShowAndBringToFront();
+        }
+    }
+
+    private void ExitApplication()
+    {
+        notificationAreaIcon?.Dispose();
+        mainWindow?.CloseForExit();
+        Exit();
+    }
+}

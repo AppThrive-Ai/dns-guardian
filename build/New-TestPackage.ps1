@@ -1,0 +1,181 @@
+<#
+.SYNOPSIS
+    Builds an installable, test-signed DNS Guardian MSIX package.
+
+.DESCRIPTION
+    Used both by developers and by CI so that there is exactly one way a test package is made.
+
+    Steps:
+      1. Stamp the package version (0.1.<BuildNumber>.0) into the manifest for this build only.
+      2. Publish the app as an unsigned MSIX.
+      3. Create a throwaway self-signed code-signing certificate, sign the package with it,
+         and delete the certificate and its private key again.
+      4. Write the public certificate (.cer), install and uninstall scripts, and build
+         information next to the package.
+
+    SECURITY: the private key exists only in the current user's certificate store for the
+    duration of this script. It is never written to a file and never leaves the machine.
+    Only the public certificate is exported. This is test signing: it proves nothing about
+    who built the package and must never be used for a public release.
+
+.PARAMETER BuildNumber
+    Third part of the package version. CI passes its run number so every package is unique.
+
+.PARAMETER Platform
+    x64 or ARM64.
+
+.PARAMETER OutputDirectory
+    Folder that receives the finished test package. It is deleted and recreated.
+
+.EXAMPLE
+    ./build/New-TestPackage.ps1 -BuildNumber 12
+#>
+[CmdletBinding()]
+param(
+    [ValidateRange(0, 65535)]
+    [int] $BuildNumber = 0,
+
+    [ValidateSet('x64', 'ARM64')]
+    [string] $Platform = 'x64',
+
+    [string] $OutputDirectory = (Join-Path $PSScriptRoot '..\artifacts\test-package')
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$appProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\DnsGuardian.App.csproj'
+$packageManifestPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\Package.appxmanifest'
+$packageVersion = "0.1.$BuildNumber.0"
+$runtimeIdentifier = "win-$($Platform.ToLowerInvariant())"
+
+# Must equal the Publisher attribute in Package.appxmanifest, or Windows refuses the package.
+$testCertificateSubject = 'CN=DNS Guardian Test Signing'
+
+function Find-SignTool {
+    # signtool.exe ships in the Microsoft.Windows.SDK.BuildTools NuGet package the build
+    # already restores, so no separate Windows SDK installation is required.
+    $nugetPackagesRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
+    $buildToolsRoot = Join-Path $nugetPackagesRoot 'microsoft.windows.sdk.buildtools'
+    $signToolPath = Get-ChildItem -Path $buildToolsRoot -Recurse -Filter 'signtool.exe' -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+
+    if (-not $signToolPath) {
+        throw "signtool.exe was not found under $buildToolsRoot. Run 'dotnet restore' first."
+    }
+
+    return $signToolPath
+}
+
+if (Test-Path $OutputDirectory) {
+    Remove-Item $OutputDirectory -Recurse -Force
+}
+New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
+$OutputDirectory = (Resolve-Path $OutputDirectory).Path
+$buildOutputDirectory = Join-Path $OutputDirectory '_build'
+
+# --- 1 and 2: stamp the version, publish, and always restore the manifest -----------------
+$originalManifestText = [System.IO.File]::ReadAllText($packageManifestPath)
+$versionPattern = '(<Identity\b[^>]*?\bVersion=")[^"]+(")'
+if ($originalManifestText -notmatch $versionPattern) {
+    throw 'Could not find the Identity Version attribute in Package.appxmanifest.'
+}
+
+try {
+    $stampedManifestText = [regex]::Replace($originalManifestText, $versionPattern, "`${1}$packageVersion`${2}")
+    [System.IO.File]::WriteAllText($packageManifestPath, $stampedManifestText)
+
+    Write-Host "Publishing DNS Guardian $packageVersion ($Platform)..."
+    & dotnet publish $appProjectPath `
+        --configuration Release `
+        --runtime $runtimeIdentifier `
+        -p:Platform=$Platform `
+        -p:DnsGuardianBuildNumber=$BuildNumber `
+        -p:GenerateAppxPackageOnBuild=true `
+        -p:AppxBundle=Never `
+        -p:UapAppxPackageBuildMode=SideloadOnly `
+        "-p:AppxPackageDir=$buildOutputDirectory\" `
+        --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet publish failed with exit code $LASTEXITCODE."
+    }
+}
+finally {
+    [System.IO.File]::WriteAllText($packageManifestPath, $originalManifestText)
+}
+
+$builtPackage = Get-ChildItem -Path $buildOutputDirectory -Recurse -Filter '*.msix' |
+    Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
+    Select-Object -First 1
+if (-not $builtPackage) {
+    throw 'The build did not produce an MSIX package.'
+}
+
+$packageFileName = "DnsGuardian_${packageVersion}_${Platform}.msix"
+$packagePath = Join-Path $OutputDirectory $packageFileName
+Copy-Item $builtPackage.FullName $packagePath
+
+# The Windows App Runtime the app depends on. Windows installs it from the Store
+# automatically for Store apps; a sideloaded test package brings its own copy.
+$runtimeDependency = Join-Path $builtPackage.Directory.FullName "Dependencies\$Platform\Microsoft.WindowsAppRuntime.2.msix"
+if (-not (Test-Path $runtimeDependency)) {
+    throw "The Windows App Runtime dependency package was not found at $runtimeDependency."
+}
+Copy-Item $runtimeDependency (Join-Path $OutputDirectory 'Microsoft.WindowsAppRuntime.2.msix')
+
+# --- 3: sign with a throwaway certificate ---------------------------------------------------
+$signToolPath = Find-SignTool
+$publicCertificatePath = Join-Path $OutputDirectory 'DnsGuardian-TestSigning.cer'
+$testCertificate = $null
+
+try {
+    $testCertificate = New-SelfSignedCertificate `
+        -Type Custom `
+        -Subject $testCertificateSubject `
+        -FriendlyName 'DNS Guardian test signing (temporary)' `
+        -KeyUsage DigitalSignature `
+        -KeyExportPolicy NonExportable `
+        -CertStoreLocation 'Cert:\CurrentUser\My' `
+        -NotAfter (Get-Date).AddYears(1) `
+        -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+
+    Export-Certificate -Cert $testCertificate -FilePath $publicCertificatePath | Out-Null
+
+    Write-Host 'Signing the package with a temporary test certificate...'
+    & $signToolPath sign /fd SHA256 /sha1 $testCertificate.Thumbprint $packagePath
+    if ($LASTEXITCODE -ne 0) {
+        throw "signtool failed with exit code $LASTEXITCODE."
+    }
+}
+finally {
+    if ($testCertificate) {
+        # -DeleteKey removes the private key as well, so nothing can be signed with it later.
+        Remove-Item -Path "Cert:\CurrentUser\My\$($testCertificate.Thumbprint)" -DeleteKey -ErrorAction SilentlyContinue
+    }
+}
+
+Remove-Item $buildOutputDirectory -Recurse -Force
+
+# --- 4: instructions and build information ----------------------------------------------------
+Copy-Item (Join-Path $PSScriptRoot 'test-package\Install-DnsGuardianTestPackage.ps1') $OutputDirectory
+Copy-Item (Join-Path $PSScriptRoot 'test-package\Uninstall-DnsGuardianTestPackage.ps1') $OutputDirectory
+Copy-Item (Join-Path $PSScriptRoot 'test-package\README.txt') $OutputDirectory
+
+$sourceCommit = (& git -C $repositoryRoot rev-parse HEAD 2>$null)
+$packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
+@(
+    "Product:        DNS Guardian (test package, not a public release)"
+    "Version:        $packageVersion"
+    "Platform:       $Platform"
+    "Package:        $packageFileName"
+    "SHA-256:        $packageHash"
+    "Source commit:  $sourceCommit"
+    "Built (UTC):    $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm'))"
+) | Set-Content (Join-Path $OutputDirectory 'BUILD-INFO.txt')
+
+Write-Host ''
+Write-Host "Test package ready in $OutputDirectory"
+Get-ChildItem $OutputDirectory | Select-Object Name, @{ Name = 'SizeKB'; Expression = { [int]($_.Length / 1KB) } } | Format-Table -AutoSize
