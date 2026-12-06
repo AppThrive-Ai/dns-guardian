@@ -253,7 +253,9 @@ public sealed partial class MainWindow : Window
 
         // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
         // screen reader hears it when the window opens.
-        Title = $"DNS Guardian - {StateInfoBar.Title}";
+        // Set on the AppWindow: with the title bar drawn by the app, setting the XAML
+        // window's own Title did not reach the taskbar (seen in build 0.1.1031.0).
+        AppWindow.Title = $"DNS Guardian - {StateInfoBar.Title}";
 
         // The bar is always open, so nothing tells a screen reader when its text changes.
         // Said once per change, never on a repeat of the same state.
