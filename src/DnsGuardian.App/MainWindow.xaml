@@ -76,6 +76,12 @@
                     <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Organization or VPN" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="OrganizationSummaryText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock x:Name="OrganizationFindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+
                 <StackPanel Spacing="8">
                     <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -232,6 +238,12 @@
                             <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock TextWrapping="Wrap" Text="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." />
                             <TextBlock x:Name="AdapterDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontFamily="Consolas" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Signs of an organization" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock TextWrapping="Wrap" Text="What Windows reports about whether an organization runs this PC or sets its DNS. Read on this PC only; no names of organizations or accounts are read." />
+                            <TextBlock x:Name="ManagedEnvironmentDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <StackPanel Spacing="4">

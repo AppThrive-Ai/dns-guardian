@@ -4,6 +4,7 @@ using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
+using DnsGuardian.Core.ManagedEnvironment;
 using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Preferences;
@@ -11,6 +12,7 @@ using DnsGuardian.Core.Profiles;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
+using DnsGuardian.Windows.ManagedEnvironment;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -34,6 +36,11 @@ public sealed partial class MainWindow : Window
     private readonly WindowsConnectivityMonitor windowsConnectivityMonitor = new();
     private readonly WindowsDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier = new();
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
+
+    // Signs that an organization or a VPN may need DNS left as it is. They only lead to a
+    // warning before a change the user asked for; they never change anything.
+    private readonly WindowsManagedEnvironmentReader managedEnvironmentReader = new();
+    private ManagedEnvironmentSignals managedEnvironmentSignals = ManagedEnvironmentSignals.NothingKnown;
 
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
@@ -196,6 +203,21 @@ public sealed partial class MainWindow : Window
         Ipv4DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetwork);
         Ipv6DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6);
         VpnIndicationText.Text = DnsObservationDescriber.DescribeVpnIndication(observation);
+
+        // Whether an organization runs the PC rarely changes, so it is read again only at
+        // start and when the user asks for a check. The VPN part comes from every observation.
+        if (observation.Trigger is ObservationTrigger.Startup or ObservationTrigger.UserRequested)
+        {
+            managedEnvironmentSignals = managedEnvironmentReader.ReadSignals();
+        }
+
+        OrganizationManagementAssessment organizationAssessment = OrganizationManagementAssessor.Assess(managedEnvironmentSignals, observation);
+        OrganizationSummaryText.Text = OrganizationManagementDescriber.DescribeSummary(organizationAssessment);
+        OrganizationFindingsText.Text = OrganizationManagementDescriber.DescribeFindings(organizationAssessment);
+        OrganizationFindingsText.Visibility = organizationAssessment.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ManagedEnvironmentDiagnosticsText.Text = string.Create(
+            CultureInfo.InvariantCulture,
+            $"Domain: {managedEnvironmentSignals.DomainJoinState}. Microsoft Entra ID: {managedEnvironmentSignals.EntraJoinState}. Device management: {(managedEnvironmentSignals.IsEnrolledInDeviceManagement is null ? "Unknown" : managedEnvironmentSignals.IsEnrolledInDeviceManagement.Value ? "Enrolled" : "NotEnrolled")}. Name-resolution rules set by policy: {managedEnvironmentSignals.PolicyNameResolutionRuleCount}; set on this PC: {managedEnvironmentSignals.LocalNameResolutionRuleCount}. DNS servers or suffixes set by policy: {(managedEnvironmentSignals.HasPolicyDnsClientSettings ? "yes" : "no")}. Assessment: {organizationAssessment.Likelihood}.");
         LastCheckedText.Text = string.Create(CultureInfo.CurrentCulture, $"Last checked: {observation.ObservedAtUtc.ToLocalTime():T}");
 
         AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
@@ -621,6 +643,13 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async Task ApplyProfileChosenByUserAsync(DnsProfile profile)
     {
+        if (!await ConfirmChangeDespiteOrganizationOrVpnAsync(profile))
+        {
+            DnsChangeResultText.Text = "Nothing was changed.";
+            DnsChangeDetailText.Text = string.Empty;
+            return;
+        }
+
         DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.ApplyProfileAsync(profile));
         if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
         {
@@ -636,6 +665,57 @@ public sealed partial class MainWindow : Window
         if (verificationProblem is not null)
         {
             DnsChangeResultText.Text = verificationProblem;
+        }
+    }
+
+    /// <summary>
+    /// When an organization or a VPN may need DNS left as it is, explains the risk and asks
+    /// the user whether to go on (PRD sections 16 and 17). Returns true when the change may
+    /// proceed. Without such signs nothing is asked.
+    /// </summary>
+    /// <remarks>
+    /// Only setting a public provider is questioned. Restoring previous settings and going
+    /// back to automatic DNS return DNS toward what the network supplies, so they are not.
+    /// </remarks>
+    private async Task<bool> ConfirmChangeDespiteOrganizationOrVpnAsync(DnsProfile profile)
+    {
+        if (isDnsChangeRunning)
+        {
+            return false;
+        }
+
+        // Read now, not from the last check: a VPN may have connected since.
+        managedEnvironmentSignals = managedEnvironmentReader.ReadSignals();
+        DnsObservation currentObservation = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        string? warning = OrganizationManagementDescriber.ComposeWarningBeforeUsingProvider(
+            OrganizationManagementAssessor.Assess(managedEnvironmentSignals, currentObservation),
+            profile.DisplayName);
+        if (warning is null)
+        {
+            return true;
+        }
+
+        ContentDialog warningDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = $"Change DNS to {profile.DisplayName} on this PC?",
+            Content = new ScrollViewer
+            {
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = warning },
+            },
+            PrimaryButtonText = $"Change to {profile.DisplayName} anyway",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        try
+        {
+            return await warningDialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another dialog is already open in this window. Nothing is changed.
+            return false;
         }
     }
 
