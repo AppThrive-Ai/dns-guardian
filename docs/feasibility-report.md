@@ -171,26 +171,52 @@ Built as specified in PRD section 18:
   named pipe, reads one response, and the helper exits.
 - `allowElevation` is **not** declared. Nothing auto-elevates.
 
-Security properties of the helper channel, all covered by tests:
+Properties of the helper channel. Request validation and the helper's refusals are covered
+by tests; the launcher's pipe access rules and peer check are not yet (see the security
+review below):
 
 - Operations are a closed enumeration. There is no command, script, path, or registry input.
   M0 has one operation, `ReportHelperStatus`, which changes nothing.
 - Requests with unknown members, unknown operations, a wrong protocol version, or an
   out-of-range length are rejected.
-- The helper accepts requests only from the `DnsGuardian.App.exe` installed next to it. The
-  package folder is read-only, so another program cannot stand in for the app after the user
+- The helper checks that its caller is the `DnsGuardian.App.exe` installed next to it. This
+  deters casual misuse only; it is not a boundary against a program running as the same user
   approves the familiar prompt.
 - The app accepts a connection only from the process it just started.
 - The helper connects with anonymous impersonation level, so the unelevated side can never
   borrow its administrator identity.
 - The helper refuses to act if it finds itself not elevated.
 
+### Security review
+
+An independent review of the helper channel was done at the end of M0. Nothing is
+exploitable in this build, because the helper's only operation changes nothing. Two findings
+must be resolved before the helper can change DNS, and are recorded as release gates in
+`docs/security-model.md`:
+
+- **The caller check is not a security boundary.** Code running as the same user can inject
+  into the genuine app or falsify the path the helper reads. The helper must therefore treat
+  every request as hostile: profiles by identifier from a table compiled into the helper,
+  and rollback snapshots captured and kept by the helper itself, never supplied by the app.
+  This corrects the earlier plan to send snapshots over the pipe.
+- **A .NET helper can load code named by per-user environment variables**, a known way to
+  turn an approved elevation prompt into someone else's code running as administrator. The
+  helper must be compiled ahead of time (Native AOT) before M5. Not yet verified at runtime.
+
+Fixed during M0 as a result of the review: enumeration values written as numbers, duplicate
+members, missing members and nulls are now rejected; a lost registry notification no longer
+ends the app and is reported; a malformed server list is reported as unknown instead of
+attaching DoH settings to the wrong server; a property that does not enable DoH is no longer
+reported as DoH; another program connecting to the pipe first no longer blocks the helper;
+fork pull requests no longer produce an installable package; the install script elevates
+only the certificate step.
+
 ### Lessons taken from the Kilter project
 
 - **Administrator Protection.** With this Windows 11 feature on, `runas` starts the helper as
   a separate system-managed administrator account with its own profile. The helper therefore
-  must never read the user's profile or per-user app data. Everything it needs, including
-  rollback snapshots in M5, travels over the pipe. The pipe grants access to the
+  must never read the user's profile or per-user app data. Rollback snapshots in M5 are
+  kept by the helper in a machine location only administrators can write. The pipe grants access to the
   Administrators group for this reason. **Not tested here: the feature is off on the test
   machine.** The caller check (reading another account's process path) is the part most
   likely to need adjustment; the helper's exit code is reported so a failure is diagnosable.
@@ -207,7 +233,7 @@ Security properties of the helper channel, all covered by tests:
   app's runtime folder. Trimming is off so the helper's runtime code cannot be trimmed away.
   Package size is about 80 MB; reducing it is future work.
 - Test packages are signed by a certificate that is created, used, and destroyed inside the
-  build script. No private key is ever written to disk or stored as a secret.
+  build script. The private key is never exported, committed, or stored as a secret.
 - Uninstall left nothing behind: package, process, app data, certificate, and startup entry
   were all gone.
 
@@ -281,7 +307,8 @@ None of these change PRD behavior. They are constraints on how it is implemented
 
 - **M2:** define "verified" as verified configuration, with plaintext fallback not allowed
   as the condition for `DNS Secured` under Encryption Required.
-- **M5:** helper receives everything over the pipe; never reads user data. Tell the user
+- **M5:** complete the release gates in `docs/security-model.md` first (Native AOT helper,
+  hostile-request rules, helper-owned snapshots); the helper never reads user data. Tell the user
   that applied settings persist after uninstall.
 - **M6:** re-read DNS on network-status change and window open as a backstop to the
   registry hint.

@@ -33,11 +33,23 @@ internal sealed class RegistryKeyChangeWatcher : IDisposable
             Timeout.Infinite,
             executeOnlyOnce: false);
 
-        RequestNextNotification();
+        if (!TryRequestNextNotification())
+        {
+            Dispose();
+            throw new InvalidOperationException("Windows refused the registry change notification request.");
+        }
     }
 
     /// <summary>Raised on a thread-pool thread after a change beneath the key.</summary>
     internal event EventHandler? Changed;
+
+    /// <summary>
+    /// Raised once if Windows stops delivering notifications for this key, for example because
+    /// the key was deleted and re-created during a network stack reset. No further
+    /// <see cref="Changed"/> events follow. Owners must not assume they are still being told
+    /// about changes.
+    /// </summary>
+    internal event EventHandler? NotificationsLost;
 
     public void Dispose()
     {
@@ -59,6 +71,7 @@ internal sealed class RegistryKeyChangeWatcher : IDisposable
 
     private void OnChangeSignaled()
     {
+        bool isRenewed;
         lock (disposeLock)
         {
             if (isDisposed)
@@ -68,13 +81,19 @@ internal sealed class RegistryKeyChangeWatcher : IDisposable
 
             // A registration reports one change only, so it is renewed before handlers run.
             // Changes that happen while handlers run are therefore not missed.
-            RequestNextNotification();
+            isRenewed = TryRequestNextNotification();
         }
 
+        // This runs on a thread-pool thread, where an unhandled exception would end the
+        // whole app. A failed renewal is therefore reported as an event, never thrown.
         Changed?.Invoke(this, EventArgs.Empty);
+        if (!isRenewed)
+        {
+            NotificationsLost?.Invoke(this, EventArgs.Empty);
+        }
     }
 
-    private void RequestNextNotification()
+    private bool TryRequestNextNotification()
     {
         const REG_NOTIFY_FILTER notifyFilter =
             REG_NOTIFY_FILTER.REG_NOTIFY_CHANGE_NAME
@@ -90,9 +109,6 @@ internal sealed class RegistryKeyChangeWatcher : IDisposable
             changeSignal.SafeWaitHandle,
             fAsynchronous: true);
 
-        if (result != WIN32_ERROR.NO_ERROR)
-        {
-            throw new System.ComponentModel.Win32Exception((int)result, "Windows refused the registry change notification request.");
-        }
+        return result == WIN32_ERROR.NO_ERROR;
     }
 }

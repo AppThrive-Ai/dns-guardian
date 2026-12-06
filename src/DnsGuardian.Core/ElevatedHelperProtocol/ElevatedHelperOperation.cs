@@ -9,6 +9,7 @@ namespace DnsGuardian.Core.ElevatedHelperProtocol;
 /// a value here widens what elevated code can be asked to do and requires a security review
 /// (PRD section 18, docs/security-model.md).
 /// </remarks>
+[System.Text.Json.Serialization.JsonConverter(typeof(ElevatedHelperOperationJsonConverter))]
 public enum ElevatedHelperOperation
 {
     /// <summary>Not a valid operation. Requests carrying this value are rejected.</summary>

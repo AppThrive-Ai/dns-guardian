@@ -8,9 +8,10 @@ namespace DnsGuardian.Windows.ElevatedHelper;
 /// Identifies the process at the other end of a named pipe.
 /// </summary>
 /// <remarks>
-/// SECURITY BOUNDARY: the app and the elevated helper each confirm who they are talking to
-/// before exchanging a request. The process identifier comes from the Windows kernel, not from
-/// anything the peer sends.
+/// Defence in depth, not a security boundary. The process identifier comes from Windows, but
+/// the executable path of another process is read from memory that process controls, and a
+/// process running as the same user can also inject code into the genuine app. These checks
+/// stop accidental and casual misuse only.
 /// </remarks>
 public static class NamedPipePeerIdentity
 {

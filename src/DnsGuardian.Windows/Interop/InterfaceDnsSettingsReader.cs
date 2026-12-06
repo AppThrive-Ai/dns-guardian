@@ -51,7 +51,12 @@ internal static class InterfaceDnsSettingsReader
 
         try
         {
-            IReadOnlyList<IPAddress> manuallyConfiguredDnsServers = ParseServerList(nativeSettings.NameServer.ToString());
+            IReadOnlyList<IPAddress>? manuallyConfiguredDnsServers = ParseServerList(nativeSettings.NameServer.ToString());
+            if (manuallyConfiguredDnsServers is null)
+            {
+                return null;
+            }
+
             IReadOnlyList<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings =
                 ReadDnsOverHttpsServerSettings(nativeSettings, manuallyConfiguredDnsServers);
 
@@ -66,9 +71,14 @@ internal static class InterfaceDnsSettingsReader
 
     /// <summary>
     /// Parses the server list Windows returns. Windows separates addresses with commas or
-    /// spaces. Text that is not an IP address is ignored rather than guessed at.
+    /// spaces.
     /// </summary>
-    internal static IReadOnlyList<IPAddress> ParseServerList(string? serverListText)
+    /// <returns>
+    /// The servers in order, or null when any entry is not an IP address. The whole list is
+    /// rejected in that case because DoH settings refer to servers by their position in it:
+    /// dropping one entry would attach every later DoH setting to the wrong server.
+    /// </returns>
+    internal static IReadOnlyList<IPAddress>? ParseServerList(string? serverListText)
     {
         if (string.IsNullOrWhiteSpace(serverListText))
         {
@@ -79,21 +89,28 @@ internal static class InterfaceDnsSettingsReader
         string[] serverTexts = serverListText.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         foreach (string serverText in serverTexts)
         {
-            if (IPAddress.TryParse(serverText, out IPAddress? serverAddress))
+            if (!IPAddress.TryParse(serverText, out IPAddress? serverAddress))
             {
-                servers.Add(serverAddress);
+                return null;
             }
+
+            servers.Add(serverAddress);
         }
 
         return servers;
     }
 
-    /// <summary>Converts the native DoH flags into the two facts DNS Guardian evaluates.</summary>
-    internal static (bool UsesWindowsKnownServerTemplate, bool AllowsFallbackToPlaintext) InterpretDnsOverHttpsFlags(ulong nativeFlags)
+    /// <summary>Converts the native DoH flags into the facts DNS Guardian evaluates.</summary>
+    /// <remarks>
+    /// A property can exist without turning DoH on (for example one that only carries
+    /// resolver-discovery flags). Only the two enable flags mean DoH is configured.
+    /// </remarks>
+    internal static (bool IsDnsOverHttpsEnabled, bool UsesWindowsKnownServerTemplate, bool AllowsFallbackToPlaintext) InterpretDnsOverHttpsFlags(ulong nativeFlags)
     {
         bool usesWindowsKnownServerTemplate = (nativeFlags & PInvoke.DNS_DOH_SERVER_SETTINGS_ENABLE_AUTO) != 0;
+        bool usesExplicitTemplate = (nativeFlags & PInvoke.DNS_DOH_SERVER_SETTINGS_ENABLE) != 0;
         bool allowsFallbackToPlaintext = (nativeFlags & PInvoke.DNS_DOH_SERVER_SETTINGS_FALLBACK_TO_UDP) != 0;
-        return (usesWindowsKnownServerTemplate, allowsFallbackToPlaintext);
+        return (usesWindowsKnownServerTemplate || usesExplicitTemplate, usesWindowsKnownServerTemplate, allowsFallbackToPlaintext);
     }
 
     private static unsafe List<DnsOverHttpsServerSetting> ReadDnsOverHttpsServerSettings(
@@ -122,8 +139,14 @@ internal static class InterfaceDnsSettingsReader
             }
 
             DNS_DOH_SERVER_SETTINGS nativeDohSettings = *serverProperty.Property.DohSettings;
-            (bool usesWindowsKnownServerTemplate, bool allowsFallbackToPlaintext) =
+            (bool isDnsOverHttpsEnabled, bool usesWindowsKnownServerTemplate, bool allowsFallbackToPlaintext) =
                 InterpretDnsOverHttpsFlags(nativeDohSettings.Flags);
+
+            // A property that does not enable DoH must not be reported as DoH configured.
+            if (!isDnsOverHttpsEnabled)
+            {
+                continue;
+            }
 
             string? template = nativeDohSettings.Template.ToString();
 

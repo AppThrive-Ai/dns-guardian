@@ -99,7 +99,7 @@ public sealed partial class MainWindow : Window
 
         ChangeNotificationText.Text = string.Create(
             CultureInfo.CurrentCulture,
-            $"Windows network status changes: {windowsNetworkStatusChangeCount}. DNS configuration change signals: {dnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} registry keys).");
+            $"Windows network status changes: {windowsNetworkStatusChangeCount}. DNS configuration change signals: {dnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} registry keys{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}).");
 
         AdapterConfigurationText.Text = DescribeAdapters(NetworkAdapterDnsReader.ReadAllAdapters());
     }
@@ -174,6 +174,11 @@ public sealed partial class MainWindow : Window
             ElevatedHelperResultText.Text = launchResult.Response is null
                 ? $"{launchResult.Status}: {launchResult.Detail}"
                 : $"{launchResult.Status}: outcome {launchResult.Response.Outcome}, helper elevated: {(launchResult.Response.IsHelperProcessElevated ? "yes" : "no")}. {launchResult.Response.Detail}";
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            ElevatedHelperResultText.Text = $"The check could not be completed: {unexpectedException.GetType().Name}.";
         }
         finally
         {

@@ -17,6 +17,13 @@
     <!-- The helper ships inside the app's self-contained folder and shares its .NET runtime. -->
     <SelfContained>true</SelfContained>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!--
+      Startup hooks let an environment variable load extra code into a .NET process. An
+      elevated process inherits environment variables an unelevated program can set, so the
+      feature is switched off here. This does not cover every such mechanism: see the
+      "Before the helper may change DNS" section of docs/security-model.md.
+    -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <ItemGroup>

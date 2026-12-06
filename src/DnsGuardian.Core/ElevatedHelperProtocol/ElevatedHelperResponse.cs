@@ -1,6 +1,7 @@
 namespace DnsGuardian.Core.ElevatedHelperProtocol;
 
 /// <summary>How the elevated helper answered a request.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(ElevatedHelperOutcomeJsonConverter))]
 public enum ElevatedHelperOutcome
 {
     /// <summary>Not a valid outcome. A response carrying this value must be treated as a failure.</summary>

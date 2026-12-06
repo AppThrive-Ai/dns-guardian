@@ -63,6 +63,33 @@ public sealed class ElevatedHelperMessageSerializerTests
         await Assert.ThrowsAsync<InvalidDataException>(() => ElevatedHelperMessageSerializer.ReadRequestAsync(stream, TestCancellationToken));
     }
 
+    [Theory]
+    // An operation written as a number instead of a name.
+    [InlineData("""{"ProtocolVersion":1,"RequestId":"6f1d2c0a-5a51-4a0e-9a53-0d5b6f0f5a11","Operation":1}""")]
+    [InlineData("""{"ProtocolVersion":1,"RequestId":"6f1d2c0a-5a51-4a0e-9a53-0d5b6f0f5a11","Operation":9999}""")]
+    [InlineData("""{"ProtocolVersion":1,"RequestId":"6f1d2c0a-5a51-4a0e-9a53-0d5b6f0f5a11","Operation":"1"}""")]
+    // The same member twice: which one wins must never be a question.
+    [InlineData("""{"ProtocolVersion":1,"RequestId":"6f1d2c0a-5a51-4a0e-9a53-0d5b6f0f5a11","Operation":"ReportHelperStatus","Operation":"ReportHelperStatus"}""")]
+    // A member left out.
+    [InlineData("""{"ProtocolVersion":1,"RequestId":"6f1d2c0a-5a51-4a0e-9a53-0d5b6f0f5a11"}""")]
+    [InlineData("""{"ProtocolVersion":1,"Operation":"ReportHelperStatus"}""")]
+    public async Task RequestThatIsAmbiguousOrIncomplete_IsRejected(string requestText)
+    {
+        using MemoryStream stream = CreateStreamWithLengthPrefixedText(requestText);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => ElevatedHelperMessageSerializer.ReadRequestAsync(stream, TestCancellationToken));
+    }
+
+    [Fact]
+    public async Task ResponseWithMissingDetailText_IsRejected()
+    {
+        string responseWithNullDetail =
+            """{"RequestId":"6f1d2c0a-5a51-4a0e-9a53-0d5b6f0f5a11","Outcome":"Succeeded","IsHelperProcessElevated":true,"Detail":null}""";
+        using MemoryStream stream = CreateStreamWithLengthPrefixedText(responseWithNullDetail);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => ElevatedHelperMessageSerializer.ReadResponseAsync(stream, TestCancellationToken));
+    }
+
     [Fact]
     public async Task MessageThatIsNotJson_IsRejected()
     {

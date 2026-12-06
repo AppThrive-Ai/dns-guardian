@@ -54,7 +54,17 @@ public sealed class ElevatedHelperLauncher
 
         string pipeName = ElevatedHelperProtocolConstants.PipeNamePrefix + Guid.NewGuid().ToString("N");
 
-        using NamedPipeServerStream serverPipe = CreateSingleUsePipe(pipeName);
+        NamedPipeServerStream serverPipe;
+        try
+        {
+            serverPipe = CreateSingleUsePipe(pipeName);
+        }
+        catch (Exception pipeException) when (pipeException is IOException or UnauthorizedAccessException)
+        {
+            return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.HelperFailedToStart, null, "The channel to the elevated helper could not be created.");
+        }
+
+        using NamedPipeServerStream ownedServerPipe = serverPipe;
 
         Process? helperProcess;
         try
@@ -99,13 +109,28 @@ public sealed class ElevatedHelperLauncher
 
         try
         {
-            await serverPipe.WaitForConnectionAsync(timeoutSource.Token).ConfigureAwait(false);
-
-            // Only the process this method just started may take part in the exchange.
-            int? connectedProcessId = NamedPipePeerIdentity.TryGetClientProcessId(serverPipe);
-            if (connectedProcessId != helperProcess.Id)
+            // Only the process this method just started may take part in the exchange. Any
+            // other process that connects is disconnected and the wait continues, so that
+            // another program cannot block the helper merely by connecting first.
+            bool wasUnexpectedPeerSeen = false;
+            while (true)
             {
-                return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.UnexpectedPeerRejected, null, "An unexpected process connected to the helper channel.");
+                try
+                {
+                    await serverPipe.WaitForConnectionAsync(timeoutSource.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (wasUnexpectedPeerSeen && !cancellationToken.IsCancellationRequested)
+                {
+                    return new ElevatedHelperLaunchResult(ElevatedHelperLaunchStatus.UnexpectedPeerRejected, null, "Only unexpected processes connected to the helper channel." + DescribeHelperExit(helperProcess));
+                }
+
+                if (NamedPipePeerIdentity.TryGetClientProcessId(serverPipe) == helperProcess.Id)
+                {
+                    break;
+                }
+
+                wasUnexpectedPeerSeen = true;
+                serverPipe.Disconnect();
             }
 
             await ElevatedHelperMessageSerializer.WriteRequestAsync(serverPipe, request, timeoutSource.Token).ConfigureAwait(false);

@@ -13,8 +13,10 @@
       4. Write the public certificate (.cer), install and uninstall scripts, and build
          information next to the package.
 
-    SECURITY: the private key exists only in the current user's certificate store for the
-    duration of this script. It is never written to a file and never leaves the machine.
+    SECURITY: the private key exists only in the current user's Windows key store for the
+    duration of this script. It cannot be exported, is never placed in the output folder or
+    the repository, and is deleted before the script ends. The script fails if it cannot
+    confirm the deletion.
     Only the public certificate is exported. This is test signing: it proves nothing about
     who built the package and must never be used for a public release.
 
@@ -71,6 +73,12 @@ function Find-SignTool {
 }
 
 if (Test-Path $OutputDirectory) {
+    # The folder is deleted and rebuilt. Refuse to delete a folder this script did not create.
+    $isEarlierTestPackage = Test-Path (Join-Path $OutputDirectory 'BUILD-INFO.txt')
+    $isEmpty = -not (Get-ChildItem -Path $OutputDirectory -Force | Select-Object -First 1)
+    if (-not ($isEarlierTestPackage -or $isEmpty)) {
+        throw "$OutputDirectory exists and is not an earlier test package. Choose an empty or new folder."
+    }
     Remove-Item $OutputDirectory -Recurse -Force
 }
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
@@ -131,6 +139,15 @@ $signToolPath = Find-SignTool
 $publicCertificatePath = Join-Path $OutputDirectory 'DnsGuardian-TestSigning.cer'
 $testCertificate = $null
 
+function Remove-TestSigningCertificates {
+    # Removes every certificate with the test subject, including one left by an interrupted run.
+    Get-ChildItem 'Cert:\CurrentUser\My' |
+        Where-Object { $_.Subject -eq $testCertificateSubject } |
+        ForEach-Object { Remove-Item -Path $_.PSPath -DeleteKey }
+}
+
+Remove-TestSigningCertificates
+
 try {
     $testCertificate = New-SelfSignedCertificate `
         -Type Custom `
@@ -139,7 +156,7 @@ try {
         -KeyUsage DigitalSignature `
         -KeyExportPolicy NonExportable `
         -CertStoreLocation 'Cert:\CurrentUser\My' `
-        -NotAfter (Get-Date).AddYears(1) `
+        -NotAfter (Get-Date).AddDays(30) `
         -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
 
     Export-Certificate -Cert $testCertificate -FilePath $publicCertificatePath | Out-Null
@@ -151,9 +168,12 @@ try {
     }
 }
 finally {
-    if ($testCertificate) {
-        # -DeleteKey removes the private key as well, so nothing can be signed with it later.
-        Remove-Item -Path "Cert:\CurrentUser\My\$($testCertificate.Thumbprint)" -DeleteKey -ErrorAction SilentlyContinue
+    # The private key is deleted with the certificate, so nothing can be signed with it later.
+    # A key that survives would let anything be signed as this package's publisher, so a
+    # failed deletion stops the script instead of passing silently.
+    Remove-TestSigningCertificates
+    if (Get-ChildItem 'Cert:\CurrentUser\My' | Where-Object { $_.Subject -eq $testCertificateSubject }) {
+        throw "The temporary signing certificate could not be removed. Delete '$testCertificateSubject' from the current user's Personal certificate store."
     }
 }
 

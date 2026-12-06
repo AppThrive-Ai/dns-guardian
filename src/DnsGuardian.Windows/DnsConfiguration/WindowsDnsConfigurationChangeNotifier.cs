@@ -46,8 +46,21 @@ public sealed class WindowsDnsConfigurationChangeNotifier : IDisposable
                 continue;
             }
 
-            RegistryKeyChangeWatcher registryWatcher = new(registryKey);
+            RegistryKeyChangeWatcher registryWatcher;
+            try
+            {
+                registryWatcher = new RegistryKeyChangeWatcher(registryKey);
+            }
+            catch (InvalidOperationException)
+            {
+                // This key cannot be watched. The other keys still can; WatchedKeyCount and
+                // HasLostNotifications tell the caller how much coverage remains.
+                HasLostNotifications = true;
+                continue;
+            }
+
             registryWatcher.Changed += OnWatchedRegistryKeyChanged;
+            registryWatcher.NotificationsLost += (_, _) => HasLostNotifications = true;
             registryWatchers.Add(registryWatcher);
         }
     }
@@ -57,6 +70,13 @@ public sealed class WindowsDnsConfigurationChangeNotifier : IDisposable
     /// Callers debounce, then re-read and compare the configuration.
     /// </summary>
     public event EventHandler? DnsConfigurationMayHaveChanged;
+
+    /// <summary>
+    /// True when at least one watched key can no longer report changes. The change signal is
+    /// then incomplete, and callers must re-read the configuration at other moments (network
+    /// status changes, the window opening) rather than rely on it.
+    /// </summary>
+    public bool HasLostNotifications { get; private set; }
 
     /// <summary>The number of registry keys being watched. Zero means no change signal is available.</summary>
     public int WatchedKeyCount => registryWatchers.Count;

@@ -37,7 +37,7 @@ The result is in `artifacts/test-package`: the signed `.msix`, the Windows App R
 depends on, the public test certificate, install and uninstall scripts, and `BUILD-INFO.txt`.
 
 The package is signed with a certificate the script creates and destroys. The private key is
-never written to a file. Never commit signing material; `.gitignore` blocks the usual file
+never exported, never placed in the output folder, and deleted before the script ends. Never commit signing material; `.gitignore` blocks the usual file
 types.
 
 On a machine without the Visual Studio C++ tools the build prints a warning that

@@ -44,7 +44,10 @@ public sealed class NetworkAdapterDnsReaderTests(ITestOutputHelper testOutput)
     [InlineData("   ")]
     public void EmptyServerList_MeansNoManualServers(string? serverListText)
     {
-        Assert.Empty(InterfaceDnsSettingsReader.ParseServerList(serverListText));
+        IReadOnlyList<IPAddress>? servers = InterfaceDnsSettingsReader.ParseServerList(serverListText);
+
+        Assert.NotNull(servers);
+        Assert.Empty(servers);
     }
 
     [Theory]
@@ -53,32 +56,36 @@ public sealed class NetworkAdapterDnsReaderTests(ITestOutputHelper testOutput)
     [InlineData(" 9.9.9.9 , 149.112.112.112 ")]
     public void ServerListSeparatedByCommasOrSpaces_IsParsedInOrder(string serverListText)
     {
-        IReadOnlyList<IPAddress> servers = InterfaceDnsSettingsReader.ParseServerList(serverListText);
+        IReadOnlyList<IPAddress>? servers = InterfaceDnsSettingsReader.ParseServerList(serverListText);
 
         Assert.Equal([IPAddress.Parse("9.9.9.9"), IPAddress.Parse("149.112.112.112")], servers);
     }
 
     [Fact]
-    public void TextThatIsNotAnAddress_IsIgnoredRatherThanGuessed()
+    public void ServerListContainingTextThatIsNotAnAddress_IsRejectedAsAWhole()
     {
-        IReadOnlyList<IPAddress> servers = InterfaceDnsSettingsReader.ParseServerList("2620:fe::fe,not-an-address");
-
-        Assert.Equal([IPAddress.Parse("2620:fe::fe")], servers);
+        // Dropping one entry would shift the positions DoH settings refer to.
+        Assert.Null(InterfaceDnsSettingsReader.ParseServerList("not-an-address,2620:fe::fe"));
     }
 
     [Theory]
-    [InlineData(0x2UL, false, false)] // explicit template, encryption required
-    [InlineData(0x1UL, true, false)]  // Windows known-server template, encryption required
-    [InlineData(0x6UL, false, true)]  // explicit template, plaintext fallback allowed
-    [InlineData(0x5UL, true, true)]   // known-server template, plaintext fallback allowed
-    public void DnsOverHttpsFlags_ReportTemplateSourceAndPlaintextFallback(
+    [InlineData(0x2UL, true, false, false)]  // explicit template, encryption required
+    [InlineData(0x1UL, true, true, false)]   // Windows known-server template, encryption required
+    [InlineData(0x6UL, true, false, true)]   // explicit template, plaintext fallback allowed
+    [InlineData(0x5UL, true, true, true)]    // known-server template, plaintext fallback allowed
+    [InlineData(0x0UL, false, false, false)] // property present but DoH not enabled
+    [InlineData(0x10UL, false, false, false)] // resolver discovery only: not DoH configured
+    [InlineData(0x4UL, false, false, true)]  // fallback flag alone does not enable DoH
+    public void DnsOverHttpsFlags_ReportWhetherDohIsEnabledItsTemplateSourceAndPlaintextFallback(
         ulong nativeFlags,
+        bool expectedIsDnsOverHttpsEnabled,
         bool expectedUsesWindowsKnownServerTemplate,
         bool expectedAllowsFallbackToPlaintext)
     {
-        (bool usesWindowsKnownServerTemplate, bool allowsFallbackToPlaintext) =
+        (bool isDnsOverHttpsEnabled, bool usesWindowsKnownServerTemplate, bool allowsFallbackToPlaintext) =
             InterfaceDnsSettingsReader.InterpretDnsOverHttpsFlags(nativeFlags);
 
+        Assert.Equal(expectedIsDnsOverHttpsEnabled, isDnsOverHttpsEnabled);
         Assert.Equal(expectedUsesWindowsKnownServerTemplate, usesWindowsKnownServerTemplate);
         Assert.Equal(expectedAllowsFallbackToPlaintext, allowsFallbackToPlaintext);
     }

@@ -11,7 +11,8 @@ namespace DnsGuardian.Core.ElevatedHelperProtocol;
 /// Wire format: a 4-byte little-endian length followed by that many bytes of UTF-8 JSON.
 /// The length is checked against <see cref="ElevatedHelperProtocolConstants.MaximumMessageSizeInBytes"/>
 /// before any buffer is allocated. JSON members that the message type does not declare are
-/// rejected, so a request can never carry extra, unvalidated instructions.
+/// rejected, as are duplicate members, missing members, nulls, and enumeration values written
+/// as numbers, so a request can never carry extra or ambiguous instructions.
 /// </remarks>
 public static class ElevatedHelperMessageSerializer
 {
@@ -111,9 +112,22 @@ public static class ElevatedHelperMessageSerializer
 /// </summary>
 [JsonSourceGenerationOptions(
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-    UseStringEnumConverter = true)]
+    AllowDuplicateProperties = false,
+    RespectRequiredConstructorParameters = true,
+    RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(ElevatedHelperRequest))]
 [JsonSerializable(typeof(ElevatedHelperResponse))]
 internal sealed partial class ElevatedHelperJsonContext : JsonSerializerContext
 {
 }
+
+/// <summary>
+/// Reads and writes <see cref="ElevatedHelperOperation"/> by name only. A number in place of
+/// a name is rejected, so the set of accepted operations is exactly the named values.
+/// </summary>
+internal sealed class ElevatedHelperOperationJsonConverter()
+    : JsonStringEnumConverter<ElevatedHelperOperation>(namingPolicy: null, allowIntegerValues: false);
+
+/// <summary>Reads and writes <see cref="ElevatedHelperOutcome"/> by name only.</summary>
+internal sealed class ElevatedHelperOutcomeJsonConverter()
+    : JsonStringEnumConverter<ElevatedHelperOutcome>(namingPolicy: null, allowIntegerValues: false);

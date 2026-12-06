@@ -31,6 +31,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const nuint WindowSubclassIdentifier = 1;
     private const nuint OpenMenuCommand = 1;
     private const nuint ExitMenuCommand = 2;
+    private const int MaximumTooltipLength = 127;
 
     private readonly HWND ownerWindowHandle;
     private readonly SUBCLASSPROC windowMessageHandler;
@@ -149,7 +150,8 @@ internal sealed class NotificationAreaIcon : IDisposable
             uCallbackMessage = IconCallbackMessage,
             hIcon = iconHandle,
         };
-        iconData.szTip = tooltipText;
+        // The tooltip field holds 127 characters plus a terminator.
+        iconData.szTip = tooltipText.Length > MaximumTooltipLength ? tooltipText[..MaximumTooltipLength] : tooltipText;
         return iconData;
     }
 

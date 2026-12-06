@@ -65,9 +65,12 @@ internal static class ElevatedHelperSession
         {
             await clientPipe.ConnectAsync(timeoutSource.Token).ConfigureAwait(false);
 
-            // Refuse to take requests from anything but the installed DNS Guardian app.
-            // Without this, any program could start the helper, let the user approve the
-            // familiar DNS Guardian elevation prompt, and then drive the helper itself.
+            // Defence in depth only. This stops a casual program from starting the helper
+            // and driving it after the user approves the familiar DNS Guardian prompt. It
+            // is NOT a security boundary: code running as the same user can inject into the
+            // genuine app or falsify the path this check reads. Every request must
+            // therefore be safe to perform even when it comes from a hostile caller
+            // (see docs/security-model.md, "What the helper may trust").
             int? callerProcessId = NamedPipePeerIdentity.TryGetServerProcessId(clientPipe);
             if (callerProcessId is null || !NamedPipePeerIdentity.IsProcessRunningExecutable(callerProcessId.Value, trustedAppExecutablePath))
             {
@@ -80,7 +83,7 @@ internal static class ElevatedHelperSession
 
             return ElevatedHelperExitCode.ResponseSent;
         }
-        catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException or OperationCanceledException or TimeoutException)
+        catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException or OperationCanceledException or TimeoutException or UnauthorizedAccessException)
         {
             return ElevatedHelperExitCode.ExchangeFailed;
         }

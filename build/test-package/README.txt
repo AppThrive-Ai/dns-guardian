@@ -14,15 +14,20 @@ It does NOT judge whether DNS is secured and it NEVER changes DNS settings.
 
 Install
 -------
+Do NOT double-click the .msix file. Windows shows its installer with the
+Install button disabled, because this test build is signed with a temporary
+certificate Windows does not trust yet. Use the script instead:
+
 1. Extract this folder.
-2. Open PowerShell with "Run as administrator" in this folder.
+2. Open PowerShell in this folder (an ordinary window, not "Run as
+   administrator").
 3. Run:
      powershell -ExecutionPolicy Bypass -File .\Install-DnsGuardianTestPackage.ps1
-4. Start "DNS Guardian" from the Start menu (not from the elevated window).
+4. Approve the one Windows administrator prompt. It is only for trusting the
+   test certificate.
+5. Start "DNS Guardian" from the Start menu.
 
-Administrator rights are needed only because this test build is signed with a
-temporary certificate that Windows must be told to trust. A Microsoft Store
-install needs no administrator rights.
+A Microsoft Store install needs neither the script nor administrator rights.
 
 Uninstall / recovery
 --------------------
