@@ -69,3 +69,55 @@ network configuration.
 
 What automated tests cannot cover is listed under "Not tested" in
 `docs/feasibility-report.md` and in `docs/owner-acceptance-testing.md`.
+
+## Milestone 1 tests (read-only observation)
+
+New tests in `tests/DnsGuardian.Core.Tests`. They run on any machine and never touch the
+real network.
+
+- `AdapterPolicyTests` - only an active hardware Wi-Fi or Ethernet adapter is a management
+  candidate. A disconnected one is not. Loopback, tunnel, point-to-point, Bluetooth, mobile
+  broadband, and software adapters are left alone even when active. An adapter Windows could
+  not describe is left alone. A display name alone never makes an adapter a candidate.
+- `ObservationDebouncerTests` - a burst of signals produces one callback after the signals
+  stop; separate bursts each produce one; signals that never stop cannot postpone the
+  callback beyond the maximum delay; nothing happens without a signal or after disposal.
+  These tests use a controllable fake clock (`FakeTimeProvider`), so they test 2-second and
+  10-second timing without waiting.
+- `DnsObservationMonitorTests` - connectivity is read before DNS configuration; a burst of
+  change signals causes one observation; a change signal only causes reads; each DNS server
+  is paired with its configured encryption; an active virtual adapter with its own DNS is
+  reported as a VPN indication. Test doubles stand in for Windows: one fake object plays the
+  connectivity monitor, the adapter reader, and the change notifier, and records the order
+  of calls.
+- `DnsObservationDescriberTests` - the wording rules. Connectivity is described as Windows
+  reports it. A constrained network is not called a captive portal. The text never claims
+  that queries are encrypted. The VPN indication is worded as a possibility. The diagnostics
+  list names every adapter with the reason for its treatment.
+
+`tests/DnsGuardian.Windows.Tests/NetworkAdapterDnsReaderTests.cs` reads the real adapters of
+the machine running the tests. Each adapter it returns now also carries the hardware facts
+read with `GetIfEntry2`. Its tests confirm that Windows reports those facts, that the
+loopback adapter is never treated as one of your connections, and that the interface type
+numbers Windows uses map to the kinds DNS Guardian distinguishes.
+
+What these tests cannot cover:
+
+- **Other PCs' adapters.** The Windows tests see only the adapters of the machine they run
+  on. Adapter classification has been verified on one PC only. CI machines have no Wi-Fi and
+  usually no VPN.
+- **Real change signals from the network.** No automated test changes a DNS server,
+  disconnects a network, or connects a VPN, because the tests are read-only. Whether the
+  page updates by itself after such a change is an owner check.
+- **The window and the tray.** There are no automated UI tests. What the page shows, the
+  tray tooltip, `Verify now`, and start with Windows are owner checks.
+- **Proof that nothing changes DNS.** The tests show that the monitor only calls read
+  methods on its test doubles. That the installed app leaves DNS untouched is also confirmed
+  by the owner comparing with Windows Settings.
+- **Things this milestone does not have yet.** The secured/not-secured verdict (Milestone 2),
+  notifications (Milestone 6), corporate or managed-DNS indication (Milestone 7), and DNS
+  drift history are not built, so the state, notification, and drift tests listed earlier in
+  this document do not exist yet.
+
+The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 1 read-only
+build".

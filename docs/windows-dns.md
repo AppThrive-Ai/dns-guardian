@@ -26,6 +26,7 @@ Process attribution is a separate feasibility question. Only expose a process na
 | Connectivity change | `NetworkInformation.NetworkStatusChanged` | No |
 | Adapter list and effective DNS servers | `System.Net.NetworkInformation.NetworkInterface` | No |
 | Manual/automatic source, DoH settings | `GetInterfaceDnsSettings` with `DNS_INTERFACE_SETTINGS3` | No |
+| What kind of adapter this is (added in Milestone 1) | `GetIfEntry2` with `MIB_IF_ROW2` | No |
 | DNS change hint | `RegNotifyChangeKeyValue` on the Tcpip, Tcpip6, and Dnscache interface keys | No |
 | Writing DNS and DoH (planned, M5) | `SetInterfaceDnsSettings` | Yes (documentation is silent; to be confirmed in M5) |
 
@@ -38,3 +39,58 @@ Rules that follow from the findings:
 - DNS over TLS has no documented per-adapter API and is out of scope for V1.
 
 Details and sources: `docs/feasibility-report.md`.
+
+## Adapter classification
+
+Added in Milestone 1. DNS Guardian decides what kind of adapter it is looking at from facts
+the network driver reports through Windows. It never decides from the adapter's display
+name, because a user or any program can rename an adapter.
+
+The facts are read with the documented IP Helper function `GetIfEntry2`, which fills in a
+`MIB_IF_ROW2` record for one adapter. The adapter is looked up by its interface GUID
+(`ConvertInterfaceGuidToLuid`). The read needs no administrator rights and changes nothing.
+Four facts are used:
+
+- **Interface type** (`Type`): Ethernet, Wi-Fi, mobile broadband, point-to-point, tunnel,
+  loopback, or something else.
+- **Hardware flag** (`HardwareInterface`): the driver says the adapter is backed by real
+  hardware, not software.
+- **Physical-connector flag** (`ConnectorPresent`): the driver says the adapter has a
+  physical connection point, such as a socket or a radio.
+- **Bluetooth medium** (`PhysicalMediumType`): the adapter communicates over Bluetooth.
+
+Only an active hardware Wi-Fi or Ethernet adapter is a *management candidate*: one of the
+connections DNS Guardian reports on the main page and would later offer to manage. Being a
+candidate is not permission to change anything. Every other adapter is left alone, and the
+diagnostics list states the reason.
+
+The checks run in the order of this table. The first match wins, so a Bluetooth adapter that
+presents itself as Ethernet is not treated as wired Ethernet.
+
+| Category | How it is recognised | Candidate? |
+|---|---|---|
+| Unknown | Windows could not report the facts for this adapter | No. Left alone |
+| Loopback | Interface type is loopback (only reaches this computer) | No. Left alone |
+| VPN or tunnel | Interface type is tunnel or point-to-point (PPP), as many VPN connections use | No. Left alone; its DNS belongs to the VPN |
+| Bluetooth | Physical medium is Bluetooth, whatever the interface type | No. Left alone |
+| Mobile broadband | Interface type is cellular (WWAN) | No. Left alone; only Wi-Fi and Ethernet are managed |
+| Virtual | The hardware flag or the physical-connector flag is off. This is how adapters created by Hyper-V, WSL, VPN clients, and virtual machine products appear, even though most call themselves Ethernet | No. Left alone |
+| Ethernet | Interface type is Ethernet, hardware flag on, connector flag on | Yes when active. "Not in use" when disconnected or disabled |
+| Wi-Fi | Interface type is Wi-Fi (IEEE 802.11), hardware flag on, connector flag on | Yes when active. "Not in use" when disconnected or disabled |
+| Unknown | Real hardware of any other interface type | No. Left alone |
+
+The VPN indication on the main page uses the same categories. It appears when an active
+"VPN or tunnel" or "Virtual" adapter has DNS servers of its own. It is worded as a
+possibility because such an adapter does not prove a VPN is in use: Hyper-V and WSL adapters
+can match too.
+
+Known limitations:
+
+- The classification has been verified on one PC only. Other drivers may report the flags
+  differently. A misclassified adapter is a defect to report, with the adapter's text from
+  the diagnostics list.
+- A VPN product that installs an adapter reporting itself as real hardware with a physical
+  connector would be classified as Ethernet. None has been observed, but it has not been
+  ruled out.
+- Classification covers the kind of adapter only. Corporate or managed-DNS signals are
+  Milestone 7.

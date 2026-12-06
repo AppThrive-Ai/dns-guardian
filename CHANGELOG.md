@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Milestone 1 - read-only DNS Guardian
+
+- Added adapter classification from facts the network driver reports through Windows (interface type, hardware flag, physical-connector flag, Bluetooth medium), read with `GetIfEntry2`. Display names are never used.
+- Added `AdapterPolicy`: only an active hardware Wi-Fi or Ethernet adapter is a management candidate. Every other adapter is left alone with a stated reason.
+- Added the read-only observation: connectivity as Windows reports it, every adapter with its assessment, and each DNS server paired with the encryption Windows is configured to use.
+- Added `DnsObservationMonitor` and `ObservationDebouncer`. Change signals from Windows are debounced (2 seconds quiet, 10 seconds maximum) and cause a fresh read only, never a DNS change. Connectivity is read first.
+- Added plain-language wording rules: "configured", never a claim that lookups are encrypted; a constrained network "may require you to sign in"; a VPN is an indication ("Possibly in use").
+- Replaced the feasibility page with a status page: Internet connection, Active connection, DNS servers and encryption settings for IPv4 and IPv6, VPN or virtual network, Last checked, and `Verify now`.
+- Added Settings (start with Windows) and Diagnostics (all adapters with reasons, change notification counters, build information, `Check administrator helper`) sections.
+- The tray tooltip now shows a short status line.
+- Added tests for adapter policy, debouncing (with a controllable clock), the observation monitor, and wording.
+- Known limitations: adapter classification is verified on one PC only; there is no secured/not-secured verdict yet (Milestone 2); notifications (Milestone 6), corporate or managed-DNS indication (Milestone 7), and DNS drift history are not built yet; the interface is intentionally plain, with visual polish planned for Milestone 9.
+- This build never changes DNS.
+
 ### Milestone 0 - platform feasibility
 
 - Added the solution: `DnsGuardian.App`, `DnsGuardian.Core`, `DnsGuardian.Windows`, `DnsGuardian.ElevatedHelper`, and two test projects, on .NET 11, WinUI 3, and Windows App SDK 2.7.

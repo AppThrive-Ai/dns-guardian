@@ -112,7 +112,7 @@ public sealed partial class MainWindow : Window
         AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
         ChangeNotificationText.Text = string.Create(
             CultureInfo.CurrentCulture,
-            $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} registry keys{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check caused by: {observation.Trigger}.");
+            $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
         StatusSummaryChanged?.Invoke(this, DnsObservationDescriber.DescribeForTooltip(observation));
     }

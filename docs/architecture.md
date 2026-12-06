@@ -60,3 +60,64 @@ The event does not grant permission to mutate DNS. Captive portal, VPN, corporat
 Maintain a last-observed DNS configuration per managed adapter and compare it with newly observed state after relevant Windows/network/DNS change signals. Drift detection is required; process attribution is opportunistic and evidence-based.
 
 The domain model must distinguish `change detected` from `change attributed`. Unknown attribution is valid. DNS Guardian-originated mutations are confirmed through its own transaction identifiers/state rather than guessed from surrounding processes.
+
+## Observation pipeline (Milestone 1)
+
+Milestone 1 is the read-only build. It shows what Windows reports and gives no "secured" or
+"not secured" verdict; that evaluation arrives in Milestone 2.
+
+An *observation* is one read-only snapshot (`DnsObservation`). It holds:
+
+- the time and the reason for the read (startup, `Verify now`, or a change signal);
+- the connectivity state as Windows reports it;
+- every adapter Windows reports, each with an assessment: its category, whether it is a
+  management candidate, and a plain-language reason (see "Adapter classification" in
+  `docs/windows-dns.md`);
+- each adapter's DNS servers for IPv4 and IPv6, each paired with the encryption Windows is
+  *configured* to use for that server.
+
+The flow is:
+
+`Windows change signal -> debounce -> read connectivity -> read adapters and DNS -> assess each adapter -> observation -> describe as text -> window and tray tooltip`
+
+1. **Signals.** Two signals from Windows start the flow: "network status changed" and "DNS
+   configuration may have changed". Neither says what changed. The first read at startup and
+   the `Verify now` button skip the wait and read at once.
+2. **Debounce.** Windows raises several signals in quick succession when a network changes.
+   `ObservationDebouncer` waits until the signals have been quiet for 2 seconds, then asks for
+   one read. A stream of signals that never stops cannot postpone the read by more than
+   10 seconds after the first signal.
+3. **Read.** `DnsObservationMonitor` reads connectivity first, then all adapters, and
+   assesses each adapter with `AdapterPolicy`.
+4. **Describe.** `DnsObservationDescriber` turns the observation into the text the app shows.
+5. **Show.** The window and the tray tooltip are updated on the UI thread.
+
+### Which project owns what
+
+| Project | Part of the pipeline |
+|---|---|
+| `DnsGuardian.Core` | The observation model, `ObservationDebouncer`, `DnsObservationMonitor`, `AdapterPolicy`, `DnsObservationDescriber`, and the interfaces that stand for Windows (`IWindowsConnectivityMonitor`, `INetworkAdapterDnsReader`, `IDnsConfigurationChangeNotifier`). No Windows calls. |
+| `DnsGuardian.Windows` | The real implementations of those interfaces: `WindowsConnectivityMonitor`, `WindowsNetworkAdapterDnsReader` (with `InterfaceHardwareFactsReader` for adapter facts), and `WindowsDnsConfigurationChangeNotifier`. |
+| `DnsGuardian.App` | Creates the monitor, shows each observation in the window, and passes the short status line to the tray icon. |
+| `DnsGuardian.ElevatedHelper` | Not part of this pipeline. |
+
+### Rules
+
+- **This path is read-only.** A change signal causes a fresh read and nothing else. Nothing
+  in the pipeline can change DNS, and a signal is never treated as permission to change it.
+- The pipeline runs without administrator rights.
+- Connectivity is whatever Windows reports. The pipeline sends no test traffic of its own.
+- Wording reports configuration, not behavior on the network. The text says DNS over HTTPS
+  is "configured" or "required"; it never claims that lookups are encrypted. A network with
+  limited access "may require you to sign in"; it is not called a captive portal. A VPN is an
+  indication only ("Possibly in use").
+
+### Not in this milestone
+
+- No secured/not-secured verdict (Milestone 2). Until then the monitor reads DNS
+  configuration on every observation, whatever the connectivity state, because there is no
+  evaluation to hold back.
+- No notifications (Milestone 6).
+- No corporate or managed-DNS indication (Milestone 7).
+- No DNS drift history. Each observation replaces the one before it on screen; the old and
+  new configurations are not yet compared or recorded.

@@ -27,6 +27,15 @@ public sealed class DnsObservationDescriberTests
     }
 
     [Fact]
+    public void EveryTrigger_HasAPlainLanguageDescription()
+    {
+        foreach (ObservationTrigger trigger in Enum.GetValues<ObservationTrigger>())
+        {
+            Assert.DoesNotContain("unknown", DnsObservationDescriber.DescribeTrigger(trigger), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void ConstrainedNetwork_IsNotCalledACaptivePortal()
     {
         // Windows only says access is constrained. Claiming a portal would overstate it.

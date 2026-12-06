@@ -32,6 +32,19 @@ public static class DnsObservationDescriber
         };
     }
 
+    /// <summary>Says in plain words why an observation was made.</summary>
+    public static string DescribeTrigger(ObservationTrigger trigger)
+    {
+        return trigger switch
+        {
+            ObservationTrigger.Startup => "made when DNS Guardian started",
+            ObservationTrigger.UserRequested => "requested with Verify now",
+            ObservationTrigger.WindowsNetworkStatusChanged => "made because Windows reported a network change",
+            ObservationTrigger.DnsConfigurationChangeSignal => "made because DNS settings may have changed",
+            _ => "made for an unknown reason",
+        };
+    }
+
     /// <summary>A short status line for the tray icon's tooltip.</summary>
     public static string DescribeForTooltip(DnsObservation observation)
     {
