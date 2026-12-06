@@ -41,6 +41,7 @@ public static class DnsObservationDescriber
             ObservationTrigger.UserRequested => "requested with Verify now",
             ObservationTrigger.WindowsNetworkStatusChanged => "made because Windows reported a network change",
             ObservationTrigger.DnsConfigurationChangeSignal => "made because DNS settings may have changed",
+            ObservationTrigger.SystemResumed => "made because the PC woke from sleep",
             _ => "made for an unknown reason",
         };
     }
@@ -157,7 +158,7 @@ public static class DnsObservationDescriber
             : $"{server.ServerAddress} ({DescribeEncryption(server.EncryptionConfiguration)})";
     }
 
-    private static string DescribeEncryption(DnsServerEncryptionConfiguration encryptionConfiguration)
+    internal static string DescribeEncryption(DnsServerEncryptionConfiguration encryptionConfiguration)
     {
         return encryptionConfiguration switch
         {

@@ -79,6 +79,19 @@ public sealed class DnsObservationMonitorTests : IDisposable
     }
 
     [Fact]
+    public void ARequestToObserveAfterSettling_CausesOneObservationWithItsTrigger_AfterTheSettleInterval()
+    {
+        monitor.ObserveAfterSettling(ObservationTrigger.SystemResumed);
+
+        Assert.Empty(observationsMade);
+
+        fakeTime.Advance(DnsObservationMonitor.DefaultSettleInterval);
+
+        Assert.Equal(ObservationTrigger.SystemResumed, Assert.Single(observationsMade).Trigger);
+        Assert.Equal(["connectivity", "adapters"], sources.ReadOrder);
+    }
+
+    [Fact]
     public void AChangeSignal_OnlyCausesReads()
     {
         // The sources offer nothing but reads, so this documents the rule rather than

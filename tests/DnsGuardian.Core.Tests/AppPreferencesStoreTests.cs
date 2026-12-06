@@ -33,6 +33,34 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
+    public void Default_ShowsNotifications()
+    {
+        Assert.True(AppPreferences.Default.ShowNotifications);
+    }
+
+    [Fact]
+    public void AFileWrittenBeforeTheNotificationSettingExisted_IsStillRead_WithNotificationsOn()
+    {
+        File.WriteAllText(FilePath, "{ \"KeepDnsSettingsBetweenRuns\": false, \"LastAppliedProfileId\": \"quad9-secure\" }");
+
+        AppPreferences loaded = new AppPreferencesStore(FilePath).Load();
+
+        Assert.False(loaded.KeepDnsSettingsBetweenRuns);
+        Assert.Equal("quad9-secure", loaded.LastAppliedProfileId);
+        Assert.True(loaded.ShowNotifications);
+    }
+
+    [Fact]
+    public void TurningNotificationsOff_IsRemembered()
+    {
+        AppPreferencesStore store = new(FilePath);
+
+        Assert.True(store.TrySave(AppPreferences.Default with { ShowNotifications = false }));
+
+        Assert.False(new AppPreferencesStore(FilePath).Load().ShowNotifications);
+    }
+
+    [Fact]
     public void WithoutAFile_TheDefaultsAreLoaded()
     {
         Assert.Equal(AppPreferences.Default, new AppPreferencesStore(FilePath).Load());
