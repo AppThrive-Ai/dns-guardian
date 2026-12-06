@@ -232,6 +232,14 @@ internal static class ElevatedHelperSession
                     ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, "The request does not name an approved DNS profile.")
                     : dnsChanger.Apply(AdapterDnsSettings.ForProfile(approvedProfile));
 
+            case ElevatedHelperOperation.ApplyUserAddedDnsProfile:
+                // Built again from the request here, so that what is shown to the
+                // administrator and applied can only be what passed the checks.
+                DnsProfile? userProfile = ElevatedHelperRequestValidator.TryReadUserProfile(request);
+                return userProfile is null
+                    ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.RejectedInvalidRequest, "The details of the provider are not valid.")
+                    : dnsChanger.ApplyUserAddedProfile(userProfile);
+
             case ElevatedHelperOperation.UseAutomaticDns:
                 return dnsChanger.Apply(AdapterDnsSettings.Automatic);
 

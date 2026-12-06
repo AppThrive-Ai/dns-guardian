@@ -123,19 +123,37 @@ public sealed class DnsChangeCoordinator
     }
 
     /// <summary>
-    /// Sets the active Wi-Fi and Ethernet connections to an approved profile.
+    /// Sets the active Wi-Fi and Ethernet connections to a profile: one that ships with
+    /// DNS Guardian, or a provider the user added.
     /// SIDE EFFECT: shows a Windows elevation prompt and, when approved, changes DNS settings.
+    /// For a provider the user added, the helper also shows its own confirmation window
+    /// the first time those servers are used on this PC.
     /// </summary>
     public async Task<DnsChangeResult> ApplyProfileAsync(DnsProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        if (ElevatedHelperRequestValidator.FindApprovedProfile(profile.ProfileId) is null)
+        ElevatedHelperRequest request;
+        if (ElevatedHelperRequestValidator.FindApprovedProfile(profile.ProfileId) is not null)
         {
-            return new DnsChangeResult(
-                DnsChangeOutcome.NotStarted,
-                $"DNS Guardian cannot set {profile.DisplayName} for you. It can be set in Windows Settings, under Network & internet, in your connection's DNS server assignment.",
-                null);
+            request = CreateRequest(ElevatedHelperOperation.ApplyApprovedDnsProfile, profile.ProfileId);
+        }
+        else
+        {
+            request = CreateRequest(ElevatedHelperOperation.ApplyUserAddedDnsProfile, profile.ProfileId) with
+            {
+                UserProfile = ElevatedHelperUserProfile.FromProfile(profile),
+            };
+
+            // Checked here with the helper's own rule, so that details the helper would
+            // refuse never cause an elevation prompt.
+            if (ElevatedHelperRequestValidator.TryReadUserProfile(request) is null)
+            {
+                return new DnsChangeResult(
+                    DnsChangeOutcome.NotStarted,
+                    $"The details of {profile.DisplayName} are not valid, so nothing was changed. Remove the provider and add it again.",
+                    null);
+            }
         }
 
         // Captive portal rule: secure DNS is never applied while Windows reports anything
@@ -149,7 +167,6 @@ public sealed class DnsChangeCoordinator
                 null);
         }
 
-        ElevatedHelperRequest request = CreateRequest(ElevatedHelperOperation.ApplyApprovedDnsProfile, profile.ProfileId);
         ElevatedHelperLaunchResult launchResult = await elevatedHelperClient.RunAsync(request, DecideAfterWatchingConnectivityAsync).ConfigureAwait(false);
 
         return DescribeResult(
@@ -306,6 +323,11 @@ public sealed class DnsChangeCoordinator
             ElevatedHelperOutcome.RollbackFailed => new DnsChangeResult(
                 DnsChangeOutcome.RollbackFailed,
                 "DNS Guardian tried to put your previous settings back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic.",
+                response.Detail),
+
+            ElevatedHelperOutcome.NotConfirmedByAdministrator => new DnsChangeResult(
+                DnsChangeOutcome.ElevationDeclined,
+                "The provider's servers were not confirmed in the DNS Guardian confirmation window, so nothing was changed.",
                 response.Detail),
 
             ElevatedHelperOutcome.Failed

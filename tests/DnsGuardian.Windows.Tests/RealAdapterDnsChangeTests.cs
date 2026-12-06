@@ -84,8 +84,23 @@ public sealed class RealAdapterDnsChangeTests
         // which a faithful restore depends on.
         AdapterDnsSettings quad9WithoutEncryption = new(quad9Settings.Ipv4Servers, quad9Settings.Ipv6Servers, []);
 
+        // A server Windows has never heard of, with its own DNS-over-HTTPS address: the form
+        // a provider the user added takes. The addresses are reserved for documentation, so
+        // no real server is involved; only the settings are written and read back.
+        System.Net.IPAddress userAddedIpv4Server = System.Net.IPAddress.Parse("203.0.113.53");
+        System.Net.IPAddress userAddedIpv6Server = System.Net.IPAddress.Parse("2001:db8::53");
+        const string UserAddedDnsOverHttpsTemplate = "https://dns.user-added-provider.example/dns-query";
+        AdapterDnsSettings userAddedProviderSettings = new(
+            [userAddedIpv4Server],
+            [userAddedIpv6Server],
+            [
+                new DnsOverHttpsServerSetting(userAddedIpv4Server, UserAddedDnsOverHttpsTemplate, UsesWindowsKnownServerTemplate: false, AllowsFallbackToPlaintext: false),
+                new DnsOverHttpsServerSetting(userAddedIpv6Server, UserAddedDnsOverHttpsTemplate, UsesWindowsKnownServerTemplate: false, AllowsFallbackToPlaintext: false),
+            ]);
+
         try
         {
+            WriteAndExpectToReadBack(adapter.AdapterId, userAddedProviderSettings, "a provider the user added");
             WriteAndExpectToReadBack(adapter.AdapterId, quad9Settings, "Quad9 with encryption required");
             WriteAndExpectToReadBack(adapter.AdapterId, quad9WithFallback, "Quad9 with fallback allowed");
             WriteAndExpectToReadBack(adapter.AdapterId, quad9WithoutEncryption, "Quad9 servers without encryption");

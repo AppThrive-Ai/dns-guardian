@@ -18,3 +18,4 @@ SetInterfaceDnsSettings
 DNS_SERVER_PROPERTY
 QueryFullProcessImageName
 OpenProcess
+MessageBox

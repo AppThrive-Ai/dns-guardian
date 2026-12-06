@@ -27,13 +27,16 @@ public sealed class AdministratorOnlySnapshotFile
 
     /// <summary>Creates a store in DNS Guardian's folder under the computer-wide program data folder.</summary>
     public AdministratorOnlySnapshotFile()
-        : this(Path.Combine(
-            // Asked of Windows directly. An environment variable could be set by the
-            // unelevated program that started the helper.
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-            "AppThrive DNS Guardian"))
+        : this(DefaultDirectoryPath)
     {
     }
+
+    /// <summary>The product's folder under the machine-wide program data folder.</summary>
+    internal static string DefaultDirectoryPath => Path.Combine(
+        // Asked of Windows directly. An environment variable could be set by the
+        // unelevated program that started the helper.
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "AppThrive DNS Guardian");
 
     /// <summary>Test seam: keeps the file in the given folder.</summary>
     internal AdministratorOnlySnapshotFile(string directoryPath)

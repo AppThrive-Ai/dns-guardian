@@ -104,19 +104,78 @@ public sealed class DnsChangeCoordinatorTests
     // ---- ApplyProfileAsync: preconditions --------------------------------------------
 
     [Fact]
-    public async Task ApplyingAUserAddedProfile_IsNotStarted_AndTheHelperIsNeverRun()
+    public async Task ApplyingAUserAddedProfile_SendsItsDetailsWithTheOperationThatNeedsAdministratorConfirmation()
     {
-        // SECURITY: the helper applies only profiles compiled into the product. Asking it
-        // for anything else would only show an elevation prompt for a request it rejects.
+        // SECURITY: a provider the user added never travels as an "approved profile". It
+        // goes with the one operation for which the helper asks an administrator first.
         ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
         DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+        DnsProfile userProfile = CreateUserAddedProfile();
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(userProfile);
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Contains("Home provider", result.Message, StringComparison.Ordinal);
+
+        ElevatedHelperRequest sentRequest = helperClient.ReceivedRequests[0];
+        Assert.Equal(ElevatedHelperOperation.ApplyUserAddedDnsProfile, sentRequest.Operation);
+        Assert.Equal(userProfile.ProfileId, sentRequest.ProfileId);
+        Assert.NotNull(sentRequest.UserProfile);
+        Assert.Equal("Home provider", sentRequest.UserProfile.DisplayName);
+        Assert.Equal(["203.0.113.53"], sentRequest.UserProfile.Ipv4Servers);
+        Assert.Empty(sentRequest.UserProfile.Ipv6Servers);
+        Assert.Equal("https://dns.home-provider.example/dns-query", sentRequest.UserProfile.DnsOverHttpsTemplate);
+    }
+
+    [Fact]
+    public async Task ApplyingQuad9_NeverCarriesProviderDetails()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.ApplyApprovedDnsProfile, helperClient.ReceivedRequests[0].Operation);
+        Assert.Null(helperClient.ReceivedRequests[0].UserProfile);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLevelOtherThanInternetAccess))]
+    public async Task ApplyingAUserAddedProfile_WhenWindowsDoesNotReportInternetAccess_IsNotStarted(WindowsConnectivityLevel connectivityLevel)
+    {
+        // The captive portal rule holds for every provider, not only Quad9.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(connectivityLevel));
 
         DnsChangeResult result = await coordinator.ApplyProfileAsync(CreateUserAddedProfile());
 
         Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
         Assert.Empty(helperClient.ReceivedRequests);
-        Assert.Contains("Home provider", result.Message, StringComparison.Ordinal);
-        Assert.Contains("Windows Settings", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ApplyingAUserAddedProfileWithAnUnencryptedAddress_IsNotStarted_AndTheHelperIsNeverRun()
+    {
+        DnsProfile profileWithoutEncryption = CreateUserAddedProfile() with { DnsOverHttpsTemplate = "http://dns.home-provider.example/dns-query" };
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(profileWithoutEncryption);
+
+        Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
+        Assert.Empty(helperClient.ReceivedRequests);
+    }
+
+    [Fact]
+    public async Task WhenTheAdministratorDoesNotConfirmTheProvider_TheUserIsToldNothingWasChanged()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.NotConfirmedByAdministrator);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(CreateUserAddedProfile());
+
+        Assert.Equal(DnsChangeOutcome.ElevationDeclined, result.Outcome);
+        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -546,6 +605,7 @@ public sealed class DnsChangeCoordinatorTests
     [InlineData(ElevatedHelperOutcome.RejectedInvalidRequest, DnsChangeOutcome.Failed)]
     [InlineData(ElevatedHelperOutcome.RejectedNotElevated, DnsChangeOutcome.Failed)]
     [InlineData(ElevatedHelperOutcome.RejectedUnsafeHelper, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.NotConfirmedByAdministrator, DnsChangeOutcome.ElevationDeclined)]
     // "Awaiting decision" as the last word means the exchange stopped half way.
     [InlineData(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, DnsChangeOutcome.OutcomeUnknown)]
     [InlineData(ElevatedHelperOutcome.Unknown, DnsChangeOutcome.OutcomeUnknown)]
@@ -581,6 +641,7 @@ public sealed class DnsChangeCoordinatorTests
             ElevatedHelperOutcome.RolledBack,
             ElevatedHelperOutcome.RollbackFailed,
             ElevatedHelperOutcome.RejectedUnsafeHelper,
+            ElevatedHelperOutcome.NotConfirmedByAdministrator,
         ];
 
         Assert.Equal(expectedOutcomes, Enum.GetValues<ElevatedHelperOutcome>());

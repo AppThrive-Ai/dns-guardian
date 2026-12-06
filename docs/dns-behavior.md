@@ -24,7 +24,15 @@ DNS Guardian lets Windows own connectivity detection. DNS Guardian owns interpre
 
 A provider switch is transactional: baseline, snapshot, apply, observe, verify, commit or rollback.
 
-As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; the change is kept once Windows has reported Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds. `Restore previous settings` and `Use automatic DNS` are separate actions. Only Quad9 can be applied by the app; a provider the user added is set in Windows Settings.
+As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; the change is kept once Windows has reported Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds. `Restore previous settings` and `Use automatic DNS` are separate actions.
+
+A provider the user added is applied the same way, with its own `Use <name>` button and encryption required. The first time its servers are used on a PC, a second window, shown by the administrator part of DNS Guardian, lists the servers and asks for confirmation. Without a Yes there, nothing is changed.
+
+## Between runs
+
+By default, settings applied through DNS Guardian are Windows settings: they stay in place when the app is closed, across restarts, and after uninstalling, and the app does not ask about them.
+
+The user can turn off `Keep my DNS settings when DNS Guardian is closed`. Then the app asks on exit whether to go back to automatic DNS, and after the next start it offers to set the last provider again. These are offers. Starting or exiting the app never changes DNS by itself, and each accepted offer shows a Windows approval prompt. If the app crashes or the PC shuts down, nothing changes. The provider is offered only while Windows reports normal Internet access.
 
 ## Automatic behavior
 

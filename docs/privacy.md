@@ -39,3 +39,23 @@ the PC.
 
 The file is left behind when DNS Guardian is uninstalled. An administrator can delete the
 folder.
+
+## Confirmed DNS providers
+
+When an administrator confirms the servers of a provider you added, DNS Guardian remembers
+that, so it does not ask again for the same servers. The file is
+`confirmed-dns-providers.json` in the same `AppThrive DNS Guardian` folder under the
+computer-wide program data folder. Only administrators can change it.
+
+It holds the provider's name, its server addresses, and its DNS-over-HTTPS address: what
+was typed when the provider was added. It holds no DNS lookups or websites, and never
+leaves the PC. Like the saved previous settings, it is left behind on uninstall and an
+administrator can delete the folder. Deleting it only means the confirmation is asked again.
+
+## Preferences
+
+DNS Guardian keeps two choices in `preferences.json` in its own data folder inside your
+user profile: whether to keep your DNS settings when the app is closed, and the identifier
+of the provider you last set through the app. Nothing else. It never leaves the PC and is
+removed when DNS Guardian is uninstalled. The providers you added are kept beside it in
+`user-dns-providers.json`.

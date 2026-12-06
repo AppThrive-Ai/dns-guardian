@@ -237,7 +237,9 @@ provider. Restore your settings afterwards.
 ## Milestone 5 safe-change build
 
 This is the first build that changes a Windows setting. It adds the `Change DNS` section
-with three buttons: `Use Quad9`, `Restore previous settings`, and `Use automatic DNS`.
+with `Use Quad9`, a `Use <name>` button for each provider you added, `Restore previous
+settings`, `Use automatic DNS`, and the checkbox `Keep my DNS settings when DNS Guardian
+is closed`.
 
 Before you start:
 
@@ -272,8 +274,43 @@ g. **Automatic DNS and back.** Choose `Use Quad9` and approve. Then choose `Use 
    DNS`: a dialog should ask you to confirm; confirm and approve. The state should become
    `DNS Not Secured`. Then choose `Restore previous settings` and approve: you should be
    back on Quad9, `DNS Secured`.
-h. **Finish where you want to stay.** Leave Quad9 on, or use `Use automatic DNS` to return
-   to your router's DNS. Either is fine. The setting stays if you uninstall DNS Guardian.
+h. **Add a provider and use it.** Open `DNS providers` and add AdGuard DNS: name
+   `AdGuard`, IPv4 servers `94.140.14.14` and `94.140.15.15`, DNS over HTTPS address
+   `https://dns.adguard-dns.com/dns-query`. Check these against what AdGuard itself
+   publishes before you type them. Under `Change DNS` a `Use AdGuard` button should now
+   exist. Choose it and approve the Windows prompt. A second window titled "DNS Guardian:
+   confirm DNS provider" should list exactly the name and addresses you typed, with No as
+   the default button. Answer Yes. After roughly 10 seconds the state should become
+   `DNS Secured`, provided by AdGuard, and browsing should work.
+i. **The question is asked once.** Choose `Use automatic DNS` (confirm, approve), then
+   `Use AdGuard` again and approve. This time there should be no second window, and
+   AdGuard should be set.
+j. **Answering No changes nothing.** Add a second provider with different servers (any
+   secure DNS provider you know; check its published details). Choose its `Use` button,
+   approve the Windows prompt, and answer No in the second window. The message should say
+   the servers were not confirmed and nothing was changed. The state should be as before.
+k. **Exit with the checkbox on.** With a provider set and `Keep my DNS settings when DNS
+   Guardian is closed` ticked (the default), right-click the tray icon and choose Exit.
+   The app should end without a question, and Windows Settings should still show the
+   provider's servers. Start the app again: no offer should appear.
+l. **Exit with the checkbox off: "Don't exit".** Untick the checkbox. Choose Exit from the
+   tray. A dialog should ask "Go back to automatic DNS before exiting?" with three choices.
+   Choose `Don't exit`. The app should keep running and nothing should change.
+m. **"Exit and keep".** Choose Exit again and then `Exit and keep <provider>`. The app
+   should end, with the provider still set. Start the app: no offer should appear, because
+   the provider is still in use.
+n. **"Use automatic DNS and exit", then the offer at start.** Choose Exit and then `Use
+   automatic DNS and exit`. Approve the Windows prompt. After roughly 10 seconds the app
+   should end. Windows Settings should show automatic DNS. Start the app again: the state
+   should be `DNS Not Secured`, nothing should have been changed, and a bar near the top
+   should offer `Use <provider>`. Choose it and approve: the provider should be set again,
+   without the second window.
+o. **Closing the offer.** Repeat the exit of step n, start the app, and close the offer
+   bar with its X. It should not come back until the app is started again.
+p. **Back to the default.** Tick the checkbox again and choose Exit: no question.
+q. **Finish where you want to stay.** Leave a provider on, or use `Use automatic DNS` to
+   return to your router's DNS. Either is fine. With the checkbox ticked, the setting
+   stays when the app is closed and if you uninstall DNS Guardian.
 
 Also worth a look while you do this: is every message understandable without knowing what
 DNS is? Copy any sentence you would change.
@@ -291,8 +328,10 @@ Not possible to check by hand without special equipment: the automatic rollback 
 Windows loses Internet access after a change. It is covered by automated tests against a
 simulated system only.
 
-Known limitations: only Quad9 can be applied by the app; a provider you added is set in
-Windows Settings; a DNS server set for one Wi-Fi network in Windows Settings may override
+Known limitations: the second window for a provider you added protects you only if you
+read it, so answer No whenever it appears without your having pressed a `Use` button; with
+the checkbox off, nothing is asked and nothing changes when the app is ended by a crash,
+by Windows, or by shutting down the PC; a DNS server set for one Wi-Fi network in Windows Settings may override
 what the app sets, which the app then reports; no notifications yet (Milestone 6); no
 organization or VPN checks before a change yet (Milestone 7), so do not use `Use Quad9` on
 a work PC that needs its company DNS.

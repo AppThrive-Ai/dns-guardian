@@ -65,11 +65,11 @@ public sealed class ElevatedHelperRequestValidatorTests
     }
 
     [Fact]
-    public void ProtocolVersion_IsTwo()
+    public void ProtocolVersion_IsThree()
     {
         // A change of message shape must come with a new version number. This test makes
         // changing the number a deliberate act.
-        Assert.Equal(2, ElevatedHelperProtocolConstants.CurrentProtocolVersion);
+        Assert.Equal(3, ElevatedHelperProtocolConstants.CurrentProtocolVersion);
     }
 
     [Fact]
@@ -135,9 +135,143 @@ public sealed class ElevatedHelperRequestValidatorTests
             ElevatedHelperOperation.RestorePreviousDnsSettings,
             ElevatedHelperOperation.KeepAppliedChange,
             ElevatedHelperOperation.RollBackAppliedChange,
+            ElevatedHelperOperation.ApplyUserAddedDnsProfile,
         ];
 
         Assert.Equal(expectedOperations, Enum.GetValues<ElevatedHelperOperation>());
+    }
+
+    // ---- ApplyUserAddedDnsProfile ----------------------------------------------------
+    // SECURITY: these details are untrusted text from an unelevated process. What passes
+    // here is what the helper shows to an administrator, so a request must never be able
+    // to dress other servers in a trusted name, or describe unencrypted DNS.
+
+    private static ElevatedHelperRequest CreateUserProfileRequest()
+    {
+        return new ElevatedHelperRequest(
+            ElevatedHelperProtocolConstants.CurrentProtocolVersion,
+            Guid.NewGuid(),
+            ElevatedHelperOperation.ApplyUserAddedDnsProfile,
+            ProfileId: "user-home-provider",
+            UserProfile: new ElevatedHelperUserProfile(
+                "Home provider",
+                ["203.0.113.53", "203.0.113.54"],
+                ["2001:db8::53"],
+                "https://dns.home-provider.example/dns-query"));
+    }
+
+    [Fact]
+    public void UserAddedProfileWithValidDetails_IsAccepted_AndReadWithEncryptionRequired()
+    {
+        ElevatedHelperRequest request = CreateUserProfileRequest();
+
+        Assert.Null(ElevatedHelperRequestValidator.FindRejectionReason(request));
+
+        DnsProfile? profile = ElevatedHelperRequestValidator.TryReadUserProfile(request);
+        Assert.NotNull(profile);
+        Assert.False(profile.IsBuiltIn);
+        Assert.Equal(ProfileEncryptionBehavior.EncryptionRequired, profile.EncryptionBehavior);
+        Assert.Equal("Home provider", profile.DisplayName);
+        Assert.Equal(["203.0.113.53", "203.0.113.54"], profile.Ipv4Resolvers.Select(address => address.ToString()));
+        Assert.Equal(["2001:db8::53"], profile.Ipv6Resolvers.Select(address => address.ToString()));
+    }
+
+    [Fact]
+    public void UserAddedProfileOperationWithoutDetails_IsRejected()
+    {
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(CreateUserProfileRequest() with { UserProfile = null }));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("quad9-secure")]
+    [InlineData("home-provider")]
+    [InlineData("user-")]
+    [InlineData("user-Has Capitals")]
+    [InlineData("user-..\\path")]
+    public void UserAddedProfileWithAnIdentifierThatIsNotAUserIdentifier_IsRejected(string? profileId)
+    {
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(CreateUserProfileRequest() with { ProfileId = profileId }));
+    }
+
+    [Theory]
+    [InlineData("Quad9")]
+    [InlineData("quad 9")]
+    [InlineData("")]
+    [InlineData("Home\u200Bprovider")]
+    public void UserAddedProfileWithATakenOrUnshowableName_IsRejected(string displayName)
+    {
+        ElevatedHelperRequest request = CreateUserProfileRequest();
+        request = request with { UserProfile = request.UserProfile! with { DisplayName = displayName } };
+
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request));
+    }
+
+    [Theory]
+    [InlineData("9.9.9.9")]
+    [InlineData("127.0.0.1")]
+    [InlineData("0.0.0.0")]
+    [InlineData("203.0.113.53 ; calc.exe")]
+    [InlineData("dns.example")]
+    [InlineData("2001:db8::53")]
+    public void UserAddedProfileWithAnIpv4ServerThatIsNotAllowed_IsRejected(string serverText)
+    {
+        ElevatedHelperRequest request = CreateUserProfileRequest();
+        request = request with { UserProfile = request.UserProfile! with { Ipv4Servers = [serverText] } };
+
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request));
+    }
+
+    [Fact]
+    public void UserAddedProfileWithMoreServersThanWindowsUses_IsRejected()
+    {
+        ElevatedHelperRequest request = CreateUserProfileRequest();
+        request = request with { UserProfile = request.UserProfile! with { Ipv4Servers = ["203.0.113.53", "203.0.113.54", "203.0.113.55"] } };
+
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request));
+    }
+
+    [Fact]
+    public void UserAddedProfileWithoutAnyServer_IsRejected()
+    {
+        ElevatedHelperRequest request = CreateUserProfileRequest();
+        request = request with { UserProfile = request.UserProfile! with { Ipv4Servers = [], Ipv6Servers = [] } };
+
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request));
+    }
+
+    [Theory]
+    [InlineData("http://dns.home-provider.example/dns-query")]
+    [InlineData("")]
+    [InlineData("dns.home-provider.example")]
+    [InlineData("https://dns.quad9.net/dns-query")]
+    [InlineData("https://user:password@dns.home-provider.example/dns-query")]
+    [InlineData("https://localhost/dns-query")]
+    public void UserAddedProfileWithADnsOverHttpsAddressThatIsNotAllowed_IsRejected(string dnsOverHttpsTemplate)
+    {
+        // Without an https address the lookups would not be encrypted: a silent downgrade.
+        ElevatedHelperRequest request = CreateUserProfileRequest();
+        request = request with { UserProfile = request.UserProfile! with { DnsOverHttpsTemplate = dnsOverHttpsTemplate } };
+
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request));
+    }
+
+    [Theory]
+    [InlineData(ElevatedHelperOperation.ReportHelperStatus, null)]
+    [InlineData(ElevatedHelperOperation.ApplyApprovedDnsProfile, "quad9-secure")]
+    [InlineData(ElevatedHelperOperation.UseAutomaticDns, null)]
+    [InlineData(ElevatedHelperOperation.RestorePreviousDnsSettings, null)]
+    [InlineData(ElevatedHelperOperation.KeepAppliedChange, null)]
+    [InlineData(ElevatedHelperOperation.RollBackAppliedChange, null)]
+    public void EveryOtherOperation_RefusesProviderDetails(ElevatedHelperOperation operation, string? profileId)
+    {
+        // Server addresses can arrive with one operation only. In particular the Quad9
+        // operation cannot be given other servers to apply.
+        ElevatedHelperRequest request = CreateUserProfileRequest() with { Operation = operation, ProfileId = profileId };
+
+        Assert.NotNull(ElevatedHelperRequestValidator.FindRejectionReason(request));
+        Assert.Null(ElevatedHelperRequestValidator.FindRejectionReason(request with { UserProfile = null }));
     }
 
     // ---- FindApprovedProfile ---------------------------------------------------------

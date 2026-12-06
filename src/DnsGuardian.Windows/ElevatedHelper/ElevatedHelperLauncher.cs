@@ -181,7 +181,12 @@ public sealed class ElevatedHelperLauncher : IElevatedHelperClient
     /// <summary>Sends one request and reads the response to it, each exchange with its own time limit.</summary>
     private static async Task<ElevatedHelperResponse> SendAndReceiveAsync(NamedPipeServerStream serverPipe, ElevatedHelperRequest request)
     {
-        using CancellationTokenSource timeoutSource = new(ElevatedHelperProtocolConstants.PeerResponseTimeout);
+        // For a provider the user added, the helper may be waiting for the administrator to
+        // answer its confirmation window, which takes as long as reading it takes.
+        TimeSpan responseTimeout = request.Operation == ElevatedHelperOperation.ApplyUserAddedDnsProfile
+            ? ElevatedHelperProtocolConstants.AdministratorConfirmationTimeout
+            : ElevatedHelperProtocolConstants.PeerResponseTimeout;
+        using CancellationTokenSource timeoutSource = new(responseTimeout);
 
         await ElevatedHelperMessageSerializer.WriteRequestAsync(serverPipe, request, timeoutSource.Token).ConfigureAwait(false);
         ElevatedHelperResponse response = await ElevatedHelperMessageSerializer.ReadResponseAsync(serverPipe, timeoutSource.Token).ConfigureAwait(false);

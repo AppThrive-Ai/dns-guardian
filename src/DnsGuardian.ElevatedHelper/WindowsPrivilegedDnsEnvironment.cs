@@ -1,5 +1,6 @@
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.Profiles;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.Security;
 
@@ -12,6 +13,7 @@ namespace DnsGuardian.ElevatedHelper;
 internal sealed class WindowsPrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
 {
     private readonly AdministratorOnlySnapshotFile snapshotFile = new();
+    private readonly AdministratorOnlyApprovedProviderFile confirmedProviderFile = new();
 
     /// <inheritdoc />
     public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
@@ -27,6 +29,15 @@ internal sealed class WindowsPrivilegedDnsEnvironment : IPrivilegedDnsEnvironmen
 
     /// <inheritdoc />
     public string? TryWriteSettings(Guid adapterId, AdapterDnsSettings settings) => WindowsAdapterDnsSettingsAccess.TryWrite(adapterId, settings);
+
+    /// <inheritdoc />
+    public IReadOnlyList<DnsProfile>? TryLoadConfirmedUserProfiles() => confirmedProviderFile.TryLoad();
+
+    /// <inheritdoc />
+    public bool TrySaveConfirmedUserProfiles(IReadOnlyList<DnsProfile> confirmedProfiles) => confirmedProviderFile.TrySave(confirmedProfiles);
+
+    /// <inheritdoc />
+    public bool AskAdministratorToConfirm(DnsProfile profile) => AdministratorConfirmationWindow.AskToApprove(profile);
 
     /// <inheritdoc />
     public DnsSettingsSnapshot? TryLoadSnapshot() => snapshotFile.TryLoad();

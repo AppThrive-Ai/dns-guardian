@@ -64,6 +64,36 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
     /// <inheritdoc />
     public string AppVersion => "0.1.0-test";
 
+    /// <summary>What the stored list of confirmed providers holds; null makes it untrusted.</summary>
+    internal IReadOnlyList<DnsGuardian.Core.Profiles.DnsProfile>? ConfirmedUserProfiles { get; set; } = [];
+
+    internal bool CanConfirmedUserProfilesBeSaved { get; set; } = true;
+
+    /// <summary>The answer the administrator gives in the confirmation window.</summary>
+    internal bool AdministratorConfirms { get; set; }
+
+    /// <summary>Every provider the administrator was asked about, in order.</summary>
+    internal List<DnsGuardian.Core.Profiles.DnsProfile> ProfilesAdministratorWasAskedAbout { get; } = [];
+
+    public IReadOnlyList<DnsGuardian.Core.Profiles.DnsProfile>? TryLoadConfirmedUserProfiles() => ConfirmedUserProfiles;
+
+    public bool TrySaveConfirmedUserProfiles(IReadOnlyList<DnsGuardian.Core.Profiles.DnsProfile> confirmedProfiles)
+    {
+        if (!CanConfirmedUserProfilesBeSaved)
+        {
+            return false;
+        }
+
+        ConfirmedUserProfiles = confirmedProfiles.ToList();
+        return true;
+    }
+
+    public bool AskAdministratorToConfirm(DnsGuardian.Core.Profiles.DnsProfile profile)
+    {
+        ProfilesAdministratorWasAskedAbout.Add(profile);
+        return AdministratorConfirms;
+    }
+
     /// <inheritdoc />
     public DateTimeOffset UtcNow
     {

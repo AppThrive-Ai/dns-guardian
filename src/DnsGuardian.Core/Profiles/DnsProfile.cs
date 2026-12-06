@@ -21,9 +21,9 @@ public enum ProfileEncryptionBehavior
 /// servers it uses, and how they are reached with encryption.
 /// </summary>
 /// <remarks>
-/// A profile is data. Holding one changes nothing on the PC. In this milestone profiles are
-/// used to name the provider in use; applying one arrives with the transactional change
-/// path (Milestone 5).
+/// A profile is data. Holding one changes nothing on the PC. Profiles name the provider in
+/// use, and one is applied only when the user chooses it, through the transactional change
+/// path (<see cref="DnsGuardian.Core.DnsChange.DnsChangeCoordinator"/>).
 /// </remarks>
 /// <param name="ProfileId">A stable identifier. Built-in profiles have fixed ones; user-added ones start with "user-".</param>
 /// <param name="DisplayName">The name shown to the user.</param>

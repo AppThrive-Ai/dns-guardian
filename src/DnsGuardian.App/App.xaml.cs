@@ -28,7 +28,15 @@ public partial class App : Application
 
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
-        notificationAreaIcon.ExitRequested += (_, _) => ExitApplication();
+        notificationAreaIcon.ExitRequested += async (_, _) =>
+        {
+            // The window may ask whether to go back to automatic DNS first, when the user
+            // chose not to keep DNS settings between runs. "Don't exit" keeps the app running.
+            if (await mainWindow.ConfirmExitAsync())
+            {
+                ExitApplication();
+            }
+        };
 
         // The tray shows the state by icon (color and symbol) and always as tooltip text.
         mainWindow.EvaluationShown += (_, evaluation) =>

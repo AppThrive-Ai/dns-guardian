@@ -44,6 +44,31 @@ Internet access after a change. If browsing still does not work, try these in or
 DNS settings applied through DNS Guardian are ordinary Windows settings. Uninstalling the
 app does not remove them; use step 2 or 3 first if you want them gone.
 
+## A second window asks to confirm DNS servers
+
+When you choose `Use <name>` for a provider you added, Windows asks for approval as usual.
+The first time those servers are used on this PC, a second window titled "DNS Guardian:
+confirm DNS provider" then lists the provider's name, its server addresses and its
+DNS-over-HTTPS address. Compare them with what the provider publishes and answer Yes only
+if they match. No is the default and changes nothing. You are asked once for a given set
+of servers.
+
+If this window appears when you did not press a `Use <name>` button yourself, answer No.
+
+The app waits five minutes for your answer. If you answer later, the app reports that it
+could not confirm what happened, and any change is put back.
+
+## DNS Guardian asks a question when I exit, or offers a provider when it starts
+
+This happens only when `Keep my DNS settings when DNS Guardian is closed`, under `Change
+DNS`, is turned off. On exit the app asks whether to go back to automatic DNS. After the
+next start it offers to set your provider again. Nothing changes unless you accept, and
+Windows asks for approval each time. Turn the checkbox back on to keep your settings in
+place and not be asked.
+
+If the app was closed by a crash, by Windows, or by shutting down the PC, it could not
+ask, and your DNS settings are as they were.
+
 ## "This build of the helper will refuse to change DNS settings"
 
 Shown by `Check administrator helper`, or as the technical detail of a change that could not

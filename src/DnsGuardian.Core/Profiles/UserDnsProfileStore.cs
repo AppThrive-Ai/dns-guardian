@@ -19,7 +19,9 @@ public sealed record UserDnsProfileLoadResult(IReadOnlyList<DnsProfile> Profiles
 /// <para>
 /// The file is untrusted when read back: any program running as the user can edit it. Every
 /// entry goes through <see cref="DnsProfileValidator"/> again, and entries that fail are
-/// left out. Nothing privileged ever reads this file (docs/security-model.md).
+/// left out. The elevated helper never reads the app's copy of this file. It keeps its own
+/// list of confirmed providers in the same format, in a folder only administrators can
+/// change (docs/security-model.md).
 /// </para>
 /// </remarks>
 public sealed class UserDnsProfileStore

@@ -8,4 +8,4 @@ Every profile must be grounded in official provider documentation before release
 
 Do not imply a commercial relationship with a provider unless one exists.
 
-Quad9 is the one profile the app can apply (from Milestone 5). A provider the user added is recognized and named, and the user sets it in Windows Settings themselves (owner decision, 2026-12-06).
+From Milestone 5 the app can apply Quad9 and any provider the user added (owner decision, 2026-12-06). Quad9 is applied directly. A provider the user added gets its own `Use <name>` button under `Change DNS`. The first time its servers are used on a PC, the elevated helper shows the name, the server addresses and the DNS-over-HTTPS address in its own window, and sets them only when an administrator answers Yes there. The answer is remembered for exactly those servers, so the question is asked once. Changing an address asks again. A provider the user added is always set with encryption required.
