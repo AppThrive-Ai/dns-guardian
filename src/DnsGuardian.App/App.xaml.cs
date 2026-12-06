@@ -28,15 +28,21 @@ public partial class App : Application
 
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
-        notificationAreaIcon.ExitRequested += async (_, _) =>
+
+        // Exit is offered in the notification-area menu and in the window, and is the same
+        // either way. The window may ask whether to go back to automatic DNS first, when
+        // the user chose not to keep DNS settings between runs. "Don't exit" keeps the app
+        // running.
+        async void ExitAfterConfirmation(object? sender, EventArgs eventArguments)
         {
-            // The window may ask whether to go back to automatic DNS first, when the user
-            // chose not to keep DNS settings between runs. "Don't exit" keeps the app running.
             if (await mainWindow.ConfirmExitAsync())
             {
                 ExitApplication();
             }
-        };
+        }
+
+        notificationAreaIcon.ExitRequested += ExitAfterConfirmation;
+        mainWindow.ExitRequested += ExitAfterConfirmation;
 
         // The tray shows the state by icon (color and symbol) and always as tooltip text.
         mainWindow.EvaluationShown += (_, evaluation) =>
