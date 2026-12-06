@@ -4,6 +4,7 @@ using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
+using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Preferences;
 using DnsGuardian.Core.Profiles;
@@ -13,6 +14,7 @@ using DnsGuardian.Windows.ElevatedHelper;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.System.Power;
 using Windows.ApplicationModel;
 
 namespace DnsGuardian.App;
@@ -51,6 +53,18 @@ public sealed partial class MainWindow : Window
     private bool wasReapplyOfferDismissed;
     private DnsProfile? profileOfferedAfterStart;
     private IReadOnlyList<DnsProvider> recognizedProviders = DnsProvider.BuiltIn;
+
+    // What was last seen, and the history of DNS changes. Only ever compared and shown:
+    // seeing a change never leads to changing DNS.
+    private const int MaximumChangesShown = 30;
+    private readonly DnsMonitoringStateStore monitoringStateStore = new(
+        Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "dns-change-history.json"));
+    private DnsMonitoringState monitoringState = DnsMonitoringState.Empty;
+
+    // An observation made before DNS Guardian's own change finished may show settings that
+    // were only passing through, so it is not compared.
+    private DateTimeOffset ownChangeFinishedAtUtc = DateTimeOffset.MinValue;
+    private bool isNextObservationAfterOwnChange;
     private bool isExiting;
     private bool isShowingStartupTaskState;
 
@@ -89,7 +103,15 @@ public sealed partial class MainWindow : Window
         appPreferences = appPreferencesStore.Load();
         isShowingPreferences = true;
         KeepDnsSettingsCheckBox.IsChecked = appPreferences.KeepDnsSettingsBetweenRuns;
+        ShowNotificationsCheckBox.IsChecked = appPreferences.ShowNotifications;
         isShowingPreferences = false;
+
+        monitoringState = monitoringStateStore.Load();
+        ShowRecentChanges();
+
+        // Settings may have changed while the PC slept, and the network usually reconnects
+        // on waking. Waking leads to a fresh read once things settle, and to nothing else.
+        PowerManager.SystemSuspendStatusChanged += OnSystemSuspendStatusChanged;
 
         LoadUserDnsProfiles();
 
@@ -99,6 +121,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Raised on the UI thread with the new evaluation whenever one is shown.</summary>
     public event EventHandler<DnsProtectionEvaluation>? EvaluationShown;
+
+    /// <summary>Raised on the UI thread when a notification should be shown to the user.</summary>
+    public event EventHandler<UserNotification>? NotificationRequested;
 
     /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
     public void StartObserving()
@@ -117,6 +142,7 @@ public sealed partial class MainWindow : Window
     public void CloseForExit()
     {
         isExiting = true;
+        PowerManager.SystemSuspendStatusChanged -= OnSystemSuspendStatusChanged;
         observationMonitor.Dispose();
         windowsConnectivityMonitor.Dispose();
         dnsConfigurationChangeNotifier.Dispose();
@@ -175,6 +201,95 @@ public sealed partial class MainWindow : Window
         ShowReapplyOffer(observation);
 
         EvaluationShown?.Invoke(this, evaluation);
+
+        WatchForChanges(observation, evaluation);
+    }
+
+    /// <summary>
+    /// Compares what was just observed with what was seen before, records any change of DNS
+    /// configuration in the history, and asks for a notification when protection materially
+    /// changed. This never changes DNS: a change that is seen is reported, not repaired.
+    /// </summary>
+    private void WatchForChanges(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    {
+        if (isDnsChangeRunning || observation.ObservedAtUtc < ownChangeFinishedAtUtc)
+        {
+            return;
+        }
+
+        bool wasChangeMadeByDnsGuardian = isNextObservationAfterOwnChange;
+        isNextObservationAfterOwnChange = false;
+
+        DnsMonitoringStep monitoringStep = DnsProtectionWatch.Advance(monitoringState, observation, evaluation, wasChangeMadeByDnsGuardian);
+        monitoringState = monitoringStep.NewState;
+
+        if (monitoringStep.ShouldSave)
+        {
+            // When the file cannot be written the history still works until the app is
+            // closed, which is all that is lost.
+            monitoringStateStore.TrySave(monitoringState);
+        }
+
+        if (monitoringStep.NewChanges.Count > 0)
+        {
+            ShowRecentChanges();
+        }
+
+        if (monitoringStep.Notification is not null && appPreferences.ShowNotifications)
+        {
+            bool isWarning = monitoringStep.Notification.Kind != ProtectionNotificationKind.ProtectionImproved;
+            NotificationRequested?.Invoke(this, new UserNotification(monitoringStep.Notification.Title, monitoringStep.Notification.Message, isWarning));
+        }
+    }
+
+    private void ShowRecentChanges()
+    {
+        List<string> changeDescriptions = monitoringState.RecentChanges
+            .Reverse()
+            .Take(MaximumChangesShown)
+            .Select(change => string.Create(CultureInfo.CurrentCulture, $"{change.ObservedAtUtc.ToLocalTime():g}: {DnsConfigurationChangeDescriber.DescribeChange(change)}"))
+            .ToList();
+
+        RecentChangesText.Text = changeDescriptions.Count == 0
+            ? "No changes of DNS settings have been seen yet."
+            : string.Join(Environment.NewLine + Environment.NewLine, changeDescriptions);
+        ClearChangeHistoryButton.IsEnabled = changeDescriptions.Count > 0;
+    }
+
+    private void OnClearChangeHistoryClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // Only the list of past changes is removed. What was last seen is kept, so that the
+        // next change is still noticed.
+        monitoringState = monitoringState with { RecentChanges = [] };
+        monitoringStateStore.TrySave(monitoringState);
+        ShowRecentChanges();
+    }
+
+    private void OnSystemSuspendStatusChanged(object? sender, object eventArguments)
+    {
+        if (PowerManager.SystemSuspendStatus is SystemSuspendStatus.AutoResume or SystemSuspendStatus.ManualResume)
+        {
+            observationMonitor.ObserveAfterSettling(ObservationTrigger.SystemResumed);
+        }
+    }
+
+    private void OnShowNotificationsChanged(object sender, RoutedEventArgs routedEventArguments)
+    {
+        if (isShowingPreferences)
+        {
+            return;
+        }
+
+        SavePreferences(appPreferences with { ShowNotifications = ShowNotificationsCheckBox.IsChecked == true });
+    }
+
+    private void OnShowTestNotificationClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // Shown whatever the setting above says: the user asked to see one.
+        NotificationRequested?.Invoke(this, new UserNotification(
+            "DNS Guardian test notification",
+            "This is what a notification from DNS Guardian looks like. Select it to open DNS Guardian.",
+            IsWarning: false));
     }
 
     /// <summary>
@@ -562,6 +677,7 @@ public sealed partial class MainWindow : Window
     /// <returns>The result, or null when the change could not be run at all.</returns>
     private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync)
     {
+        DnsChangeResult? changeResult = null;
         SetDnsChangeButtonsEnabled(false);
         ReapplyOfferInfoBar.IsOpen = false;
         DnsChangeResultText.Text = "Waiting for your approval in the Windows prompt. For a provider you added, a second window may ask you to confirm its servers. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.";
@@ -569,7 +685,7 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            DnsChangeResult changeResult = await runChangeAsync();
+            changeResult = await runChangeAsync();
 
             DnsChangeResultText.Text = changeResult.Message;
             DnsChangeDetailText.Text = changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail;
@@ -584,6 +700,12 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            // The next observation shows where the change ended. What it differs in from
+            // before the change is DNS Guardian's own doing only when the helper reported
+            // that it changed the settings and left them changed.
+            ownChangeFinishedAtUtc = TimeProvider.System.GetUtcNow();
+            isNextObservationAfterOwnChange = changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.RollbackFailed;
+
             SetDnsChangeButtonsEnabled(true);
             observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
         }
@@ -718,3 +840,9 @@ public sealed partial class MainWindow : Window
         }
     }
 }
+
+/// <summary>A notification for the tray icon to show.</summary>
+/// <param name="Title">A few words.</param>
+/// <param name="Message">One or two sentences.</param>
+/// <param name="IsWarning">True when the notification reports reduced protection or a change the user did not make.</param>
+public sealed record UserNotification(string Title, string Message, bool IsWarning);

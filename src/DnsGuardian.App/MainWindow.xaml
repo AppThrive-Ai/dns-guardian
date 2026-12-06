@@ -184,8 +184,25 @@
                     </StackPanel>
                 </Expander>
 
+                <!--
+                    The history lists changes of DNS settings only: connection, servers,
+                    encryption settings and time. It never holds lookups or websites.
+                -->
+                <Expander Header="Recent DNS changes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="12">
+                        <TextBlock TextWrapping="Wrap" Text="Changes of DNS settings that DNS Guardian has seen on this PC, newest first, including changes made while it was not running. DNS Guardian reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin. This list holds settings only, never your lookups or the websites you visit, and stays on this PC." />
+                        <TextBlock x:Name="RecentChangesText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        <Button x:Name="ClearChangeHistoryButton" Content="Clear this list" Click="OnClearChangeHistoryClicked" />
+                    </StackPanel>
+                </Expander>
+
                 <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="8">
+                        <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
+                        <TextBlock TextWrapping="Wrap" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes who provides your secured DNS. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                        <Button x:Name="ShowTestNotificationButton" Content="Show a test notification" Click="OnShowTestNotificationClicked" Margin="0,0,0,12" />
+
                         <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock TextWrapping="Wrap" Text="When this is on, DNS Guardian starts in the notification area when you sign in. It only observes; starting never changes DNS." />
                         <!--
