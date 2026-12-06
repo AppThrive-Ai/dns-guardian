@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Milestone 0 - platform feasibility
+
+- Added the solution: `DnsGuardian.App`, `DnsGuardian.Core`, `DnsGuardian.Windows`, `DnsGuardian.ElevatedHelper`, and two test projects, on .NET 11, WinUI 3, and Windows App SDK 2.7.
+- Added `WindowsConnectivityMonitor`, which relays the connectivity level Windows reports and its change notification.
+- Added read-only discovery of per-adapter DNS servers, DNS source, and DNS-over-HTTPS settings.
+- Added an event-driven hint that Windows DNS configuration may have changed.
+- Added the elevated helper skeleton with a closed operation list and a validated single-request protocol. Its only operation reports status and changes nothing.
+- Added a tray-first packaged app with single instancing, an opt-in startup task, and a diagnostics page.
+- Added test-signed MSIX packaging, install and uninstall scripts, and a CI workflow that uploads an installable package.
+- Added `docs/feasibility-report.md`, including an open owner decision about Microsoft Store acceptance of on-demand elevation.
+- This build never changes DNS and does not evaluate whether DNS is secured.
+
+### Specification
+
 - Defined three-state consumer model: DNS Secured, DNS Not Secured, No Internet.
 - Made Windows native connectivity state authoritative instead of implementing custom Internet detection.
 - Added transactional DNS switching with pre-change snapshot and automatic rollback on connectivity loss.

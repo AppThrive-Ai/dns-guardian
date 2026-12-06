@@ -54,3 +54,18 @@ Tests should mock/adapt the Windows connectivity abstraction for unit tests. Pro
 - External drift => no automatic revert solely because drift occurred
 - Local configuration history => records old/new resolver and encryption metadata without query/domain data
 - Repeated observation of same configuration => no duplicate change-history event
+
+## How the automated tests are organized
+
+- `tests/DnsGuardian.Core.Tests` - OS-independent rules: connectivity interpretation, helper
+  request validation, message format.
+- `tests/DnsGuardian.Windows.Tests` - runs against the real Windows network stack of the
+  machine: connectivity read, adapter and DoH discovery, change notification, and the
+  elevated helper's request handling over a real named pipe.
+
+The Windows tests are read-only. No automated test changes DNS, shows a UAC prompt, or needs
+administrator rights. The change-notification test uses a private per-user registry key, not
+network configuration.
+
+What automated tests cannot cover is listed under "Not tested" in
+`docs/feasibility-report.md` and in `docs/owner-acceptance-testing.md`.
