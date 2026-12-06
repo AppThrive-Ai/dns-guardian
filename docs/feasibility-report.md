@@ -8,10 +8,10 @@
 
 The PRD's architecture is technically feasible on the chosen stack. Every capability M0 asked
 about was built as running code and exercised, with two exceptions that need a person at the
-keyboard (approving a UAC prompt, and looking at the tray icon).
+keyboard (approving a UAC prompt, and looking at the tray icon). The owner has since done
+both on the installed test package, and they work.
 
-One finding needs an owner decision before Store submission work is planned. It does not block
-Milestones 1 to 4:
+One finding needed an owner decision, which has been made (option 1 below):
 
 > Microsoft's MSIX guidance says Store apps that "require elevation for any part of their
 > functionality won't be accepted", while Microsoft's own Store-distributed Windows Terminal
@@ -30,15 +30,15 @@ Microsoft documentation says so but it was not exercised here.
 | Install, launch, uninstall | Verified | Installed the signed package, launched from the Start menu entry, uninstalled, checked for leftovers |
 | App runs unelevated with package identity | Verified | App reports its package name and "running without administrator rights" |
 | Tray lifecycle: close hides to tray, process stays | Verified | Closed the window; process still running |
-| Tray icon and menu visible and usable | **Needs owner check** | Code is in place; nobody has looked at the icon yet |
+| Tray icon and menu visible and usable | Verified by owner | Left click, right click and double-click behave as designed on the installed package |
 | Single instance | Verified | Second launch reused the same process and showed the window |
 | Start with Windows (opt-in) | Verified (toggle) | Windows reported Disabled, then Enabled, then Disabled. Launch at sign-in itself not yet observed |
 | Native connectivity state | Verified | Windows reported `InternetAccess`; all four levels are mapped and tested |
 | Read-only DNS discovery, unelevated | Verified | 36 tests passed in a medium-integrity process |
 | DoH configuration discovery, unelevated | Verified | An adapter with a Quad9 DoH setting was read correctly |
-| DNS change notification without polling | Verified (mechanism) | Registry notifications fire and re-arm. Not yet observed against a real DNS edit |
+| DNS change notification without polling | Verified by owner | The signal fired for a DNS edit made in Windows Settings |
 | Elevated helper: protocol, validation, caller check | Verified in-process | Real named pipe, inside the test process |
-| Elevated helper started with UAC from the installed package | **Needs owner check** | Requires a person to approve the prompt. One button in the app does this and changes nothing |
+| Elevated helper started with UAC from the installed package | Verified by owner | Owner approved the prompt and the helper responded. Declining the prompt was not reported |
 | Writing DNS and DoH settings | Documented | Deliberately not run. Planned for M5 |
 | Process attribution of DNS changes | Not feasible within constraints | See below |
 
@@ -285,19 +285,19 @@ M4 is unaffected. M5 builds the same helper regardless of the answer.
    Store as a later goal. Unblocks release if Microsoft says no, at the cost of the Store's
    reach and trust.
 
-**Smallest decision needed:** confirm option 1, so that work continues on the current
-architecture and the Store question is raised with Microsoft before release hardening.
+**Decision (owner, 2026-12-05): option 1.** Work continues on the current architecture, and
+the Store question is raised with Microsoft before release hardening (M9).
 
 ## Not tested
 
 - Any Windows release other than 26H2 build 26320. ARM64.
 - Wi-Fi of any kind, captive portals, VPN connect and disconnect, sleep and resume.
-- Approving and declining the UAC prompt from the installed package.
+- Declining the UAC prompt from the installed package.
 - Administrator Protection on. Standard-user account entering another administrator's
   credentials.
-- The tray icon's appearance and menu behavior, including after Explorer restarts.
+- The tray icon after Explorer restarts.
 - Launch at sign-in through the startup task.
-- The registry change hint against real DNS edits.
+- The registry change hint for edits made by `netsh`, PowerShell, DHCP renewal, and VPN connect.
 - Domain-joined, Entra-joined, and policy-managed machines.
 - Writing DNS or DoH settings (by design, until M5).
 
