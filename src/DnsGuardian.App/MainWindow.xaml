@@ -174,7 +174,7 @@
                         <TextBlock x:Name="ProvidersProblemText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
 
                         <TextBlock Text="Add a provider" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed. If you enter a DNS server of a provider Windows already knows, such as Cloudflare or Google, DNS Guardian fills in the rest for you to check." />
+                        <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed." />
                         <TextBox x:Name="NewProviderNameBox" Header="Name" MaxLength="60" HorizontalAlignment="Left" Width="360" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBox x:Name="NewProviderIpv4PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv4 DNS server" PlaceholderText="for example 192.0.2.53" Width="230" />
@@ -184,7 +184,7 @@
                             <TextBox x:Name="NewProviderIpv6PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv6 DNS server (optional)" Width="230" />
                             <TextBox x:Name="NewProviderIpv6AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv6 server (optional)" Width="230" />
                         </StackPanel>
-                        <TextBox x:Name="NewProviderTemplateBox" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" HorizontalAlignment="Left" Width="468" />
+                        <TextBox x:Name="NewProviderTemplateBox" LostFocus="OnNewProviderDnsOverHttpsAddressLostFocus" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" HorizontalAlignment="Left" Width="468" />
                         <Button x:Name="AddProviderButton" Content="Add provider" Click="OnAddProviderClicked" />
                         <TextBlock x:Name="NewProviderProblemsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>

@@ -36,9 +36,21 @@ public sealed record DnsProvider(
         IsInWindowsKnownServerList: true);
 
     /// <summary>
-    /// The providers recognized without the user adding anything: Quad9, and the two other
-    /// services Windows itself ships DNS-over-HTTPS settings for. Providers the user adds
-    /// are supplied alongside these (Milestone 4).
+    /// Quad9's service without malware blocking, which Quad9 publishes for experts. Same
+    /// operator and privacy policy as <see cref="Quad9"/>, and DNSSEC validation, but
+    /// malicious sites are not blocked. It is named, never offered: a user may add it
+    /// through "Add a provider". Windows does not carry it in its own list.
+    /// </summary>
+    public static DnsProvider Quad9WithoutMalwareBlocking { get; } = new(
+        "Quad9 (no malware blocking)",
+        ParseAddresses("9.9.9.10", "149.112.112.10", "2620:fe::10", "2620:fe::fe:10"),
+        "https://dns10.quad9.net/dns-query");
+
+    /// <summary>
+    /// The providers recognized without the user adding anything: Quad9, the two other
+    /// services Windows itself ships DNS-over-HTTPS settings for, and Quad9's service
+    /// without malware blocking. Providers the user adds are supplied alongside these
+    /// (Milestone 4).
     /// </summary>
     public static IReadOnlyList<DnsProvider> BuiltIn { get; } =
     [
@@ -53,6 +65,7 @@ public sealed record DnsProvider(
             ParseAddresses("8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844"),
             "https://dns.google/dns-query",
             IsInWindowsKnownServerList: true),
+        Quad9WithoutMalwareBlocking,
     ];
 
     private static List<IPAddress> ParseAddresses(params string[] addressTexts)

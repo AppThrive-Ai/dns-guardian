@@ -7,6 +7,9 @@
 - Quad9 stays the only provider DNS Guardian offers (owner decision). No other provider gets a built-in button.
 - `Add a provider` now accepts Cloudflare and Google Public DNS, which Windows also knows, but only as themselves: their own servers, under their own name, with their own DNS over HTTPS address. Before, their servers were refused outright.
 - When a DNS server of one of them is entered in the form, DNS Guardian fills in the name, the other servers and the DNS over HTTPS address for the user to check. Nothing typed is overwritten, and nothing is added until `Add provider` is chosen.
+- Entering one of those providers' DNS over HTTPS addresses fills in the form in the same way.
+- Quad9's service without malware blocking (`9.9.9.10`) is treated the same way: it gets no button, it can be added through `Add a provider` only under the name `Quad9 (no malware blocking)`, and the form says that it does not block malicious sites. When found in use it is shown under that name.
+- The form names no other provider until the user has typed one of its DNS servers or its DNS over HTTPS address.
 - The details come from a fixed list inside DNS Guardian that matches what Windows ships. The list Windows holds on the PC is not read, because programs with administrator rights can add to it.
 - Known limitations: the form fill and the resulting `Use <name>` button have not been tried by hand; the app does not describe how these providers handle query data and points to their own privacy policies.
 

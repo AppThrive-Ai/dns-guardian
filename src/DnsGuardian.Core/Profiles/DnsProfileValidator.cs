@@ -154,6 +154,19 @@ public static class DnsProfileValidator
             : null;
     }
 
+    /// <summary>
+    /// Finds the well-known provider a DNS-over-HTTPS address belongs to, for filling in
+    /// the rest of the "Add a provider" form. Returns null for any other text and for
+    /// Quad9, which is already offered.
+    /// </summary>
+    public static DnsProvider? FindWellKnownProviderForDnsOverHttpsAddress(string? dnsOverHttpsAddressText)
+    {
+        string trimmedText = (dnsOverHttpsAddressText ?? string.Empty).Trim();
+        return DnsProvider.BuiltIn.FirstOrDefault(provider =>
+            provider != DnsProvider.Quad9
+            && string.Equals(provider.DnsOverHttpsTemplate, trimmedText, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static DnsProvider? FindWellKnownProviderOwningAll(List<IPAddress> resolvers)
     {
         return resolvers.Count == 0

@@ -473,5 +473,8 @@ b. Clear the form fields, type a name of your own first, then `8.8.8.8`, and pre
 c. Type `9.9.9.9` and press Tab. Expected: a note that Quad9 is already offered; nothing is filled in.
 d. Fill the form for Cloudflare as in step a and choose `Add provider`. Expected: Cloudflare is listed as added by you, and `Use Cloudflare` appears under `Change DNS`. Using it behaves like any provider you added (Windows prompt, then the confirmation window the first time).
 e. Remove Cloudflare again if you do not want it listed.
+f. Before typing anything, read the `Add a provider` form. Expected: no provider other than Quad9 is named anywhere in it.
+g. In `DNS over HTTPS address` type `https://dns.google/dns-query` and press Tab. Expected: the name and all four servers are filled in.
+h. Clear the form, type `9.9.9.10` in `IPv4 DNS server` and press Tab. Expected: the name `Quad9 (no malware blocking)`, the other servers and `https://dns10.quad9.net/dns-query` are filled in, with a note that this service does not block malicious sites. Adding it under any other name is refused.
 
 Not tested by hand before this round: the form fill and the buttons above.

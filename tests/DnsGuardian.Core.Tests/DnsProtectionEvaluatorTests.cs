@@ -1495,10 +1495,10 @@ public sealed class DnsProtectionEvaluatorTests
     }
 
     [Fact]
-    public void TheBuiltInProviders_AreQuad9CloudflareAndGooglePublicDns()
+    public void TheBuiltInProviders_AreQuad9_CloudflareAndGooglePublicDns_AndQuad9WithoutMalwareBlocking()
     {
         Assert.Equal(
-            new[] { Quad9Name, CloudflareName, GoogleName },
+            new[] { Quad9Name, CloudflareName, GoogleName, "Quad9 (no malware blocking)" },
             DnsProvider.BuiltIn.Select(provider => provider.ProviderName));
         Assert.Same(DnsProvider.Quad9, DnsProvider.BuiltIn[0]);
     }

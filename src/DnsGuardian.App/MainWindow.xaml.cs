@@ -562,20 +562,42 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// When the address just entered belongs to a well-known provider, fills in the empty
-    /// fields of the form with that provider's details. Nothing is added or changed until
-    /// the user presses Add provider, and nothing the user typed is overwritten.
+    /// When the DNS server address just entered belongs to a well-known provider, fills in
+    /// the empty fields of the form with that provider's details.
     /// </summary>
     private void OnNewProviderAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
     {
-        string enteredText = ((TextBox)sender).Text;
-        if (DnsProvider.Quad9.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText.Trim()))
+        string enteredText = ((TextBox)sender).Text.Trim();
+        if (DnsProvider.Quad9.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText))
         {
             NewProviderProblemsText.Text = "That is a Quad9 server. Quad9 is already offered: choose Use Quad9 under Change DNS.";
             return;
         }
 
-        DnsProvider? wellKnownProvider = DnsProfileValidator.FindWellKnownProviderForAddress(enteredText);
+        FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText), "server");
+    }
+
+    /// <summary>The same, when the DNS over HTTPS address entered belongs to a well-known provider.</summary>
+    private void OnNewProviderDnsOverHttpsAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
+    {
+        string enteredText = ((TextBox)sender).Text.Trim();
+        if (string.Equals(enteredText, DnsProvider.Quad9.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase))
+        {
+            NewProviderProblemsText.Text = "That is Quad9's address. Quad9 is already offered: choose Use Quad9 under Change DNS.";
+            return;
+        }
+
+        FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText), "DNS over HTTPS address");
+    }
+
+    /// <summary>
+    /// Fills the empty fields of the form with a well-known provider's details. Nothing is
+    /// added or changed until the user presses Add provider, and nothing the user typed is
+    /// overwritten. No other provider is named in the form before the user has typed one
+    /// of its details (owner decision).
+    /// </summary>
+    private void FillInWellKnownProvider(DnsProvider? wellKnownProvider, string whatWasEntered)
+    {
         if (wellKnownProvider is null)
         {
             return;
@@ -595,7 +617,9 @@ public sealed partial class MainWindow : Window
         FillWhenEmpty(NewProviderNameBox, wellKnownProvider.ProviderName);
         FillWhenEmpty(NewProviderTemplateBox, wellKnownProvider.DnsOverHttpsTemplate);
 
-        NewProviderProblemsText.Text = $"That is a {wellKnownProvider.ProviderName} server. The rest was filled in with the details Windows carries for {wellKnownProvider.ProviderName}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
+        NewProviderProblemsText.Text = wellKnownProvider == DnsProvider.Quad9WithoutMalwareBlocking
+            ? $"That {whatWasEntered} belongs to Quad9's service without malware blocking. The rest was filled in with the details Quad9 publishes. This service does not block malicious sites; Use Quad9 under Change DNS does. Check the details, then choose Add provider."
+            : $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details Windows carries for {wellKnownProvider.ProviderName}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
     }
 
     /// <summary>Puts the provider's addresses the user has not entered into the boxes that are still empty.</summary>

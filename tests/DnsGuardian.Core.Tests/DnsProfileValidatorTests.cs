@@ -1,4 +1,5 @@
 using System.Net;
+using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Profiles;
 using Xunit;
 
@@ -863,5 +864,59 @@ public sealed class DnsProfileValidatorTests
     public void TheFormIsNotFilledIn_ForQuad9_ForOtherAddresses_OrForTextThatIsNotAnAddress(string? enteredText)
     {
         Assert.Null(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
+    }
+
+    [Fact]
+    public void Quad9WithoutMalwareBlocking_CanBeAddedUnderItsOwnHonestNameOnly()
+    {
+        DnsProfileValidationResult asItself = DnsProfileValidator.Validate(
+            "user-quad9-unfiltered", "Quad9 (no malware blocking)", ["9.9.9.10", "149.112.112.10"], ["2620:fe::10", "2620:fe::fe:10"],
+            "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
+        DnsProfileValidationResult asQuad9 = DnsProfileValidator.Validate(
+            "user-quad9-unfiltered", "Quad9", ["9.9.9.10"], [], "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
+        DnsProfileValidationResult underAnotherName = DnsProfileValidator.Validate(
+            "user-quad9-unfiltered", "Quad9 secure", ["9.9.9.10"], [], "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Empty(asItself.Problems);
+        Assert.NotNull(asItself.Profile);
+        Assert.Null(asQuad9.Profile);
+        Assert.Null(underAnotherName.Profile);
+    }
+
+    [Fact]
+    public void Quad9WithoutMalwareBlocking_IsNotInTheListWindowsCarries()
+    {
+        // Otherwise a connection set to "use Windows' own list" for these servers would be
+        // reported as encrypted when it is not.
+        Assert.False(DnsProvider.Quad9WithoutMalwareBlocking.IsInWindowsKnownServerList);
+    }
+
+    [Theory]
+    [InlineData("9.9.9.10")]
+    [InlineData("149.112.112.10")]
+    [InlineData("2620:fe::fe:10")]
+    public void TheFormIsFilledIn_ForAnAddressOfQuad9WithoutMalwareBlocking(string enteredText)
+    {
+        Assert.Same(DnsProvider.Quad9WithoutMalwareBlocking, DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
+    }
+
+    [Theory]
+    [InlineData("https://cloudflare-dns.com/dns-query", "Cloudflare")]
+    [InlineData(" https://DNS.Google/dns-query ", "Google Public DNS")]
+    [InlineData("https://dns10.quad9.net/dns-query", "Quad9 (no malware blocking)")]
+    public void TheFormIsFilledIn_ForTheDnsOverHttpsAddressOfAWellKnownProvider(string enteredText, string expectedProviderName)
+    {
+        Assert.Equal(expectedProviderName, DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText)?.ProviderName);
+    }
+
+    [Theory]
+    [InlineData("https://dns.quad9.net/dns-query")]
+    [InlineData("https://dns.example/dns-query")]
+    [InlineData("cloudflare")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void TheFormIsNotFilledIn_ForQuad9sOwnDnsOverHttpsAddress_OrAnyOtherText(string? enteredText)
+    {
+        Assert.Null(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText));
     }
 }
