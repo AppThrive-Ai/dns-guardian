@@ -247,7 +247,7 @@ silently. It found the following. The first and the third are open.
    approve a Windows prompt first. The complete fix is to show the confirmation on a
    separate desktop the helper creates; that is not built. Until it is, the confirmation
    window protects against a wrong or careless entry, not against a program that is
-   actively deceiving the user. Owner decision needed: build it, or accept the risk.
+   actively deceiving the user. Owner decision (2026-12-06): this waits until the milestones are done, and is then taken up again. It is on the list in `docs/releasing.md`, "Before a public release".
 2. **Confirmed providers are never forgotten (low, fixed).** `Forget confirmed providers`
    under `DNS providers` now asks the helper to empty the list (new operation
    `ForgetConfirmedDnsProviders`, which takes nothing and changes no DNS setting). What it

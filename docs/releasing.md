@@ -155,6 +155,10 @@ From PRD section 39 (Milestone 9) and `START-HERE.md`. None of these is complete
 - Threat model (`docs/threat-model.md`) and an independent security review.
 - Privacy review (`docs/privacy.md`, "Privacy review").
 - Accessibility: keyboard, screen reader, contrast, scaling, light and dark themes.
+- The confirmation window of the elevated helper can be covered by another program's
+  window (`docs/threat-model.md`, open finding 1). Deferred by the owner on 2026-12-06 until
+  the milestones are done: then decide whether to show it on a separate desktop or to
+  accept the risk.
 - The license, chosen by the owner.
 - Signing for release, and the executables inside the package signed.
 - Windows Administrator Protection and standard-user testing.
