@@ -36,7 +36,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     private readonly HWND ownerWindowHandle;
     private readonly SUBCLASSPROC windowMessageHandler;
     private readonly uint taskbarCreatedMessage;
-    private readonly HICON iconHandle;
+    private HICON iconHandle;
     private readonly DispatcherQueueTimer pendingLeftClickTimer;
     private System.Drawing.Point pendingLeftClickPosition;
     private bool ignoreNextLeftButtonUp;
@@ -81,6 +81,26 @@ internal sealed class NotificationAreaIcon : IDisposable
     {
         tooltipText = newTooltipText;
         AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY);
+    }
+
+    /// <summary>
+    /// Changes the icon. The icon shows the state by symbol as well as by color, and the
+    /// tooltip always carries the state as text.
+    /// </summary>
+    /// <param name="iconFileName">The name of an icon file in the app's Assets folder.</param>
+    internal void SetIcon(string iconFileName)
+    {
+        HICON newIconHandle = LoadIconFromFile(Path.Combine(AppContext.BaseDirectory, "Assets", iconFileName));
+        if (newIconHandle.IsNull)
+        {
+            // Keep showing the current icon rather than a blank space.
+            return;
+        }
+
+        HICON previousIconHandle = iconHandle;
+        iconHandle = newIconHandle;
+        AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY);
+        PInvoke.DestroyIcon(previousIconHandle);
     }
 
     public void Dispose()

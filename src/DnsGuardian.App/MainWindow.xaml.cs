@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Sockets;
 using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
@@ -50,6 +51,7 @@ public sealed partial class MainWindow : Window
         observationMonitor = new DnsObservationMonitor(
             windowsConnectivityMonitor,
             new WindowsNetworkAdapterDnsReader(),
+            new WindowsSystemDnsPolicyReader(),
             dnsConfigurationChangeNotifier,
             TimeProvider.System,
             DnsObservationMonitor.DefaultSettleInterval,
@@ -63,8 +65,8 @@ public sealed partial class MainWindow : Window
         _ = RefreshStartupTaskStateAsync();
     }
 
-    /// <summary>Raised on the UI thread with a short status line whenever a new observation is shown.</summary>
-    public event EventHandler<string>? StatusSummaryChanged;
+    /// <summary>Raised on the UI thread with the new evaluation whenever one is shown.</summary>
+    public event EventHandler<DnsProtectionEvaluation>? EvaluationShown;
 
     /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
     public void StartObserving()
@@ -109,6 +111,28 @@ public sealed partial class MainWindow : Window
 
     private void ShowObservation(DnsObservation observation)
     {
+        // Milestone 2 judges against one built-in policy. Choosing a provider arrives with
+        // the profile model in Milestone 4.
+        SecureDnsPolicy policy = SecureDnsPolicy.Quad9Secure;
+        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, policy);
+
+        StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
+        StateInfoBar.Message = DnsProtectionDescriber.DescribeSummary(evaluation);
+        StateInfoBar.Severity = evaluation.State switch
+        {
+            DnsProtectionState.DnsSecured => InfoBarSeverity.Success,
+            DnsProtectionState.DnsNotSecured => InfoBarSeverity.Error,
+            _ => InfoBarSeverity.Informational,
+        };
+
+        FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
+        FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        string encryptionRuleText = policy.EncryptionRequirement == EncryptionRequirement.Required
+            ? "Encryption required: lookups must use DNS over HTTPS, and Windows must not be allowed to fall back to unencrypted DNS."
+            : "Encryption preferred: lookups should use DNS over HTTPS, and falling back to unencrypted DNS is permitted.";
+        PolicyText.Text = $"{policy.PolicyName}. DNS servers: {string.Join(", ", policy.ApprovedIpv4Resolvers.Concat(policy.ApprovedIpv6Resolvers))}. {encryptionRuleText}";
+
         ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
         ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);
         Ipv4DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetwork);
@@ -121,7 +145,7 @@ public sealed partial class MainWindow : Window
             CultureInfo.CurrentCulture,
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
-        StatusSummaryChanged?.Invoke(this, DnsObservationDescriber.DescribeForTooltip(observation));
+        EvaluationShown?.Invoke(this, evaluation);
     }
 
     private static string DescribeBuild()

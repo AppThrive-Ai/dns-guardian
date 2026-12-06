@@ -19,7 +19,9 @@ internal static class TestAdapters
         string displayName = "Test adapter",
         IReadOnlyList<IPAddress>? ipv4DnsServers = null,
         IReadOnlyList<IPAddress>? ipv6DnsServers = null,
-        IReadOnlyList<DnsOverHttpsServerSetting>? dnsOverHttpsServerSettings = null)
+        IReadOnlyList<DnsOverHttpsServerSetting>? dnsOverHttpsServerSettings = null,
+        DnsServerSource ipv4DnsServerSource = DnsServerSource.AutomaticFromNetwork,
+        DnsServerSource ipv6DnsServerSource = DnsServerSource.AutomaticFromNetwork)
     {
         return new NetworkAdapterDnsConfiguration(
             Guid.NewGuid(),
@@ -29,8 +31,8 @@ internal static class TestAdapters
             isOperational,
             ipv4DnsServers ?? [],
             ipv6DnsServers ?? [],
-            DnsServerSource.AutomaticFromNetwork,
-            DnsServerSource.AutomaticFromNetwork,
+            ipv4DnsServerSource,
+            ipv6DnsServerSource,
             dnsOverHttpsServerSettings ?? [],
             hardwareFacts);
     }

@@ -25,6 +25,7 @@ public sealed class DnsObservationMonitorTests : IDisposable
             sources,
             sources,
             sources,
+            sources,
             fakeTime,
             DnsObservationMonitor.DefaultSettleInterval,
             DnsObservationMonitor.DefaultMaximumDelay);
@@ -162,8 +163,10 @@ public sealed class DnsObservationMonitorTests : IDisposable
     }
 
     /// <summary>Stands in for Windows: reports whatever the test sets, and records the order of reads.</summary>
-    private sealed class FakeSources : IWindowsConnectivityMonitor, INetworkAdapterDnsReader, IDnsConfigurationChangeNotifier
+    private sealed class FakeSources : IWindowsConnectivityMonitor, INetworkAdapterDnsReader, ISystemDnsPolicyReader, IDnsConfigurationChangeNotifier
     {
+        public DnsOverHttpsSystemPolicy ReadDnsOverHttpsSystemPolicy() => DnsOverHttpsSystemPolicy.NotConfigured;
+
         public event EventHandler? WindowsNetworkStatusChanged;
 
         public event EventHandler? DnsConfigurationMayHaveChanged;

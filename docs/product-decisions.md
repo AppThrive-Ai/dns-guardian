@@ -27,3 +27,6 @@ These decisions are normative unless the PRD is explicitly revised.
 22. Elevation is requested only when the user starts a DNS change, never at install or startup.
 23. Keep on-demand elevation through the in-package helper for the Store edition, and ask Microsoft to confirm its acceptability before Store submission (decided 2026-12-05; options in `docs/feasibility-report.md`).
 24. The elevated helper treats every request as hostile: profiles are named by identifier, and rollback snapshots are captured and kept by the helper (see `docs/security-model.md`).
+25. Until provider profiles exist (Milestone 4), DNS is judged against the built-in Quad9 Secure policy with Encryption Required. Other encrypted DNS services show as DNS Not Secured with a reason that says they are not thereby unsafe.
+26. `DNS Secured` means verified configuration: only policy servers, DNS over HTTPS, no unencrypted fallback. Windows cannot report how an individual lookup travelled.
+27. The state is DNS Secured only when the evaluation raised no finding at all.

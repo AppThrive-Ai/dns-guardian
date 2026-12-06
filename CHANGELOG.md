@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Milestone 2 - state evaluation
+
+- Added the three states: `DNS Secured`, `DNS Not Secured`, and `No Internet`, shown as text in the window and the tray tooltip.
+- Added tray icons that differ by symbol as well as color for the three states.
+- Added `DnsProtectionEvaluator`, which judges the observed configuration against a policy and lists every reason the state is not Secured. The state is Secured only when there are no findings.
+- Added the built-in `Quad9 Secure` policy with Encryption Required. Provider choice arrives in Milestone 4.
+- Added reading of the computer-wide Windows policy for DNS over HTTPS. A policy that forbids it prevents `DNS Secured`.
+- Still no DNS changes and no notifications.
+
 ### Milestone 1 - read-only DNS Guardian
 
 - Added adapter classification from facts the network driver reports through Windows (interface type, hardware flag, physical-connector flag, Bluetooth medium), read with `GetIfEntry2`. Display names are never used.

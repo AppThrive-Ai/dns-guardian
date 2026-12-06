@@ -121,3 +121,14 @@ What these tests cannot cover:
 
 The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 1 read-only
 build".
+
+## Milestone 2 tests (state evaluation)
+
+`DnsProtectionEvaluatorTests` covers every finding, both encryption requirements, IPv4 and
+IPv6, the Windows placeholder addresses, VPN and virtual adapters, the computer-wide policy,
+and the invariant that the state is Secured exactly when there are no findings.
+`WindowsSystemDnsPolicyReaderTests` covers how the policy value is interpreted and reads the
+real value on the test machine.
+
+Not covered by automated tests: the window and tray icon themselves, and a PC that really
+is configured for Quad9 with DNS over HTTPS (the owner checklist covers that by hand).

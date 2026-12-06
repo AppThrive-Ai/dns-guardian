@@ -1,4 +1,5 @@
 using DnsGuardian.App.Tray;
+using DnsGuardian.Core.Evaluation;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 
@@ -29,8 +30,17 @@ public partial class App : Application
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
         notificationAreaIcon.ExitRequested += (_, _) => ExitApplication();
 
-        // The tooltip carries the current status as text.
-        mainWindow.StatusSummaryChanged += (_, statusSummary) => notificationAreaIcon.SetTooltipText(statusSummary);
+        // The tray shows the state by icon (color and symbol) and always as tooltip text.
+        mainWindow.EvaluationShown += (_, evaluation) =>
+        {
+            notificationAreaIcon.SetTooltipText(DnsProtectionDescriber.DescribeForTooltip(evaluation));
+            notificationAreaIcon.SetIcon(evaluation.State switch
+            {
+                DnsProtectionState.DnsSecured => "StateSecured.ico",
+                DnsProtectionState.DnsNotSecured => "StateNotSecured.ico",
+                _ => "StateNoInternet.ico",
+            });
+        };
         mainWindow.StartObserving();
 
         // A second launch (for example from the Start menu) is redirected here by Program.Main.

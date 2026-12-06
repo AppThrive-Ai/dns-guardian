@@ -121,3 +121,44 @@ The flow is:
 - No corporate or managed-DNS indication (Milestone 7).
 - No DNS drift history. Each observation replaces the one before it on screen; the old and
   new configurations are not yet compared or recorded.
+
+## State evaluation (Milestone 2)
+
+`DnsProtectionEvaluator` (in `DnsGuardian.Core`) turns one observation into one of the three
+states and a list of findings. It is a pure function: it reads an observation and a policy
+and has no access to the system.
+
+Order of decisions:
+
+1. **Connectivity first.** If Windows does not report normal Internet access the state is
+   `No Internet` and DNS is not judged at all.
+2. **Computer-wide policy.** If a Windows policy forbids DNS over HTTPS, or has a value DNS
+   Guardian does not recognize, a finding is raised.
+3. **Each active Wi-Fi or Ethernet connection.** Every DNS server must be one of the
+   policy's servers, have DNS over HTTPS configured through the policy's address, and (for
+   an Encryption Required policy) not be allowed to fall back to unencrypted DNS. Windows
+   may use any server on the list, so one failing server is enough.
+4. **Every other active adapter with its own DNS.** A VPN or virtual adapter, a tethered
+   phone, or an adapter Windows could not classify may be answering lookups. If its servers
+   do not meet the policy a finding is raised, worded without blaming the VPN. If its
+   settings could not be read, that is what the finding says.
+
+The rule that keeps the result honest: **the state is `DNS Secured` only when there are no
+findings.** Anything missing, unreadable or not understood raises a finding. An inconclusive
+check therefore cannot come out as Secured.
+
+What "Secured" means, precisely: Windows is *configured* to send lookups only to the
+policy's servers over DNS over HTTPS with no unencrypted fallback. Windows offers no way to
+observe individual lookups. This configuration is the one in which Windows fails a lookup
+rather than send it unencrypted, which is why it is the condition for Secured.
+
+Until provider profiles exist (Milestone 4) the policy is the built-in `Quad9 Secure`. A PC
+that uses another encrypted DNS service is shown as `DNS Not Secured`, with the reason that
+its servers are not the policy's. The text says this does not mean they are unsafe.
+
+`DnsProtectionDescriber` produces the wording. The app shows the state as text in the
+window and the tray tooltip. The tray icon differs by symbol as well as color (check mark,
+exclamation mark, bar), so color is never the only signal.
+
+Not in this milestone: notifications (M6), "Explain my DNS" (M3), choosing a provider (M4),
+changing DNS (M5), organization and VPN safety signals beyond the above (M7).

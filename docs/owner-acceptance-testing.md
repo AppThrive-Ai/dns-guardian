@@ -143,3 +143,39 @@ can be selected with the mouse.
 - A network that needs sign-in (hotel or guest Wi-Fi) is shown as "Limited" with a note that
   it may require you to sign in. If you happen to use such a network, record what the page
   showed; it is not a required check for this round.
+
+## Milestone 2 state build
+
+This build shows one of the three states. It still cannot change DNS, so to see
+`DNS Secured` you set Quad9 up yourself in Windows Settings, then put your settings back.
+Install as before, with the script from the test package.
+
+One round of checks:
+
+1. **Starting state.** With your normal settings the window should say `DNS Not Secured`,
+   with a `Why` list naming your DNS server as not one of the policy's servers. The tray
+   icon should be a red disc with an exclamation mark, and its tooltip
+   "DNS Guardian - DNS Not Secured".
+2. **Secured.** In Windows Settings > Network & internet > your connection > DNS server
+   assignment > Edit: choose Manual, turn on IPv4, set Preferred DNS `9.9.9.9` and Alternate
+   DNS `149.112.112.112`, and for each set DNS over HTTPS to `On (automatic template)` with
+   `Fallback to plaintext` off. Save. Within a few seconds the window should say
+   `DNS Secured`, the `Why` list should disappear, and the tray icon should be a green disc
+   with a check mark.
+3. **Fallback is caught.** Edit again and turn `Fallback to plaintext` on for one server.
+   The state should return to `DNS Not Secured`, and `Why` should say Windows is allowed to
+   fall back to unencrypted DNS for that server. Turn fallback off again.
+4. **One wrong server is enough.** Change the Alternate DNS to `1.1.1.1`. The state should
+   be `DNS Not Secured`, naming `1.1.1.1` and saying it is not thereby unsafe.
+5. **No Internet.** With Quad9 set as in step 2, disconnect the network. The state should
+   be `No Internet`, the tray icon a gray disc with a bar, and the wording should treat it
+   as a connection matter, not a security alarm. Reconnect: it should return to
+   `DNS Secured` by itself.
+6. **Restore.** Set DNS server assignment back to what it was before (usually Automatic).
+   The state should return to what step 1 showed.
+
+If any wording is confusing, copy it into your report: plain language is part of what is
+being tested.
+
+Known limitations: the only policy is Quad9 Secure; no notifications yet; a VPN that
+directs DNS without listing servers on its adapter is still not detected.

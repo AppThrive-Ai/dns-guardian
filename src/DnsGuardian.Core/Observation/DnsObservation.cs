@@ -22,6 +22,28 @@ public enum ObservationTrigger
     DnsConfigurationChangeSignal = 3,
 }
 
+/// <summary>
+/// The computer-wide Windows policy setting for DNS over HTTPS, which an organization or an
+/// administrator can set. It overrides the per-connection encryption settings.
+/// </summary>
+public enum DnsOverHttpsSystemPolicy
+{
+    /// <summary>No policy is set. The per-connection settings apply.</summary>
+    NotConfigured = 0,
+
+    /// <summary>Policy forbids DNS over HTTPS. Per-connection encryption settings have no effect.</summary>
+    Prohibited = 1,
+
+    /// <summary>Policy allows DNS over HTTPS. The per-connection settings apply.</summary>
+    Allowed = 2,
+
+    /// <summary>Policy requires DNS over HTTPS.</summary>
+    Required = 3,
+
+    /// <summary>A policy value is present that DNS Guardian does not recognize. Its effect is unknown.</summary>
+    NotUnderstood = 4,
+}
+
 /// <summary>How Windows is configured to protect queries sent to one DNS server.</summary>
 /// <remarks>
 /// This is configuration, not proof of what happens on the network (PRD section 21).
@@ -111,11 +133,13 @@ public sealed record ObservedNetworkAdapter(
 /// <param name="Trigger">Why the observation was made.</param>
 /// <param name="WindowsConnectivityState">The connectivity state Windows reported.</param>
 /// <param name="Adapters">Every adapter Windows reported, with DNS Guardian's assessment.</param>
+/// <param name="DnsOverHttpsSystemPolicy">The computer-wide policy setting for DNS over HTTPS.</param>
 public sealed record DnsObservation(
     DateTimeOffset ObservedAtUtc,
     ObservationTrigger Trigger,
     WindowsConnectivityState WindowsConnectivityState,
-    IReadOnlyList<ObservedNetworkAdapter> Adapters)
+    IReadOnlyList<ObservedNetworkAdapter> Adapters,
+    DnsOverHttpsSystemPolicy DnsOverHttpsSystemPolicy)
 {
     /// <summary>The active hardware Wi-Fi and Ethernet adapters.</summary>
     public IEnumerable<ObservedNetworkAdapter> ManagementCandidates =>
@@ -131,6 +155,19 @@ public sealed record DnsObservation(
         Adapters.Where(adapter =>
             adapter.Configuration.IsOperational
             && adapter.Assessment.Category is AdapterCategory.VpnOrTunnel or AdapterCategory.Virtual
+            && HasConfiguredDnsServer(adapter));
+
+    /// <summary>
+    /// Every other active adapter that has its own DNS servers and is neither one of the
+    /// user's Wi-Fi or Ethernet connections, nor a VPN or virtual adapter, nor loopback:
+    /// for example a tethered phone, a Bluetooth network, or an adapter Windows could not
+    /// classify. Lookups may travel through these too, so they cannot be ignored.
+    /// </summary>
+    public IEnumerable<ObservedNetworkAdapter> OtherActiveAdaptersWithDns =>
+        Adapters.Where(adapter =>
+            adapter.Configuration.IsOperational
+            && !adapter.Assessment.IsManagementCandidate
+            && adapter.Assessment.Category is not (AdapterCategory.VpnOrTunnel or AdapterCategory.Virtual or AdapterCategory.Loopback)
             && HasConfiguredDnsServer(adapter));
 
     private static bool HasConfiguredDnsServer(ObservedNetworkAdapter adapter)
