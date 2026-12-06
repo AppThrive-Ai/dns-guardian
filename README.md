@@ -42,11 +42,11 @@ DNS Guardian is designed not to fight hotel, airport, conference, and guest Wi-F
 
 ## Reactive protection monitoring
 
-DNS Guardian uses Windows network-change notifications to reevaluate protection after a network transition. If DNS remains secure, it stays quiet. If effective DNS protection changes, it updates the tray state and can notify the user. A network-change event never causes DNS to be rewritten automatically.
+DNS Guardian uses Windows network-change notifications to reevaluate protection after a network transition, and checks again when the PC wakes from sleep. If DNS remains secure, it stays quiet. If effective DNS protection changes, it updates the tray state and shows one notification; selecting it opens DNS Guardian. Losing the Internet connection is not announced. Notifications can be turned off under `Settings`. A network-change event never causes DNS to be rewritten automatically.
 
 ## DNS change awareness
 
-DNS Guardian notices when the Windows DNS configuration changes, reevaluates protection, and can notify when DNS is no longer secured. It records configuration changes locally for troubleshooting, never DNS queries or browsing domains. If Windows does not provide reliable evidence about what caused a change, DNS Guardian says the source is unknown instead of guessing.
+DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `Recent DNS changes` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
 
 ## Changing DNS safely
 

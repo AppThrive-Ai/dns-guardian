@@ -54,8 +54,38 @@ administrator can delete the folder. Deleting it only means the confirmation is 
 
 ## Preferences
 
-DNS Guardian keeps two choices in `preferences.json` in its own data folder inside your
-user profile: whether to keep your DNS settings when the app is closed, and the identifier
-of the provider you last set through the app. Nothing else. It never leaves the PC and is
+DNS Guardian keeps three choices in `preferences.json` in its own data folder inside your
+user profile: whether to keep your DNS settings when the app is closed, the identifier
+of the provider you last set through the app, and whether to show notifications
+(`ShowNotifications`). Nothing else. It never leaves the PC and is
 removed when DNS Guardian is uninstalled. The providers you added are kept beside it in
 `user-dns-providers.json`.
+
+## DNS change history
+
+So that it can notice a change of DNS settings, DNS Guardian remembers the settings it last
+saw, and it keeps a short list of the changes it noticed. Both are in
+`dns-change-history.json` in the app's own data folder inside your user profile, beside
+`preferences.json`.
+
+The file holds:
+
+- for each network adapter seen: its identifier in Windows, its name, its DNS server
+  addresses, the encryption setting and DNS-over-HTTPS address of each, and whether the
+  servers were set manually or supplied by the network;
+- the state when Windows last reported Internet access (secured, partly secured, or not
+  secured) and who provided DNS then, as the app words it;
+- for each change noticed: the time it was seen, the adapter's settings before and after
+  (the same details as above), why DNS Guardian looked at that moment (for example a
+  network change or the app starting), and what is known about who made the change (DNS
+  Guardian, the network, or not known).
+
+It never holds DNS lookups, websites, or the names of Wi-Fi networks. A DNS server address
+supplied by a network, such as a router's address, is a setting and is recorded.
+
+The list is limited to the 100 most recent changes, and at most 32 adapters are remembered.
+The file never leaves the PC and is removed when DNS Guardian is uninstalled. `Clear this
+list` under `Recent DNS changes` removes the list of changes. It keeps the settings last
+seen, so that the next change is still noticed.
+
+Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.

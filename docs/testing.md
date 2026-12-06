@@ -114,7 +114,7 @@ What these tests cannot cover:
 - **Proof that nothing changes DNS.** The tests show that the monitor only calls read
   methods on its test doubles. That the installed app leaves DNS untouched is also confirmed
   by the owner comparing with Windows Settings.
-- **Things this milestone does not have yet.** The secured/not-secured verdict (Milestone 2),
+- **Things Milestone 1 did not have.** (Notifications and the change history were added in Milestone 6; see "Milestone 6 tests".) The secured/not-secured verdict (Milestone 2),
   notifications (Milestone 6), corporate or managed-DNS indication (Milestone 7), and DNS
   drift history are not built, so the state, notification, and drift tests listed earlier in
   this document do not exist yet.
@@ -227,3 +227,52 @@ Not covered by automated tests, and so part of the owner checklist:
   fixed answer; its text is not shown by any test.
 - The question on exit and the offer at start, which are in the window.
 - The `Change DNS` section of the window.
+
+## Milestone 6 tests (monitoring, change history, notifications)
+
+All of the logic is in `DnsGuardian.Core` and is tested there, with no Windows calls.
+
+- `DnsConfigurationDriftDetectorTests`: a change of servers, of an encryption setting, of
+  a DNS-over-HTTPS address, or of the fallback setting is found and recorded with what was
+  there before; the first observation ever reports nothing; a disconnected adapter, a
+  reconnection with the same settings, a renamed connection, the Windows placeholder
+  addresses and an unreported source are not changes; a change is recorded without
+  Internet access too; no more than 32 adapters are remembered. Attribution: DNS Guardian
+  only for its own change on an adapter it changes; the network only when the network
+  supplied the servers before and after; unknown otherwise.
+- `ProtectionNotificationPolicyTests`: every material change of state is announced; an
+  unchanged state, the first evaluation ever, and loss of Internet access are not; a
+  different provider is announced only when DNS settings actually changed and DNS Guardian
+  did not change them; every title and message fits what Windows shows.
+- `DnsProtectionWatchTests`, over sequences of observations: one notification per change
+  and none for repeats; losing and regaining the connection with protection intact is
+  quiet; the hotel Wi-Fi sequence announces once that protection did not come back; DNS
+  Guardian's own change is recorded as its own and not announced, including when the user
+  turns protection off; roaming between networks is recorded and not announced; a change
+  made while the app was not running is found at the next start; the history keeps only
+  the 100 most recent changes.
+- `DnsMonitoringStateStoreTests`: the file survives saving and loading; a missing, damaged,
+  hand-edited or oversized file is not used at all; the file holds configuration only.
+- `DnsConfigurationChangeDescriberTests`: the wording of a history entry, and that no
+  program is blamed when DNS Guardian did not make the change.
+- `DnsObservationMonitorTests` (added case): a request to observe after settling causes
+  one observation with its trigger, and only reads.
+- `AppPreferencesStoreTests` (added cases): notifications are on by default, turning them
+  off is remembered, and a preferences file written before the setting existed is still read.
+
+None of these can change DNS: the watch takes observations and returns what to remember
+and show. That is the automated evidence that a noticed change never leads to a repair.
+
+Not covered by automated tests, and so part of the owner checklist:
+
+- The notification itself: that Windows shows it, how it looks, and that Do Not Disturb
+  applies to it.
+- Selecting a notification, which should open the window.
+- A real change of DNS settings made outside DNS Guardian being noticed within seconds.
+- Waking from sleep leading to a fresh check.
+- The `Recent DNS changes` list, `Clear this list`, and the notification setting in the window.
+- That an observation made while DNS Guardian's own change is running is not compared.
+  That rule is in the window's code, not in the tested core.
+
+The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 6 monitoring
+build".

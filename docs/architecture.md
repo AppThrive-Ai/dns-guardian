@@ -118,10 +118,10 @@ The flow is:
 - No secured/not-secured verdict (Milestone 2). Until then the monitor reads DNS
   configuration on every observation, whatever the connectivity state, because there is no
   evaluation to hold back.
-- No notifications (Milestone 6).
+- No notifications. They were added in Milestone 6.
 - No corporate or managed-DNS indication (Milestone 7).
-- No DNS drift history. Each observation replaces the one before it on screen; the old and
-  new configurations are not yet compared or recorded.
+- No DNS drift history. In this milestone each observation replaces the one before it on
+  screen. Comparing and recording was added in Milestone 6.
 
 ## State evaluation (Milestone 2)
 
@@ -173,8 +173,9 @@ configuration in which Windows fails a lookup rather than send it unencrypted.
 state is shown as text in the window and the tray tooltip ("DNS Secured by Quad9"). The
 tray icon differs by symbol as well as color (check mark, ring, exclamation mark, bar).
 
-Not in this milestone: notifications (M6), adding or choosing a
-provider (M4), changing DNS (M5), organization and VPN safety signals beyond the above (M7).
+Not in this milestone, and delivered later: adding or choosing a provider (M4), changing
+DNS (M5), notifications (M6). Still to come: organization and VPN safety signals beyond the
+above (M7).
 
 ## Explain my DNS (Milestone 3)
 
@@ -316,5 +317,108 @@ The helper that ships is compiled to native code by the package script. An ordin
 `dotnet build` produces a managed helper that answers the status check and refuses to
 change DNS.
 
-Not in this milestone: notifications and drift history (M6), organization and VPN safety
-checks before a change (M7).
+Not in this milestone: notifications and the change history, which were added in
+Milestone 6, and organization and VPN safety checks before a change (M7).
+
+## Monitoring (Milestone 6)
+
+After every observation the app compares what it saw with what it saw before. It records
+changes of DNS configuration in a short history and shows a notification when protection
+materially changes. All of it is read-only.
+
+### The pieces
+
+In `DnsGuardian.Core` (namespace `Monitoring`, no Windows calls):
+
+| Piece | What it does |
+|---|---|
+| `DnsConfigurationDriftDetector` | Compares an observation with each adapter's DNS configuration as last seen while it was connected. Returns one `DnsConfigurationChangeEvent` per adapter that differs, and the list to compare with next time. |
+| `RecordedAdapterDnsConfiguration`, `RecordedDnsServer` | What is remembered of one adapter: its identifier and name, its DNS servers with their encryption settings and DNS-over-HTTPS addresses, and whether they were set manually or supplied by the network. Text only. Nothing ever sets DNS from these records. |
+| `DnsChangeAttribution` | What can be said about who made a change: `DnsGuardian`, `NetworkContext`, or `Unknown`. |
+| `ProtectionNotificationPolicy` | Decides whether a new evaluation calls for a notification, and writes its title and text. |
+| `DnsProtectionWatch` | Takes one observation and its evaluation, runs the two above, and returns what to remember, the new changes, and the notification, if any. A pure function. |
+| `DnsMonitoringState`, `DnsMonitoringStateStore` | What is remembered between observations and between runs, and the file it is kept in (`dns-change-history.json` in the app's own data folder). |
+| `DnsConfigurationChangeDescriber` | Turns a history entry into a sentence. |
+| `ObservationTrigger.SystemResumed`, `DnsObservationMonitor.ObserveAfterSettling` | A request for a debounced observation for a reason other than the two change signals. Used when the PC wakes from sleep. |
+
+In `DnsGuardian.App`:
+
+- `MainWindow.WatchForChanges` calls `DnsProtectionWatch.Advance` after each observation is
+  shown, saves the state when it changed, refreshes `Recent DNS changes`, and raises
+  `NotificationRequested`.
+- `NotificationAreaIcon.ShowNotification` shows the notification through the tray icon
+  (`Shell_NotifyIcon`). Selecting it raises the same event as `Open DNS Guardian` in the tray
+  menu. It can do nothing else.
+- The window subscribes to the Windows App SDK `PowerManager.SystemSuspendStatusChanged`
+  event and asks for an observation when the PC wakes.
+- `Settings` has `Notify me when DNS protection changes` (on by default, kept as
+  `ShowNotifications` in `preferences.json`) and `Show a test notification`.
+
+### What counts as a change
+
+- An adapter's DNS servers, their order, their encryption settings, a DNS-over-HTTPS
+  address, or the manual or network source differs from when the adapter was last seen
+  connected.
+- An adapter not seen before appears with DNS servers.
+- Not a change: an adapter disconnecting, or reconnecting with the same settings; a renamed
+  connection; the three placeholder IPv6 addresses Windows adds by itself; a source Windows
+  could not report; the loopback adapter.
+
+A change is recorded whatever the connectivity state, including on a network that still
+needs sign-in.
+
+### Attribution
+
+- `DnsGuardian`: the change was seen in the first observation after a change DNS Guardian
+  itself made at the user's request, the helper reported the change as made (`Completed`,
+  or `RollbackFailed`), and the adapter is one DNS Guardian changes (active hardware Wi-Fi
+  or Ethernet).
+- `NetworkContext`: the servers were supplied by the network before and after, and the
+  addresses differ. This is what joining another network looks like.
+- `Unknown`: everything else. Windows does not tell an app which program changed DNS
+  settings (`docs/feasibility-report.md`, "Process attribution"), so no program is ever
+  named and nothing is inferred from what was running.
+
+### When a notification is shown
+
+The comparison is with the state when Windows last reported Internet access.
+
+| From | To | Notification |
+|---|---|---|
+| Secured or Partly Secured | Not Secured | `DNS Not Secured`, naming the connection whose settings changed when one did |
+| Secured | Partly Secured | `DNS Partly Secured` |
+| A lower state | A higher state | A brief one naming the provider |
+| Secured or Partly Secured | The same state, but a different provider, after a configuration change DNS Guardian did not make | `DNS provider changed` |
+| Anything | The same state otherwise | None |
+| Anything | No Internet | None |
+
+### Rules
+
+- **Read-only.** Nothing in this path can change DNS. A change signal, a change that was
+  seen, and a notification never lead to a DNS change. Drift is reported, not repaired.
+- **The first evaluation ever on a PC is not announced.** It is remembered as the state to
+  compare with.
+- **No Internet is never announced.** The last state with Internet access is kept, so
+  losing and regaining the connection with protection intact stays quiet, and protection
+  that did not come back is announced once.
+- **DNS Guardian's own change is recorded, not announced.** The user asked for it and sees
+  its result in the window.
+- **Observations made while DNS Guardian's own change is running are not compared.** The
+  settings then pass through states that are not final (applied, then perhaps rolled back).
+- **One notification per change.** A later observation that finds the same state says
+  nothing. Bursts of signals are already merged by the debouncer.
+- **Bounded.** The history keeps the 100 most recent changes and the window shows the
+  newest 30. At most 32 adapters are remembered; those seen longest ago are forgotten first.
+- **Between runs.** The state is saved when it changes, so a change made while DNS Guardian
+  was not running is found, recorded, and announced at the next start.
+- **The file is not trusted.** It is read strictly; a file with anything unexpected in it is
+  discarded whole and monitoring starts afresh.
+
+### Not in this milestone
+
+- No organization or VPN safety checks before a change (Milestone 7).
+- No process attribution. It is not available within the product's constraints.
+- Notifications have no buttons. A notification that was missed and is selected later in
+  the Windows notification center may not open the app. Windows App SDK app notifications
+  would allow both and are a candidate for Milestone 9.
+- No export of the history.

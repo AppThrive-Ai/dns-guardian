@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Milestone 6 - monitoring
+
+- DNS Guardian now notices when DNS settings change: it compares each check with what it saw before, including the last check before the app was closed, so a change made while it was not running is found at the next start.
+- Added notifications, shown through the tray icon, for material changes only: DNS no longer secured, DNS only partly secured, DNS secured again, and a different provider put in place by something other than DNS Guardian. Selecting a notification opens the app. An unchanged state, loss of the Internet connection, the first check ever, and a change made through DNS Guardian are not announced.
+- Added `Recent DNS changes` to the window: the last changes of DNS settings, newest first, with the settings before and after and what is known about who made the change (DNS Guardian, the network, or not known). No program is ever named. The list keeps 100 entries, stays on the PC, holds settings only, and can be cleared.
+- Added `Notify me when DNS protection changes` and `Show a test notification` under `Settings`. Notifications are on by default.
+- Waking from sleep now leads to a fresh check.
+- Monitoring only reads. A change that is noticed is reported, never undone automatically.
+- Known limitations: the app must be running to notice a change as it happens; notifications have no buttons, and one selected later from the Windows notification center may not open the app; the notification itself, selecting it, and waking from sleep are checked by hand only; no organization or VPN checks before a change (Milestone 7).
+
 ### Milestone 5 - transactional safe configuration
 
 - Added `Change DNS` to the window: `Use Quad9`, `Restore previous settings`, and `Use automatic DNS`. This is the first build that changes a Windows setting, and only when the user chooses one of these.

@@ -707,7 +707,11 @@ public sealed partial class MainWindow : Window
             isNextObservationAfterOwnChange = changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.RollbackFailed;
 
             SetDnsChangeButtonsEnabled(true);
-            observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+
+            // Shown and recorded at once rather than when the UI thread gets to it: after
+            // "Use automatic DNS and exit" the app ends before it would, and the change
+            // would then be found at the next start and reported as someone else's.
+            ShowObservation(observationMonitor.ObserveNow(ObservationTrigger.UserRequested));
         }
     }
 
