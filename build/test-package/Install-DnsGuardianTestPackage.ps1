@@ -66,7 +66,9 @@ else {
 }
 
 Write-Host "Installing $($appPackage.Name)..."
-Add-AppxPackage -Path $appPackage.FullName -DependencyPath $runtimePackagePath
+# An earlier test build may be running in the notification area. Windows closes it so that
+# the new version can replace it.
+Add-AppxPackage -Path $appPackage.FullName -DependencyPath $runtimePackagePath -ForceApplicationShutdown
 
 Write-Host ''
 Write-Host 'DNS Guardian is installed. Start it from the Start menu.'
