@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Milestone 9 - release hardening (in progress)
+
+- Accessibility: the protection state, the result of a DNS change and the messages of `Add a provider` are announced to screen readers; keyboard focus returns to the button pressed; the `Add a provider` form shrinks with the window; sub-headings are headings; `Exit DNS Guardian` is also under `Settings`; the tray menu has access keys.
+- Dialog buttons are shorter: `Change anyway`, `Automatic DNS, then exit`, `Exit, keep settings`.
+- Security review of the elevated helper. Fixed: provider names are limited to plain English letters, digits and a few marks; a name containing Quad9, Cloudflare, Google or AdGuard needs that provider's own DNS over HTTPS domain; lookalike addresses are refused; the helper's confirmation window has OK and Cancel so that no letter key answers it. Open, recorded in `docs/threat-model.md`: the confirmation window can be covered by another program's window; confirmed providers are never forgotten; a user can block changes by creating the data folder first.
+- New: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `docs/threat-model.md`, `docs/releasing.md`, a privacy review in `docs/privacy.md`, Store preparation in `docs/store-release.md`.
+- New workflow: pushing a version tag creates a draft pre-release with the test package. Nothing is published without a person publishing the draft.
+
 ### Milestone 8 - well-known providers in "Add a provider"
 
 - Quad9 stays the only provider DNS Guardian offers (owner decision). No other provider gets a built-in button.

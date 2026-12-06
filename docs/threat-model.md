@@ -69,7 +69,7 @@ Residual risk:
   the built-in profiles and "automatic" the worst is Quad9, Quad9 without malware blocking,
   or the network's own DNS.
 - For a provider the attacker supplies, the user also sees the helper's confirmation window
-  with those servers, with "No" as the default. An administrator who answers "Yes" without
+  with those servers, with Cancel as the default. An administrator who chooses OK without
   reading sends the PC's lookups to those servers, encrypted, until the setting is changed
   again. The owner accepted this on 2026-12-06 (`docs/security-model.md`, "Residual risk").
 - **Added in Milestone 8, noted here:** `quad9-unfiltered` (Quad9 without malware blocking)
@@ -234,6 +234,37 @@ in `docs/privacy.md`.
 
 Residual risk: the history and the saved previous settings hold DNS server addresses,
 which can include a router's or an organization's internal addresses. They stay on the PC.
+
+## Open findings of the Milestone 9 security review
+
+An independent review of the privilege boundary found no way to run code elevated, write a
+file as administrator, apply servers with no confirmation at all, or drop encryption
+silently. It found the following. The first three are open.
+
+1. **The confirmation window can be covered (medium, open).** A program running as the user
+   can place its own always-on-top window over the text of the helper's confirmation
+   window and show other servers, leaving OK and Cancel uncovered. It needs the user to
+   approve a Windows prompt first. The complete fix is to show the confirmation on a
+   separate desktop the helper creates; that is not built. Until it is, the confirmation
+   window protects against a wrong or careless entry, not against a program that is
+   actively deceiving the user. Owner decision needed: build it, or accept the risk.
+2. **Confirmed providers are never forgotten (low, open).** Servers confirmed once stay in
+   `confirmed-dns-providers.json` after the provider is removed in the app and after
+   uninstalling. A program running as the user can ask for them again and needs only the
+   Windows prompt. A helper operation that empties the list, offered in the app, would
+   close this.
+3. **Any user can block DNS changes by creating the data folder first (low, open).** On a
+   PC where the helper has never run, a standard user can create
+   `C:\ProgramData\AppThrive DNS Guardian`. The helper then refuses every change, because
+   the folder is not owned by administrators. Nothing can be gained from it; an
+   administrator deletes the folder to recover (`docs/troubleshooting.md`).
+4. **Names could pass for a known provider (medium-low, fixed).** The helper is built
+   without Unicode normalization, so full-width digits, invisible filler characters and
+   names such as "Quad9 Secure" got through. Names are now limited to plain English
+   letters, digits and a few marks; a name containing a known provider's name needs that
+   provider's own DNS-over-HTTPS domain; lookalike addresses are refused.
+5. **The Y key answered the confirmation window (low, fixed).** It now has OK and Cancel,
+   which no letter key answers.
 
 ## Not yet tested
 

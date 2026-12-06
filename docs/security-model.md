@@ -112,14 +112,31 @@ an administrator confirmed its servers.** How it works:
    goes on. The name is not part of the comparison, so an earlier confirmation cannot be
    reused for other servers by repeating a name.
 5. Otherwise the helper shows its own window with the name, the addresses and the
-   DNS-over-HTTPS address, and asks whether to use them. "No" is the default button. Only
-   an explicit "Yes" continues. The helper then saves the provider to the list; if it
+   DNS-over-HTTPS address, and asks whether to use them. The buttons are OK and Cancel,
+   with Cancel as the default; no letter key answers the window. Only an explicit OK
+   continues. The helper then saves the provider to the list; if it
    cannot be saved safely, nothing is changed.
 6. From here the change is the same transaction as for Quad9: snapshot, write, read back,
    wait for the decision, roll back unless told to keep.
 
-Why the window is trustworthy: the elevated helper shows it, and Windows does not let a
-program without administrator rights change an elevated window or press its buttons.
+What the window can be trusted for: the elevated helper shows it, and Windows does not let
+a program without administrator rights change an elevated window's text or press its
+buttons.
+
+What it cannot be trusted for (found in the Milestone 9 security review): the window is on
+the user's own desktop, so a program running as the user can draw a window of its own over
+this one's text and show other servers there, leaving the buttons uncovered. Windows' own
+approval prompt avoids this with a separate desktop; this window does not. A person who
+approves the Windows prompt for a program they did not start, and then presses OK, can be
+shown false details. Closing this needs the confirmation to be shown on a separate desktop
+the helper creates, which is not built. It is recorded as an open risk for the owner in
+`docs/threat-model.md`.
+
+The name in the window is labelled as typed by whoever added the provider. Names can hold
+only plain English letters, digits, spaces and a few marks, cannot be or contain the name
+of a provider DNS Guardian names unless the DNS-over-HTTPS address is in that provider's
+own domain, and a DNS-over-HTTPS address that merely looks like such a provider's is
+refused. The helper applies these rules itself; it does not rely on the app.
 
 The app waits up to 5 minutes for the first answer of this operation, because a person is
 reading the window. If the window is answered later than that, the app has stopped
@@ -286,7 +303,7 @@ These gates were set in Milestone 0. This is where each stands at the end of Mil
 |---|---|---|---|
 | 1. No code injection through the environment | The helper that ships is compiled to native code (Native AOT), so there is no .NET runtime for startup-hook or profiler variables to act on. A helper running on the .NET runtime detects that and refuses every DNS-changing operation. | The package script runs the published helper alone in an empty folder and requires it to start, which a managed helper cannot. Tests confirm a helper that is not natively compiled refuses to change DNS. | Native compilation happens in CI only: the development PC has no Visual Studio C++ build tools. Setting the variables against the installed native helper and observing that nothing loads has not been done by hand. |
 | 2. Refuse to run outside the installed package | The helper checks that its own folder is a real folder, owned by administrators or Windows, that nobody else can change, and refuses to change DNS otherwise. | Tests of the rule against access lists, including the access list of a real installed package folder, a user-writable folder, and a missing folder. | The check on the actually installed native helper, until the owner's acceptance round (the status check reports it). |
-| 3. Hostile-request rules | Requests cannot carry adapters, paths, commands, or snapshot contents. The helper chooses adapters and captures and keeps the snapshot itself. A built-in profile is named by identifier. Addresses arrive only for a provider the user added, and are used only after an administrator confirmed them in the helper's own window (changed by owner decision on 2026-12-06; see the residual risk above). | Tests that a request with any extra member is rejected, that only `quad9-secure` is accepted as a built-in profile, that a user-added provider is refused without confirmation and not asked about twice, and of every rollback rule against a simulated system. | The confirmation window itself on a real PC, until the owner's acceptance round. That an unelevated program cannot press its buttons relies on Windows and is not tested by us. |
+| 3. Hostile-request rules | Requests cannot carry adapters, paths, commands, or snapshot contents. The helper chooses adapters and captures and keeps the snapshot itself. A built-in profile is named by identifier. Addresses arrive only for a provider the user added, and are used only after an administrator confirmed them in the helper's own window (changed by owner decision on 2026-12-06; see the residual risk above). | Tests that a request with any extra member is rejected, that only `quad9-secure` and `quad9-unfiltered` are accepted as built-in profiles (one test fails if that list grows), that a user-added provider is refused without confirmation and not asked about twice, and of every rollback rule against a simulated system. | The confirmation window itself on a real PC, until the owner's acceptance round. That an unelevated program cannot press its buttons relies on Windows and is not tested by us. |
 | 4. Tighten the pipe | Access for Administrators only; the current user's access removed; network access denied. | A test reads the pipe's access rules. | A real elevated helper connecting through the Administrators entry, until the owner's acceptance round. |
 | 5. Administrator Protection and standard users | The caller check uses `QueryFullProcessImageName`; the helper keeps nothing in the user's profile; the pipe relies on the Administrators group. This follows the documented design. | **Not tested on any machine.** | Windows Administrator Protection turned on, and a standard user elevating with another administrator's credentials. Both must be tested before a public release. They are optional steps in the owner checklist. |
 | 6. Separate deadlines | The helper waits 60 seconds for the decision; the app decides within 40; writing is never cancelled part-way; no decision means rollback. | Tests of the decision rules and of the "app goes away" case. The real 60-second timeout is not waited for in tests. | The timeout itself in a real run. |
