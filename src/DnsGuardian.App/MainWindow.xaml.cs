@@ -93,8 +93,8 @@ public sealed partial class MainWindow : Window
         // time the user comes back to this window.
         Activated += OnWindowActivated;
 
-        // The monitor only ever reads. A change signal from Windows leads to a fresh
-        // observation after the signals settle, and to nothing else.
+        // The monitor only ever reads. A change signal from Windows leads to fresh
+        // observations, at once and again after the signals settle, and to nothing else.
         observationMonitor = new DnsObservationMonitor(
             windowsConnectivityMonitor,
             new WindowsNetworkAdapterDnsReader(),
@@ -107,6 +107,11 @@ public sealed partial class MainWindow : Window
         // Observations caused by change signals are made on a timer thread; the UI is
         // updated on its own thread.
         observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
+
+        // An early observation may show settings Windows is still writing. It is shown,
+        // so the window and tray icon are current at once, but it is never compared,
+        // recorded or notified about: that waits for the settled observation that follows.
+        observationMonitor.EarlyObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation, isEarlyObservation: true));
 
         dnsChangeCoordinator = new DnsChangeCoordinator(elevatedHelperLauncher, windowsConnectivityMonitor, waitAsync: null, new WindowsDnsAnswerCheck());
 
@@ -228,7 +233,7 @@ public sealed partial class MainWindow : Window
         AnnounceToScreenReader(DnsChangeResultText, message, "DnsGuardianDnsChange");
     }
 
-    private void ShowObservation(DnsObservation observation)
+    private void ShowObservation(DnsObservation observation, bool isEarlyObservation = false)
     {
         // An observation made just before exiting is queued for this thread and arrives
         // after the window has been closed. Setting the title of a closed window throws,
@@ -317,7 +322,10 @@ public sealed partial class MainWindow : Window
 
         EvaluationShown?.Invoke(this, evaluation);
 
-        WatchForChanges(observation, evaluation);
+        if (!isEarlyObservation)
+        {
+            WatchForChanges(observation, evaluation);
+        }
     }
 
     /// <summary>

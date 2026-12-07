@@ -361,7 +361,7 @@ b. **Your own change is not announced.** Open `Change DNS`, choose `Use Quad9` a
    changes`: the newest entry should describe your connection changing to Quad9 and end
    with "Changed by DNS Guardian, at your request."
 c. **A change made outside DNS Guardian is announced once.** In Windows Settings set DNS
-   back to `Automatic (DHCP)` and save. Within about ten seconds one notification titled
+   back to `Automatic (DHCP)` and save. Within about four seconds one notification titled
    "DNS Not Secured" should appear, naming your connection. The tray icon and the window
    should show `DNS Not Secured`. `Recent DNS changes` should have a new entry that ends
    with "What made this change is not known. Windows does not tell apps which program
@@ -384,7 +384,7 @@ g. **A change made while DNS Guardian is closed.** Choose Exit from the tray ico
 h. **Notifications off.** Choose `Use Quad9` and approve. Under `Settings` untick `Notify me
    when DNS protection changes`. In Windows Settings set DNS to `Automatic (DHCP)` again.
    No notification should appear, but the tray icon should change to `DNS Not Secured`
-   within about ten seconds and `Recent DNS changes` should have a new entry. `Show a test
+   within about four seconds and `Recent DNS changes` should have a new entry. `Show a test
    notification` should still show one. Tick the checkbox again.
 i. **Clear the list.** Under `Recent DNS changes` choose `Clear this list`. The list should
    say no changes have been seen yet, and the button should be disabled. Make one more
@@ -410,8 +410,8 @@ noticed while the app runs and at the next start; waking from sleep; the `Recent
 changes` list and the new settings in the window.
 
 Known limitations: DNS Guardian must be running to notice a change as it happens, so turn
-on `Start with Windows` if you want that after every sign-in; a notification appears two to
-ten seconds after a change, not instantly; in builds before Milestone 9 a notification is
+on `Start with Windows` if you want that after every sign-in; a notification appears one to
+four seconds after a change (two to ten in builds before 0.1.1049.0); in builds before Milestone 9 a notification is
 gone after a few seconds and is not kept in the Windows notification center (changed in
 Milestone 9, step g5 there); Windows does not say which
 program changed DNS, so changes DNS Guardian did not make are "not known" unless the
@@ -531,6 +531,7 @@ Quad9 only (owner decision 80)
 
 n. Open `DNS providers`. Expected: the text "DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network & internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." Below it, exactly two entries: `Quad9` and `Quad9 (no malware blocking)`, each with its description, DNS servers and DNS over HTTPS address. There is no form, no `Add provider` button, no `Remove` button and no `Forget confirmed providers` button. Open `Change DNS`. Expected: the only buttons that set a provider are `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`; there is no `Use <other name>` button.
 o. In Windows Settings, set the connection's DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on and fallback to plaintext off, and choose `Verify now`. Expected: `DNS Secured`, "provided by Cloudflare", and the status includes exactly "Cloudflare was not set by DNS Guardian, which sets only Quad9." The state bar is green, as for Quad9: another provider is not reported as less safe. Set DNS back to what it was in Windows Settings when done.
+q. **Faster reaction (decision 81).** With `Use Quad9` in effect, keep the DNS Guardian window visible and in Windows Settings set DNS to `Automatic (DHCP)` and save. Expected: the window and the tray icon change to `DNS Not Secured` within about a second; exactly one notification follows within about four seconds; `Recent DNS changes` gets exactly one new entry. Then set Quad9 by hand in Windows Settings with DNS over HTTPS on (manual template `https://dns.quad9.net/dns-query`, fallback off) and save. Expected: exactly one notification, "DNS Secured", and no "DNS Not Secured" notification in between, even if the window shows `DNS Not Secured` for a moment; one new history entry. Repeat by switching between two networks if you can: at most one notification per switch.
 p. Only on a PC where an earlier build was used to add a provider of your own: install this build over it and start DNS Guardian. Expected: it starts normally, `DNS providers` lists only the two Quad9 services, and Windows Settings shows the same DNS servers as before the update. The files left by the earlier build are ignored. If the provider you last set with the earlier build was one you added, and `Keep my DNS settings when DNS Guardian is closed` is unticked: go back to automatic DNS, exit and start again. Expected: no bar offers to set that provider again.
 
 Not tested by hand before this round: everything above. Tested only by reading the running window through Windows' accessibility interface: that build 0.1.1031.0 starts and shows the state.

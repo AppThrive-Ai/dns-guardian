@@ -46,9 +46,17 @@ public interface IDnsConfigurationChangeNotifier
 /// </summary>
 /// <remarks>
 /// <para>
-/// Strictly read-only. A change signal causes a fresh observation and nothing else. Nothing
+/// Strictly read-only. A change signal causes fresh observations and nothing else. Nothing
 /// here can change DNS, and a change signal is never treated as permission to (AGENTS.md,
 /// "Network-change event rule").
+/// </para>
+/// <para>
+/// A burst of signals leads to two reads. The first signal is followed at once by an early
+/// read, raised as <see cref="EarlyObservationMade"/>, so that what the user sees is
+/// current within a moment. Windows writes one change in several steps, so an early read
+/// can catch settings half-written: it is for display only. Once the signals have been
+/// quiet for the settle interval a second read is raised as <see cref="ObservationMade"/>.
+/// Only that one may be compared, recorded, or lead to a notification.
 /// </para>
 /// <para>
 /// The monitor does not own the three sources passed to it and does not dispose them.
@@ -57,10 +65,10 @@ public interface IDnsConfigurationChangeNotifier
 public sealed class DnsObservationMonitor : IDisposable
 {
     /// <summary>How long change signals must be quiet before the system is read again.</summary>
-    public static readonly TimeSpan DefaultSettleInterval = TimeSpan.FromSeconds(2);
+    public static readonly TimeSpan DefaultSettleInterval = TimeSpan.FromSeconds(1);
 
     /// <summary>The longest a continuous stream of signals may postpone the next read.</summary>
-    public static readonly TimeSpan DefaultMaximumDelay = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan DefaultMaximumDelay = TimeSpan.FromSeconds(4);
 
     private readonly IWindowsConnectivityMonitor windowsConnectivityMonitor;
     private readonly INetworkAdapterDnsReader networkAdapterDnsReader;
@@ -68,6 +76,10 @@ public sealed class DnsObservationMonitor : IDisposable
     private readonly IDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier;
     private readonly TimeProvider timeProvider;
     private readonly ObservationDebouncer debouncer;
+
+    // Runs the early read off the thread that delivered the signal: that thread belongs to
+    // Windows' notification, and reading connectivity from inside its own callback is not safe.
+    private readonly ITimer earlyObservationTimer;
     private readonly Lock observationLock = new();
     private ObservationTrigger pendingTrigger;
     private bool hasPendingTrigger;
@@ -101,16 +113,25 @@ public sealed class DnsObservationMonitor : IDisposable
         this.dnsConfigurationChangeNotifier = dnsConfigurationChangeNotifier;
         this.timeProvider = timeProvider;
         debouncer = new ObservationDebouncer(timeProvider, settleInterval, maximumDelay, ObserveAfterSignalsSettled);
+        earlyObservationTimer = timeProvider.CreateTimer(_ => ObserveEarly(), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         windowsConnectivityMonitor.WindowsNetworkStatusChanged += OnWindowsNetworkStatusChanged;
         dnsConfigurationChangeNotifier.DnsConfigurationMayHaveChanged += OnDnsConfigurationMayHaveChanged;
     }
 
     /// <summary>
-    /// Raised after every observation, on the thread that made it (a timer thread for
-    /// observations caused by change signals).
+    /// Raised after every observation that may be relied on: one asked for directly, or the
+    /// one made after change signals settled. Raised on the thread that made it (a timer
+    /// thread for observations caused by change signals).
     /// </summary>
     public event EventHandler<DnsObservation>? ObservationMade;
+
+    /// <summary>
+    /// Raised on a timer thread directly after the first change signal of a burst.
+    /// For display only: the settings may be half-written. An <see cref="ObservationMade"/>
+    /// always follows once the signals settle.
+    /// </summary>
+    public event EventHandler<DnsObservation>? EarlyObservationMade;
 
     /// <summary>The number of Windows network status change signals received.</summary>
     public int WindowsNetworkStatusChangeCount { get; private set; }
@@ -121,6 +142,13 @@ public sealed class DnsObservationMonitor : IDisposable
     /// <summary>Reads Windows now and raises <see cref="ObservationMade"/>.</summary>
     /// <param name="trigger">Why the observation is being made.</param>
     public DnsObservation ObserveNow(ObservationTrigger trigger)
+    {
+        DnsObservation observation = ReadWindows(trigger);
+        ObservationMade?.Invoke(this, observation);
+        return observation;
+    }
+
+    private DnsObservation ReadWindows(ObservationTrigger trigger)
     {
         DnsObservation observation;
         lock (observationLock)
@@ -143,7 +171,6 @@ public sealed class DnsObservationMonitor : IDisposable
                 systemDnsPolicyReader.ReadDnsOverHttpsSystemPolicy());
         }
 
-        ObservationMade?.Invoke(this, observation);
         return observation;
     }
 
@@ -156,12 +183,7 @@ public sealed class DnsObservationMonitor : IDisposable
     /// <param name="trigger">Why the observation is wanted.</param>
     public void ObserveAfterSettling(ObservationTrigger trigger)
     {
-        lock (observationLock)
-        {
-            RememberTrigger(trigger);
-        }
-
-        debouncer.Signal();
+        OnSignal(trigger);
     }
 
     /// <inheritdoc />
@@ -170,6 +192,7 @@ public sealed class DnsObservationMonitor : IDisposable
         windowsConnectivityMonitor.WindowsNetworkStatusChanged -= OnWindowsNetworkStatusChanged;
         dnsConfigurationChangeNotifier.DnsConfigurationMayHaveChanged -= OnDnsConfigurationMayHaveChanged;
         debouncer.Dispose();
+        earlyObservationTimer.Dispose();
     }
 
     private void OnWindowsNetworkStatusChanged(object? sender, EventArgs eventArguments)
@@ -177,10 +200,9 @@ public sealed class DnsObservationMonitor : IDisposable
         lock (observationLock)
         {
             WindowsNetworkStatusChangeCount++;
-            RememberTrigger(ObservationTrigger.WindowsNetworkStatusChanged);
         }
 
-        debouncer.Signal();
+        OnSignal(ObservationTrigger.WindowsNetworkStatusChanged);
     }
 
     private void OnDnsConfigurationMayHaveChanged(object? sender, EventArgs eventArguments)
@@ -188,20 +210,51 @@ public sealed class DnsObservationMonitor : IDisposable
         lock (observationLock)
         {
             DnsConfigurationChangeSignalCount++;
-            RememberTrigger(ObservationTrigger.DnsConfigurationChangeSignal);
+        }
+
+        OnSignal(ObservationTrigger.DnsConfigurationChangeSignal);
+    }
+
+    /// <summary>
+    /// The first signal of a burst names the trigger for the observations that follow and
+    /// starts the early read. Every signal postpones the settled read.
+    /// </summary>
+    private void OnSignal(ObservationTrigger trigger)
+    {
+        bool isFirstSignalOfBurst;
+        lock (observationLock)
+        {
+            isFirstSignalOfBurst = !hasPendingTrigger;
+            if (isFirstSignalOfBurst)
+            {
+                pendingTrigger = trigger;
+                hasPendingTrigger = true;
+            }
+        }
+
+        if (isFirstSignalOfBurst)
+        {
+            earlyObservationTimer.Change(TimeSpan.Zero, Timeout.InfiniteTimeSpan);
         }
 
         debouncer.Signal();
     }
 
-    /// <summary>The first signal of a burst names the trigger for the observation that follows.</summary>
-    private void RememberTrigger(ObservationTrigger trigger)
+    private void ObserveEarly()
     {
-        if (!hasPendingTrigger)
+        ObservationTrigger trigger;
+        lock (observationLock)
         {
-            pendingTrigger = trigger;
-            hasPendingTrigger = true;
+            // The settled read already happened: there is nothing early left to show.
+            if (!hasPendingTrigger)
+            {
+                return;
+            }
+
+            trigger = pendingTrigger;
         }
+
+        EarlyObservationMade?.Invoke(this, ReadWindows(trigger));
     }
 
     private void ObserveAfterSignalsSettled()

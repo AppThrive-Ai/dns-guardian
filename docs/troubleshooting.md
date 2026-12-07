@@ -116,8 +116,9 @@ Check these in order:
 The tray icon and the window always show the current state, with or without a notification.
 `Recent DNS changes` lists what was noticed.
 
-A notification is shown about two to ten seconds after a change, because DNS Guardian waits
-for the network to settle before it looks.
+The window and the tray icon follow a change within a moment. A notification is shown
+about one to four seconds after it, because DNS Guardian waits for Windows to finish
+writing the change before it tells you about it.
 
 ## The history says the origin of a change is not known
 
