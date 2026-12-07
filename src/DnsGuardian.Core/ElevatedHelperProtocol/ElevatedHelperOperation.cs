@@ -7,11 +7,10 @@ namespace DnsGuardian.Core.ElevatedHelperProtocol;
 /// SECURITY BOUNDARY: the helper runs with administrator rights. An operation is a fixed
 /// enumeration value, never a command line, script, executable path, or registry path. No
 /// operation lets the caller choose the adapters to change: the helper chooses them itself.
-/// Server addresses come from the profiles compiled into the helper, with one exception:
-/// <see cref="ApplyUserAddedDnsProfile"/> carries the details of a provider the user added,
-/// and the helper applies them only after an administrator confirmed exactly those details
-/// in a window the helper itself shows. Adding a value here widens what elevated code can
-/// be asked to do and requires a security review (PRD section 18, docs/security-model.md).
+/// No operation carries a server address: the only servers the helper sets are those of the
+/// profiles compiled into it, and those it captured itself before a change. Adding a value
+/// here widens what elevated code can be asked to do and requires a security review
+/// (PRD section 18, docs/security-model.md).
 /// </remarks>
 [System.Text.Json.Serialization.JsonConverter(typeof(ElevatedHelperOperationJsonConverter))]
 public enum ElevatedHelperOperation
@@ -57,31 +56,4 @@ public enum ElevatedHelperOperation
     /// The helper also does this by itself when no decision arrives in time.
     /// </summary>
     RollBackAppliedChange = 6,
-
-    /// <summary>
-    /// Sets the active Wi-Fi and Ethernet adapters to a provider the user added, whose
-    /// details the request carries in <see cref="ElevatedHelperRequest.UserProfile"/>.
-    /// The details are untrusted. The helper checks them, and unless an administrator
-    /// already approved exactly these servers on this PC, it shows them in its own window
-    /// and applies them only when the administrator says yes there. Then it behaves as
-    /// <see cref="ApplyApprovedDnsProfile"/> does.
-    /// </summary>
-    ApplyUserAddedDnsProfile = 7,
-
-    /// <summary>
-    /// Empties the list of user-added providers an administrator confirmed on this PC, so
-    /// that each is asked about again before it is next used. Changes no DNS setting. The
-    /// request carries nothing; the worst a hostile caller achieves is that question.
-    /// </summary>
-    ForgetConfirmedDnsProviders = 8,
-
-    /// <summary>
-    /// Takes one user-added provider, whose details the request carries in
-    /// <see cref="ElevatedHelperRequest.UserProfile"/>, out of the list of providers an
-    /// administrator confirmed on this PC, so that it is asked about again before it is
-    /// next used. Sent when the user removes a provider. Changes no DNS setting. The
-    /// details are untrusted and are checked as for <see cref="ApplyUserAddedDnsProfile"/>;
-    /// the worst a hostile caller achieves is that question.
-    /// </summary>
-    ForgetConfirmedDnsProvider = 9,
 }

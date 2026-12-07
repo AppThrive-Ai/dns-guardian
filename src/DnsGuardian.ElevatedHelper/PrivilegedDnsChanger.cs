@@ -31,21 +31,6 @@ internal interface IPrivilegedDnsEnvironment
     /// <summary>Stores the snapshot. False when it is not safely on disk.</summary>
     bool TrySaveSnapshot(DnsSettingsSnapshot snapshot);
 
-    /// <summary>
-    /// Loads the user-added providers an administrator confirmed on this PC: empty when
-    /// there are none, null when the store cannot be trusted.
-    /// </summary>
-    IReadOnlyList<DnsProfile>? TryLoadConfirmedUserProfiles();
-
-    /// <summary>Stores the confirmed user-added providers. False when they are not safely on disk.</summary>
-    bool TrySaveConfirmedUserProfiles(IReadOnlyList<DnsProfile> confirmedProfiles);
-
-    /// <summary>
-    /// Shows the provider's servers to the administrator in the helper's own window and
-    /// returns true only when the administrator explicitly agrees to use them.
-    /// </summary>
-    bool AskAdministratorToConfirm(DnsProfile profile);
-
     /// <summary>The current time.</summary>
     DateTimeOffset UtcNow { get; }
 
@@ -77,9 +62,8 @@ internal sealed record PrivilegedDnsChangeResult(
 /// SECURITY BOUNDARY: runs with administrator rights. It is deliberately plain. The caller
 /// cannot choose adapters: this class changes the active hardware Wi-Fi and Ethernet
 /// adapters only (<see cref="AdapterPolicy"/>). The caller cannot supply settings: they come
-/// from an approved profile, from "automatic", from the snapshot this class saved itself,
-/// or from a user-added provider whose servers an administrator confirmed in the helper's
-/// own window.
+/// from an approved profile, from "automatic", or from the snapshot this class saved
+/// itself.
 /// </para>
 /// <para>
 /// ROLLBACK RULE: no adapter is changed until its current settings are in the snapshot file
@@ -94,80 +78,6 @@ internal sealed class PrivilegedDnsChanger
     internal PrivilegedDnsChanger(IPrivilegedDnsEnvironment environment)
     {
         this.environment = environment;
-    }
-
-    /// <summary>
-    /// Sets the active Wi-Fi and Ethernet adapters to a provider the user added, after
-    /// making sure an administrator confirmed exactly its servers.
-    /// </summary>
-    /// <remarks>
-    /// SECURITY BOUNDARY: <paramref name="userProfile"/> was built from untrusted text by
-    /// <see cref="ElevatedHelperRequestValidator.TryReadUserProfile"/>. It is applied only
-    /// when its servers and DNS-over-HTTPS address are already in the administrator-only
-    /// list of confirmed providers, or when the administrator says yes in the helper's own
-    /// window now. The name is not part of the comparison: a request cannot reuse an
-    /// earlier confirmation for different servers by repeating a name.
-    /// </remarks>
-    internal PrivilegedDnsChangeResult ApplyUserAddedProfile(DnsProfile userProfile)
-    {
-        if (userProfile.IsBuiltIn || userProfile.EncryptionBehavior != ProfileEncryptionBehavior.EncryptionRequired)
-        {
-            return Failed("The provider's details are not valid. Nothing was changed.");
-        }
-
-        IReadOnlyList<DnsProfile>? confirmedProfiles = environment.TryLoadConfirmedUserProfiles();
-        if (confirmedProfiles is null)
-        {
-            return Failed("The list of confirmed providers cannot be trusted: its folder can be changed by someone other than an administrator. Nothing was changed.");
-        }
-
-        if (!confirmedProfiles.Any(confirmedProfile => confirmedProfile.HasSameServersAs(userProfile)))
-        {
-            if (!environment.AskAdministratorToConfirm(userProfile))
-            {
-                return new PrivilegedDnsChangeResult(
-                    ElevatedHelperOutcome.NotConfirmedByAdministrator,
-                    "The provider's servers were not confirmed. Nothing was changed.");
-            }
-
-            if (!environment.TrySaveConfirmedUserProfiles(ComposeConfirmedProfiles(userProfile, confirmedProfiles)))
-            {
-                return Failed("The confirmation could not be saved safely. Nothing was changed.");
-            }
-        }
-
-        return Apply(AdapterDnsSettings.ForProfile(userProfile));
-    }
-
-    /// <summary>
-    /// The new list of confirmed providers: the one just confirmed, then the earlier ones
-    /// that can still stand beside it. An earlier entry that shares its name, identifier or
-    /// an address with the new one is dropped, because the list would refuse it when read back.
-    /// </summary>
-    private static List<DnsProfile> ComposeConfirmedProfiles(DnsProfile newlyConfirmedProfile, IReadOnlyList<DnsProfile> earlierConfirmedProfiles)
-    {
-        List<DnsProfile> confirmedProfiles = [newlyConfirmedProfile];
-        foreach (DnsProfile earlierProfile in earlierConfirmedProfiles)
-        {
-            if (confirmedProfiles.Count >= UserDnsProfileStore.MaximumProfileCount)
-            {
-                break;
-            }
-
-            DnsProfile? stillValidProfile = DnsProfileValidator.Validate(
-                earlierProfile.ProfileId,
-                earlierProfile.DisplayName,
-                earlierProfile.Ipv4Resolvers.Select(address => address.ToString()),
-                earlierProfile.Ipv6Resolvers.Select(address => address.ToString()),
-                earlierProfile.DnsOverHttpsTemplate,
-                [.. DnsProfile.BuiltIn, .. confirmedProfiles]).Profile;
-            if (stillValidProfile is not null)
-            {
-                confirmedProfiles.Add(stillValidProfile);
-            }
-        }
-
-        return confirmedProfiles;
     }
 
     /// <summary>
@@ -296,51 +206,6 @@ internal sealed class PrivilegedDnsChanger
         return new PrivilegedDnsChangeResult(
             ElevatedHelperOutcome.RolledBack,
             $"The previous settings of {appliedChange.ChangedAdapters.Count} adapter(s) were put back and confirmed.");
-    }
-
-    /// <summary>
-    /// Empties the administrator-only list of confirmed user-added providers. No DNS
-    /// setting is read or written.
-    /// </summary>
-    /// <remarks>
-    /// SECURITY: confirmations are otherwise kept for good, also after the provider is
-    /// removed in the app or the app is uninstalled, and a confirmed provider can be set
-    /// again with the Windows prompt alone. Emptying the list only ever makes the helper
-    /// ask again, so it is safe whoever asks for it.
-    /// </remarks>
-    internal PrivilegedDnsChangeResult ForgetConfirmedUserProfiles()
-    {
-        return environment.TrySaveConfirmedUserProfiles([])
-            ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The list of confirmed providers was emptied. No DNS setting was changed.")
-            : Failed("The list of confirmed providers could not be emptied safely. Nothing was changed.");
-    }
-
-    /// <summary>
-    /// Takes one provider out of the administrator-only list of confirmed user-added
-    /// providers: every entry with exactly its servers. No DNS setting is read or written.
-    /// </summary>
-    /// <remarks>
-    /// SECURITY: <paramref name="userProfile"/> was built from untrusted text. It is used
-    /// only to decide which entries to drop, so whatever it holds, the list can only get
-    /// shorter and the helper can only ask again.
-    /// </remarks>
-    internal PrivilegedDnsChangeResult ForgetConfirmedUserProfile(DnsProfile userProfile)
-    {
-        IReadOnlyList<DnsProfile>? confirmedProfiles = environment.TryLoadConfirmedUserProfiles();
-        if (confirmedProfiles is null)
-        {
-            return Failed("The list of confirmed providers cannot be trusted: its folder can be changed by someone other than an administrator. Nothing was changed.");
-        }
-
-        List<DnsProfile> remainingProfiles = confirmedProfiles.Where(confirmedProfile => !confirmedProfile.HasSameServersAs(userProfile)).ToList();
-        if (remainingProfiles.Count == confirmedProfiles.Count)
-        {
-            return new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The provider was not in the list of confirmed providers. Nothing was changed.");
-        }
-
-        return environment.TrySaveConfirmedUserProfiles(remainingProfiles)
-            ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, "The provider was taken out of the list of confirmed providers. No DNS setting was changed.")
-            : Failed("The list of confirmed providers could not be saved safely. Nothing was changed.");
     }
 
     /// <summary>

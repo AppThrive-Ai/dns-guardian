@@ -388,55 +388,49 @@ public sealed class DnsProtectionDescriberTests
         }
     }
 
-    // ---- Providers the status names that are not in the user's list ----------------------
+    // ---- Providers the status names that DNS Guardian does not set -----------------------
 
     [Fact]
     public void ProvidersDnsGuardianOffers_GetNoExtraSentence()
     {
         string[] namesInTheList = DnsGuardian.Core.Profiles.DnsProfile.BuiltIn.Select(profile => profile.DisplayName).ToArray();
 
-        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(CreateSecuredEvaluation(["Quad9"]), namesInTheList));
-        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(CreateSecuredEvaluation(["Quad9"]), namesInTheList));
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
             CreateSecuredEvaluation([DnsProvider.Quad9WithoutMalwareBlocking.ProviderName]),
             namesInTheList));
     }
 
     [Fact]
-    public void RecognizedProviderThatIsNotInTheList_IsSaidToBeOutsideTheList_WithoutSayingWhoSetIt()
+    public void RecognizedProviderDnsGuardianDoesNotSet_IsSaidNotToBeSetByDnsGuardian_WithoutSayingWhoSetIt()
     {
-        string sentence = DnsProtectionDescriber.DescribeProvidersNotInTheList(CreateSecuredEvaluation(["AdGuard"]), ["Quad9"]);
+        string sentence = DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(CreateSecuredEvaluation(["AdGuard"]), ["Quad9"]);
 
-        Assert.Equal("AdGuard is not in DNS Guardian's list of providers. It was set outside DNS Guardian, or removed from the list afterwards.", sentence);
+        Assert.Equal("AdGuard was not set by DNS Guardian, which sets only Quad9.", sentence);
     }
 
     [Fact]
-    public void ProviderTheUserAdded_GetsNoExtraSentence()
+    public void SeveralProvidersDnsGuardianDoesNotSet_AreNamedTogether()
     {
-        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(CreateSecuredEvaluation(["AdGuard"]), ["Quad9", "AdGuard"]));
-    }
-
-    [Fact]
-    public void SeveralProvidersOutsideTheList_AreNamedTogether()
-    {
-        string sentence = DnsProtectionDescriber.DescribeProvidersNotInTheList(
+        string sentence = DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
             CreatePartlySecuredEvaluation(["Quad9", "Cloudflare", "Google Public DNS"]),
             ["Quad9"]);
 
-        Assert.StartsWith("Cloudflare and Google Public DNS are not in DNS Guardian's list of providers. They were set", sentence, StringComparison.Ordinal);
+        Assert.Equal("Cloudflare and Google Public DNS were not set by DNS Guardian, which sets only Quad9.", sentence);
     }
 
     [Fact]
-    public void WhenDnsIsNotSecured_NothingIsSaidAboutTheList_BecauseTheStatusSaysWhoAnswersInstead()
+    public void WhenDnsIsNotSecured_NothingIsSaidAboutWhoSetIt_BecauseTheStatusSaysWhoAnswersInstead()
     {
-        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
             CreateNotSecuredEvaluation(ProtectionFindingKind.PlaintextFallbackAllowed, ["Google Public DNS"]),
             ["Quad9"]));
     }
 
     [Fact]
-    public void WithoutInternetAccess_NothingIsSaidAboutTheList()
+    public void WithoutInternetAccess_NothingIsSaidAboutWhoSetIt()
     {
-        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
             CreateNoInternetEvaluation(ProtectionFindingKind.WindowsReportsNoInternet) with { ProviderNames = ["AdGuard"] },
             ["Quad9"]));
     }

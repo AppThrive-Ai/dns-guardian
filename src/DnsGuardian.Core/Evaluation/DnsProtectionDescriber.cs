@@ -41,21 +41,21 @@ public static class DnsProtectionDescriber
     }
 
     /// <summary>
-    /// Says, for a provider Windows is set to that DNS Guardian recognizes but that is not
-    /// in the list the user can choose from, that it is not in that list. Returns an empty
-    /// text when every named provider is in the list, or when DNS is not being evaluated.
+    /// Says, for a provider Windows is set to that DNS Guardian recognizes but does not
+    /// set, that DNS Guardian did not set it. Returns an empty text when every named
+    /// provider is one DNS Guardian sets, or when DNS is not being evaluated.
     /// </summary>
     /// <remarks>
-    /// The sentence is about the list, not about who made the setting: DNS Guardian does
-    /// not know who set a provider unless it did so itself (attribution rule). It tells the
-    /// user why there is no button for a provider the status names.
+    /// DNS Guardian sets Quad9 only, so it can say that it did not set another provider.
+    /// It does not say who did: it does not know (attribution rule). The sentence tells
+    /// the user why there is no button for a provider the status names.
     /// </remarks>
     /// <param name="evaluation">The evaluation shown.</param>
-    /// <param name="namesOfProvidersInTheList">The names of the providers the user can choose: the ones DNS Guardian offers and the ones the user added.</param>
-    public static string DescribeProvidersNotInTheList(DnsProtectionEvaluation evaluation, IEnumerable<string> namesOfProvidersInTheList)
+    /// <param name="namesOfProvidersDnsGuardianSets">The names of the providers DNS Guardian can set.</param>
+    public static string DescribeProvidersDnsGuardianDoesNotSet(DnsProtectionEvaluation evaluation, IEnumerable<string> namesOfProvidersDnsGuardianSets)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
-        ArgumentNullException.ThrowIfNull(namesOfProvidersInTheList);
+        ArgumentNullException.ThrowIfNull(namesOfProvidersDnsGuardianSets);
 
         // When DNS is not secured the status says who answers in full instead
         // (DnsExplainer.ExplainWhoAnswers), and without Internet access nothing is evaluated.
@@ -64,16 +64,15 @@ public static class DnsProtectionDescriber
             return string.Empty;
         }
 
-        HashSet<string> namesInTheList = new(namesOfProvidersInTheList, StringComparer.Ordinal);
-        List<string> namesNotInTheList = evaluation.ProviderNames.Where(providerName => !namesInTheList.Contains(providerName)).ToList();
-        if (namesNotInTheList.Count == 0)
+        HashSet<string> namesDnsGuardianSets = new(namesOfProvidersDnsGuardianSets, StringComparer.Ordinal);
+        List<string> namesOfOtherProviders = evaluation.ProviderNames.Where(providerName => !namesDnsGuardianSets.Contains(providerName)).ToList();
+        if (namesOfOtherProviders.Count == 0)
         {
             return string.Empty;
         }
 
-        string verb = namesNotInTheList.Count == 1 ? "is" : "are";
-        string pronoun = namesNotInTheList.Count == 1 ? "It was" : "They were";
-        return $"{JoinWithAnd(namesNotInTheList)} {verb} not in DNS Guardian's list of providers. {pronoun} set outside DNS Guardian, or removed from the list afterwards.";
+        string verb = namesOfOtherProviders.Count == 1 ? "was" : "were";
+        return $"{JoinWithAnd(namesOfOtherProviders)} {verb} not set by DNS Guardian, which sets only Quad9.";
     }
 
     private static string JoinWithAnd(List<string> names)

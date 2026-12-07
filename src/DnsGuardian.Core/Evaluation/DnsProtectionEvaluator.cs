@@ -34,7 +34,7 @@ public static class DnsProtectionEvaluator
 {
     /// <summary>Evaluates one observation.</summary>
     /// <param name="observation">What was read from Windows.</param>
-    /// <param name="recognizedProviders">The providers whose addresses can be named: the built-in ones and any the user added.</param>
+    /// <param name="recognizedProviders">The providers whose addresses can be named.</param>
     public static DnsProtectionEvaluation Evaluate(DnsObservation observation, IReadOnlyList<DnsProvider> recognizedProviders)
     {
         ArgumentNullException.ThrowIfNull(observation);
@@ -260,8 +260,8 @@ public static class DnsProtectionEvaluator
     /// A setting that names its DNS-over-HTTPS address is confirmed when that is an absolute
     /// https address. A setting that leaves the address to Windows' own known-server list is
     /// confirmed only for a server of a provider Windows ships settings for: DNS Guardian
-    /// does not read that list, so for any other server, including one of a provider the
-    /// user added, it cannot tell whether Windows has an entry at all.
+    /// does not read that list, so for any other server it cannot tell whether Windows has
+    /// an entry at all.
     /// </remarks>
     private static bool CanConfirmEncryption(DnsOverHttpsServerSetting dnsOverHttpsSetting, bool isInWindowsKnownServerList)
     {

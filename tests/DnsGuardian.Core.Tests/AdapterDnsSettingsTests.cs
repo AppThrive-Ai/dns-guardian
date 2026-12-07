@@ -41,20 +41,19 @@ public sealed class AdapterDnsSettingsTests
         return CreateSettingsWithOneServer(CreateDnsOverHttpsSetting(Quad9PrimaryIpv4, dnsOverHttpsTemplate));
     }
 
-    private static DnsProfile CreateUserProfile(ProfileEncryptionBehavior encryptionBehavior)
+    private static DnsProfile CreateProfileWithOtherServers(ProfileEncryptionBehavior encryptionBehavior)
     {
         return new DnsProfile(
-            ProfileId: "user-home-provider",
+            ProfileId: "home-provider",
             DisplayName: "Home provider",
-            Description: "A provider the user added.",
+            Description: "A profile with servers of its own, to show the settings follow the profile.",
             Ipv4Resolvers: [IPAddress.Parse("203.0.113.53")],
             Ipv6Resolvers: [IPAddress.Parse("2001:db8::53")],
             DnsOverHttpsTemplate: "https://dns.home-provider.example/dns-query",
             EncryptionBehavior: encryptionBehavior,
             FilteringDescription: "None.",
             VerificationDescription: "None.",
-            DocumentationUrl: null,
-            IsBuiltIn: false);
+            DocumentationUrl: null);
     }
 
     private static List<IPAddress> CreateDistinctIpv4Servers(int count)
@@ -102,7 +101,7 @@ public sealed class AdapterDnsSettingsTests
     [Fact]
     public void ForProfileThatOnlyPrefersEncryption_AllowsFallbackOnEveryServer()
     {
-        AdapterDnsSettings settings = AdapterDnsSettings.ForProfile(CreateUserProfile(ProfileEncryptionBehavior.EncryptionPreferred));
+        AdapterDnsSettings settings = AdapterDnsSettings.ForProfile(CreateProfileWithOtherServers(ProfileEncryptionBehavior.EncryptionPreferred));
 
         Assert.Equal(2, settings.DnsOverHttpsServerSettings.Count);
         Assert.All(settings.DnsOverHttpsServerSettings, setting => Assert.True(setting.AllowsFallbackToPlaintext));
@@ -111,7 +110,7 @@ public sealed class AdapterDnsSettingsTests
     [Fact]
     public void ForProfileThatRequiresEncryption_AllowsFallbackOnNoServer()
     {
-        AdapterDnsSettings settings = AdapterDnsSettings.ForProfile(CreateUserProfile(ProfileEncryptionBehavior.EncryptionRequired));
+        AdapterDnsSettings settings = AdapterDnsSettings.ForProfile(CreateProfileWithOtherServers(ProfileEncryptionBehavior.EncryptionRequired));
 
         Assert.Equal(2, settings.DnsOverHttpsServerSettings.Count);
         Assert.All(settings.DnsOverHttpsServerSettings, setting => Assert.False(setting.AllowsFallbackToPlaintext));

@@ -140,38 +140,25 @@ public sealed class DnsChangeCoordinator
     }
 
     /// <summary>
-    /// Sets the active Wi-Fi and Ethernet connections to a profile: one that ships with
-    /// DNS Guardian, or a provider the user added.
+    /// Sets the active Wi-Fi and Ethernet connections to one of the profiles that ship with
+    /// DNS Guardian.
     /// SIDE EFFECT: shows a Windows elevation prompt and, when approved, changes DNS settings.
-    /// For a provider the user added, the helper also shows its own confirmation window
-    /// the first time those servers are used on this PC.
     /// </summary>
     public async Task<DnsChangeResult> ApplyProfileAsync(DnsProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        ElevatedHelperRequest request;
-        if (ElevatedHelperRequestValidator.FindApprovedProfile(profile.ProfileId) is not null)
+        // Checked here with the helper's own rule, so that a profile the helper would
+        // refuse never causes an elevation prompt.
+        if (ElevatedHelperRequestValidator.FindApprovedProfile(profile.ProfileId) is null)
         {
-            request = CreateRequest(ElevatedHelperOperation.ApplyApprovedDnsProfile, profile.ProfileId);
+            return new DnsChangeResult(
+                DnsChangeOutcome.NotStarted,
+                $"{profile.DisplayName} is not a provider DNS Guardian sets, so nothing was changed.",
+                null);
         }
-        else
-        {
-            request = CreateRequest(ElevatedHelperOperation.ApplyUserAddedDnsProfile, profile.ProfileId) with
-            {
-                UserProfile = ElevatedHelperUserProfile.FromProfile(profile),
-            };
 
-            // Checked here with the helper's own rule, so that details the helper would
-            // refuse never cause an elevation prompt.
-            if (ElevatedHelperRequestValidator.TryReadUserProfile(request) is null)
-            {
-                return new DnsChangeResult(
-                    DnsChangeOutcome.NotStarted,
-                    $"The details of {profile.DisplayName} are not valid, so nothing was changed. Remove the provider and add it again.",
-                    null);
-            }
-        }
+        ElevatedHelperRequest request = CreateRequest(ElevatedHelperOperation.ApplyApprovedDnsProfile, profile.ProfileId);
 
         // Captive portal rule: secure DNS is never applied while Windows reports anything
         // other than normal Internet access. There would also be no working baseline to
@@ -311,26 +298,6 @@ public sealed class DnsChangeCoordinator
     }
 
     /// <summary>
-    /// True when at least one of the user's active Wi-Fi or Ethernet connections has a DNS
-    /// server of the profile set, with or without encryption.
-    /// </summary>
-    /// <remarks>
-    /// Deliberately looser than <see cref="FindProfileVerificationProblem"/>: it answers
-    /// "would taking this provider away leave a connection pointing at it?", so one server
-    /// on one connection is enough.
-    /// </remarks>
-    public static bool IsAnyConnectionSetToProfile(DnsObservation observation, DnsProfile profile)
-    {
-        ArgumentNullException.ThrowIfNull(observation);
-        ArgumentNullException.ThrowIfNull(profile);
-
-        return observation.ManagementCandidates.Any(adapter =>
-            adapter.GetDnsServers(AddressFamily.InterNetwork)
-                .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
-                .Any(server => !server.IsWindowsPlaceholderAddress && profile.AllResolvers.Contains(server.ServerAddress)));
-    }
-
-    /// <summary>
     /// Watches the connectivity Windows reports and decides whether the change stays.
     /// </summary>
     /// <remarks>
@@ -401,11 +368,6 @@ public sealed class DnsChangeCoordinator
             ElevatedHelperOutcome.RollbackFailed => new DnsChangeResult(
                 DnsChangeOutcome.RollbackFailed,
                 "DNS Guardian tried to put your previous settings back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic.",
-                response.Detail),
-
-            ElevatedHelperOutcome.NotConfirmedByAdministrator => new DnsChangeResult(
-                DnsChangeOutcome.ElevationDeclined,
-                "The provider's servers were not confirmed in the DNS Guardian confirmation window, so nothing was changed.",
                 response.Detail),
 
             ElevatedHelperOutcome.Failed

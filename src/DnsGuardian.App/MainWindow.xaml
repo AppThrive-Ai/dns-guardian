@@ -153,9 +153,6 @@
                             <TextBlock TextWrapping="Wrap" Text="The same provider, with the same encryption and the same privacy, but no website is blocked: you lose the protection against sites known to spread malware or steal passwords. Choose this only when Quad9's blocking stops a website you are sure is safe. Quad9 itself describes this service as for experts only." />
                         </StackPanel>
 
-                        <!-- One "Use <name>" button for each provider the user added. Filled in code. -->
-                        <StackPanel x:Name="UserProviderButtonsPanel" Spacing="12" />
-
                         <StackPanel Spacing="4">
                             <Button x:Name="RestorePreviousSettingsButton" Content="Restore previous settings" Click="OnRestorePreviousSettingsClicked" />
                             <TextBlock TextWrapping="Wrap" Text="Puts back the settings your connections had before DNS Guardian last changed them." />
@@ -178,38 +175,8 @@
 
                 <Expander Header="DNS providers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="Quad9 is the provider DNS Guardian offers. You can add another secure DNS provider of your own. A provider you add is named when it answers your DNS lookups, and gets its own button under Change DNS. The first time you use it, DNS Guardian shows its servers once more in a separate window and asks you to confirm them." />
+                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
-                        <TextBlock x:Name="ProvidersProblemText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Confirmed providers" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock TextWrapping="Wrap" Text="The first time you use a provider you added, a window asks you to confirm its servers. After that DNS Guardian can set those servers again without asking. Removing a provider also removes its confirmation, which needs your approval in a Windows prompt. This button forgets every confirmation at once, including any left from a provider removed earlier. It changes no DNS setting." />
-                            <Button x:Name="ForgetConfirmedProvidersButton" Content="Forget confirmed providers" Click="OnForgetConfirmedProvidersClicked" />
-                            <TextBlock x:Name="ForgetConfirmedProvidersResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                        </StackPanel>
-
-                        <TextBlock Text="Add a provider" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed." />
-                        <!--
-                            One column that is at most 468 wide and shrinks with the window,
-                            so that no box is cut off in a narrow window or with large text.
-                        -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" MaxWidth="468" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="12">
-                                <TextBox x:Name="NewProviderNameBox" Header="Name" MaxLength="60" />
-                                <TextBox x:Name="NewProviderIpv4PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv4 DNS server" PlaceholderText="for example 192.0.2.53" />
-                                <TextBox x:Name="NewProviderIpv4AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv4 server (optional)" />
-                                <TextBox x:Name="NewProviderIpv6PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv6 DNS server (optional)" />
-                                <TextBox x:Name="NewProviderIpv6AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv6 server (optional)" />
-                                <TextBox x:Name="NewProviderTemplateBox" LostFocus="OnNewProviderDnsOverHttpsAddressLostFocus" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" />
-                            </StackPanel>
-                        </Grid>
-                        <Button x:Name="AddProviderButton" Content="Add provider" Click="OnAddProviderClicked" />
-                        <TextBlock x:Name="NewProviderProblemsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>
                 </Expander>
 

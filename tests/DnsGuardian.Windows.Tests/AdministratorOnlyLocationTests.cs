@@ -222,69 +222,6 @@ public sealed class AdministratorOnlyLocationTests
         Assert.False(wasConfirmed);
         Assert.Equal(descriptorBefore, userWritableFolder.ReadAccessListInSddl());
     }
-
-    // The app runs without administrator rights and reads the list of confirmed providers
-    // in this folder, to know whether removing a provider needs the helper at all.
-    [Fact]
-    public void NewProtectedFolder_CanBeReadByUsers_AndChangedOnlyByAdministrators()
-    {
-        if (!Environment.IsPrivilegedProcess)
-        {
-            Assert.Skip("Creating an administrator-owned folder needs administrator rights.");
-        }
-
-        string folderPath = Path.Combine(Path.GetTempPath(), "DnsGuardian.Tests.Protected." + Guid.NewGuid().ToString("N"));
-        try
-        {
-            Assert.True(AdministratorOnlyLocation.TryCreateOrConfirm(folderPath));
-
-            Assert.Equal("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)", ReadOwnerAndAccessListInSddl(folderPath));
-            Assert.True(AdministratorOnlyLocation.IsChangeableOnlyByAdministrators(folderPath));
-        }
-        finally
-        {
-            Directory.Delete(folderPath, recursive: true);
-        }
-    }
-
-    [Fact]
-    public void ProtectedFolderOfAnEarlierVersion_IsGivenTheReadEntryForUsers_AndNothingElse()
-    {
-        if (!Environment.IsPrivilegedProcess)
-        {
-            Assert.Skip("Creating an administrator-owned folder needs administrator rights.");
-        }
-
-        // As earlier versions created it: administrators and Windows only.
-        string folderPath = Path.Combine(Path.GetTempPath(), "DnsGuardian.Tests.Protected." + Guid.NewGuid().ToString("N"));
-        DirectorySecurity earlierSecurity = new();
-        earlierSecurity.SetSecurityDescriptorSddlForm("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
-        earlierSecurity.CreateDirectory(folderPath);
-        try
-        {
-            Assert.True(AdministratorOnlyLocation.TryCreateOrConfirm(folderPath));
-            string descriptorAfterFirstUse = ReadOwnerAndAccessListInSddl(folderPath);
-            Assert.True(AdministratorOnlyLocation.TryCreateOrConfirm(folderPath));
-
-            Assert.Equal("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)", descriptorAfterFirstUse);
-            Assert.Equal(descriptorAfterFirstUse, ReadOwnerAndAccessListInSddl(folderPath));
-        }
-        finally
-        {
-            Directory.Delete(folderPath, recursive: true);
-        }
-    }
-
-    private static string ReadOwnerAndAccessListInSddl(string folderPath)
-    {
-        return new DirectoryInfo(folderPath)
-            .GetAccessControl(AccessControlSections.Owner | AccessControlSections.Access)
-            .GetSecurityDescriptorSddlForm(AccessControlSections.Owner | AccessControlSections.Access)
-
-            // Windows marks an access list it has rewritten as "auto-inherited" (AI). The
-            // mark grants nothing and is left out of the comparison.
-            .Replace("D:PAI", "D:P", StringComparison.Ordinal);
-    }
 }
 
 /// <summary>

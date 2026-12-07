@@ -25,7 +25,7 @@ public enum ProfileEncryptionBehavior
 /// use, and one is applied only when the user chooses it, through the transactional change
 /// path (<see cref="DnsGuardian.Core.DnsChange.DnsChangeCoordinator"/>).
 /// </remarks>
-/// <param name="ProfileId">A stable identifier. Built-in profiles have fixed ones; user-added ones start with "user-".</param>
+/// <param name="ProfileId">A stable, fixed identifier.</param>
 /// <param name="DisplayName">The name shown to the user.</param>
 /// <param name="Description">One or two plain-language sentences about the provider.</param>
 /// <param name="Ipv4Resolvers">The provider's IPv4 DNS server addresses.</param>
@@ -35,7 +35,6 @@ public enum ProfileEncryptionBehavior
 /// <param name="FilteringDescription">What the provider blocks, if anything, in plain language.</param>
 /// <param name="VerificationDescription">What DNS Guardian can and cannot verify about this provider.</param>
 /// <param name="DocumentationUrl">The provider's own documentation, or null when none is known.</param>
-/// <param name="IsBuiltIn">True for profiles that ship with DNS Guardian; false for ones the user added.</param>
 public sealed record DnsProfile(
     string ProfileId,
     string DisplayName,
@@ -46,15 +45,10 @@ public sealed record DnsProfile(
     ProfileEncryptionBehavior EncryptionBehavior,
     string FilteringDescription,
     string VerificationDescription,
-    string? DocumentationUrl,
-    bool IsBuiltIn)
+    string? DocumentationUrl)
 {
-    /// <summary>The identifier prefix of every profile the user added.</summary>
-    public const string UserProfileIdPrefix = "user-";
-
     /// <summary>
-    /// Quad9 Secure: the provider DNS Guardian recommends by default (PRD section 12). It is
-    /// the recommended starting point, not the product's identity.
+    /// Quad9 Secure: the provider DNS Guardian recommends and sets (PRD section 12).
     /// </summary>
     public static DnsProfile Quad9Secure { get; } = new(
         ProfileId: "quad9-secure",
@@ -66,8 +60,7 @@ public sealed record DnsProfile(
         EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
         FilteringDescription: "Blocks websites known to spread malware or steal passwords. Checks that answers have not been tampered with (DNSSEC).",
         VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
-        DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/",
-        IsBuiltIn: true);
+        DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/");
 
     /// <summary>
     /// Quad9's service without malware blocking: the same operator, privacy policy and
@@ -85,50 +78,16 @@ public sealed record DnsProfile(
         EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
         FilteringDescription: "Does not block any websites, including ones known to spread malware or steal passwords. Still checks that answers have not been tampered with (DNSSEC).",
         VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
-        DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/",
-        IsBuiltIn: true);
+        DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/");
 
     /// <summary>
-    /// The profiles that ship with DNS Guardian: Quad9, and Quad9 without malware blocking.
-    /// Quad9 is first and is the one recommended.
+    /// Every profile DNS Guardian can set: Quad9, and Quad9 without malware blocking.
+    /// Quad9 is first and is the one recommended. There is no way to add to this list
+    /// (owner decision 80): a user who wants another provider sets it in Windows Settings,
+    /// and DNS Guardian reports on it like on any other.
     /// </summary>
     public static IReadOnlyList<DnsProfile> BuiltIn { get; } = [Quad9Secure, Quad9WithoutMalwareBlocking];
 
     /// <summary>Every resolver address of the profile, IPv4 first.</summary>
     public IEnumerable<IPAddress> AllResolvers => Ipv4Resolvers.Concat(Ipv6Resolvers);
-
-    /// <summary>
-    /// The form the evaluator uses to recognize this provider's servers and name it.
-    /// </summary>
-    public DnsProvider ToRecognizedProvider()
-    {
-        return new DnsProvider(DisplayName, AllResolvers.ToList(), DnsOverHttpsTemplate);
-    }
-
-    /// <summary>
-    /// True when the other profile has exactly this one's servers, in the same order, and
-    /// the same DNS-over-HTTPS address. The name and the identifier are not compared.
-    /// </summary>
-    /// <remarks>
-    /// SECURITY: this is what an administrator's confirmation of a user-added provider
-    /// covers. A confirmation is for servers, never for a name.
-    /// </remarks>
-    public bool HasSameServersAs(DnsProfile other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-
-        return Ipv4Resolvers.SequenceEqual(other.Ipv4Resolvers)
-            && Ipv6Resolvers.SequenceEqual(other.Ipv6Resolvers)
-            && string.Equals(DnsOverHttpsTemplate, other.DnsOverHttpsTemplate, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The providers the evaluator can name: the well-known ones DNS Guardian recognizes,
-    /// followed by the ones the user added.
-    /// </summary>
-    public static IReadOnlyList<DnsProvider> GetRecognizedProviders(IEnumerable<DnsProfile> userProfiles)
-    {
-        ArgumentNullException.ThrowIfNull(userProfiles);
-        return [.. DnsProvider.BuiltIn, .. userProfiles.Select(profile => profile.ToRecognizedProvider())];
-    }
 }

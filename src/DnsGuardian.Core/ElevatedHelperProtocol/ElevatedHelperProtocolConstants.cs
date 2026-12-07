@@ -7,7 +7,7 @@ public static class ElevatedHelperProtocolConstants
     /// Incremented whenever the message shape changes. The app and helper ship in the same
     /// package, so a mismatch indicates a broken or tampered installation and is rejected.
     /// </summary>
-    public const int CurrentProtocolVersion = 3;
+    public const int CurrentProtocolVersion = 4;
 
     /// <summary>
     /// Upper bound for one serialized message. Messages are small; the limit stops a
@@ -17,13 +17,6 @@ public static class ElevatedHelperProtocolConstants
 
     /// <summary>How long either side waits for the other's next message before giving up.</summary>
     public static readonly TimeSpan PeerResponseTimeout = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// How long the app waits for the helper's first answer when the helper may be showing
-    /// its confirmation window for a provider the user added. If the window is answered
-    /// later than this, the app has stopped listening and the helper puts any change back.
-    /// </summary>
-    public static readonly TimeSpan AdministratorConfirmationTimeout = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// How long the helper waits, after changing settings, to be told whether to keep them.
