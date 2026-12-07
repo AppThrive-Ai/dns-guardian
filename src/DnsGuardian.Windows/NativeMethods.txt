@@ -19,3 +19,9 @@ DNS_SERVER_PROPERTY
 QueryFullProcessImageName
 OpenProcess
 MessageBox
+NetGetJoinInformation
+NetApiBufferFree
+NetGetAadJoinInformation
+NetFreeAadJoinInformation
+IsDeviceRegisteredWithManagement
+WIN32_ERROR

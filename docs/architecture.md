@@ -119,7 +119,7 @@ The flow is:
   configuration on every observation, whatever the connectivity state, because there is no
   evaluation to hold back.
 - No notifications. They were added in Milestone 6.
-- No corporate or managed-DNS indication (Milestone 7).
+- No corporate or managed-DNS indication. It was added in Milestone 7.
 - No DNS drift history. In this milestone each observation replaces the one before it on
   screen. Comparing and recording was added in Milestone 6.
 
@@ -174,8 +174,7 @@ state is shown as text in the window and the tray tooltip ("DNS Secured by Quad9
 tray icon differs by symbol as well as color (check mark, ring, exclamation mark, bar).
 
 Not in this milestone, and delivered later: adding or choosing a provider (M4), changing
-DNS (M5), notifications (M6). Still to come: organization and VPN safety signals beyond the
-above (M7).
+DNS (M5), notifications (M6), and organization and VPN safety signals beyond the above (M7).
 
 ## Explain my DNS (Milestone 3)
 
@@ -318,7 +317,8 @@ The helper that ships is compiled to native code by the package script. An ordin
 change DNS.
 
 Not in this milestone: notifications and the change history, which were added in
-Milestone 6, and organization and VPN safety checks before a change (M7).
+Milestone 6, and organization and VPN safety checks before a change, which were added in
+Milestone 7.
 
 ## Monitoring (Milestone 6)
 
@@ -416,9 +416,86 @@ The comparison is with the state when Windows last reported Internet access.
 
 ### Not in this milestone
 
-- No organization or VPN safety checks before a change (Milestone 7).
+- No organization or VPN safety checks before a change. They were added in Milestone 7.
 - No process attribution. It is not available within the product's constraints.
 - Notifications have no buttons. A notification that was missed and is selected later in
   the Windows notification center may not open the app. Windows App SDK app notifications
   would allow both and are a candidate for Milestone 9.
 - No export of the history.
+
+## Organization and VPN safety (Milestone 7)
+
+Before DNS Guardian sets a public DNS provider, it checks for signs that an organization or
+a VPN may need this PC's DNS left as it is. When it finds any, it explains the risk and
+asks the user to confirm. It never decides for the user, and it never changes anything by
+itself.
+
+### The pieces
+
+| Piece | Project | What it does |
+|---|---|---|
+| `ManagedEnvironmentSignals`, `IManagedEnvironmentReader` | Core | The facts read from Windows, with no verdict. Each is yes, no, a count, or unknown. |
+| `WindowsManagedEnvironmentReader` | Windows | Reads the signals. Read-only, unelevated, and contacts nothing on the network. |
+| `OrganizationManagementAssessor` | Core | Weighs the signals and the current observation into `NoIndication`, `Possible` or `Likely`, with the list of signs found. A pure function. |
+| `OrganizationManagementDescriber` | Core | The text for the main page, for each sign, and for the warning shown before a provider is set. |
+| `MainWindow.ConfirmChangeDespiteOrganizationOrVpnAsync` | App | Shows the warning and takes the user's answer before `Use Quad9`, a `Use <name>` button, or the offer to set a provider again goes ahead. |
+
+### The signals
+
+| Sign | Read from | Weight |
+|---|---|---|
+| The PC is joined to an Active Directory domain | `NetGetJoinInformation` | Strong |
+| The PC is joined to Microsoft Entra ID | `NetGetAadJoinInformation` (device join) | Strong |
+| The PC is enrolled in device management, such as Intune | `IsDeviceRegisteredWithManagement` | Strong |
+| Policy sets name-resolution rules (NRPT) | Subkeys of `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient\DnsPolicyConfig` | Strong |
+| Policy sets DNS servers or DNS suffixes | `NameServer`, `SearchList`, `PrimaryDnsSuffix` under `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient` | Strong |
+| Policy sets how DNS over HTTPS is used | The `DoHPolicy` value already read on every observation | Strong |
+| A work or school account was added to the PC | `NetGetAadJoinInformation` (workplace join) | Ambiguous |
+| Name-resolution rules set on the PC, not by policy | Subkeys of `HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig` | Ambiguous |
+| A VPN or virtual adapter with its own DNS servers is active | The observation (`ActiveVpnOrVirtualAdaptersWithDns`) | Ambiguous |
+
+One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, give
+`Possible`, however many of them there are. No signs give `NoIndication`.
+
+### Rules
+
+- **Read-only and unelevated.** The reader calls documented Windows functions and reads
+  registry keys. It changes nothing and contacts nothing on the network.
+- **Unknown counts for nothing.** A signal Windows could not report, or a function a
+  Windows edition does not have, is "unknown". It is never taken as yes or as no. A
+  registry key that cannot be read counts as absent.
+- **A workgroup is not a domain.** Every home PC is in a workgroup.
+- **No names.** Only yes, no, or a count is kept. The names of the domain, the tenant and
+  the account are not kept, shown, or stored.
+- **Only setting a provider is questioned.** `Restore previous settings` and `Use automatic
+  DNS` move DNS back toward what the network supplies, so they are never held up.
+- **Never automatic.** The assessment leads to text on the page and to a question before a
+  change the user asked for. Nothing in it can change DNS, and it never blocks a change the
+  user confirms. `Cancel` is the default button.
+- **Never an accusation.** The text says an organization "appears to" run the PC and "may"
+  need its DNS. A VPN and its DNS servers are never called unsafe (PRD section 17).
+- **When the signals are read.** At start, each time the app checks at the user's request
+  (`Verify now`, and the checks the app makes after its own actions), and again immediately
+  before a provider is set, because a VPN may have connected since. Checks caused by
+  Windows change signals reuse the last reading; the VPN sign comes from every observation.
+- **Nothing is stored.** The signals live in memory only.
+
+### What the user sees
+
+- `Organization or VPN` on the main page: one or two sentences, and the signs found.
+- `Signs of an organization` under `Diagnostics`: each raw signal and the assessment.
+- Before a provider is set when the assessment is `Likely` or `Possible`: a dialog titled
+  `Change DNS to <name> on this PC?` with the risk, what was found, and how to go back.
+  `Cancel` (the default) changes nothing. `Change to <name> anyway` continues to the
+  ordinary change with its Windows approval prompt.
+
+### Not in this milestone
+
+- No split DNS and no rewriting of enterprise DNS (PRD section 16: outside V1).
+- DNS suffixes and DNS servers at private addresses are not used as signs. Home routers
+  hand out both, so they would warn almost everyone.
+- The warning is not a block. A user who confirms can still set a provider on a PC an
+  organization runs.
+- A VPN that directs DNS without an adapter of its own and without name-resolution rules
+  is not found.
+- Not tested on a real domain-joined, Entra-joined or Intune-enrolled PC.

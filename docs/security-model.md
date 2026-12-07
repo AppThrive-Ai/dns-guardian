@@ -255,6 +255,26 @@ owner.
   against software already running as the user. The state shown in the window and the tray
   is always worked out from what Windows reports now, not from the file.
 
+## Organization and VPN signals (Milestone 7)
+
+- The signals are read in the app, without administrator rights, through documented
+  Windows functions and policy registry keys. Reading them changes nothing and contacts
+  nothing on the network. The elevated helper takes no part and the helper protocol is
+  unchanged.
+- Only yes, no, a count, or unknown is kept, in memory. The names of the domain, the
+  tenant and the account are not kept, shown, logged, or written to disk, and nothing is
+  sent anywhere.
+- The assessment can only add a question before a change the user asked for. It cannot
+  start a change, and it does not replace any existing check: the Windows approval prompt,
+  the saved previous settings and automatic rollback all still apply after the user
+  confirms.
+- The warning is advice, not enforcement. It runs in the unelevated app, so a program
+  running as the user could skip it, exactly as it could ask for a change itself. Such a
+  program still meets the Windows approval prompt. An organization that must prevent DNS
+  changes does so by not giving users administrator rights, not through DNS Guardian.
+- A signal that cannot be read is unknown and counts for nothing, so a failed read can hide
+  a sign but can never invent one.
+
 ## Release gates for changing DNS: status
 
 These gates were set in Milestone 0. This is where each stands at the end of Milestone 5.

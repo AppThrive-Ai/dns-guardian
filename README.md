@@ -48,6 +48,10 @@ DNS Guardian uses Windows network-change notifications to reevaluate protection 
 
 DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `Recent DNS changes` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
 
+## Organization and VPN awareness
+
+Before it sets a DNS provider, DNS Guardian looks for signs that an organization or a VPN may need this PC's DNS left as it is: a domain or Microsoft Entra ID join, device management, DNS settings made by policy, a work account, name-resolution rules, or an active VPN with its own DNS. When it finds any, it explains the risk and asks you to confirm, with `Cancel` as the default. It never changes DNS by itself and never calls a VPN or its DNS servers unsafe. Going back to previous or automatic settings is never questioned.
+
 ## Changing DNS safely
 
 When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access, it puts your previous settings back by itself. `Restore previous settings` and `Use automatic DNS` are always available. A provider you added yourself gets its own `Use <name>` button; the first time, a second window shows its servers and asks you to confirm them. DNS Guardian never changes DNS unless you choose one of these actions.

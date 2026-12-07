@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Milestone 7 - organization and VPN safety
+
+- DNS Guardian now looks for signs that an organization or a VPN may need this PC's DNS left as it is: a domain join, a Microsoft Entra ID join, device management enrollment, DNS settings or name-resolution rules made by policy, an added work or school account, locally set name-resolution rules, and an active VPN or virtual adapter with its own DNS servers.
+- Added `Organization or VPN` to the main page and `Signs of an organization` under `Diagnostics`.
+- `Use Quad9`, `Use <name>` and the offer to set a provider again now explain the risk and ask for confirmation first when such a sign is found. `Cancel` is the default. `Restore previous settings` and `Use automatic DNS` are not questioned.
+- Signs that personal PCs also show (a VPN, a work account, local rules) are only ever treated as a possibility. A signal Windows cannot report counts for nothing.
+- The signals are read on the PC, without administrator rights. No domain, tenant or account name is kept or shown, and nothing is stored or sent.
+- Known limitations: the warning is advice and can be overridden; not tested on a real domain-joined, Entra-joined or Intune-enrolled PC; a VPN or virtual adapter with its own DNS servers causes the question every time; split DNS is outside this version.
+
 ### Milestone 6 - monitoring
 
 - DNS Guardian now notices when DNS settings change: it compares each check with what it saw before, including the last check before the app was closed, so a change made while it was not running is found at the next start.

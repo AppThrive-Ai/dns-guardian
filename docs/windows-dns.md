@@ -97,8 +97,8 @@ Known limitations:
 - A VPN product that installs an adapter reporting itself as real hardware with a physical
   connector would be classified as Ethernet. None has been observed, but it has not been
   ruled out.
-- Classification covers the kind of adapter only. Corporate or managed-DNS signals are
-  Milestone 7.
+- Classification covers the kind of adapter only. Signs that an organization manages DNS
+  are read separately; see "Signs of an organization or VPN" below.
 
 ## Computer-wide DNS over HTTPS policy
 
@@ -134,3 +134,22 @@ Known limitations:
   Wi-Fi; the owner's Milestone 5 acceptance round is the first time.
 - Windows documentation does not say how to clear an adapter's manual servers. An empty
   server list is used; the read-back after the write is what confirms it worked.
+
+## Signs of an organization or VPN (Milestone 7)
+
+`WindowsManagedEnvironmentReader` reads these without administrator rights and without
+contacting anything on the network. It keeps yes, no, a count, or unknown, never a name.
+
+| Signal | Windows interface or registry key | Notes |
+|---|---|---|
+| Active Directory domain membership | `NetGetJoinInformation` | A domain name status means joined. A workgroup or "unjoined" means not joined. Anything else, or a failed call, is unknown. The name buffer is freed unread. |
+| Microsoft Entra ID join | `NetGetAadJoinInformation` | Device join means the PC is joined. Workplace join means a work or school account was added. Success with no information means not joined. A failed call is unknown. |
+| Device management enrollment | `IsDeviceRegisteredWithManagement` | Called with no buffer for the account name. A failed call is unknown. |
+| Name-resolution rules set by policy | `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient\DnsPolicyConfig` | The number of subkeys. |
+| Name-resolution rules set locally | `HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig` | The number of subkeys. VPN products add these too. |
+| DNS servers or suffixes set by policy | `NameServer`, `SearchList`, `PrimaryDnsSuffix` under `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient` | Present when any is a non-empty text value. |
+| DNS over HTTPS policy | `DoHPolicy` under the same key | Already read on every observation (see above). Any value counts as a sign. |
+| Active VPN or virtual adapter with DNS servers | The adapter observation | See the classification table above. |
+
+Known limitations: none of the first three has been exercised on a PC that is actually
+joined or enrolled; a registry key that cannot be read counts as absent.
