@@ -101,8 +101,20 @@ public static class DnsExplainer
         };
     }
 
-    private static string ExplainWhoAnswers(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    /// <summary>
+    /// Says who answers this PC's lookups, as far as that can be known from the settings
+    /// alone: providers DNS Guardian recognizes by name, the local network (usually the
+    /// router), other addresses as not recognized, and the DNS of a VPN or other connection.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is looked up to find out who owns an address. Behind a router the real
+    /// provider cannot be seen from the PC, and the text says so instead of guessing.
+    /// </remarks>
+    public static string ExplainWhoAnswers(DnsObservation observation, DnsProtectionEvaluation evaluation)
     {
+        ArgumentNullException.ThrowIfNull(observation);
+        ArgumentNullException.ThrowIfNull(evaluation);
+
         if (evaluation.State == DnsProtectionState.NoInternet)
         {
             return "Not checked while there is no Internet access.";
@@ -142,13 +154,13 @@ public static class DnsExplainer
         if (localNetworkServers.Count > 0)
         {
             sentences.Add(
-                $"They point to {JoinAddressesWithAnd(localNetworkServers)} on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network.");
+                $"{(sentences.Count == 0 ? "Your DNS settings point" : "They also point")} to {JoinAddressesWithAnd(localNetworkServers)} on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network.");
         }
 
         if (otherUnrecognizedServers.Count > 0)
         {
             sentences.Add(
-                $"They point to {JoinAddressesWithAnd(otherUnrecognizedServers)}, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name.");
+                $"{(sentences.Count == 0 ? "Your DNS settings point" : "They also point")} to {JoinAddressesWithAnd(otherUnrecognizedServers)}, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name.");
         }
 
         if (serversOfOtherConnections.Count > 0)

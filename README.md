@@ -36,6 +36,16 @@ Technical causes remain available in diagnostics without expanding the simple to
 
 See `PRD.md` for the authoritative product requirements.
 
+## Project documents
+
+- `SECURITY.md`: how to report a security problem privately.
+- `CONTRIBUTING.md`: how to build, test and propose a change. The license is not yet chosen.
+- `CODE_OF_CONDUCT.md`: how people in the project treat each other.
+- `docs/threat-model.md`: what could go wrong, what the code does about it, and what is not yet tested.
+- `docs/privacy.md`: what is stored and what never leaves the PC, with the Milestone 9 privacy review.
+- `docs/releasing.md`: versions, test packages, upgrading, uninstalling and recovery.
+- `docs/store-release.md`: Microsoft Store preparation.
+
 ## Roaming and captive Wi-Fi
 
 DNS Guardian is designed not to fight hotel, airport, conference, and guest Wi-Fi. It follows Windows connectivity state, allows captive-portal workflows to complete, and reevaluates DNS security after the network becomes usable. Network changes trigger observation, not automatic DNS rewriting.
@@ -54,6 +64,6 @@ Before it sets a DNS provider, DNS Guardian looks for signs that an organization
 
 ## Changing DNS safely
 
-When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access, it puts your previous settings back by itself. `Restore previous settings` and `Use automatic DNS` are always available. A provider you added yourself gets its own `Use <name>` button; the first time, a second window shows its servers and asks you to confirm them. DNS Guardian never changes DNS unless you choose one of these actions.
+When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access, it puts your previous settings back by itself. `Restore previous settings` and `Use automatic DNS` are always available. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
 
 Settings you apply stay in place when DNS Guardian is closed. If you turn off `Keep my DNS settings when DNS Guardian is closed`, the app instead asks on exit whether to go back to automatic DNS, and offers your provider again when it next starts. It only asks; Windows requests your approval for each change.

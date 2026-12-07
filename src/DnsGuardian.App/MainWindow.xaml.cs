@@ -15,7 +15,10 @@ using DnsGuardian.Windows.ElevatedHelper;
 using DnsGuardian.Windows.ManagedEnvironment;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.System.Power;
 using Windows.ApplicationModel;
 
@@ -42,14 +45,10 @@ public sealed partial class MainWindow : Window
     private readonly WindowsManagedEnvironmentReader managedEnvironmentReader = new();
     private ManagedEnvironmentSignals managedEnvironmentSignals = ManagedEnvironmentSignals.NothingKnown;
 
+    private string lastAnnouncedState = string.Empty;
+
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
-
-    // The providers the user added. Kept in the app's own data folder. Nothing privileged
-    // reads that file, and every entry is checked again each time it is loaded.
-    private readonly UserDnsProfileStore userDnsProfileStore = new(
-        Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "user-dns-providers.json"));
-    private List<DnsProfile> userDnsProfiles = [];
 
     // Preferences only decide what the app offers; they never change DNS by themselves.
     private readonly AppPreferencesStore appPreferencesStore = new(
@@ -59,7 +58,6 @@ public sealed partial class MainWindow : Window
     private bool isDnsChangeRunning;
     private bool wasReapplyOfferDismissed;
     private DnsProfile? profileOfferedAfterStart;
-    private IReadOnlyList<DnsProvider> recognizedProviders = DnsProvider.BuiltIn;
 
     // What was last seen, and the history of DNS changes. Only ever compared and shown:
     // seeing a change never leads to changing DNS.
@@ -110,7 +108,7 @@ public sealed partial class MainWindow : Window
         // updated on its own thread.
         observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
 
-        dnsChangeCoordinator = new DnsChangeCoordinator(elevatedHelperLauncher, windowsConnectivityMonitor);
+        dnsChangeCoordinator = new DnsChangeCoordinator(elevatedHelperLauncher, windowsConnectivityMonitor, waitAsync: null, new WindowsDnsAnswerCheck());
 
         appPreferences = appPreferencesStore.Load();
         isShowingPreferences = true;
@@ -125,7 +123,14 @@ public sealed partial class MainWindow : Window
         // on waking. Waking leads to a fresh read once things settle, and to nothing else.
         PowerManager.SystemSuspendStatusChanged += OnSystemSuspendStatusChanged;
 
-        LoadUserDnsProfiles();
+        ShowProviders();
+
+        // Smaller than this and the page cannot be read even with the text at its smallest.
+        if (AppWindow.Presenter is OverlappedPresenter overlappedPresenter)
+        {
+            overlappedPresenter.PreferredMinimumWidth = 420;
+            overlappedPresenter.PreferredMinimumHeight = 400;
+        }
 
         BuildInformationText.Text = DescribeBuild();
         _ = RefreshStartupTaskStateAsync();
@@ -137,6 +142,12 @@ public sealed partial class MainWindow : Window
     /// <summary>Raised on the UI thread when a notification should be shown to the user.</summary>
     public event EventHandler<UserNotification>? NotificationRequested;
 
+    /// <summary>
+    /// Raised when the user chose Exit in the window. The handler runs the same exit path
+    /// as the notification-area menu, so that exiting does not depend on finding the icon.
+    /// </summary>
+    public event EventHandler? ExitRequested;
+
     /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
     public void StartObserving()
     {
@@ -146,6 +157,11 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the window (it may be hidden in the tray) and brings it to the front.</summary>
     public void ShowAndBringToFront()
     {
+        if (isExiting)
+        {
+            return;
+        }
+
         AppWindow.Show();
         Activate();
     }
@@ -173,18 +189,71 @@ public sealed partial class MainWindow : Window
         sender.Hide();
     }
 
+    private void OnExitClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        ExitRequested?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OnVerifyNowClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         // "Verify now" re-reads Windows immediately. It changes nothing.
         observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
     }
 
+    /// <summary>
+    /// Has a screen reader say a message that appeared somewhere other than where the user
+    /// is. Text that merely changes on the page is otherwise silent, or silent when the same
+    /// message appears twice. It changes nothing for a user without a screen reader.
+    /// </summary>
+    private static void AnnounceToScreenReader(UIElement element, string message, string activityId)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        FrameworkElementAutomationPeer.FromElement(element)?.RaiseNotificationEvent(
+            AutomationNotificationKind.Other,
+            AutomationNotificationProcessing.ImportantMostRecent,
+            message,
+            activityId);
+    }
+
+    /// <summary>Shows a message under the "Add a provider" form and has a screen reader say it.</summary>
+    /// <summary>Shows where a DNS change stands and has a screen reader say it.</summary>
+    private void ShowDnsChangeProgress(string message, string detail)
+    {
+        DnsChangeResultText.Text = message;
+        DnsChangeDetailText.Text = detail;
+        AnnounceToScreenReader(DnsChangeResultText, message, "DnsGuardianDnsChange");
+    }
+
     private void ShowObservation(DnsObservation observation)
     {
-        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, recognizedProviders);
+        // An observation made just before exiting is queued for this thread and arrives
+        // after the window has been closed. Setting the title of a closed window throws,
+        // which ended every exit with an "Application Error" record in Windows' log.
+        if (isExiting)
+        {
+            return;
+        }
+
+        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
 
         StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
-        StateInfoBar.Message = DnsProtectionDescriber.DescribeSummary(evaluation);
+        // A provider the status names but DNS Guardian does not set gets a sentence saying
+        // so: otherwise "DNS Secured, provided by X" reads as if DNS Guardian looked after X.
+        string providersDnsGuardianDoesNotSet = DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
+            evaluation,
+            DnsProfile.BuiltIn.Select(profile => profile.DisplayName));
+        // When DNS is not secured, the status also says who answers, as far as the settings
+        // show it. That is usually the router, behind which the provider cannot be seen.
+        string whoAnswersWhenNotSecured = evaluation.State == DnsProtectionState.DnsNotSecured
+            ? DnsExplainer.ExplainWhoAnswers(observation, evaluation)
+            : string.Empty;
+        StateInfoBar.Message = string.Join(
+            " ",
+            new[] { DnsProtectionDescriber.DescribeSummary(evaluation), providersDnsGuardianDoesNotSet, whoAnswersWhenNotSecured }.Where(part => part.Length > 0));
         StateInfoBar.Severity = evaluation.State switch
         {
             DnsProtectionState.DnsSecured => InfoBarSeverity.Success,
@@ -192,6 +261,25 @@ public sealed partial class MainWindow : Window
             DnsProtectionState.DnsNotSecured => InfoBarSeverity.Error,
             _ => InfoBarSeverity.Informational,
         };
+
+        // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
+        // screen reader hears it when the window opens.
+        // Set in all three places that hold a title. Setting only the window's title did
+        // not last: in build 0.1.1033.0 it showed for a tenth of a second and then went
+        // back to the text of the title bar the app draws.
+        string windowTitle = $"DNS Guardian - {StateInfoBar.Title}";
+        AppTitleBar.Title = windowTitle;
+        Title = windowTitle;
+        AppWindow.Title = windowTitle;
+
+        // The bar is always open, so nothing tells a screen reader when its text changes.
+        // Said once per change, never on a repeat of the same state.
+        string stateAnnouncement = $"{StateInfoBar.Title}. {StateInfoBar.Message}";
+        if (stateAnnouncement != lastAnnouncedState)
+        {
+            lastAnnouncedState = stateAnnouncement;
+            AnnounceToScreenReader(StateInfoBar, stateAnnouncement, "DnsGuardianProtectionState");
+        }
 
         FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
         FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -335,7 +423,7 @@ public sealed partial class MainWindow : Window
     {
         profileOfferedAfterStart = wasReapplyOfferDismissed || isDnsChangeRunning
             ? null
-            : BetweenRunsDnsOffer.FindProfileToOfferAfterStart(appPreferences, DnsProfile.BuiltIn.Concat(userDnsProfiles), observation);
+            : BetweenRunsDnsOffer.FindProfileToOfferAfterStart(appPreferences, DnsProfile.BuiltIn, observation);
 
         if (profileOfferedAfterStart is null)
         {
@@ -398,11 +486,12 @@ public sealed partial class MainWindow : Window
         if (isDnsChangeRunning)
         {
             ShowAndBringToFront();
+            AnnounceToScreenReader(DnsChangeResultText, "A DNS change is still running. Exit when it has finished.", "DnsGuardianDnsChange");
             return false;
         }
 
         DnsObservation observation = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
-        IEnumerable<DnsProfile> availableProfiles = DnsProfile.BuiltIn.Concat(userDnsProfiles);
+        IReadOnlyList<DnsProfile> availableProfiles = DnsProfile.BuiltIn;
         if (!BetweenRunsDnsOffer.ShouldOfferAutomaticDnsOnExit(appPreferences, availableProfiles, observation))
         {
             return true;
@@ -418,10 +507,13 @@ public sealed partial class MainWindow : Window
             Content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
                 Text = $"Windows is set to use {profileInUse.DisplayName}. You chose not to keep your DNS settings when DNS Guardian is closed. Going back to automatic DNS needs your approval in a Windows prompt and takes about ten seconds. Lookups are then usually not encrypted. DNS Guardian will offer {profileInUse.DisplayName} again the next time it starts.",
             },
-            PrimaryButtonText = "Use automatic DNS and exit",
-            SecondaryButtonText = $"Exit and keep {profileInUse.DisplayName}",
+            // Three buttons share one row: labels of twenty characters were cut off on a
+            // 1280x800 screen (issue 15). These answer the question in the title.
+            PrimaryButtonText = "Yes, go back",
+            SecondaryButtonText = "No, just exit",
             CloseButtonText = "Don't exit",
             DefaultButton = ContentDialogButton.Close,
         };
@@ -452,30 +544,21 @@ public sealed partial class MainWindow : Window
         return changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded;
     }
 
-    private void LoadUserDnsProfiles()
-    {
-        UserDnsProfileLoadResult loadResult = userDnsProfileStore.Load();
-        userDnsProfiles = [.. loadResult.Profiles];
-        recognizedProviders = DnsProfile.GetRecognizedProviders(userDnsProfiles);
-
-        ProvidersProblemText.Text = loadResult.Problem ?? string.Empty;
-        ProvidersProblemText.Visibility = loadResult.Problem is null ? Visibility.Collapsed : Visibility.Visible;
-        ShowProviders();
-    }
-
-    /// <summary>Lists Quad9 and the providers the user added, each of the latter with a Remove button.</summary>
+    /// <summary>Describes the two Quad9 services DNS Guardian sets. The list is fixed.</summary>
     private void ShowProviders()
     {
         ProvidersPanel.Children.Clear();
 
-        foreach (DnsProfile profile in DnsProfile.BuiltIn.Concat(userDnsProfiles))
+        foreach (DnsProfile profile in DnsProfile.BuiltIn)
         {
             StackPanel profilePanel = new() { Spacing = 2 };
-            profilePanel.Children.Add(new TextBlock
+            TextBlock profileNameText = new()
             {
-                Text = profile.IsBuiltIn ? $"{profile.DisplayName} (offered by DNS Guardian)" : $"{profile.DisplayName} (added by you)",
+                Text = profile.DisplayName,
                 Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            });
+            };
+            AutomationProperties.SetHeadingLevel(profileNameText, AutomationHeadingLevel.Level3);
+            profilePanel.Children.Add(profileNameText);
             profilePanel.Children.Add(new TextBlock
             {
                 Text = $"{profile.Description} {profile.FilteringDescription}",
@@ -488,201 +571,8 @@ public sealed partial class MainWindow : Window
                 IsTextSelectionEnabled = true,
             });
 
-            if (!profile.IsBuiltIn)
-            {
-                Button removeButton = new() { Content = $"Remove {profile.DisplayName}", Tag = profile.ProfileId };
-                removeButton.Click += OnRemoveProviderClicked;
-                profilePanel.Children.Add(removeButton);
-            }
-
             ProvidersPanel.Children.Add(profilePanel);
         }
-
-        UserProviderButtonsPanel.Children.Clear();
-        foreach (DnsProfile userProfile in userDnsProfiles)
-        {
-            Button useProviderButton = new() { Content = $"Use {userProfile.DisplayName}", Tag = userProfile.ProfileId, IsEnabled = !isDnsChangeRunning };
-            useProviderButton.Click += OnUseUserProviderClicked;
-
-            StackPanel useProviderPanel = new() { Spacing = 4 };
-            useProviderPanel.Children.Add(useProviderButton);
-            useProviderPanel.Children.Add(new TextBlock
-            {
-                Text = $"Sets {userProfile.DisplayName}, a provider you added, with encryption required. The first time, a second window shows its servers and asks you to confirm them.",
-                TextWrapping = TextWrapping.Wrap,
-            });
-            UserProviderButtonsPanel.Children.Add(useProviderPanel);
-        }
-    }
-
-    private async void OnUseUserProviderClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        string profileId = (string)((Button)sender).Tag;
-        DnsProfile? chosenProfile = userDnsProfiles.FirstOrDefault(profile => profile.ProfileId == profileId);
-        if (chosenProfile is not null)
-        {
-            await ApplyProfileChosenByUserAsync(chosenProfile);
-        }
-    }
-
-    private void OnAddProviderClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        if (userDnsProfiles.Count >= UserDnsProfileStore.MaximumProfileCount)
-        {
-            NewProviderProblemsText.Text = "You have added the most providers DNS Guardian keeps. Remove one first.";
-            return;
-        }
-
-        DnsProfileValidationResult validationResult = DnsProfileValidator.Validate(
-            DnsProfile.UserProfileIdPrefix + Guid.NewGuid().ToString("N"),
-            NewProviderNameBox.Text,
-            new string[] { NewProviderIpv4PreferredBox.Text, NewProviderIpv4AlternateBox.Text },
-            new string[] { NewProviderIpv6PreferredBox.Text, NewProviderIpv6AlternateBox.Text },
-            NewProviderTemplateBox.Text,
-            DnsProfile.BuiltIn.Concat(userDnsProfiles).ToList());
-
-        if (validationResult.Profile is null)
-        {
-            NewProviderProblemsText.Text = string.Join(Environment.NewLine, validationResult.Problems);
-            return;
-        }
-
-        if (!TrySaveUserDnsProfiles([.. userDnsProfiles, validationResult.Profile]))
-        {
-            return;
-        }
-
-        NewProviderNameBox.Text = string.Empty;
-        NewProviderIpv4PreferredBox.Text = string.Empty;
-        NewProviderIpv4AlternateBox.Text = string.Empty;
-        NewProviderIpv6PreferredBox.Text = string.Empty;
-        NewProviderIpv6AlternateBox.Text = string.Empty;
-        NewProviderTemplateBox.Text = string.Empty;
-        NewProviderProblemsText.Text = $"{validationResult.Profile.DisplayName} was added. Nothing was changed in Windows.";
-    }
-
-    /// <summary>
-    /// When the DNS server address just entered belongs to a well-known provider, fills in
-    /// the empty fields of the form with that provider's details.
-    /// </summary>
-    private void OnNewProviderAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
-    {
-        string enteredText = ((TextBox)sender).Text.Trim();
-        if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
-            .Any(provider => provider.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText)))
-        {
-            NewProviderProblemsText.Text = "That is a Quad9 server. Quad9 is already offered, with and without malware blocking: see Change DNS.";
-            return;
-        }
-
-        FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText), "server");
-    }
-
-    /// <summary>The same, when the DNS over HTTPS address entered belongs to a well-known provider.</summary>
-    private void OnNewProviderDnsOverHttpsAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
-    {
-        string enteredText = ((TextBox)sender).Text.Trim();
-        if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
-            .Any(provider => string.Equals(enteredText, provider.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase)))
-        {
-            NewProviderProblemsText.Text = "That is a Quad9 address. Quad9 is already offered, with and without malware blocking: see Change DNS.";
-            return;
-        }
-
-        FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText), "DNS over HTTPS address");
-    }
-
-    /// <summary>
-    /// Fills the empty fields of the form with a well-known provider's details. Nothing is
-    /// added or changed until the user presses Add provider, and nothing the user typed is
-    /// overwritten. No other provider is named in the form before the user has typed one
-    /// of its details (owner decision).
-    /// </summary>
-    private void FillInWellKnownProvider(DnsProvider? wellKnownProvider, string whatWasEntered)
-    {
-        if (wellKnownProvider is null)
-        {
-            return;
-        }
-
-        List<string> ipv4Addresses = wellKnownProvider.ServerAddresses
-            .Where(serverAddress => serverAddress.AddressFamily == AddressFamily.InterNetwork)
-            .Select(serverAddress => serverAddress.ToString())
-            .ToList();
-        List<string> ipv6Addresses = wellKnownProvider.ServerAddresses
-            .Where(serverAddress => serverAddress.AddressFamily == AddressFamily.InterNetworkV6)
-            .Select(serverAddress => serverAddress.ToString())
-            .ToList();
-
-        FillAddressBoxes(NewProviderIpv4PreferredBox, NewProviderIpv4AlternateBox, ipv4Addresses);
-        FillAddressBoxes(NewProviderIpv6PreferredBox, NewProviderIpv6AlternateBox, ipv6Addresses);
-        FillWhenEmpty(NewProviderNameBox, wellKnownProvider.ProviderName);
-        FillWhenEmpty(NewProviderTemplateBox, wellKnownProvider.DnsOverHttpsTemplate);
-
-        NewProviderProblemsText.Text = $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details {(wellKnownProvider.IsInWindowsKnownServerList ? $"Windows carries for {wellKnownProvider.ProviderName}" : $"{wellKnownProvider.ProviderName} publishes")}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
-    }
-
-    /// <summary>Puts the provider's addresses the user has not entered into the boxes that are still empty.</summary>
-    private static void FillAddressBoxes(TextBox preferredBox, TextBox alternateBox, List<string> providerAddresses)
-    {
-        List<string> addressesNotEntered = providerAddresses
-            .Where(address => preferredBox.Text.Trim() != address && alternateBox.Text.Trim() != address)
-            .ToList();
-
-        foreach (TextBox addressBox in new[] { preferredBox, alternateBox })
-        {
-            if (string.IsNullOrWhiteSpace(addressBox.Text) && addressesNotEntered.Count > 0)
-            {
-                addressBox.Text = addressesNotEntered[0];
-                addressesNotEntered.RemoveAt(0);
-            }
-        }
-    }
-
-    private static void FillWhenEmpty(TextBox textBox, string text)
-    {
-        if (string.IsNullOrWhiteSpace(textBox.Text))
-        {
-            textBox.Text = text;
-        }
-    }
-
-    private void OnRemoveProviderClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        string profileId = (string)((Button)sender).Tag;
-        DnsProfile? removedProfile = userDnsProfiles.FirstOrDefault(profile => profile.ProfileId == profileId);
-        if (removedProfile is null)
-        {
-            return;
-        }
-
-        if (TrySaveUserDnsProfiles(userDnsProfiles.Where(profile => profile.ProfileId != profileId).ToList()))
-        {
-            NewProviderProblemsText.Text = $"{removedProfile.DisplayName} was removed from this list. Nothing was changed in Windows.";
-        }
-    }
-
-    /// <summary>
-    /// Saves the list, shows it, and checks DNS again so that the state names the right
-    /// provider. Adding or removing a provider never changes DNS settings.
-    /// </summary>
-    private bool TrySaveUserDnsProfiles(List<DnsProfile> newUserDnsProfiles)
-    {
-        try
-        {
-            userDnsProfileStore.Save(newUserDnsProfiles);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            NewProviderProblemsText.Text = "The list of providers could not be saved, so nothing was changed.";
-            return false;
-        }
-
-        userDnsProfiles = newUserDnsProfiles;
-        recognizedProviders = DnsProfile.GetRecognizedProviders(userDnsProfiles);
-        ShowProviders();
-        observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
-        return true;
     }
 
     private void ShowExplanation(DnsExplanation explanation)
@@ -725,6 +615,37 @@ public sealed partial class MainWindow : Window
 
     private async void OnUseQuad9WithoutMalwareBlockingClicked(object sender, RoutedEventArgs routedEventArguments)
     {
+        // This gives up a protection, so it is confirmed before Windows shows its own
+        // prompt. The dialog guards against choosing it by accident; it is not a security
+        // boundary, because the helper applies this built-in profile without it.
+        ContentDialog confirmationDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Use Quad9 without malware blocking?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Text = "Your lookups are encrypted and go to Quad9. What you lose compared with Use Quad9 (recommended): websites known to spread malware or steal passwords are no longer blocked. Choose this only when Quad9's blocking stops a website you are sure is safe. Use Quad9 (recommended) turns the blocking back on.",
+            },
+            PrimaryButtonText = "Use without blocking",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        try
+        {
+            if (await confirmationDialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another dialog is already open in this window. Nothing is changed.
+            return;
+        }
+
         await ApplyProfileChosenByUserAsync(DnsProfile.Quad9WithoutMalwareBlocking);
     }
 
@@ -732,19 +653,23 @@ public sealed partial class MainWindow : Window
     /// Applies a profile because the user pressed its button. This is the only way a
     /// profile is ever applied.
     /// </summary>
-    private async Task ApplyProfileChosenByUserAsync(DnsProfile profile)
+    /// <summary>
+    /// Sets a provider because the user chose to. Returns true when the provider is set
+    /// afterwards (it was applied and kept, or was set already), false otherwise.
+    /// </summary>
+    private async Task<bool> ApplyProfileChosenByUserAsync(DnsProfile profile)
     {
         if (!await ConfirmChangeDespiteOrganizationOrVpnAsync(profile))
         {
             DnsChangeResultText.Text = "Nothing was changed.";
             DnsChangeDetailText.Text = string.Empty;
-            return;
+            return false;
         }
 
         DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.ApplyProfileAsync(profile));
         if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
         {
-            return;
+            return false;
         }
 
         SavePreferences(appPreferences with { LastAppliedProfileId = profile.ProfileId });
@@ -757,6 +682,8 @@ public sealed partial class MainWindow : Window
         {
             DnsChangeResultText.Text = verificationProblem;
         }
+
+        return true;
     }
 
     /// <summary>
@@ -792,9 +719,9 @@ public sealed partial class MainWindow : Window
             Title = $"Change DNS to {profile.DisplayName} on this PC?",
             Content = new ScrollViewer
             {
-                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = warning },
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Text = warning },
             },
-            PrimaryButtonText = $"Change to {profile.DisplayName} anyway",
+            PrimaryButtonText = "Change anyway",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
         };
@@ -813,7 +740,22 @@ public sealed partial class MainWindow : Window
     private async void OnRestorePreviousSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         DnsChangeResult? changeResult = await RunDnsChangeAsync(dnsChangeCoordinator.RestorePreviousSettingsAsync);
-        ForgetLastAppliedProfileAfter(changeResult);
+        if (changeResult?.Outcome != DnsChangeOutcome.Completed)
+        {
+            return;
+        }
+
+        // Restoring can put a provider back as well as take one away. The provider now in
+        // effect, if it is one from the list, is the one "last set through DNS Guardian":
+        // otherwise exiting with "keep my DNS settings" unticked asked nothing after a
+        // restore that brought Quad9 back (acceptance pre-check, Milestone 9 step f).
+        DnsObservation observationAfterRestore = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        DnsProfile? profileNowInEffect = DnsProfile.BuiltIn
+            .FirstOrDefault(profile => DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterRestore, profile) is null);
+        if (appPreferences.LastAppliedProfileId != profileNowInEffect?.ProfileId)
+        {
+            SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId });
+        }
     }
 
     /// <summary>
@@ -838,6 +780,7 @@ public sealed partial class MainWindow : Window
             Content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
                 Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted, and the status will show DNS Not Secured. Your current settings are saved first and can be restored.",
             },
             PrimaryButtonText = "Use automatic DNS",
@@ -862,24 +805,36 @@ public sealed partial class MainWindow : Window
     private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync)
     {
         DnsChangeResult? changeResult = null;
+
+        // The buttons are disabled while the change runs, which would throw the keyboard
+        // focus onto whatever comes next on the page. It is put back afterwards.
+        Control? controlWithFocus = FocusManager.GetFocusedElement(Content.XamlRoot) as Control;
+
+        // The progress and the result are shown in this section. A change can start while
+        // it is closed (from the offer bar or on exit), and would then report nowhere.
+        ChangeDnsExpander.IsExpanded = true;
+
         SetDnsChangeButtonsEnabled(false);
         ReapplyOfferInfoBar.IsOpen = false;
-        DnsChangeResultText.Text = "Waiting for your approval in the Windows prompt. For a provider you added, a second window may ask you to confirm its servers. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.";
-        DnsChangeDetailText.Text = string.Empty;
+        ShowDnsChangeProgress(
+            "Waiting for your approval in the Windows prompt. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.",
+            string.Empty);
 
         try
         {
             changeResult = await runChangeAsync();
 
-            DnsChangeResultText.Text = changeResult.Message;
-            DnsChangeDetailText.Text = changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail;
+            ShowDnsChangeProgress(
+                changeResult.Message + (changeResult.Outcome == DnsChangeOutcome.Failed ? DescribeDataFolderProblem() : string.Empty),
+                changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail);
             return changeResult;
         }
         catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             // An event handler must not let an exception escape: it would end the app.
-            DnsChangeResultText.Text = "DNS Guardian could not confirm what happened. The status shown is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.";
-            DnsChangeDetailText.Text = "Technical detail: " + unexpectedException.GetType().Name;
+            ShowDnsChangeProgress(
+                "DNS Guardian could not confirm what happened. The status shown is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.",
+                "Technical detail: " + unexpectedException.GetType().Name);
             return null;
         }
         finally
@@ -893,6 +848,13 @@ public sealed partial class MainWindow : Window
 
             SetDnsChangeButtonsEnabled(true);
 
+            // Back to the button the user pressed; if it is gone (the offer bar closes),
+            // to the first button of this section.
+            Control controlToFocus = controlWithFocus is { IsLoaded: true, IsEnabled: true, Visibility: Visibility.Visible }
+                ? controlWithFocus
+                : UseQuad9Button;
+            controlToFocus.Focus(FocusState.Programmatic);
+
             // Shown and recorded at once rather than when the UI thread gets to it: after
             // "Use automatic DNS and exit" the app ends before it would, and the change
             // would then be found at the next start and reported as someone else's.
@@ -903,15 +865,23 @@ public sealed partial class MainWindow : Window
     private void SetDnsChangeButtonsEnabled(bool isEnabled)
     {
         isDnsChangeRunning = !isEnabled;
-        foreach (Button useProviderButton in UserProviderButtonsPanel.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<Button>()))
-        {
-            useProviderButton.IsEnabled = isEnabled;
-        }
-
         UseQuad9Button.IsEnabled = isEnabled;
         UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;
+    }
+
+    /// <summary>
+    /// When the helper's data folder is one it refuses to use, says so and how to recover;
+    /// otherwise returns nothing. Shown only after a failure, and only when the folder
+    /// really is the problem, because the recovery deletes the saved previous settings.
+    /// </summary>
+    private static string DescribeDataFolderProblem()
+    {
+        string? folderPath = DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.FindDataFolderTheHelperWillNotUse();
+        return folderPath is null
+            ? string.Empty
+            : $" The likely cause: the folder {folderPath}, where DNS Guardian keeps your previous settings, was not created by DNS Guardian or can be changed by someone who is not an administrator. DNS Guardian will not use it as it is. To recover, an administrator can look at what is in that folder, delete the folder, and try again. DNS Guardian then creates it protected.";
     }
 
     private async void OnCheckElevatedHelperClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -930,7 +900,7 @@ public sealed partial class MainWindow : Window
 
             ElevatedHelperResultText.Text = launchResult.Response is null
                 ? $"{launchResult.Status}: {launchResult.Detail}"
-                : $"{launchResult.Status}: outcome {launchResult.Response.Outcome}, helper elevated: {(launchResult.Response.IsHelperProcessElevated ? "yes" : "no")}. {launchResult.Response.Detail}";
+                : $"{launchResult.Response.Detail} Technical detail: {launchResult.Status}, outcome {launchResult.Response.Outcome}, helper elevated: {(launchResult.Response.IsHelperProcessElevated ? "yes" : "no")}.";
         }
         catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
@@ -940,6 +910,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             CheckElevatedHelperButton.IsEnabled = true;
+            CheckElevatedHelperButton.Focus(FocusState.Programmatic);
         }
     }
 
@@ -987,6 +958,10 @@ public sealed partial class MainWindow : Window
     private async Task RefreshStartupTaskStateAsync()
     {
         StartupTask? startupTask = await TryGetStartupTaskAsync();
+        if (isExiting)
+        {
+            return;
+        }
 
         bool isOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
         bool canBeChangedHere = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.Disabled;

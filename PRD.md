@@ -244,9 +244,9 @@ A DNS profile should contain at least:
 - documented verification capability;
 - official documentation URL.
 
-Quad9 Secure is the recommended initial profile, not the product identity.
+(Revised 2026-12-07 by the owner; this replaces the revision of 2026-12-05 and the earlier sentence that Quad9 is "not the product identity".) DNS Guardian sets Quad9 and no other provider: Quad9 with malware blocking, which is recommended, and Quad9 without it. The user cannot add a provider to DNS Guardian. A user who wants another provider sets it in Windows Settings; DNS Guardian then reports on it as on any other, by the rule of section 5, and names it when it recognizes it. The app recognizes the addresses of a few well-known providers so that it can name them. Recognizing a provider is not offering it.
 
-(Revised 2026-12-05 by the owner.) Quad9 is the only provider the app offers by default. The user can add another secure DNS provider themselves. The app recognizes the addresses of a few well-known providers so that it can name them, but recognizing a provider is not the same as offering it.
+Quad9 was chosen because it is a non-profit that states it does not keep a record of the user's IP address. DNS Guardian cannot verify what any provider does with lookups, and makes no statement about other providers' handling of data.
 
 ## 13. Encryption policy
 
@@ -388,7 +388,7 @@ Runs only when a DNS mutation is required and exposes only validated operations 
 - `RestorePreviousDnsConfiguration`
 - `ResetToAutomaticDns`
 
-Owner decision, 2026-12-06: the helper may also apply a provider the user added, and only after an administrator has confirmed that provider's exact servers in a window the elevated helper itself shows.
+Owner decision, 2026-12-07 (this withdraws the decision of 2026-12-06 that let the helper apply a provider the user added): the helper sets only the profiles compiled into it. No request to the helper can carry a server address.
 
 No arbitrary shell, PowerShell, executable, registry, or command interface.
 
@@ -595,7 +595,7 @@ Implement event-driven connectivity/network reevaluation and useful notification
 Implement conservative signals and warnings.
 
 ### M8 - additional providers
-Add only after architecture and verification are stable.
+Add only after architecture and verification are stable. (Owner, 2026-12-07: none are added beyond Quad9 without malware blocking; see section 12.)
 
 ### M9 - release hardening
 Accessibility, privacy review, threat model, security review, packaging, upgrades, uninstall/recovery, documentation, GitHub release process, Store submission preparation.

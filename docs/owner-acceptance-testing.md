@@ -184,7 +184,7 @@ Nowhere should the app mention a "policy", except to explain a Windows policy se
 organization. If any wording is confusing, copy it into your report: plain language is part
 of what is being tested.
 
-Known limitations: adding your own provider arrives in Milestone 4; no notifications in this build (added in Milestone 6); a
+Known limitations: no notifications in this build (added in Milestone 6); a
 VPN that directs DNS without listing servers on its adapter is still not detected.
 
 ## Milestone 3 explanation build
@@ -212,32 +212,41 @@ turn it off). Restore your settings afterwards.
 
 ## Milestone 4 provider build
 
-This build adds the `DNS providers` section. It still cannot change DNS: a provider is only
-used to name who answers your lookups.
+**Since owner decision 80 (2026-12-07) DNS Guardian sets Quad9 only.** Adding a provider
+of your own, which this build introduced, was removed. Only step 1 is left.
+
+This build adds the `DNS providers` section. It still cannot change DNS.
 
 One round of checks:
 
-1. **Quad9 is listed.** Open `DNS providers`. Quad9 should be listed as offered by DNS
-   Guardian, with its servers and a short description.
-2. **Mistakes are explained.** Choose `Add provider` with everything empty, then with a
-   DNS over HTTPS address starting `http://`, then with the name `Quad9`. Each time a
-   plain message should say what is wrong, and nothing should be added.
-3. **Add a provider.** Add one, for example: name `AdGuard`, IPv4 `94.140.14.14` and
-   `94.140.15.15`, DNS over HTTPS address `https://dns.adguard-dns.com/dns-query`. It should
-   appear in the list as added by you, and a message should say nothing was changed in
-   Windows.
-4. **It survives a restart.** Exit DNS Guardian from the tray icon and start it again. The
-   provider should still be listed.
-5. **Remove it.** Choose its `Remove` button. It should disappear from the list.
+1. **Quad9 is listed.** Open `DNS providers`. Quad9 should be listed, with its servers and
+   a short description. (Since Milestone 8, `Quad9 (no malware blocking)` is listed too.)
 
-Optional: with the provider added, set Windows to use its servers with DNS over HTTPS and no
-fallback (as in the Milestone 2 checks). The state should read `DNS Secured` and name your
-provider. Restore your settings afterwards.
+Step 2: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step 3: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step 4: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step 5: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+
+Optional: set Windows to use another secure provider's servers with DNS over HTTPS and no
+fallback (as in the Milestone 2 checks, step 4). The state should read `DNS Secured` and
+name the provider when DNS Guardian recognizes it. Restore your settings afterwards.
 
 ## Milestone 5 safe-change build
 
+**On a build from the Milestone 9 branch or later, read these steps with the following
+changes.** The steps below were written for the Milestone 5 package.
+
+- `Use Quad9` is now `Use Quad9 (recommended)`.
+- Steps h, i and j are gone: DNS Guardian sets Quad9 only (owner decision 80), so there is
+  no provider to add, no `Use <name>` button and no second window from the helper.
+- After Quad9 is set, the result says "a test lookup was answered".
+- The exit question (steps l to n) has `Yes, go back`, `No, just exit` and `Don't exit`.
+- In step n the offer bar is directly under the status bar.
+- `Check administrator helper` (step a) starts with "The helper is running with
+  administrator rights." and ends with the technical detail.
+
 This is the first build that changes a Windows setting. It adds the `Change DNS` section
-with `Use Quad9`, a `Use <name>` button for each provider you added, `Restore previous
+with `Use Quad9`, `Restore previous
 settings`, `Use automatic DNS`, and the checkbox `Keep my DNS settings when DNS Guardian
 is closed`.
 
@@ -274,41 +283,28 @@ g. **Automatic DNS and back.** Choose `Use Quad9` and approve. Then choose `Use 
    DNS`: a dialog should ask you to confirm; confirm and approve. The state should become
    `DNS Not Secured`. Then choose `Restore previous settings` and approve: you should be
    back on Quad9, `DNS Secured`.
-h. **Add a provider and use it.** Open `DNS providers` and add AdGuard DNS: name
-   `AdGuard`, IPv4 servers `94.140.14.14` and `94.140.15.15`, DNS over HTTPS address
-   `https://dns.adguard-dns.com/dns-query`. Check these against what AdGuard itself
-   publishes before you type them. Under `Change DNS` a `Use AdGuard` button should now
-   exist. Choose it and approve the Windows prompt. A second window titled "DNS Guardian:
-   confirm DNS provider" should list exactly the name and addresses you typed, with No as
-   the default button. Answer Yes. After roughly 10 seconds the state should become
-   `DNS Secured`, provided by AdGuard, and browsing should work.
-i. **The question is asked once.** Choose `Use automatic DNS` (confirm, approve), then
-   `Use AdGuard` again and approve. This time there should be no second window, and
-   AdGuard should be set.
-j. **Answering No changes nothing.** Add a second provider with different servers (any
-   secure DNS provider you know; check its published details). Choose its `Use` button,
-   approve the Windows prompt, and answer No in the second window. The message should say
-   the servers were not confirmed and nothing was changed. The state should be as before.
-k. **Exit with the checkbox on.** With a provider set and `Keep my DNS settings when DNS
+Step h: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step i: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step j: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+k. **Exit with the checkbox on.** With Quad9 set and `Keep my DNS settings when DNS
    Guardian is closed` ticked (the default), right-click the tray icon and choose Exit.
-   The app should end without a question, and Windows Settings should still show the
-   provider's servers. Start the app again: no offer should appear.
+   The app should end without a question, and Windows Settings should still show
+   Quad9's servers. Start the app again: no offer should appear.
 l. **Exit with the checkbox off: "Don't exit".** Untick the checkbox. Choose Exit from the
    tray. A dialog should ask "Go back to automatic DNS before exiting?" with three choices.
    Choose `Don't exit`. The app should keep running and nothing should change.
-m. **"Exit and keep".** Choose Exit again and then `Exit and keep <provider>`. The app
-   should end, with the provider still set. Start the app: no offer should appear, because
-   the provider is still in use.
-n. **"Use automatic DNS and exit", then the offer at start.** Choose Exit and then `Use
-   automatic DNS and exit`. Approve the Windows prompt. After roughly 10 seconds the app
+m. **"No, just exit".** Choose Exit again and then `No, just exit`. The app
+   should end, with Quad9 still set. Start the app: no offer should appear, because
+   Quad9 is still in use.
+n. **"Yes, go back", then the offer at start.** Choose Exit and then
+   `Yes, go back`. Approve the Windows prompt. After roughly 10 seconds the app
    should end. Windows Settings should show automatic DNS. Start the app again: the state
    should be `DNS Not Secured`, nothing should have been changed, and a bar near the top
-   should offer `Use <provider>`. Choose it and approve: the provider should be set again,
-   without the second window.
+   should offer to set Quad9 again. Choose it and approve: Quad9 should be set again.
 o. **Closing the offer.** Repeat the exit of step n, start the app, and close the offer
    bar with its X. It should not come back until the app is started again.
 p. **Back to the default.** Tick the checkbox again and choose Exit: no question.
-q. **Finish where you want to stay.** Leave a provider on, or use `Use automatic DNS` to
+q. **Finish where you want to stay.** Leave Quad9 on, or use `Use automatic DNS` to
    return to your router's DNS. Either is fine. With the checkbox ticked, the setting
    stays when the app is closed and if you uninstall DNS Guardian.
 
@@ -328,8 +324,7 @@ Not possible to check by hand without special equipment: the automatic rollback 
 Windows loses Internet access after a change. It is covered by automated tests against a
 simulated system only.
 
-Known limitations: the second window for a provider you added protects you only if you
-read it, so answer No whenever it appears without your having pressed a `Use` button; with
+Known limitations: with
 the checkbox off, nothing is asked and nothing changes when the app is ended by a crash,
 by Windows, or by shutting down the PC; a DNS server set for one Wi-Fi network in Windows Settings may override
 what the app sets, which the app then reports; no notifications in this build (added in Milestone 6); no
@@ -369,7 +364,8 @@ c. **A change made outside DNS Guardian is announced once.** In Windows Settings
    back to `Automatic (DHCP)` and save. Within about ten seconds one notification titled
    "DNS Not Secured" should appear, naming your connection. The tray icon and the window
    should show `DNS Not Secured`. `Recent DNS changes` should have a new entry that ends
-   with "What made this change is not known." and names no program.
+   with "What made this change is not known. Windows does not tell apps which program
+   changes DNS settings." and names no program.
 d. **Nothing is put back.** Wait a minute, and choose `Verify now` a few times. Windows
    Settings should still show automatic DNS, the state should still be `DNS Not Secured`,
    and no second notification should appear.
@@ -415,8 +411,9 @@ changes` list and the new settings in the window.
 
 Known limitations: DNS Guardian must be running to notice a change as it happens, so turn
 on `Start with Windows` if you want that after every sign-in; a notification appears two to
-ten seconds after a change, not instantly; a notification has no buttons, and one selected
-later from the Windows notification center may not open the app; Windows does not say which
+ten seconds after a change, not instantly; in builds before Milestone 9 a notification is
+gone after a few seconds and is not kept in the Windows notification center (changed in
+Milestone 9, step g5 there); Windows does not say which
 program changed DNS, so changes DNS Guardian did not make are "not known" unless the
 network supplied the servers; the first check ever made on a PC is not announced; no
 organization or VPN checks before a change in this build (added in Milestone 7), so do not
@@ -443,13 +440,12 @@ c. **A sign, a question.** Connect a VPN, or use a PC that shows a sign in step 
    was found, with `Cancel` highlighted as the default.
 d. **Cancel changes nothing.** Choose `Cancel`. No Windows prompt should appear, the result
    text should say `Nothing was changed.`, and the DNS servers shown should be as before.
-e. **Change anyway proceeds.** Choose `Use Quad9` again, then `Change to Quad9 anyway`. The
+e. **Change anyway proceeds.** Choose `Use Quad9` again, then `Change anyway`. The
    Windows approval prompt should appear, and the change should then go as in Milestone 5.
 f. **Going back is never questioned.** With the sign still present, choose `Restore
    previous settings`, and later `Use automatic DNS`. Neither should show the organization
    or VPN dialog. (`Use automatic DNS` still shows its own short confirmation.)
-g. **A provider you added.** If you added one, its `Use <name>` button should show the same
-   dialog, with its name, while a sign is present.
+Step g: removed with owner decision 80 (DNS Guardian sets Quad9 only).
 h. **Wording.** Does the text read as advice, without calling your VPN or its DNS unsafe?
    Copy any sentence you would change.
 
@@ -466,18 +462,77 @@ DNS is outside this version.
 
 ## Milestone 8 well-known providers build
 
-One short round. Nothing here changes DNS until step d.
+**Since owner decision 80 (2026-12-07) DNS Guardian sets Quad9 only.** The `Add a
+provider` form, which this build filled in for well-known providers, was removed. Steps i
+and j are left. Well-known providers are still named in the status when Windows is set to
+them (Milestone 9, steps g3, g4 and o).
 
-a. Open `DNS providers`. In `IPv4 DNS server` type `1.1.1.1` and press Tab. Expected: the name `Cloudflare`, the second IPv4 server, both IPv6 servers and the DNS over HTTPS address are filled in, and a note says where they came from.
-b. Clear the form fields, type a name of your own first, then `8.8.8.8`, and press Tab. Expected: your name is kept, the rest is filled in, and `Add provider` then refuses with "Use the name Google Public DNS".
-c. Type `9.9.9.9` and press Tab. Expected: a note that Quad9 is already offered; nothing is filled in.
-d. Fill the form for Cloudflare as in step a and choose `Add provider`. Expected: Cloudflare is listed as added by you, and `Use Cloudflare` appears under `Change DNS`. Using it behaves like any provider you added (Windows prompt, then the confirmation window the first time).
-e. Remove Cloudflare again if you do not want it listed.
-f. Before typing anything, read the `Add a provider` form. Expected: no provider other than Quad9 is named anywhere in it.
-g. In `DNS over HTTPS address` type `https://dns.google/dns-query` and press Tab. Expected: the name and all four servers are filled in.
-h. Type `9.9.9.10` in `IPv4 DNS server` and press Tab. Expected: a note that Quad9 is already offered, with and without malware blocking; nothing is filled in.
+One short round. Step j changes DNS.
+
+Step a: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step b: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step c: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step d: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step e: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step f: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step g: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step h: removed with owner decision 80 (DNS Guardian sets Quad9 only).
 i. Under `Change DNS`, read the text beside `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`. Expected: it is clear that the second gives up the blocking of malicious sites and nothing else.
-j. Choose `Use Quad9 without malware blocking`. Expected: the Windows prompt, no extra confirmation window, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
-k. Type `94.140.14.14` in `IPv4 DNS server` and press Tab. Expected: the name `AdGuard`, the second IPv4 server, both IPv6 servers and its DNS over HTTPS address are filled in.
+j. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, with `Cancel` as the default (since Milestone 9); after `Use without blocking`, the Windows prompt, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
+Step k: removed with owner decision 80 (DNS Guardian sets Quad9 only).
 
-Not tested by hand before this round: the form fill and the buttons above.
+Not tested by hand before this round: the buttons above.
+
+## Milestone 9 release-hardening build
+
+One round. Steps a to h change nothing on the PC, except that g3 and g4 ask you to change DNS in Windows Settings yourself. Steps i to m show a Windows prompt. Steps n to p check that DNS Guardian sets Quad9 only (owner decision 80).
+
+Keyboard and layout
+
+a. Start DNS Guardian and look at the taskbar button and Alt+Tab. Expected: the title names the state, for example `DNS Guardian - DNS Secured`.
+b. Without the mouse, press Tab through the whole window and open each section with Space or Enter. Expected: every button and field can be reached, the focus rectangle is always visible, and nothing traps the focus.
+c. Make the window as narrow and as short as it goes. Expected: it stops at about 420 by 400, and nothing is cut off sideways.
+d. In Windows Settings, Accessibility, Text size, set 200% or more and look at the window and at one dialog (`Use automatic DNS`, then `Cancel`). Expected: text wraps, and the dialog's buttons are readable. Set the text size back.
+e. Turn on a contrast theme (Settings, Accessibility, Contrast themes). Expected: all text, the state bar and the focus rectangle remain visible. Turn it off again.
+f. Right-click the tray icon. Expected: `Open DNS Guardian` in bold and `Exit`; with the menu open, the O and X keys choose them. The icon is sharp.
+g. Under `Settings`, choose `Exit DNS Guardian`, then `Don't exit`. Expected: the same question as Exit in the tray menu, and the app keeps running.
+
+Who answers your lookups (status line)
+
+g2. With Windows on automatic DNS (choose `Use automatic DNS` if it is not), read the status. Expected: `DNS Not Secured`, and in the status text: "Your DNS settings point to <address> on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network." No provider is named that DNS Guardian cannot know.
+g3. In Windows Settings, set the connection's DNS by hand to `8.8.8.8` with DNS over HTTPS off, and choose `Verify now`. Expected: `DNS Not Secured`, and "Your DNS settings point to Google Public DNS." Then set `208.67.222.222` the same way. Expected: "Your DNS settings point to 208.67.222.222, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name."
+g4. In Windows Settings, set DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on (automatic template), and choose `Verify now`. Expected: `DNS Secured`, "provided by Cloudflare", followed by "Cloudflare was not set by DNS Guardian, which sets only Quad9." Set DNS back to automatic in Windows Settings when done. (Step o repeats this with fallback switched off explicitly.)
+
+Notifications that stay
+
+g5. Under `Settings`, choose `Show a test notification`. Expected: a notification with the button `Open DNS Guardian`. Let it leave the screen without touching it, then open the Windows notification center (Win+N). Expected: the notification is listed there under DNS Guardian. Close the DNS Guardian window (the app stays in the tray) and select the notification in the list. Expected: the window opens. Show another test notification, exit DNS Guardian from the tray menu, and select that notification in the list. Expected: DNS Guardian starts and shows its window, with no Windows approval prompt and no change to DNS.
+
+Screen reader
+
+h. Start Narrator (Ctrl+Win+Enter) and choose `Verify now`. Expected: Narrator says the state when it changes, not on every check. Move by heading (H): `Signs of an organization`, the two Quad9 services under `DNS providers` and the other sub-headings are found. Stop Narrator.
+
+Changes (Windows prompt)
+
+i. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, `Cancel` as the default. Choose `Cancel`: nothing happens and no Windows prompt appears.
+Step j: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step k: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step k2: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step k2b: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step k3: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step k4: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step l: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+Step l2: removed with owner decision 80 (DNS Guardian sets Quad9 only).
+l3. With `Keep my DNS settings when DNS Guardian is closed` unticked: choose `Use Quad9 (recommended)`, then `Use automatic DNS`, then `Restore previous settings` (Quad9 is back). Choose Exit. Expected: the question "Go back to automatic DNS before exiting?", as after `Use Quad9 (recommended)`. Choose `Don't exit`.
+l4. Exit DNS Guardian (tray menu, `Exit`; answer `No, just exit` if asked). Open Event Viewer, `Windows Logs`, `Application`. Expected: no `Application Error` entry for `DnsGuardian.App.exe` at the time of the exit. Start DNS Guardian again.
+l5. Tab through the whole window once more. Expected: after the last control the focus goes back to the first; there is no stop at which nothing shows the focus.
+m. Start a change with the keyboard (Tab to `Use Quad9 (recommended)`, Enter) and complete it. Expected: progress is shown under `Change DNS`, starting with "Waiting for your approval in the Windows prompt. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.", and afterwards the focus is back on the button you pressed.
+
+Quad9 only (owner decision 80)
+
+n. Open `DNS providers`. Expected: the text "DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network & internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." Below it, exactly two entries: `Quad9` and `Quad9 (no malware blocking)`, each with its description, DNS servers and DNS over HTTPS address. There is no form, no `Add provider` button, no `Remove` button and no `Forget confirmed providers` button. Open `Change DNS`. Expected: the only buttons that set a provider are `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`; there is no `Use <other name>` button.
+o. In Windows Settings, set the connection's DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on and fallback to plaintext off, and choose `Verify now`. Expected: `DNS Secured`, "provided by Cloudflare", and the status includes exactly "Cloudflare was not set by DNS Guardian, which sets only Quad9." The state bar is green, as for Quad9: another provider is not reported as less safe. Set DNS back to what it was in Windows Settings when done.
+p. Only on a PC where an earlier build was used to add a provider of your own: install this build over it and start DNS Guardian. Expected: it starts normally, `DNS providers` lists only the two Quad9 services, and Windows Settings shows the same DNS servers as before the update. The files left by the earlier build are ignored. If the provider you last set with the earlier build was one you added, and `Keep my DNS settings when DNS Guardian is closed` is unticked: go back to automatic DNS, exit and start again. Expected: no bar offers to set that provider again.
+
+Not tested by hand before this round: everything above. Tested only by reading the running window through Windows' accessibility interface: that build 0.1.1031.0 starts and shows the state.
+
+Not built in this milestone, and why: visual polish beyond the plain layout; `Support this project` (needs the owner's link); testing with Windows Administrator Protection and a standard user account (needs a second account and a person at the prompts).

@@ -275,3 +275,11 @@ Record failures as GitHub issues and assign them back to the coding agent rather
 ## 12. Public release comes later
 
 Do not make the first successful test build synonymous with public release. Before publishing broadly, complete the milestone requirements for threat modeling, security review, privacy review, final licensing, Store readiness, signing, accessibility, upgrade/uninstall testing, and release documentation.
+
+Where each of these stands is written down in:
+
+- `docs/threat-model.md` - threats, mitigations, and what is not yet tested;
+- `docs/privacy.md` - the privacy review;
+- `docs/releasing.md` - versions, test packages, the release process, upgrading, uninstalling and recovery;
+- `docs/store-release.md` - Store preparation, including the question to send to Microsoft;
+- `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` - the repository's public policies.

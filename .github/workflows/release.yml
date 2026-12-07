@@ -1,0 +1,78 @@
+name: Draft a preview release
+
+# Runs when a version tag (v*) is pushed. It builds, tests and packages exactly as the build
+# workflow does, then creates a DRAFT GitHub release holding the test package. A person
+# reviews the draft and publishes it; nothing becomes public by itself.
+#
+# The package is signed with a certificate created and destroyed inside this job. It is a
+# preview for testers, not a production release: there is no production signing key here,
+# and none may ever be committed or added without the owner's decision (docs/releasing.md).
+on:
+  push:
+    tags: ['v*']
+
+# Writing is needed only to create the draft release.
+permissions:
+  contents: write
+
+jobs:
+  draft-release:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the .NET SDK pinned in global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # Release build numbers start at 5000 so a release always installs over a package
+      # from the build workflow (1000 and up) or from a developer PC (small numbers).
+      - name: Choose the build number
+        shell: pwsh
+        run: '"DNSGUARDIAN_BUILD_NUMBER=$(5000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
+
+      - name: Restore
+        run: dotnet restore DnsGuardian.slnx -p:Platform=x64 -p:Configuration=Release
+
+      - name: Build
+        run: dotnet build DnsGuardian.slnx --configuration Release --no-restore -p:Platform=x64 -p:DnsGuardianBuildNumber=${{ env.DNSGUARDIAN_BUILD_NUMBER }}
+
+      # As in the build workflow: two tests set and restore DNS servers on the runner's
+      # adapter, which is acceptable only because the runner is a throwaway virtual machine.
+      - name: Test
+        env:
+          DNSGUARDIAN_RUN_DNS_CHANGE_TESTS: '1'
+        run: dotnet test --solution DnsGuardian.slnx --configuration Release --no-build -p:Platform=x64
+
+      - name: Build test package
+        shell: pwsh
+        run: ./build/New-TestPackage.ps1 -BuildNumber ${{ env.DNSGUARDIAN_BUILD_NUMBER }} -Platform x64
+
+      - name: Create the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $packageVersion = "0.1.$env:DNSGUARDIAN_BUILD_NUMBER.0"
+          $archiveName = "DnsGuardian-test-package-$packageVersion-x64.zip"
+          Compress-Archive -Path artifacts/test-package/* -DestinationPath $archiveName
+          $archiveHash = (Get-FileHash $archiveName -Algorithm SHA256).Hash
+
+          $notes = @(
+              "DNS Guardian $packageVersion, a preview for testers.",
+              "",
+              "This package is signed with a test certificate made for this build only. It is not a production release. Installing it means trusting that certificate on your PC; the README inside the archive explains how to install, how to uninstall, and how to remove the certificate again.",
+              "",
+              "SHA-256 of ${archiveName}: ``$archiveHash``",
+              "",
+              "What changed: see CHANGELOG.md at this tag."
+          ) -join "`n"
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+
+          gh release create $env:TAG_NAME $archiveName --draft --prerelease --title "DNS Guardian $packageVersion (preview)" --notes-file release-notes.md

@@ -21,7 +21,7 @@ public static class BetweenRunsDnsOffer
     /// should be offered.
     /// </summary>
     /// <param name="preferences">The user's preferences.</param>
-    /// <param name="availableProfiles">Every profile the app currently has, built-in and user-added.</param>
+    /// <param name="availableProfiles">Every profile DNS Guardian can set.</param>
     /// <param name="observation">What Windows reports now.</param>
     public static DnsProfile? FindProfileToOfferAfterStart(
         AppPreferences preferences,

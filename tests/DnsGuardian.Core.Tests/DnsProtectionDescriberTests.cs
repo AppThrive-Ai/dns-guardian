@@ -388,6 +388,53 @@ public sealed class DnsProtectionDescriberTests
         }
     }
 
+    // ---- Providers the status names that DNS Guardian does not set -----------------------
+
+    [Fact]
+    public void ProvidersDnsGuardianOffers_GetNoExtraSentence()
+    {
+        string[] namesInTheList = DnsGuardian.Core.Profiles.DnsProfile.BuiltIn.Select(profile => profile.DisplayName).ToArray();
+
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(CreateSecuredEvaluation(["Quad9"]), namesInTheList));
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
+            CreateSecuredEvaluation([DnsProvider.Quad9WithoutMalwareBlocking.ProviderName]),
+            namesInTheList));
+    }
+
+    [Fact]
+    public void RecognizedProviderDnsGuardianDoesNotSet_IsSaidNotToBeSetByDnsGuardian_WithoutSayingWhoSetIt()
+    {
+        string sentence = DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(CreateSecuredEvaluation(["AdGuard"]), ["Quad9"]);
+
+        Assert.Equal("AdGuard was not set by DNS Guardian, which sets only Quad9.", sentence);
+    }
+
+    [Fact]
+    public void SeveralProvidersDnsGuardianDoesNotSet_AreNamedTogether()
+    {
+        string sentence = DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
+            CreatePartlySecuredEvaluation(["Quad9", "Cloudflare", "Google Public DNS"]),
+            ["Quad9"]);
+
+        Assert.Equal("Cloudflare and Google Public DNS were not set by DNS Guardian, which sets only Quad9.", sentence);
+    }
+
+    [Fact]
+    public void WhenDnsIsNotSecured_NothingIsSaidAboutWhoSetIt_BecauseTheStatusSaysWhoAnswersInstead()
+    {
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
+            CreateNotSecuredEvaluation(ProtectionFindingKind.PlaintextFallbackAllowed, ["Google Public DNS"]),
+            ["Quad9"]));
+    }
+
+    [Fact]
+    public void WithoutInternetAccess_NothingIsSaidAboutWhoSetIt()
+    {
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
+            CreateNoInternetEvaluation(ProtectionFindingKind.WindowsReportsNoInternet) with { ProviderNames = ["AdGuard"] },
+            ["Quad9"]));
+    }
+
     private static DnsProtectionEvaluation CreateSecuredEvaluation(
         string[]? providerNames = null,
         IPAddress[]? unrecognizedServerAddresses = null)

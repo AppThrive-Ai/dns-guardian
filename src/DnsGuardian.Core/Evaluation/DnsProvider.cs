@@ -15,9 +15,8 @@ namespace DnsGuardian.Core.Evaluation;
 /// <param name="DnsOverHttpsTemplate">The DNS-over-HTTPS address the provider publishes for those servers.</param>
 /// <param name="IsInWindowsKnownServerList">
 /// True only for the providers Windows itself ships DNS-over-HTTPS settings for. For these,
-/// a connection set to "use Windows' own list" does lead to encrypted lookups. It is never
-/// true for a provider the user added: Windows has no entry for such a server, so that
-/// setting would encrypt nothing.
+/// a connection set to "use Windows' own list" does lead to encrypted lookups. For any
+/// other server Windows has no entry, so that setting would encrypt nothing.
 /// </param>
 public sealed record DnsProvider(
     string ProviderName,
@@ -47,10 +46,10 @@ public sealed record DnsProvider(
         "https://dns10.quad9.net/dns-query");
 
     /// <summary>
-    /// The providers recognized without the user adding anything: Quad9, the two other
-    /// services Windows itself ships DNS-over-HTTPS settings for, Quad9's service
-    /// without malware blocking, and AdGuard. Providers the user adds are supplied alongside these
-    /// (Milestone 4).
+    /// The providers DNS Guardian can name when Windows is set to them: Quad9, the two
+    /// other services Windows itself ships DNS-over-HTTPS settings for, Quad9's service
+    /// without malware blocking, and AdGuard. Only the two Quad9 services can be set by
+    /// DNS Guardian; the others are named, never offered.
     /// </summary>
     public static IReadOnlyList<DnsProvider> BuiltIn { get; } =
     [
@@ -68,8 +67,7 @@ public sealed record DnsProvider(
         Quad9WithoutMalwareBlocking,
 
         // AdGuard DNS's default service, with the details AdGuard publishes. Windows does
-        // not carry it in its own list. Named when in use and filled in when the user adds
-        // it; never offered with a button of its own (owner decision).
+        // not carry it in its own list. Named when in use; never offered (owner decision).
         new DnsProvider(
             "AdGuard",
             ParseAddresses("94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"),

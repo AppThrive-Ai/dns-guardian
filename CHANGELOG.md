@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Milestone 9 - release hardening (in progress)
+
+- **Removed (owner decision 80): adding your own DNS provider.** DNS Guardian now sets Quad9 only, with or without malware blocking. Gone: the `Add a provider` form, `Use <name>` buttons for added providers, removing a provider, the second confirmation window, and `Forget confirmed providers`. Entries below that describe these are history. If you prefer another provider, set it in Windows Settings: DNS Guardian still names it and reports `DNS Secured` when it is encrypted without fallback, and adds that it was not set by DNS Guardian.
+- If you had added a provider with an earlier preview build and Windows is set to it, nothing changes in Windows. The provider is no longer listed in DNS Guardian, and its files are no longer read.
+- Only administrators can read DNS Guardian's folder under the program data folder again (decision 78 reversed).
+
+- Accessibility: the protection state, the result of a DNS change and the messages of `Add a provider` are announced to screen readers; keyboard focus returns to the button pressed; the `Add a provider` form shrinks with the window; sub-headings are headings; `Exit DNS Guardian` is also under `Settings`; the tray menu has access keys.
+- Dialog buttons are shorter: `Change anyway`, and `Yes, go back` / `No, just exit` / `Don't exit` when exiting.
+- Security review of the elevated helper. Fixed: provider names are limited to plain English letters, digits and a few marks; a name containing Quad9, Cloudflare, Google or AdGuard needs that provider's own DNS over HTTPS domain; lookalike addresses are refused; the helper's confirmation window has OK and Cancel so that no letter key answers it. Open, recorded in `docs/threat-model.md`: the confirmation window can be covered by another program's window; a user can block changes by creating the data folder first.
+- Removing a provider you added now also removes its confirmation, after a Windows prompt, so its servers cannot be set again without the confirmation window. No prompt is shown for a provider that was never used.
+- When a DNS change fails because the folder for saved settings is not protected, the message now names the folder and says how an administrator recovers.
+- From the acceptance pre-check of Milestone 5: the offer to set your provider again is now directly under the status, so it is on screen when the app opens (issue 11); a DNS over HTTPS address with a numeric address as its host is refused when adding a provider, because Windows does not accept it (issue 13); the exit question's buttons are short enough for a 1280x800 screen (issue 15); the result of `Check administrator helper` starts with the plain sentence.
+- After you set a provider, DNS Guardian now has Windows make one test lookup of the provider's own name, and puts your previous settings back when nothing answers (issue 12). Before, a provider whose servers did not answer was kept and shown as `DNS Secured`. This is the app's only network contact; `docs/privacy.md` describes it.
+- Removing a provider, or forgetting confirmed providers, while Windows is set to a provider you added now asks first and switches to Quad9 before removing anything. Before, the provider disappeared from the list and stayed set in Windows.
+- The status now says when the provider Windows is set to is not in DNS Guardian's list of providers (set outside DNS Guardian, or removed from the list).
+- With `DNS Not Secured`, the status now says who answers your lookups, as far as the settings show it: a provider by name, your router, or an address DNS Guardian does not recognize.
+- Notifications now stay in the Windows notification center after they leave the screen, and have an `Open DNS Guardian` button. Before, a notification you were not there to see was gone.
+- Fixed: every exit left an `Application Error` entry for `DnsGuardian.App.exe` in Windows' Application log. Nothing was visible and no setting was affected.
+- Fixed: removing a provider that was never confirmed no longer asks for Windows approval. Users of the PC can now read (not change) DNS Guardian's folder under the program data folder, so the app can see what was confirmed.
+- Fixed: `Add provider` clicked with the mouse while a server field had the focus showed no reason when it refused.
+- Fixed: `Clear this list` is disabled when the list is empty; the title bar is no longer a Tab stop; after `Restore previous settings` brings a provider back, Exit asks about going back to automatic DNS again.
+- New: `Forget confirmed providers` under `DNS providers`. Servers you confirmed once used to stay confirmed for good, even after removing the provider; this makes DNS Guardian ask again. It needs a Windows prompt and changes no DNS setting.
+- New: `Use Quad9 without malware blocking` now asks for confirmation first, with `Cancel` as the default.
+- New: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `docs/threat-model.md`, `docs/releasing.md`, a privacy review in `docs/privacy.md`, Store preparation in `docs/store-release.md`.
+- New workflow: pushing a version tag creates a draft pre-release with the test package. Nothing is published without a person publishing the draft.
+
 ### Milestone 8 - well-known providers in "Add a provider"
 
 - Quad9 stays the only provider DNS Guardian offers (owner decision). No other provider gets a built-in button.

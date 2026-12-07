@@ -14,7 +14,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Preview">
+        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Preview" IsTabStop="False">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>
@@ -36,8 +36,18 @@
                     Title="Checking"
                     AutomationProperties.LiveSetting="Polite" />
 
+                <!--
+                    Directly under the state, so that it is on screen when the app opens
+                    (issue 11: it used to sit below the fold).
+                -->
+                <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
                 <StackPanel x:Name="FindingsPanel" Spacing="4" Visibility="Collapsed">
-                    <TextBlock Text="Why" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="Why this status" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
@@ -59,9 +69,9 @@
 
                 <StackPanel Spacing="4">
                     <TextBlock Text="DNS servers and encryption settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Text="IPv4" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="IPv4" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                     <TextBlock x:Name="Ipv4DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock Text="IPv6" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,4,0,0" />
+                    <TextBlock Text="IPv6" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,4,0,0" />
                     <TextBlock x:Name="Ipv6DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <TextBlock
                         Text="These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."
@@ -83,7 +93,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" Style="{StaticResource AccentButtonStyle}" />
                         <ToggleButton x:Name="ExplainMyDnsButton" Content="Explain my DNS" Click="OnExplainMyDnsClicked" />
@@ -98,19 +108,19 @@
                 <StackPanel x:Name="ExplanationPanel" Spacing="12" Visibility="Collapsed">
                     <TextBlock Text="Explain my DNS" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <StackPanel Spacing="4">
-                        <TextBlock Text="What this means" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="What this means" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Who answers your lookups" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Who answers your lookups" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock x:Name="ExplanationProviderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel x:Name="ExplanationReasonsPanel" Spacing="4">
-                        <TextBlock Text="Why" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Why" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock x:Name="ExplanationReasonsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     </StackPanel>
                     <StackPanel Spacing="4">
-                        <TextBlock Text="What you can do" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="What you can do" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     </StackPanel>
                     <Expander Header="Technical details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
@@ -128,13 +138,7 @@
                     name who answers lookups. Switching to one arrives with the safe-change
                     path, which needs administrator approval.
                 -->
-                <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
-                    <InfoBar.ActionButton>
-                        <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-
-                <Expander Header="Change DNS" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                <Expander x:Name="ChangeDnsExpander" Header="Change DNS" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
                         <TextBlock TextWrapping="Wrap"
                                    Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
@@ -148,9 +152,6 @@
                             <Button x:Name="UseQuad9WithoutMalwareBlockingButton" Content="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" />
                             <TextBlock TextWrapping="Wrap" Text="The same provider, with the same encryption and the same privacy, but no website is blocked: you lose the protection against sites known to spread malware or steal passwords. Choose this only when Quad9's blocking stops a website you are sure is safe. Quad9 itself describes this service as for experts only." />
                         </StackPanel>
-
-                        <!-- One "Use <name>" button for each provider the user added. Filled in code. -->
-                        <StackPanel x:Name="UserProviderButtonsPanel" Spacing="12" />
 
                         <StackPanel Spacing="4">
                             <Button x:Name="RestorePreviousSettingsButton" Content="Restore previous settings" Click="OnRestorePreviousSettingsClicked" />
@@ -174,24 +175,8 @@
 
                 <Expander Header="DNS providers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="Quad9 is the provider DNS Guardian offers. You can add another secure DNS provider of your own. A provider you add is named when it answers your DNS lookups, and gets its own button under Change DNS. The first time you use it, DNS Guardian shows its servers once more in a separate window and asks you to confirm them." />
+                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
-                        <TextBlock x:Name="ProvidersProblemText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-
-                        <TextBlock Text="Add a provider" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed." />
-                        <TextBox x:Name="NewProviderNameBox" Header="Name" MaxLength="60" HorizontalAlignment="Left" Width="360" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="NewProviderIpv4PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv4 DNS server" PlaceholderText="for example 192.0.2.53" Width="230" />
-                            <TextBox x:Name="NewProviderIpv4AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv4 server (optional)" Width="230" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="NewProviderIpv6PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv6 DNS server (optional)" Width="230" />
-                            <TextBox x:Name="NewProviderIpv6AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv6 server (optional)" Width="230" />
-                        </StackPanel>
-                        <TextBox x:Name="NewProviderTemplateBox" LostFocus="OnNewProviderDnsOverHttpsAddressLostFocus" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" HorizontalAlignment="Left" Width="468" />
-                        <Button x:Name="AddProviderButton" Content="Add provider" Click="OnAddProviderClicked" />
-                        <TextBlock x:Name="NewProviderProblemsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>
                 </Expander>
 
@@ -209,12 +194,12 @@
 
                 <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
                         <TextBlock TextWrapping="Wrap" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes who provides your secured DNS. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
                         <Button x:Name="ShowTestNotificationButton" Content="Show a test notification" Click="OnShowTestNotificationClicked" Margin="0,0,0,12" />
 
-                        <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock TextWrapping="Wrap" Text="When this is on, DNS Guardian starts in the notification area when you sign in. It only observes; starting never changes DNS." />
                         <!--
                             The tooltip is on this wrapper, not on the switch: a disabled control
@@ -234,39 +219,43 @@
                             Content="Open Windows startup settings"
                             Visibility="Collapsed"
                             Click="OnOpenWindowsStartupSettingsClicked" />
+
+                        <TextBlock Text="Exit" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,12,0,0" />
+                        <TextBlock TextWrapping="Wrap" Text="Closing the window keeps DNS Guardian running in the notification area. Exit ends it; your DNS settings stay as they are unless you chose otherwise under Change DNS." />
+                        <Button x:Name="ExitButton" Content="Exit DNS Guardian" Click="OnExitClicked" />
                     </StackPanel>
                 </Expander>
 
                 <Expander Header="Diagnostics" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock TextWrapping="Wrap" Text="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." />
                             <TextBlock x:Name="AdapterDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontFamily="Consolas" />
                         </StackPanel>
 
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Signs of an organization" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Signs of an organization" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock TextWrapping="Wrap" Text="What Windows reports about whether an organization runs this PC or sets its DNS. Read on this PC only; no names of organizations or accounts are read." />
                             <TextBlock x:Name="ManagedEnvironmentDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Change notifications" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Change notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock x:Name="ChangeNotificationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <StackPanel Spacing="4">
-                            <TextBlock Text="Build" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Build" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <StackPanel Spacing="8">
-                            <TextBlock Text="Administrator helper check" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Administrator helper check" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock TextWrapping="Wrap"
                                        Text="This check starts the helper that makes DNS changes, so Windows asks for approval. The check itself changes nothing. It reports whether this build of the helper is able to change DNS settings." />
                             <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
-                            <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                            <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                         </StackPanel>
                     </StackPanel>
                 </Expander>

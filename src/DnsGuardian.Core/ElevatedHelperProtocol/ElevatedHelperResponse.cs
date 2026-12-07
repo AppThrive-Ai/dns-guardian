@@ -47,12 +47,6 @@ public enum ElevatedHelperOutcome
     /// way, or it is not running from the installed app's folder. Nothing was changed.
     /// </summary>
     RejectedUnsafeHelper = 9,
-
-    /// <summary>
-    /// The helper showed the provider's details to the administrator, who did not confirm
-    /// them. Nothing was changed.
-    /// </summary>
-    NotConfirmedByAdministrator = 10,
 }
 
 /// <summary>

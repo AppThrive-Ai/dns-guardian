@@ -6,7 +6,9 @@
   xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap5 uap10 rescap">
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  IgnorableNamespaces="uap uap5 uap10 rescap com desktop">
 
   <!--
     Test identity. The Publisher must equal the subject of the certificate the package is
@@ -56,6 +58,23 @@
         <uap5:Extension Category="windows.startupTask" Executable="DnsGuardian.App.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:StartupTask TaskId="DnsGuardianStartup" Enabled="false" DisplayName="DNS Guardian" />
         </uap5:Extension>
+
+        <!--
+          Lets Windows hand a selected notification to the app, also one selected later in
+          the notification center when the app is not running. Windows then starts
+          DnsGuardian.App.exe, unelevated like any other start, and the app only opens its
+          window. The identifier is this app's own and appears nowhere else.
+        -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="F1CD5C20-AEFC-4D6F-89A5-E84A003A4F3A" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="DnsGuardian.App.exe" DisplayName="DNS Guardian notifications" Arguments="----AppNotificationActivated:">
+              <com:Class Id="F1CD5C20-AEFC-4D6F-89A5-E84A003A4F3A" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
       </Extensions>
     </Application>
   </Applications>

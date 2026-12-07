@@ -37,3 +37,150 @@ Open items for Store submission:
    changing Windows settings. The design uses `SetInterfaceDnsSettings` after an explicit
    user action.
 4. **Signing.** Sign our own executables before packing, not only the package.
+
+## Milestone 9 preparation
+
+Nothing here has been submitted. This section is what the owner needs in order to submit.
+
+### What the package declares
+
+Read from `src/DnsGuardian.App/Package.appxmanifest`.
+
+| Declaration | Why it is needed |
+|---|---|
+| Capability `runFullTrust` | DNS Guardian is a desktop app: it reads network adapter and DNS settings through Windows functions, shows a notification-area icon, and starts its helper. This is the only capability declared. |
+| Extension `windows.startupTask`, shipped disabled | `Start with Windows` is optional. The user turns it on in the app and can turn it off there or in Windows Settings > Apps > Startup. |
+| `uap10:PackageIntegrity` with content enforcement on | Windows checks that the package's files have not been changed. The elevated helper relies on being in a folder nobody but administrators can change. |
+| Target `Windows.Desktop`, minimum version 10.0.22000.0 | Windows 11. |
+
+Deliberately not declared:
+
+- `allowElevation`. Nothing in the package elevates by itself. The helper's own manifest
+  says `asInvoker`; the app starts it with the `runas` verb only for an action the user
+  asked for, and Windows shows its approval prompt each time.
+- Any network capability. A full-trust app does not need one, and DNS Guardian opens no
+  network connection (`docs/privacy.md`, "Privacy review").
+- Any background task, service, driver, or protocol or file association.
+
+The identity in the manifest (`Name="AppThrive.DnsGuardian"`,
+`Publisher="CN=DNS Guardian Test Signing"`) is a test identity. A Store submission replaces
+both with the values Partner Center assigns.
+
+### The open question for Microsoft
+
+Microsoft's guidance says apps that require elevation are not accepted in the Store, while
+apps in the Store do start an elevated process on demand. DNS Guardian works without
+elevation for everything except changing DNS. This needs an answer from Microsoft before
+submission. The owner sends it; a draft follows.
+
+> **Subject: Pre-submission question: packaged desktop app that starts an elevated helper only on user request**
+>
+> We are preparing a free, open-source Windows 11 desktop app for the Microsoft Store and
+> would like to confirm that its design is acceptable before we submit.
+>
+> **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
+> by which provider. It reads this through documented Windows functions, unelevated. It has
+> no account, no telemetry, no network connection of its own, no driver, no service and no
+> background task.
+>
+> **Where elevation comes in.** When the user presses a button to change DNS settings (set
+> a DNS-over-HTTPS provider, go back to automatic DNS, or restore the previous settings),
+> the app starts a small helper executable from its own package with the `runas` verb.
+> Windows shows the usual approval prompt. The helper performs that one operation through
+> the documented `SetInterfaceDnsSettings` function and exits. If the user declines the
+> prompt, nothing happens and the app keeps working.
+>
+> **What the package declares.** MSIX, `runFullTrust` only. `allowElevation` is not
+> declared. The app's and the helper's manifests request `asInvoker`. Nothing elevates at
+> install, at startup, or without a user action. An optional startup task is shipped
+> disabled.
+>
+> **Our questions.**
+>
+> 1. Is a packaged app that is fully usable without elevation, and that starts an elevated
+>    helper from its own package only on an explicit user action, acceptable under the
+>    current Store policies?
+> 2. If so, is there a declaration or a certification note you would like us to include?
+> 3. Policy 10.2.8 asks for documented methods and user consent when changing Windows
+>    settings. The change is made through `SetInterfaceDnsSettings` after the user presses
+>    a button and approves the Windows prompt; the previous settings are saved and can be
+>    restored from the app. Is that sufficient?
+> 4. An MSIX package cannot run code at uninstall, so DNS settings the user applied stay in
+>    place after uninstalling. The app says so when a setting is applied and offers
+>    `Restore previous settings` and `Use automatic DNS`. Is that sufficient under policy
+>    10.2.7, or do you expect something further?
+>
+> The source code is public and we can provide a test package.
+
+If the answer to the first question is no, the options are in `docs/feasibility-report.md`.
+That would change how the product is distributed and is a decision for the owner.
+
+### Submission checklist
+
+Owner actions unless marked otherwise.
+
+- [ ] Send the question above and record the answer in this file.
+- [ ] Reserve the app name in Partner Center. Copy the assigned identity name, publisher
+      and publisher display name into the manifest for Store builds. Engineering: make this
+      a build parameter, so the test identity stays the default.
+- [ ] Signing. The Store signs the submitted package. For releases outside the Store a real
+      code-signing certificate is needed. **A signing certificate or private key is never
+      committed to the repository.** It goes into a repository secret or a signing service.
+- [ ] Sign the executables inside the package, not only the package. Engineering; not done
+      yet.
+- [ ] Choose the license. Not yet chosen; the Store listing and the repository both need it.
+- [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
+- [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
+      communication between users and no advertising.
+- [ ] Screenshots: the main window in each of the four states where practical, `Explain my
+      DNS`, `Change DNS`, and the notification-area menu, in light and dark themes.
+- [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
+      them with final artwork where needed; only the 200% scale exists for most of them.
+- [ ] Listing text (draft below) and support contact: the repository's issues page.
+- [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
+      app never changes DNS by itself, and how to restore settings.
+- [ ] Run the Windows App Certification Kit on the Store package. Not yet done.
+- [ ] Test install, upgrade over an older version, and uninstall of the Store-signed
+      package on a clean PC.
+- [ ] Test with Windows Administrator Protection turned on, and as a standard user. Not yet
+      tested on any machine (`docs/threat-model.md`).
+
+### Draft listing text
+
+Short description:
+
+> See who answers your PC's DNS lookups and whether they are private. Fix it safely.
+
+Description:
+
+> DNS Guardian shows, in plain words, whether Windows is set up to keep your DNS lookups
+> private, and which provider answers them. It has four states: DNS Secured, DNS Partly
+> Secured, DNS Not Secured, and No Internet.
+>
+> If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
+> required. Your previous settings are saved first. If Windows loses Internet access after
+> the change, DNS Guardian puts them back by itself. You can restore them yourself at any
+> time. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
+> still tells you whether your DNS is secured.
+>
+> DNS Guardian uses the secure DNS built into Windows 11. It is not a VPN, a proxy or a
+> filter, and your lookups never pass through it. It has no account, no ads and no
+> telemetry, and it makes no network connection of its own.
+>
+> It never changes your settings without being asked. It tells you when they change, and
+> it does not fight hotel or guest Wi-Fi sign-in pages, VPNs, or work-managed PCs.
+>
+> Changing DNS settings needs administrator approval; Windows asks you each time.
+> Settings you apply stay in place after the app is closed or uninstalled.
+>
+> Free and open source.
+
+### Still unknown
+
+- Microsoft's answer on on-demand elevation.
+- Whether certification accepts DNS settings that remain after uninstall, as explained.
+- Behaviour with Windows Administrator Protection and for standard users.
+- Whether the Store package needs changes for ARM64. Only x64 is built and tested.
+- The license, the publisher identity, and the final name in the Store.
+- Whether tray-icon notifications are kept or replaced by app notifications
+  (`docs/product-decisions.md`, decision 44).

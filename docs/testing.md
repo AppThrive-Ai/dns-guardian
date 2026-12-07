@@ -148,12 +148,10 @@ Not covered by automated tests: the button and panel in the window.
 
 ## Milestone 4 tests (provider profiles)
 
-`DnsProfileTests` covers the built-in Quad9 profile and that a user-added provider is named
-by the evaluator. `DnsProfileValidatorTests` covers what is accepted and every rejection
-(names, addresses of each unusable kind, addresses and names that belong to a known
-provider, DNS-over-HTTPS addresses that are not https, identifiers). `UserDnsProfileStoreTests`
-covers saving and loading, and that a damaged or hand-edited file is refused or filtered
-without the app failing.
+`DnsProfileTests` covers the profiles DNS Guardian can set: the two Quad9 services, with
+their servers, DNS-over-HTTPS addresses and encryption required. There is no other profile
+to test: adding a provider was removed with owner decision 80 (DNS Guardian sets Quad9
+only).
 
 Not covered by automated tests: the DNS providers section of the window.
 
@@ -166,15 +164,14 @@ Not covered by automated tests: the DNS providers section of the window.
   settings are refused before a write.
 - The snapshot: it survives saving and loading unchanged, and a file that is damaged,
   hand-edited, oversized, or carries anything unexpected is refused as a whole.
-- The helper protocol: only `quad9-secure` is accepted as a built-in profile, and a request
-  with any unknown member is rejected. For `ApplyUserAddedDnsProfile`
-  (`ElevatedHelperRequestValidatorTests`): the provider's details are required, are checked
-  with the same rules as when typed, cannot use the name or an address of a known provider,
-  and are refused on every other operation.
+- The helper protocol (`ElevatedHelperRequestValidatorTests`,
+  `ElevatedHelperMessageSerializerTests`): only the identifiers of the two Quad9 profiles
+  are accepted, and a request with any unknown member, such as a server address, is
+  rejected.
 - `DnsChangeCoordinator`, with a simulated helper and simulated Windows connectivity:
-  nothing starts without Internet access; a provider the user added is sent with its
-  details, and one whose details are not valid causes no prompt; an unconfirmed provider
-  is reported as nothing changed; a change is not kept
+  nothing starts without Internet access; a Quad9 profile is sent by its identifier only;
+  a profile DNS Guardian does not set never reaches the helper and causes no prompt; a
+  change is not kept
   before 8 seconds; it is rolled back at 30 seconds without Internet access; `Use automatic
   DNS` works without Internet access; and no outcome other than success is ever worded as
   success.
@@ -193,13 +190,6 @@ setting is touched):
 - A write that fails, or is accepted but does not read back, puts back every adapter
   touched so far.
 - Keep, roll back, and restore, including failures of the rollback itself.
-- A provider the user added (`PrivilegedDnsChangerUserProfileTests`, and runs over the real pipe in `ElevatedHelperSessionDnsChangeTests`):
-  nothing is written when the administrator answers No, when the list of confirmed
-  providers cannot be trusted, or when the confirmation cannot be saved; a confirmed
-  provider is not asked about again; the same name with different servers is asked about
-  again.
-- `AdministratorOnlyApprovedProviderFileTests`: the list of confirmed providers is refused
-  in a folder an ordinary user can write to.
 - The pipe exchange: keep, roll back, and every way a decision can be missing or wrong (the
   app closing its end, garbage, an unexpected message), each of which ends in a rollback.
 - A helper that is not elevated, not compiled to native code, or not in a protected folder
@@ -210,7 +200,7 @@ setting is touched):
 **Real-write tests** (`RealAdapterDnsChangeTests`): these are the only tests
 that change DNS settings. They set a real adapter's servers through Windows, read them
 back, and put the original settings back. One case uses a DNS-over-HTTPS address Windows
-has no entry of its own for, as a provider the user added does. They run only when the environment variable
+has no entry of its own for. They run only when the environment variable
 `DNSGUARDIAN_RUN_DNS_CHANGE_TESTS` is `1`, which only the CI workflow sets, on a throwaway
 virtual machine. Everywhere else, including a developer's PC, they are reported as skipped.
 
@@ -223,8 +213,6 @@ Not covered by automated tests, and so part of the owner checklist:
 - The helper's 60-second wait running out for real.
 - Windows Administrator Protection, and a standard user elevating with another
   administrator's credentials. Not tested anywhere yet.
-- The helper's confirmation window for a provider the user added. Tests replace it with a
-  fixed answer; its text is not shown by any test.
 - The question on exit and the offer at start, which are in the window.
 - The `Change DNS` section of the window.
 
@@ -302,3 +290,10 @@ Not tested automatically, and checked by hand or not at all so far:
 - the warning dialog itself, its default button, and that `Cancel` changes nothing; this
   logic is in the window (`ConfirmChangeDespiteOrganizationOrVpnAsync`);
 - that the signals are read again immediately before a provider is set.
+
+## Milestone 8 and 9 tests (well-known providers, security review)
+
+- `ElevatedHelperRequestValidatorTests`: `TheProfilesTheHelperCanSet_AreExactlyTheTwoQuad9Services` lists every profile the helper can set and fails if that list grows; one test lists every helper operation and fails when an operation is added without the tables above it being extended.
+- `DnsProtectionDescriberTests`: a recognized provider that DNS Guardian does not set (Cloudflare, Google Public DNS, AdGuard) gets the sentence "<name> was not set by DNS Guardian, which sets only Quad9."; Quad9 gets none.
+
+Not covered by automated tests: every accessibility behavior (announcements, focus, scaling, contrast), the dialogs, and the tray menu. These are in `docs/owner-acceptance-testing.md`, "Milestone 9".

@@ -44,16 +44,18 @@ Internet access after a change. If browsing still does not work, try these in or
 DNS settings applied through DNS Guardian are ordinary Windows settings. Uninstalling the
 app does not remove them; use step 2 or 3 first if you want them gone.
 
-## A second window asks to confirm DNS servers
+## I want a provider other than Quad9
 
-When you choose `Use <name>` for a provider you added, Windows asks for approval as usual.
-The first time those servers are used on this PC, a second window titled "DNS Guardian:
-confirm DNS provider" then lists the provider's name, its server addresses and its
-DNS-over-HTTPS address. Compare them with what the provider publishes and answer Yes only
-if they match. No is the default and changes nothing. You are asked once for a given set
-of servers.
+DNS Guardian sets Quad9 and no other provider. To use another one, set it in Windows:
+Settings > Network & internet > your connection > `DNS server assignment` > `Edit` >
+`Manual`, enter the provider's servers, and choose `On (manual template)` for DNS over
+HTTPS with the address the provider publishes. DNS Guardian then reports on it as on any
+other: `DNS Secured` when lookups are encrypted with no unencrypted fallback, and the
+provider's name when it recognizes the servers. For a recognized provider the status adds
+that it was not set by DNS Guardian.
 
-If this window appears when you did not press a `Use <name>` button yourself, answer No.
+Earlier preview builds had `Add a provider` and a second window that asked to confirm a
+provider's servers. Both were removed.
 
 The app waits five minutes for your answer. If you answer later, the app reports that it
 could not confirm what happened, and any change is put back.
@@ -82,7 +84,7 @@ VPN` on the main page lists what it found. Common causes on a personal PC:
   or school);
 - a VPN product left name-resolution rules on the PC.
 
-On a personal PC these are usually harmless and you can choose `Change to <name> anyway`.
+On a personal PC these are usually harmless and you can choose `Change anyway`.
 Lookups that go through the VPN keep using the VPN's DNS. On a PC your employer or school
 runs, ask your IT support first. `Restore previous settings` and `Use automatic DNS` are
 never questioned this way.
@@ -103,6 +105,7 @@ Check these in order:
    particular change was not announced.
 2. If the test does not appear, look in Windows: Settings > System > Notifications. Do Not
    Disturb must be off, and notifications must be allowed for DNS Guardian.
+   A notification you missed is kept in the Windows notification center (Win+N).
 3. `Notify me when DNS protection changes` must be ticked under `Settings` in DNS Guardian.
 4. DNS Guardian must be running, in its window or in the notification area. A change made
    while it was not running is announced when it next starts.
@@ -131,3 +134,27 @@ be made. The part of DNS Guardian that changes settings only does so when it was
 protected way (compiled to native code) and is running from the installed app's folder. The
 message says which of the two is missing. The usual cause is a package built on a PC
 without the C++ build tools. Install the package built by CI instead.
+
+## Every DNS change is refused, and the message names the folder under ProgramData
+
+DNS Guardian keeps your saved previous settings in `C:\ProgramData\AppThrive DNS Guardian`
+and uses that folder only when it belongs to administrators and nobody else can change it.
+If another program or user created the folder first, DNS Guardian refuses to change DNS
+rather than trust it. To recover: as an administrator, look at what is in the folder,
+delete the folder, and try again. DNS Guardian then creates it correctly.
+
+## "The servers of ... did not answer a test lookup"
+
+After you set a provider, DNS Guardian has Windows look up one name through the new servers.
+When nothing answers within a few seconds, it puts your previous settings back, so that you
+are not left without working lookups. Try again later. A network that blocks encrypted DNS
+to Quad9 has the same effect; on such a network `Use automatic DNS` keeps working.
+
+## Registry entries for a provider stay after going back to automatic DNS
+
+After `Use automatic DNS` or `Restore previous settings`, Windows keeps the DNS over HTTPS
+entry for each server address the provider had, under
+`HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\{adapter}\DohInterfaceSettings`.
+They are not in use, because those servers are no longer set, and Windows Settings does not
+show them. DNS Guardian leaves them (decision 73). An entry would only matter if the same
+server address were set again, and it would then turn encryption on for it.

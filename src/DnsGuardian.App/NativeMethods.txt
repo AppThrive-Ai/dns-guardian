@@ -24,3 +24,5 @@ DestroyWindow
 GetDoubleClickTime
 WM_LBUTTONDBLCLK
 NIN_BALLOONUSERCLICK
+GetSystemMetrics
+SetMenuDefaultItem

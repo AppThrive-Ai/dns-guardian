@@ -180,9 +180,9 @@ internal sealed class NotificationAreaIcon : IDisposable
                 HINSTANCE.Null,
                 iconFilePathPointer,
                 GDI_IMAGE_TYPE.IMAGE_ICON,
-                0,
-                0,
-                IMAGE_FLAGS.LR_LOADFROMFILE | IMAGE_FLAGS.LR_DEFAULTSIZE);
+                PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSMICON),
+                PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSMICON),
+                IMAGE_FLAGS.LR_LOADFROMFILE);
 
             return new HICON(loadedImage.Value);
         }
@@ -279,9 +279,12 @@ internal sealed class NotificationAreaIcon : IDisposable
     private void ShowContextMenu(System.Drawing.Point menuPosition)
     {
         using DestroyMenuSafeHandle menuHandle = PInvoke.CreatePopupMenu_SafeHandle();
-        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, OpenMenuCommand, "Open DNS Guardian");
+        // The ampersands give the items access keys; Open is shown as the default because
+        // it is what a double-click on the icon does.
+        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, OpenMenuCommand, "&Open DNS Guardian");
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_SEPARATOR, 0, null);
-        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ExitMenuCommand, "Exit");
+        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ExitMenuCommand, "E&xit");
+        PInvoke.SetMenuDefaultItem(menuHandle, (uint)OpenMenuCommand, 0);
 
         PInvoke.SetForegroundWindow(ownerWindowHandle);
 

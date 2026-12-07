@@ -9,8 +9,8 @@
 
     IMPORTANT: Windows does not let a packaged app run code while it is being uninstalled.
     DNS settings therefore stay exactly as they are at the moment of uninstalling. This
-    feasibility build never changes DNS, so there is nothing to restore. Later builds that can
-    change DNS offer "Restore previous settings" inside the app: use it BEFORE uninstalling.
+    build can change DNS when you ask it to. If you do not want to keep the DNS settings it
+    applied, choose "Restore previous settings" or "Use automatic DNS" in the app BEFORE uninstalling.
     If you already uninstalled, set DNS back by hand in
     Windows Settings > Network & internet > (your connection) > DNS server assignment > Automatic.
 
