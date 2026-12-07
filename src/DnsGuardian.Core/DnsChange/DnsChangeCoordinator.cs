@@ -98,22 +98,39 @@ public sealed class DnsChangeCoordinator
     /// <summary>How often the connectivity Windows reports is read while watching.</summary>
     public static readonly TimeSpan ObservationInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>The longest a test lookup may take after a change before it counts as unanswered.</summary>
+    public static readonly TimeSpan MaximumAnswerCheckTime = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// The latest moment, counted from the change, by which the decision is made. It leaves
+    /// a margin before <see cref="ElevatedHelperProtocolConstants.AppDecisionDeadline"/>,
+    /// when the helper would put the previous settings back by itself.
+    /// </summary>
+    public static readonly TimeSpan LatestDecisionTime = TimeSpan.FromSeconds(36);
+
     private const string UnknownOutcomeAdvice =
         "The status shown is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.";
 
     private readonly IElevatedHelperClient elevatedHelperClient;
     private readonly IWindowsConnectivityMonitor windowsConnectivityMonitor;
     private readonly Func<TimeSpan, Task> waitAsync;
+    private readonly IDnsAnswerCheck? dnsAnswerCheck;
 
     /// <summary>Creates a coordinator.</summary>
     /// <param name="elevatedHelperClient">Starts the elevated helper.</param>
     /// <param name="windowsConnectivityMonitor">Reads the connectivity Windows reports.</param>
     /// <param name="waitAsync">Test seam for waiting; null waits in real time.</param>
+    /// <param name="dnsAnswerCheck">
+    /// Makes the one test lookup after a provider is set. Null leaves that check out, and a
+    /// change is then judged by the connectivity Windows reports alone.
+    /// </param>
     public DnsChangeCoordinator(
         IElevatedHelperClient elevatedHelperClient,
         IWindowsConnectivityMonitor windowsConnectivityMonitor,
-        Func<TimeSpan, Task>? waitAsync = null)
+        Func<TimeSpan, Task>? waitAsync = null,
+        IDnsAnswerCheck? dnsAnswerCheck = null)
     {
+        this.dnsAnswerCheck = dnsAnswerCheck;
         ArgumentNullException.ThrowIfNull(elevatedHelperClient);
         ArgumentNullException.ThrowIfNull(windowsConnectivityMonitor);
 
@@ -167,11 +184,47 @@ public sealed class DnsChangeCoordinator
                 null);
         }
 
-        ElevatedHelperLaunchResult launchResult = await elevatedHelperClient.RunAsync(request, DecideAfterWatchingConnectivityAsync).ConfigureAwait(false);
+        // Windows can go on reporting Internet access for minutes while no DNS server
+        // answers (issue 12). So before a provider is kept, Windows is asked to look up one
+        // name through it: the provider's own.
+        bool serversDidNotAnswer = false;
+        async Task<ElevatedHelperOperation> DecideAfterWatchingConnectivityAndLookingUpAsync()
+        {
+            (ElevatedHelperOperation decision, TimeSpan watchedTime) = await WatchConnectivityAsync().ConfigureAwait(false);
+            if (decision != ElevatedHelperOperation.KeepAppliedChange
+                || dnsAnswerCheck is null
+                || !Uri.TryCreate(profile.DnsOverHttpsTemplate, UriKind.Absolute, out Uri? dnsOverHttpsAddress)
+                || dnsOverHttpsAddress.HostNameType != UriHostNameType.Dns)
+            {
+                return decision;
+            }
+
+            TimeSpan timeLeft = LatestDecisionTime - watchedTime;
+            TimeSpan timeLimit = timeLeft < MaximumAnswerCheckTime ? timeLeft : MaximumAnswerCheckTime;
+            if (await dnsAnswerCheck.DoesALookupGetAnAnswerAsync(dnsOverHttpsAddress.Host, timeLimit).ConfigureAwait(false))
+            {
+                return ElevatedHelperOperation.KeepAppliedChange;
+            }
+
+            serversDidNotAnswer = true;
+            return ElevatedHelperOperation.RollBackAppliedChange;
+        }
+
+        ElevatedHelperLaunchResult launchResult = await elevatedHelperClient.RunAsync(request, DecideAfterWatchingConnectivityAndLookingUpAsync).ConfigureAwait(false);
+
+        if (serversDidNotAnswer && launchResult.Response?.Outcome == ElevatedHelperOutcome.RolledBack)
+        {
+            return new DnsChangeResult(
+                DnsChangeOutcome.RolledBack,
+                $"The servers of {profile.DisplayName} did not answer a test lookup, so DNS Guardian put your previous settings back. Check the provider's addresses, or try again later.",
+                launchResult.Response.Detail);
+        }
 
         return DescribeResult(
             launchResult,
-            completedMessage: $"{profile.DisplayName} is now set on your Wi-Fi and Ethernet connections, and Windows still reports Internet access.",
+            completedMessage: dnsAnswerCheck is null
+                ? $"{profile.DisplayName} is now set on your Wi-Fi and Ethernet connections, and Windows still reports Internet access."
+                : $"{profile.DisplayName} is now set on your Wi-Fi and Ethernet connections. Windows still reports Internet access, and a test lookup was answered.",
             noChangeNeededMessage: $"Your Wi-Fi and Ethernet connections were already set to {profile.DisplayName}. Nothing was changed.");
     }
 
@@ -268,6 +321,11 @@ public sealed class DnsChangeCoordinator
     /// </remarks>
     private async Task<ElevatedHelperOperation> DecideAfterWatchingConnectivityAsync()
     {
+        return (await WatchConnectivityAsync().ConfigureAwait(false)).Decision;
+    }
+
+    private async Task<(ElevatedHelperOperation Decision, TimeSpan WatchedTime)> WatchConnectivityAsync()
+    {
         for (TimeSpan watchedTime = ObservationInterval; watchedTime <= MaximumObservationTime; watchedTime += ObservationInterval)
         {
             await waitAsync(ObservationInterval).ConfigureAwait(false);
@@ -275,11 +333,11 @@ public sealed class DnsChangeCoordinator
             bool hasWatchedLongEnough = watchedTime >= MinimumObservationTime;
             if (hasWatchedLongEnough && windowsConnectivityMonitor.ReadCurrentConnectivityState().HasNormalInternetAccess)
             {
-                return ElevatedHelperOperation.KeepAppliedChange;
+                return (ElevatedHelperOperation.KeepAppliedChange, watchedTime);
             }
         }
 
-        return ElevatedHelperOperation.RollBackAppliedChange;
+        return (ElevatedHelperOperation.RollBackAppliedChange, MaximumObservationTime);
     }
 
     private static ElevatedHelperRequest CreateRequest(ElevatedHelperOperation operation, string? profileId)

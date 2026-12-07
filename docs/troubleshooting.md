@@ -139,3 +139,20 @@ and uses that folder only when it belongs to administrators and nobody else can 
 If another program or user created the folder first, DNS Guardian refuses to change DNS
 rather than trust it. To recover: as an administrator, look at what is in the folder,
 delete the folder, and try again. DNS Guardian then creates it correctly.
+
+## "The servers of ... did not answer a test lookup"
+
+After you set a provider, DNS Guardian has Windows look up one name through the new servers.
+When nothing answers within a few seconds, it puts your previous settings back, so that you
+are not left without working lookups. Check the provider's server addresses and its DNS over
+HTTPS address against what the provider publishes, or try again later. A network that blocks
+encrypted DNS to that provider has the same effect.
+
+## Registry entries for a provider stay after going back to automatic DNS
+
+After `Use automatic DNS` or `Restore previous settings`, Windows keeps the DNS over HTTPS
+entry for each server address the provider had, under
+`HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\{adapter}\DohInterfaceSettings`.
+They are not in use, because those servers are no longer set, and Windows Settings does not
+show them. DNS Guardian leaves them (decision 73). An entry would only matter if the same
+server address were set again, and it would then turn encryption on for it.

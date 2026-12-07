@@ -130,8 +130,19 @@ documented Windows API.
 ### Every network contact DNS Guardian makes
 
 The source was searched for HTTP clients, web requests, sockets, TCP and UDP clients, name
-lookups (`Dns.GetHostEntry` and similar) and pings. **None is used anywhere in `src`.** The
-app and the helper open no network connection of their own.
+lookups (`Dns.GetHostEntry` and similar) and pings. The app and the helper open no network
+connection of their own, with **one exception, added on the owner's decision of 2026-12-06
+(decision 72):**
+
+- **One test lookup after you set a provider.** Directly after `Use <provider>` changes your
+  settings, DNS Guardian asks Windows to look up one name, to learn whether the new servers
+  answer at all. If nothing answers, your previous settings are put back. The name is the
+  provider's own, taken from its DNS over HTTPS address (for Quad9, `dns.quad9.net`).
+  Windows makes the lookup through the servers just set, encrypted as configured, so only
+  that provider sees it, and it learns nothing it would not learn from your first ordinary
+  lookup. It happens once per change you ask for: never on a timer, never when the network
+  changes, never for `Use automatic DNS` or `Restore previous settings`. Nothing is sent to
+  AppThrive. Code: `WindowsDnsAnswerCheck`, called only from `DnsChangeCoordinator.ApplyProfileAsync`.
 
 What was found that could look like one, and is not:
 
@@ -166,7 +177,7 @@ analytics, advertising or crash-reporting library.
 | No browsing-history collection | Met, for the same reason. |
 | No domain logging | Met. No file holds a domain you looked up. The files hold DNS server addresses and DNS-over-HTTPS addresses, which are settings. |
 | No third-party analytics SDK | Met. See the list of packages above. |
-| No AppThrive cloud dependency for normal operation | Met. The app makes no network connection. |
+| No AppThrive cloud dependency for normal operation | Met. The app contacts nothing of AppThrive's. Its one network contact is the test lookup of the provider's own name after you set a provider (see above). |
 | No AppThrive connectivity probe | Met. Connectivity comes from Windows (`WindowsConnectivityMonitor`). |
 | Logs hold configuration and application events only | Met. The only record is the DNS change history, which holds settings. |
 | No telemetry by default (section 24) | Met. There is none at all. |

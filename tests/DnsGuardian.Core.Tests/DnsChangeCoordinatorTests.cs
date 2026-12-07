@@ -915,6 +915,152 @@ public sealed class DnsChangeCoordinatorTests
     /// Stands in for Windows: reports the connectivity level a test scripted. It never
     /// raises the change event, because the coordinator must not depend on it.
     /// </summary>
+    // ---- The test lookup after a provider is set (issue 12) ------------------------------
+    // Windows can report Internet access for minutes while no DNS server answers. A
+    // provider is therefore kept only when Windows also gets an answer to one lookup of
+    // the provider's own name. Nothing else is ever looked up, and never at another time.
+
+    private DnsChangeCoordinator CreateCoordinatorWithAnswerCheck(
+        ScriptedElevatedHelperClient elevatedHelperClient,
+        ScriptedWindowsConnectivityMonitor windowsConnectivityMonitor,
+        ScriptedDnsAnswerCheck dnsAnswerCheck)
+    {
+        elevatedHelperClient.ReadSecondsWaited = () => SecondsWaited;
+        return new DnsChangeCoordinator(elevatedHelperClient, windowsConnectivityMonitor, WaitWithoutDelayAsync, dnsAnswerCheck);
+    }
+
+    [Fact]
+    public async Task WhenTheTestLookupIsAnswered_TheProviderIsKept_AndOnlyItsOwnNameWasLookedUp()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess), answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Contains("a test lookup was answered", result.Message, StringComparison.Ordinal);
+
+        (string hostName, TimeSpan timeLimit) = Assert.Single(answerCheck.Lookups);
+        Assert.Equal("dns.quad9.net", hostName);
+        Assert.Equal(DnsChangeCoordinator.MaximumAnswerCheckTime, timeLimit);
+    }
+
+    [Fact]
+    public async Task WhenTheTestLookupIsNotAnswered_TheChangeIsRolledBack_EvenThoughWindowsReportsInternetAccess()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: false);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess), answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+        Assert.Contains("did not answer a test lookup", result.Message, StringComparison.Ordinal);
+        Assert.Contains("previous settings back", result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("stopped reporting Internet access", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenTheTestLookupIsNotAnswered_AndPuttingSettingsBackFails_TheUserIsToldThat_NotThatItWorked()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(
+            outcomeAfterRollBack: ElevatedHelperOutcome.RollbackFailed);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(
+            helperClient,
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess),
+            new ScriptedDnsAnswerCheck(getsAnAnswer: false));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.RollbackFailed, result.Outcome);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLevelOtherThanInternetAccess))]
+    public async Task WhenWindowsStopsReportingInternetAccess_NothingIsLookedUp(WindowsConnectivityLevel levelAfterTheChange)
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : levelAfterTheChange);
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, monitor, answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+        Assert.Contains("stopped reporting Internet access", result.Message, StringComparison.Ordinal);
+        Assert.Empty(answerCheck.Lookups);
+    }
+
+    [Fact]
+    public async Task WhenInternetAccessReturnsOnlyAtTheEndOfTheWatch_TheLookupGetsOnlyTheTimeLeftBeforeTheHelperGivesUp()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited is 0 or >= SecondsWatchedBeforeAChangeIsRolledBack
+                ? WindowsConnectivityLevel.InternetAccess
+                : WindowsConnectivityLevel.None);
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, monitor, answerCheck);
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        TimeSpan timeLimit = Assert.Single(answerCheck.Lookups).TimeLimit;
+        Assert.Equal(DnsChangeCoordinator.LatestDecisionTime - DnsChangeCoordinator.MaximumObservationTime, timeLimit);
+        Assert.True(timeLimit > TimeSpan.Zero);
+        Assert.True(DnsChangeCoordinator.MaximumObservationTime + timeLimit < ElevatedHelperProtocolConstants.AppDecisionDeadline);
+    }
+
+    [Fact]
+    public async Task UseAutomaticDnsAndRestore_NeverLookAnythingUp()
+    {
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: false);
+
+        DnsChangeResult automaticResult = await CreateCoordinatorWithAnswerCheck(
+            ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess),
+            answerCheck).UseAutomaticDnsAsync();
+        DnsChangeResult restoreResult = await CreateCoordinatorWithAnswerCheck(
+            ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.Succeeded),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess),
+            answerCheck).RestorePreviousSettingsAsync();
+
+        Assert.Equal(DnsChangeOutcome.Completed, automaticResult.Outcome);
+        Assert.Equal(DnsChangeOutcome.Completed, restoreResult.Outcome);
+        Assert.Empty(answerCheck.Lookups);
+    }
+
+    [Fact]
+    public async Task WhenNoChangeWasNeededOrThePromptWasDeclined_NothingIsLookedUp()
+    {
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+
+        await CreateCoordinatorWithAnswerCheck(
+            ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.NoChangeNeeded),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess),
+            answerCheck).ApplyProfileAsync(DnsProfile.Quad9Secure);
+        await CreateCoordinatorWithAnswerCheck(
+            ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus.ElevationDeclinedByUser),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess),
+            answerCheck).ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Empty(answerCheck.Lookups);
+    }
+
+    private sealed class ScriptedDnsAnswerCheck(bool getsAnAnswer) : IDnsAnswerCheck
+    {
+        public List<(string HostName, TimeSpan TimeLimit)> Lookups { get; } = [];
+
+        public Task<bool> DoesALookupGetAnAnswerAsync(string hostName, TimeSpan timeLimit)
+        {
+            Lookups.Add((hostName, timeLimit));
+            return Task.FromResult(getsAnAnswer);
+        }
+    }
+
     private sealed class ScriptedWindowsConnectivityMonitor(Func<WindowsConnectivityLevel> readScriptedLevel) : IWindowsConnectivityMonitor
     {
         public event EventHandler? WindowsNetworkStatusChanged
