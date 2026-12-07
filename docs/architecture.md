@@ -200,3 +200,36 @@ Wording rules it keeps:
 In the window, the `Explain my DNS` button opens the explanation under the status. It is
 rewritten after every check, so it never describes an older state than the one shown.
 Technical details are in an expander.
+
+## Provider profiles (Milestone 4)
+
+A `DnsProfile` (in `DnsGuardian.Core`) describes a secure DNS provider with the fields PRD
+section 12 lists: identifier, name, description, IPv4 and IPv6 servers, DNS-over-HTTPS
+address, encryption behavior, filtering, what DNS Guardian can verify, and documentation.
+
+- **One built-in profile: Quad9.** It is the only provider the app offers.
+- **User-added profiles.** The user can add another secure DNS provider. `DnsProfileValidator`
+  checks every detail and builds the profile. A user-added profile always requires
+  encryption, and only an `https://` DNS-over-HTTPS address is accepted, so a user-added
+  provider can never describe unencrypted DNS as secure. Its name cannot be that of a
+  provider DNS Guardian already knows, and its addresses cannot belong to one.
+- **Storage.** `UserDnsProfileStore` keeps user-added profiles in one small JSON file in the
+  app's own local data folder. The file is treated as untrusted when read: it is parsed
+  strictly, every entry is validated again, and entries that fail are left out.
+
+Adding a provider can never by itself turn the state green. A connection set to "use
+Windows' own list" for encryption is accepted only for the providers Windows ships settings
+for (Quad9, Cloudflare, Google). For a user-added provider the DNS-over-HTTPS address must
+be set explicitly in Windows, because Windows has no entry for it.
+
+Known limitation: a name that imitates a known provider using lookalike letters from
+another alphabet is not caught. Names that differ only by spacing, punctuation, case,
+full-width forms or invisible characters are.
+
+In this milestone a profile is only used to *name* the provider in use: the evaluator is
+given the well-known providers plus the user's. Adding or removing a profile never changes
+DNS. Applying a profile belongs to Milestone 5.
+
+Open question for Milestone 5, recorded in `docs/security-model.md`: the elevated helper
+must not accept server addresses from a request, and it must not read per-user files. How a
+user-added provider can be applied within those rules is an owner decision.

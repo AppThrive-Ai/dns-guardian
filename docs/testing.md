@@ -145,3 +145,14 @@ alarmist, no claim that anything is changed automatically, no unrecognized provi
 unsafe).
 
 Not covered by automated tests: the button and panel in the window.
+
+## Milestone 4 tests (provider profiles)
+
+`DnsProfileTests` covers the built-in Quad9 profile and that a user-added provider is named
+by the evaluator. `DnsProfileValidatorTests` covers what is accepted and every rejection
+(names, addresses of each unusable kind, addresses and names that belong to a known
+provider, DNS-over-HTTPS addresses that are not https, identifiers). `UserDnsProfileStoreTests`
+covers saving and loading, and that a damaged or hand-edited file is refused or filtered
+without the app failing.
+
+Not covered by automated tests: the DNS providers section of the window.

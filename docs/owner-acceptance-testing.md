@@ -209,3 +209,27 @@ One round of checks:
 Optional, if you want to see the other wordings: set Quad9 with DNS over HTTPS as in the
 Milestone 2 checks (green: "Nothing needs doing"), then turn fallback on (yellow: how to
 turn it off). Restore your settings afterwards.
+
+## Milestone 4 provider build
+
+This build adds the `DNS providers` section. It still cannot change DNS: a provider is only
+used to name who answers your lookups.
+
+One round of checks:
+
+1. **Quad9 is listed.** Open `DNS providers`. Quad9 should be listed as offered by DNS
+   Guardian, with its servers and a short description.
+2. **Mistakes are explained.** Choose `Add provider` with everything empty, then with a
+   DNS over HTTPS address starting `http://`, then with the name `Quad9`. Each time a
+   plain message should say what is wrong, and nothing should be added.
+3. **Add a provider.** Add one, for example: name `AdGuard`, IPv4 `94.140.14.14` and
+   `94.140.15.15`, DNS over HTTPS address `https://dns.adguard-dns.com/dns-query`. It should
+   appear in the list as added by you, and a message should say nothing was changed in
+   Windows.
+4. **It survives a restart.** Exit DNS Guardian from the tray icon and start it again. The
+   provider should still be listed.
+5. **Remove it.** Choose its `Remove` button. It should disappear from the list.
+
+Optional: with the provider added, set Windows to use its servers with DNS over HTTPS and no
+fallback (as in the Milestone 2 checks). The state should read `DNS Secured` and name your
+provider. Restore your settings afterwards.

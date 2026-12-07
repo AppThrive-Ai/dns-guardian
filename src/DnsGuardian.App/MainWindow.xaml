@@ -117,6 +117,34 @@
                         TextWrapping="Wrap" />
                 </StackPanel>
 
+                <!--
+                    Providers are data only. Nothing here changes DNS: a provider is used to
+                    name who answers lookups. Switching to one arrives with the safe-change
+                    path, which needs administrator approval.
+                -->
+                <Expander Header="DNS providers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="12">
+                        <TextBlock TextWrapping="Wrap" Text="Quad9 is the provider DNS Guardian offers. You can add another secure DNS provider of your own. In this preview a provider is only used to name who answers your DNS lookups; DNS Guardian cannot switch to one yet." />
+                        <StackPanel x:Name="ProvidersPanel" Spacing="12" />
+                        <TextBlock x:Name="ProvidersProblemText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+
+                        <TextBlock Text="Add a provider" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed." />
+                        <TextBox x:Name="NewProviderNameBox" Header="Name" MaxLength="60" HorizontalAlignment="Left" Width="360" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="NewProviderIpv4PreferredBox" Header="IPv4 DNS server" PlaceholderText="for example 192.0.2.53" Width="230" />
+                            <TextBox x:Name="NewProviderIpv4AlternateBox" Header="Second IPv4 server (optional)" Width="230" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="NewProviderIpv6PreferredBox" Header="IPv6 DNS server (optional)" Width="230" />
+                            <TextBox x:Name="NewProviderIpv6AlternateBox" Header="Second IPv6 server (optional)" Width="230" />
+                        </StackPanel>
+                        <TextBox x:Name="NewProviderTemplateBox" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" HorizontalAlignment="Left" Width="468" />
+                        <Button x:Name="AddProviderButton" Content="Add provider" Click="OnAddProviderClicked" />
+                        <TextBlock x:Name="NewProviderProblemsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                    </StackPanel>
+                </Expander>
+
                 <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="8">
                         <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" />
