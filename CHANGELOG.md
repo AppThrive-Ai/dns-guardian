@@ -8,6 +8,7 @@
 - Dialog buttons are shorter: `Change anyway`, `Automatic DNS, then exit`, `Exit, keep settings`.
 - Security review of the elevated helper. Fixed: provider names are limited to plain English letters, digits and a few marks; a name containing Quad9, Cloudflare, Google or AdGuard needs that provider's own DNS over HTTPS domain; lookalike addresses are refused; the helper's confirmation window has OK and Cancel so that no letter key answers it. Open, recorded in `docs/threat-model.md`: the confirmation window can be covered by another program's window; a user can block changes by creating the data folder first.
 - Removing a provider you added now also removes its confirmation, after a Windows prompt, so its servers cannot be set again without the confirmation window. No prompt is shown for a provider that was never used.
+- When a DNS change fails because the folder for saved settings is not protected, the message now names the folder and says how an administrator recovers.
 - New: `Forget confirmed providers` under `DNS providers`. Servers you confirmed once used to stay confirmed for good, even after removing the provider; this makes DNS Guardian ask again. It needs a Windows prompt and changes no DNS setting.
 - New: `Use Quad9 without malware blocking` now asks for confirmation first, with `Cancel` as the default.
 - New: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `docs/threat-model.md`, `docs/releasing.md`, a privacy review in `docs/privacy.md`, Store preparation in `docs/store-release.md`.

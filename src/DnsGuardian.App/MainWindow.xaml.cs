@@ -1050,7 +1050,7 @@ public sealed partial class MainWindow : Window
             changeResult = await runChangeAsync();
 
             ShowDnsChangeProgress(
-                changeResult.Message,
+                changeResult.Message + (changeResult.Outcome == DnsChangeOutcome.Failed ? DescribeDataFolderProblem() : string.Empty),
                 changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail);
             return changeResult;
         }
@@ -1126,7 +1126,7 @@ public sealed partial class MainWindow : Window
 
             ShowForgetConfirmedProvidersResult(launchResult.Response?.Outcome == ElevatedHelperOutcome.Succeeded
                 ? "Confirmed providers were forgotten. DNS Guardian will ask you to confirm a provider you added the next time you use it. No DNS setting was changed."
-                : $"Confirmed providers were not forgotten. Nothing was changed. Technical detail: {launchResult.Status}; {launchResult.Response?.Detail ?? launchResult.Detail}");
+                : $"Confirmed providers were not forgotten. Nothing was changed.{DescribeDataFolderProblem()} Technical detail: {launchResult.Status}; {launchResult.Response?.Detail ?? launchResult.Detail}");
         }
         catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
@@ -1137,6 +1137,19 @@ public sealed partial class MainWindow : Window
         {
             isForgettingConfirmedProviders = false;
         }
+    }
+
+    /// <summary>
+    /// When the helper's data folder is one it refuses to use, says so and how to recover;
+    /// otherwise returns nothing. Shown only after a failure, and only when the folder
+    /// really is the problem, because the recovery deletes the saved previous settings.
+    /// </summary>
+    private static string DescribeDataFolderProblem()
+    {
+        string? folderPath = DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.FindDataFolderTheHelperWillNotUse();
+        return folderPath is null
+            ? string.Empty
+            : $" The likely cause: the folder {folderPath}, where DNS Guardian keeps your previous settings, was not created by DNS Guardian or can be changed by someone who is not an administrator. DNS Guardian will not use it as it is. To recover, an administrator can look at what is in that folder, delete the folder, and try again. DNS Guardian then creates it protected.";
     }
 
     private void ShowForgetConfirmedProvidersResult(string message)

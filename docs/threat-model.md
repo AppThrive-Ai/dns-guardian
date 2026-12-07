@@ -239,7 +239,7 @@ which can include a router's or an organization's internal addresses. They stay 
 
 An independent review of the privilege boundary found no way to run code elevated, write a
 file as administrator, apply servers with no confirmation at all, or drop encryption
-silently. It found the following. The first and the third are open.
+silently. It found the following. The first is open and deferred; the third is accepted.
 
 1. **The confirmation window can be covered (medium, open).** A program running as the user
    can place its own always-on-top window over the text of the helper's confirmation
@@ -258,7 +258,9 @@ silently. It found the following. The first and the third are open.
    uninstalling. A program running as the user can ask for them again and needs only the
    Windows prompt. A helper operation that empties the list, offered in the app, would
    close this.
-3. **Any user can block DNS changes by creating the data folder first (low, open).** On a
+3. **Any user can block DNS changes by creating the data folder first (low, accepted; owner
+   decision 71).** The refusal stays, and the app now names the folder and says how to
+   recover when that is the cause. On a
    PC where the helper has never run, a standard user can create
    `C:\ProgramData\AppThrive DNS Guardian`. The helper then refuses every change, because
    the folder is not owned by administrators. Nothing can be gained from it; an

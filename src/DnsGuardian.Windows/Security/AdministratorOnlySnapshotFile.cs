@@ -31,6 +31,34 @@ public sealed class AdministratorOnlySnapshotFile
     {
     }
 
+    /// <summary>
+    /// Returns the path of the product's data folder when that folder exists and is not one
+    /// only administrators can change, and null otherwise. The elevated helper refuses every
+    /// DNS change while this is so, because it will not keep rollback state in a folder
+    /// someone else controls. Reads only; needs no administrator rights.
+    /// </summary>
+    /// <remarks>
+    /// Null when the folder is missing: the helper then creates it, protected. This is for
+    /// telling the user how to recover; it decides nothing about what is trusted.
+    /// </remarks>
+    public static string? FindDataFolderTheHelperWillNotUse()
+    {
+        return IsExistingFolderNotProtected(DefaultDirectoryPath) ? DefaultDirectoryPath : null;
+    }
+
+    internal static bool IsExistingFolderNotProtected(string directoryPath)
+    {
+        try
+        {
+            return Directory.Exists(directoryPath) && !AdministratorOnlyLocation.IsChangeableOnlyByAdministrators(directoryPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // Not being able to look is not evidence that the folder is the problem.
+            return false;
+        }
+    }
+
     /// <summary>The product's folder under the machine-wide program data folder.</summary>
     internal static string DefaultDirectoryPath => Path.Combine(
         // Asked of Windows directly. An environment variable could be set by the

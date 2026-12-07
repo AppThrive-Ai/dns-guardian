@@ -132,7 +132,7 @@ protected way (compiled to native code) and is running from the installed app's 
 message says which of the two is missing. The usual cause is a package built on a PC
 without the C++ build tools. Install the package built by CI instead.
 
-## Every DNS change is refused, and "Check administrator helper" mentions the data folder
+## Every DNS change is refused, and the message names the folder under ProgramData
 
 DNS Guardian keeps your saved previous settings in `C:\ProgramData\AppThrive DNS Guardian`
 and uses that folder only when it belongs to administrators and nobody else can change it.
