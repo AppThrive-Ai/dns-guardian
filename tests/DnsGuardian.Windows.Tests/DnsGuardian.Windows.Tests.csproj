@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     These tests run against the real Windows network stack of the machine they run on.
-    They only read state. No test changes DNS or any other system setting.
+    They only read state, with one exception: RealAdapterDnsChangeTests changes and restores
+    DNS settings, and runs only on the CI virtual machine (see that file).
   -->
   <PropertyGroup>
     <TargetFramework>$(DnsGuardianWindowsTargetFramework)</TargetFramework>

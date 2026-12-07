@@ -14,14 +14,22 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64;ARM64</Platforms>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
-    <!-- The helper ships inside the app's self-contained folder and shares its .NET runtime. -->
     <SelfContained>true</SelfContained>
+    <!--
+      SECURITY (docs/security-model.md, release gate 1): the helper that ships is published
+      as native code (build/New-TestPackage.ps1 runs "dotnet publish" on this project). A
+      natively compiled program has no .NET runtime, so the environment variables that make
+      the runtime load extra code (startup hooks, profilers) have nothing to act on.
+      An ordinary "dotnet build" still produces a managed helper for the tests; that build
+      refuses to change DNS (see HelperSafetyFacts).
+    -->
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!--
       Startup hooks let an environment variable load extra code into a .NET process. An
       elevated process inherits environment variables an unelevated program can set, so the
-      feature is switched off here. This does not cover every such mechanism: see the
-      "Before the helper may change DNS" section of docs/security-model.md.
+      feature is switched off here for the managed build too.
     -->
     <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>

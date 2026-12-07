@@ -15,12 +15,12 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <!-- Packages are signed as a separate, explicit step so that no signing key is ever part of the build inputs. -->
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
-    <!-- The app carries its own .NET runtime; the Microsoft Store does not supply one. The elevated helper shares it. -->
+    <!-- The app carries its own .NET runtime; the Microsoft Store does not supply one. -->
     <SelfContained>true</SelfContained>
     <!--
-      Trimming is off because the trimmer only analyzes this app's own code paths. The
-      elevated helper runs from the same folder and would break if the trimmer removed
-      runtime code that only the helper uses.
+      Trimming is off because the trimmer only analyzes this app's own code paths. In an
+      ordinary (non-package) build the managed elevated helper runs from the same folder
+      and would break if the trimmer removed runtime code that only the helper uses.
     -->
     <PublishTrimmed>false</PublishTrimmed>
     <!-- Program.cs provides the entry point so that single-instancing happens before any UI is created. -->
@@ -60,8 +60,22 @@
   <ItemGroup>
     <ProjectReference Include="..\DnsGuardian.Core\DnsGuardian.Core.csproj" />
     <ProjectReference Include="..\DnsGuardian.Windows\DnsGuardian.Windows.csproj" />
-    <!-- Referenced so that the helper executable is built and placed next to the app. The app uses none of its code. -->
+  </ItemGroup>
+
+  <!--
+    The elevated helper is placed next to the app. The app uses none of its code.
+
+    A package build passes DnsGuardianNativeHelperPath: the helper already published as
+    native code (build/New-TestPackage.ps1). That is the only helper able to change DNS.
+    An ordinary build has no such path and references the project instead, which gives a
+    managed helper that answers the status check and refuses to change DNS
+    (docs/security-model.md, release gate 1).
+  -->
+  <ItemGroup Condition="'$(DnsGuardianNativeHelperPath)' == ''">
     <ProjectReference Include="..\DnsGuardian.ElevatedHelper\DnsGuardian.ElevatedHelper.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DnsGuardianNativeHelperPath)' != ''">
+    <Content Include="$(DnsGuardianNativeHelperPath)" Link="DnsGuardian.ElevatedHelper.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">

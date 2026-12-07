@@ -11,6 +11,8 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Required by the CsWin32-generated P/Invoke declarations. Hand-written unsafe code is confined to the Interop folder. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The elevated helper is compiled to native code and uses this project, so it must stay free of reflection-dependent code. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

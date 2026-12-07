@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Milestone 5 - transactional safe configuration
+
+- Added `Change DNS` to the window: `Use Quad9`, `Restore previous settings`, and `Use automatic DNS`. This is the first build that changes a Windows setting, and only when the user chooses one of these.
+- A change is a transaction: Windows must report Internet access, the current settings are saved, the change is applied to the active Wi-Fi and Ethernet connections, Windows connectivity is watched, and the previous settings are put back automatically if Windows stops reporting Internet access.
+- The elevated helper now changes DNS through `SetInterfaceDnsSettings`. It chooses the adapters itself, keeps its snapshot in a folder only administrators can change, reads back every write, and rolls back by itself if the app does not confirm the change within 60 seconds.
+- The helper that ships is compiled to native code and refuses to change DNS otherwise, or when run from outside a protected folder. The pipe to it now admits administrators only.
+- Quad9 is applied with encryption required. After a change the app reports what Windows shows, not what the helper said.
+- A provider the user added can be applied too, with its own `Use <name>` button (owner decision, replacing "Quad9 only"). The first time its servers are used on a PC, the elevated helper shows them in its own window and sets them only when an administrator answers Yes. The confirmation is remembered for exactly those servers in a folder only administrators can change.
+- Added the checkbox `Keep my DNS settings when DNS Guardian is closed`, on by default. When it is off, the app asks on exit whether to go back to automatic DNS, and offers the last provider again at the next start. These are offers only: nothing changes without the user's answer and a Windows approval prompt (PRD section 26 amended by the owner).
+- Known limitations: Windows Administrator Protection and standard-user elevation are not tested yet; the write path has run only on the CI virtual machine before the owner's checks; the confirmation window for a user-added provider relies on the administrator reading it; no notifications (Milestone 6) and no organization or VPN checks before a change (Milestone 7).
+
 ### Milestone 4 - provider profiles
 
 - Added the provider profile model. Quad9 is the one provider DNS Guardian offers.

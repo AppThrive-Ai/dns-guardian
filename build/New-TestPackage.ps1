@@ -6,8 +6,9 @@
     Used both by developers and by CI so that there is exactly one way a test package is made.
 
     Steps:
+      0. Publish the elevated helper as native code (ahead-of-time compiled).
       1. Stamp the package version (0.1.<BuildNumber>.0) into the manifest for this build only.
-      2. Publish the app as an unsigned MSIX.
+      2. Publish the app as an unsigned MSIX that contains the native helper.
       3. Create a throwaway self-signed code-signing certificate, sign the package with it,
          and delete the certificate and its private key again.
       4. Write the public certificate (.cer), install and uninstall scripts, and build
@@ -29,6 +30,12 @@
 .PARAMETER OutputDirectory
     Folder that receives the finished test package. It is deleted and recreated.
 
+.PARAMETER AllowManagedHelper
+    Builds the package with the ordinary managed helper instead of the native one. Use it
+    only on a PC without the Visual Studio C++ build tools, which native compilation needs.
+    SECURITY: a managed helper refuses to change DNS, so such a package can show DNS status
+    and nothing more. It is marked in BUILD-INFO.txt. CI never uses this switch.
+
 .EXAMPLE
     ./build/New-TestPackage.ps1 -BuildNumber 12
 #>
@@ -40,7 +47,9 @@ param(
     [ValidateSet('x64', 'ARM64')]
     [string] $Platform = 'x64',
 
-    [string] $OutputDirectory = (Join-Path $PSScriptRoot '..\artifacts\test-package')
+    [string] $OutputDirectory = (Join-Path $PSScriptRoot '..\artifacts\test-package'),
+
+    [switch] $AllowManagedHelper
 )
 
 Set-StrictMode -Version Latest
@@ -48,6 +57,8 @@ $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $appProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\DnsGuardian.App.csproj'
+$helperProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.ElevatedHelper\DnsGuardian.ElevatedHelper.csproj'
+$helperFileName = 'DnsGuardian.ElevatedHelper.exe'
 $packageManifestPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\Package.appxmanifest'
 $packageVersion = "0.1.$BuildNumber.0"
 $runtimeIdentifier = "win-$($Platform.ToLowerInvariant())"
@@ -85,6 +96,46 @@ New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 $OutputDirectory = (Resolve-Path $OutputDirectory).Path
 $buildOutputDirectory = Join-Path $OutputDirectory '_build'
 
+# --- 0: publish the elevated helper as native code -------------------------------------------
+# SECURITY (docs/security-model.md, release gate 1): only a natively compiled helper may
+# change DNS. It has no .NET runtime, so environment variables that make the runtime load
+# other code have nothing to act on.
+$nativeHelperPath = $null
+if ($AllowManagedHelper) {
+    Write-Warning 'Building with the managed helper. This package will NOT be able to change DNS settings.'
+}
+else {
+    $nativeHelperDirectory = Join-Path $OutputDirectory '_native-helper'
+    Write-Host "Publishing the elevated helper as native code ($Platform)..."
+    & dotnet publish $helperProjectPath `
+        --configuration Release `
+        --runtime $runtimeIdentifier `
+        -p:Platform=$Platform `
+        -p:DnsGuardianBuildNumber=$BuildNumber `
+        --output $nativeHelperDirectory `
+        --nologo
+    if ($LASTEXITCODE -ne 0) {
+        throw "Publishing the native helper failed with exit code $LASTEXITCODE. Native compilation needs the Visual Studio C++ build tools ('Desktop development with C++'). On a PC without them, -AllowManagedHelper builds a package that cannot change DNS."
+    }
+
+    $nativeHelperPath = Join-Path $nativeHelperDirectory $helperFileName
+    if (-not (Test-Path $nativeHelperPath)) {
+        throw "The native helper was not produced at $nativeHelperPath."
+    }
+
+    # Proof that the helper is really native: it must run with nothing beside it. A managed
+    # helper cannot start without its .dll and the .NET runtime. Started without a pipe
+    # name the helper does nothing and exits with code 2 (InvalidCommandLine).
+    $isolatedDirectory = Join-Path $OutputDirectory '_native-helper-alone'
+    New-Item -ItemType Directory -Path $isolatedDirectory | Out-Null
+    Copy-Item $nativeHelperPath $isolatedDirectory
+    $isolatedRun = Start-Process -FilePath (Join-Path $isolatedDirectory $helperFileName) -Wait -PassThru -WindowStyle Hidden
+    if ($isolatedRun.ExitCode -ne 2) {
+        throw "The published helper did not run on its own (exit code $($isolatedRun.ExitCode)), so it is not a self-sufficient native executable."
+    }
+    Remove-Item $isolatedDirectory -Recurse -Force
+}
+
 # --- 1 and 2: stamp the version, publish, and always restore the manifest -----------------
 $originalManifestText = [System.IO.File]::ReadAllText($packageManifestPath)
 $versionPattern = '(<Identity\b[^>]*?\bVersion=")[^"]+(")'
@@ -96,17 +147,23 @@ try {
     $stampedManifestText = [regex]::Replace($originalManifestText, $versionPattern, "`${1}$packageVersion`${2}")
     [System.IO.File]::WriteAllText($packageManifestPath, $stampedManifestText)
 
+    $publishArguments = @(
+        'publish', $appProjectPath,
+        '--configuration', 'Release',
+        '--runtime', $runtimeIdentifier,
+        "-p:Platform=$Platform",
+        "-p:DnsGuardianBuildNumber=$BuildNumber",
+        '-p:GenerateAppxPackageOnBuild=true',
+        '-p:AppxBundle=Never',
+        '-p:UapAppxPackageBuildMode=SideloadOnly',
+        "-p:AppxPackageDir=$buildOutputDirectory\",
+        '--nologo')
+    if ($nativeHelperPath) {
+        $publishArguments += "-p:DnsGuardianNativeHelperPath=$nativeHelperPath"
+    }
+
     Write-Host "Publishing DNS Guardian $packageVersion ($Platform)..."
-    & dotnet publish $appProjectPath `
-        --configuration Release `
-        --runtime $runtimeIdentifier `
-        -p:Platform=$Platform `
-        -p:DnsGuardianBuildNumber=$BuildNumber `
-        -p:GenerateAppxPackageOnBuild=true `
-        -p:AppxBundle=Never `
-        -p:UapAppxPackageBuildMode=SideloadOnly `
-        "-p:AppxPackageDir=$buildOutputDirectory\" `
-        --nologo
+    & dotnet @publishArguments
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet publish failed with exit code $LASTEXITCODE."
     }
@@ -178,6 +235,9 @@ finally {
 }
 
 Remove-Item $buildOutputDirectory -Recurse -Force
+if ($nativeHelperPath) {
+    Remove-Item (Split-Path $nativeHelperPath -Parent) -Recurse -Force
+}
 
 # --- 4: instructions and build information ----------------------------------------------------
 Copy-Item (Join-Path $PSScriptRoot 'test-package\Install-DnsGuardianTestPackage.ps1') $OutputDirectory
@@ -190,6 +250,7 @@ $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
     "Product:        DNS Guardian (test package, not a public release)"
     "Version:        $packageVersion"
     "Platform:       $Platform"
+    "Helper:         $(if ($nativeHelperPath) { 'native (able to change DNS settings)' } else { 'managed (NOT able to change DNS settings)' })"
     "Package:        $packageFileName"
     "SHA-256:        $packageHash"
     "Source commit:  $sourceCommit"

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO.Pipes;
 using Windows.Win32;
 
@@ -41,20 +40,44 @@ public static class NamedPipePeerIdentity
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(expectedExecutablePath);
 
-        try
-        {
-            using Process process = Process.GetProcessById(processId);
-            string? actualExecutablePath = process.MainModule?.FileName;
+        string? actualExecutablePath = TryGetProcessExecutablePath(processId);
 
-            return actualExecutablePath is not null
-                && string.Equals(
-                    Path.GetFullPath(actualExecutablePath),
-                    Path.GetFullPath(expectedExecutablePath),
-                    StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        return actualExecutablePath is not null
+            && string.Equals(
+                Path.GetFullPath(actualExecutablePath),
+                Path.GetFullPath(expectedExecutablePath),
+                StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Asks Windows for the executable file of a process.
+    /// </summary>
+    /// <remarks>
+    /// Uses <c>QueryFullProcessImageName</c> with the "limited information" right. Unlike
+    /// reading the process's module list, this also works when the other process belongs to
+    /// a different account, which is the case with Windows Administrator Protection and when
+    /// a standard user elevates with another administrator's credentials.
+    /// </remarks>
+    private static string? TryGetProcessExecutablePath(int processId)
+    {
+        using Microsoft.Win32.SafeHandles.SafeFileHandle processHandle = PInvoke.OpenProcess_SafeHandle(
+            global::Windows.Win32.System.Threading.PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_LIMITED_INFORMATION,
+            bInheritHandle: false,
+            (uint)processId);
+        if (processHandle.IsInvalid)
         {
-            return false;
+            return null;
         }
+
+        const int MaximumPathLength = 32767;
+        char[] pathBuffer = new char[MaximumPathLength];
+        uint pathLength = (uint)pathBuffer.Length;
+        bool succeeded = PInvoke.QueryFullProcessImageName(
+            processHandle,
+            global::Windows.Win32.System.Threading.PROCESS_NAME_FORMAT.PROCESS_NAME_WIN32,
+            pathBuffer,
+            ref pathLength);
+
+        return succeeded ? new string(pathBuffer, 0, (int)pathLength) : null;
     }
 }

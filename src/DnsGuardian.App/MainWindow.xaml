@@ -42,7 +42,7 @@
                 </StackPanel>
 
                 <TextBlock
-                    Text="This preview only checks. It cannot change DNS settings."
+                    Text="DNS Guardian checks, and changes DNS settings only when you choose an action under Change DNS."
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
@@ -122,9 +122,48 @@
                     name who answers lookups. Switching to one arrives with the safe-change
                     path, which needs administrator approval.
                 -->
+                <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
+                <Expander Header="Change DNS" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <StackPanel Spacing="12">
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
+
+                        <StackPanel Spacing="4">
+                            <Button x:Name="UseQuad9Button" Content="Use Quad9" Click="OnUseQuad9Clicked" />
+                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required." />
+                        </StackPanel>
+
+                        <!-- One "Use <name>" button for each provider the user added. Filled in code. -->
+                        <StackPanel x:Name="UserProviderButtonsPanel" Spacing="12" />
+
+                        <StackPanel Spacing="4">
+                            <Button x:Name="RestorePreviousSettingsButton" Content="Restore previous settings" Click="OnRestorePreviousSettingsClicked" />
+                            <TextBlock TextWrapping="Wrap" Text="Puts back the settings your connections had before DNS Guardian last changed them." />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Button x:Name="UseAutomaticDnsButton" Content="Use automatic DNS" Click="OnUseAutomaticDnsClicked" />
+                            <TextBlock TextWrapping="Wrap" Text="Takes DNS servers from the network you are connected to. Lookups are then usually not encrypted. Use this if a network's sign-in page will not open." />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <CheckBox x:Name="KeepDnsSettingsCheckBox" Content="Keep my DNS settings when DNS Guardian is closed" Checked="OnKeepDnsSettingsChanged" Unchecked="OnKeepDnsSettingsChanged" />
+                            <TextBlock TextWrapping="Wrap" Text="On (recommended): the settings you apply here are Windows settings. They stay in place when you exit DNS Guardian, across restarts, and if you uninstall it, and you are not asked again. Off: when you exit, DNS Guardian asks whether to go back to automatic DNS, and when you start it again it offers to set your provider again. Windows asks for approval each time." />
+                        </StackPanel>
+
+                        <TextBlock x:Name="DnsChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                        <TextBlock x:Name="DnsChangeDetailText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Expander>
+
                 <Expander Header="DNS providers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="Quad9 is the provider DNS Guardian offers. You can add another secure DNS provider of your own. In this preview a provider is only used to name who answers your DNS lookups; DNS Guardian cannot switch to one yet." />
+                        <TextBlock TextWrapping="Wrap" Text="Quad9 is the provider DNS Guardian offers. You can add another secure DNS provider of your own. A provider you add is named when it answers your DNS lookups, and gets its own button under Change DNS. The first time you use it, DNS Guardian shows its servers once more in a separate window and asks you to confirm them." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                         <TextBlock x:Name="ProvidersProblemText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
 
@@ -191,7 +230,7 @@
                         <StackPanel Spacing="8">
                             <TextBlock Text="Administrator helper check" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock TextWrapping="Wrap"
-                                       Text="Changing DNS settings will need administrator approval. This check starts the helper that will make those changes, so Windows asks for approval. The check itself changes nothing." />
+                                       Text="This check starts the helper that makes DNS changes, so Windows asks for approval. The check itself changes nothing. It reports whether this build of the helper is able to change DNS settings." />
                             <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
                             <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>

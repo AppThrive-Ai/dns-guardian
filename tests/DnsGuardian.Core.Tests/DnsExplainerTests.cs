@@ -200,14 +200,14 @@ public sealed class DnsExplainerTests
     }
 
     [Fact]
-    public void RouterWithNoEncryption_GetsTheWindowsSettingsSteps_AndIsToldThisVersionOnlyChecks()
+    public void RouterWithNoEncryption_IsOfferedUseQuad9_AndGetsTheWindowsSettingsSteps()
     {
         DnsExplanation explanation = Explain(CreateRouterObservation());
 
         Assert.Contains(
             explanation.WhatYouCanDo,
             suggestion => suggestion.Contains("Windows Settings") && suggestion.Contains("DNS over HTTPS"));
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("only checks"));
+        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -221,14 +221,17 @@ public sealed class DnsExplainerTests
     }
 
     [Fact]
-    public void FallbackAllowed_GetsTheSuggestionToTurnFallbackToPlaintextOff_AndIsToldThisVersionOnlyChecks()
+    public void FallbackAllowed_GetsTheSuggestionToTurnFallbackToPlaintextOff_AndIsNotToldToReplaceTheProvider()
     {
         DnsExplanation explanation = Explain(CreateFallbackObservation());
 
         Assert.Contains(
             explanation.WhatYouCanDo,
             suggestion => suggestion.Contains("Windows Settings") && suggestion.Contains("turn Fallback to plaintext off"));
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("only checks"));
+
+        // The provider already encrypts; only the fallback needs closing. Use Quad9 would
+        // replace a provider the user chose.
+        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -594,7 +597,7 @@ public sealed class DnsExplainerTests
     [Theory]
     [InlineData(DnsOverHttpsSystemPolicy.Prohibited)]
     [InlineData(DnsOverHttpsSystemPolicy.NotUnderstood)]
-    public void UnderAnOrganizationPolicy_NoDoItYourselfStepsAndNoPromiseOfALaterChangeAreGiven(DnsOverHttpsSystemPolicy systemPolicy)
+    public void UnderAnOrganizationPolicy_NeitherDoItYourselfStepsNorUseQuad9AreSuggested(DnsOverHttpsSystemPolicy systemPolicy)
     {
         DnsObservation observation = CreateObservation(
             WindowsConnectivityLevel.InternetAccess,
@@ -605,7 +608,7 @@ public sealed class DnsExplainerTests
 
         Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("IT administrator", StringComparison.Ordinal));
         Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Windows Settings", StringComparison.Ordinal));
-        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("later version", StringComparison.Ordinal));
+        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -614,15 +617,15 @@ public sealed class DnsExplainerTests
         DnsExplanation explanation = Explain(CreateRouterObservation());
 
         Assert.Contains(explanation.WhatYouCanDo, suggestion =>
-            suggestion.Contains("sign in", StringComparison.Ordinal) && suggestion.Contains("Automatic", StringComparison.Ordinal));
+            suggestion.Contains("sign in", StringComparison.Ordinal) && suggestion.Contains("Use automatic DNS", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void AVpnOnlyFinding_PromisesNoLaterChange()
+    public void AVpnOnlyFinding_DoesNotSuggestUseQuad9()
     {
         DnsExplanation explanation = Explain(CreateVpnObservation());
 
-        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("later version", StringComparison.Ordinal));
+        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
     }
 
     private static DnsExplanation Explain(DnsObservation observation)

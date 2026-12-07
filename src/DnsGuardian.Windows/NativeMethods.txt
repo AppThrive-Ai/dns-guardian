@@ -14,3 +14,8 @@ ConvertInterfaceGuidToLuid
 MIB_IF_ROW2
 Windows.Win32.NetworkManagement.Ndis.NDIS_PHYSICAL_MEDIUM
 IF_TYPE_*
+SetInterfaceDnsSettings
+DNS_SERVER_PROPERTY
+QueryFullProcessImageName
+OpenProcess
+MessageBox

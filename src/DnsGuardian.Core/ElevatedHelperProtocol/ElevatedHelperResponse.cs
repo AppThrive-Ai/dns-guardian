@@ -16,13 +16,52 @@ public enum ElevatedHelperOutcome
     /// <summary>The helper is not running with administrator rights. Nothing was changed.</summary>
     RejectedNotElevated = 3,
 
-    /// <summary>The operation was attempted and failed.</summary>
+    /// <summary>
+    /// The operation was attempted and failed. The detail says what state the settings were
+    /// left in. The app must re-read the configuration from Windows.
+    /// </summary>
     Failed = 4,
+
+    /// <summary>
+    /// The settings were changed. The helper now waits for the app to send
+    /// <see cref="ElevatedHelperOperation.KeepAppliedChange"/> or
+    /// <see cref="ElevatedHelperOperation.RollBackAppliedChange"/>, and puts the previous
+    /// settings back by itself if neither arrives in time.
+    /// </summary>
+    ChangeAppliedAwaitingDecision = 5,
+
+    /// <summary>The settings were already as requested, or there was nothing to restore. Nothing was changed.</summary>
+    NoChangeNeeded = 6,
+
+    /// <summary>The previous settings were put back, and the helper read them back to confirm it.</summary>
+    RolledBack = 7,
+
+    /// <summary>
+    /// The helper tried to put the previous settings back and could not confirm that it
+    /// worked. This is the most serious outcome: the app must tell the user plainly.
+    /// </summary>
+    RollbackFailed = 8,
+
+    /// <summary>
+    /// This copy of the helper is not allowed to change DNS: it was not built the protected
+    /// way, or it is not running from the installed app's folder. Nothing was changed.
+    /// </summary>
+    RejectedUnsafeHelper = 9,
+
+    /// <summary>
+    /// The helper showed the provider's details to the administrator, who did not confirm
+    /// them. Nothing was changed.
+    /// </summary>
+    NotConfirmedByAdministrator = 10,
 }
 
 /// <summary>
-/// The single response the elevated helper sends back before it exits.
+/// A response the elevated helper sends to the app.
 /// </summary>
+/// <remarks>
+/// The app never reports success because of a response alone. It re-reads the configuration
+/// from Windows and reports what it observes (docs/security-model.md).
+/// </remarks>
 /// <param name="RequestId">The identifier of the request being answered.</param>
 /// <param name="Outcome">What happened.</param>
 /// <param name="IsHelperProcessElevated">Whether the helper's process token is elevated.</param>

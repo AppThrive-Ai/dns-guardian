@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Net.Sockets;
+using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
 using DnsGuardian.Core.Observation;
+using DnsGuardian.Core.Preferences;
 using DnsGuardian.Core.Profiles;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
@@ -16,8 +18,10 @@ using Windows.ApplicationModel;
 namespace DnsGuardian.App;
 
 /// <summary>
-/// The DNS Guardian window. In Milestone 1 it is a read-only view of what Windows reports:
-/// connectivity, the active connections, their DNS servers and encryption settings.
+/// The DNS Guardian window: what Windows reports about connectivity, the active connections,
+/// their DNS servers and encryption settings, and the actions that change DNS settings.
+/// The window itself never changes a setting. A change is made only by the elevated helper,
+/// only when the user chose one of the actions under "Change DNS".
 /// Closing the window hides it; the app keeps running in the notification area.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The monitors live as long as the window and are disposed in CloseForExit. A XAML Window is closed, not disposed.")]
@@ -30,12 +34,22 @@ public sealed partial class MainWindow : Window
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
 
     private readonly DnsObservationMonitor observationMonitor;
+    private readonly DnsChangeCoordinator dnsChangeCoordinator;
 
     // The providers the user added. Kept in the app's own data folder. Nothing privileged
     // reads that file, and every entry is checked again each time it is loaded.
     private readonly UserDnsProfileStore userDnsProfileStore = new(
         Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "user-dns-providers.json"));
     private List<DnsProfile> userDnsProfiles = [];
+
+    // Preferences only decide what the app offers; they never change DNS by themselves.
+    private readonly AppPreferencesStore appPreferencesStore = new(
+        Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "preferences.json"));
+    private AppPreferences appPreferences = AppPreferences.Default;
+    private bool isShowingPreferences;
+    private bool isDnsChangeRunning;
+    private bool wasReapplyOfferDismissed;
+    private DnsProfile? profileOfferedAfterStart;
     private IReadOnlyList<DnsProvider> recognizedProviders = DnsProvider.BuiltIn;
     private bool isExiting;
     private bool isShowingStartupTaskState;
@@ -69,6 +83,13 @@ public sealed partial class MainWindow : Window
         // Observations caused by change signals are made on a timer thread; the UI is
         // updated on its own thread.
         observationMonitor.ObservationMade += (_, observation) => DispatcherQueue.TryEnqueue(() => ShowObservation(observation));
+
+        dnsChangeCoordinator = new DnsChangeCoordinator(elevatedHelperLauncher, windowsConnectivityMonitor);
+
+        appPreferences = appPreferencesStore.Load();
+        isShowingPreferences = true;
+        KeepDnsSettingsCheckBox.IsChecked = appPreferences.KeepDnsSettingsBetweenRuns;
+        isShowingPreferences = false;
 
         LoadUserDnsProfiles();
 
@@ -151,7 +172,134 @@ public sealed partial class MainWindow : Window
             CultureInfo.CurrentCulture,
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
+        ShowReapplyOffer(observation);
+
         EvaluationShown?.Invoke(this, evaluation);
+    }
+
+    /// <summary>
+    /// Shows or hides the offer to set the last provider again. The offer is a button: DNS
+    /// is never changed because the app started (PRD section 26).
+    /// </summary>
+    private void ShowReapplyOffer(DnsObservation observation)
+    {
+        profileOfferedAfterStart = wasReapplyOfferDismissed || isDnsChangeRunning
+            ? null
+            : BetweenRunsDnsOffer.FindProfileToOfferAfterStart(appPreferences, DnsProfile.BuiltIn.Concat(userDnsProfiles), observation);
+
+        if (profileOfferedAfterStart is null)
+        {
+            ReapplyOfferInfoBar.IsOpen = false;
+            return;
+        }
+
+        ReapplyOfferInfoBar.Message = $"You last set {profileOfferedAfterStart.DisplayName} through DNS Guardian, and Windows is not using it now. Nothing has been changed. Windows will ask for your approval if you choose to set it again.";
+        ReapplyOfferButton.Content = $"Use {profileOfferedAfterStart.DisplayName}";
+        ReapplyOfferInfoBar.IsOpen = true;
+    }
+
+    private async void OnReapplyOfferClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        DnsProfile? offeredProfile = profileOfferedAfterStart;
+        if (offeredProfile is not null)
+        {
+            await ApplyProfileChosenByUserAsync(offeredProfile);
+        }
+    }
+
+    private void OnReapplyOfferClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
+    {
+        // Closed by the user: not offered again until the app is started again.
+        if (closedEventArguments.Reason == InfoBarCloseReason.CloseButton)
+        {
+            wasReapplyOfferDismissed = true;
+        }
+    }
+
+    private void OnKeepDnsSettingsChanged(object sender, RoutedEventArgs routedEventArguments)
+    {
+        if (isShowingPreferences)
+        {
+            return;
+        }
+
+        SavePreferences(appPreferences with { KeepDnsSettingsBetweenRuns = KeepDnsSettingsCheckBox.IsChecked == true });
+    }
+
+    private void SavePreferences(AppPreferences newPreferences)
+    {
+        appPreferences = newPreferences;
+        if (!appPreferencesStore.TrySave(newPreferences))
+        {
+            DnsChangeDetailText.Text = "Your choice could not be saved, so it lasts only until DNS Guardian is closed.";
+        }
+    }
+
+    /// <summary>
+    /// Called when the user chose Exit. Returns true when the app may end now.
+    /// </summary>
+    /// <remarks>
+    /// For a user who chose not to keep DNS settings between runs, and whose provider is in
+    /// use, this asks whether to go back to automatic DNS first. Exiting never changes DNS
+    /// without that answer and the Windows approval prompt that follows it.
+    /// </remarks>
+    public async Task<bool> ConfirmExitAsync()
+    {
+        if (isDnsChangeRunning)
+        {
+            ShowAndBringToFront();
+            return false;
+        }
+
+        DnsObservation observation = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        IEnumerable<DnsProfile> availableProfiles = DnsProfile.BuiltIn.Concat(userDnsProfiles);
+        if (!BetweenRunsDnsOffer.ShouldOfferAutomaticDnsOnExit(appPreferences, availableProfiles, observation))
+        {
+            return true;
+        }
+
+        DnsProfile profileInUse = BetweenRunsDnsOffer.FindLastAppliedProfile(appPreferences, availableProfiles)!;
+        ShowAndBringToFront();
+
+        ContentDialog exitDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Go back to automatic DNS before exiting?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = $"Windows is set to use {profileInUse.DisplayName}. You chose not to keep your DNS settings when DNS Guardian is closed. Going back to automatic DNS needs your approval in a Windows prompt and takes about ten seconds. Lookups are then usually not encrypted. DNS Guardian will offer {profileInUse.DisplayName} again the next time it starts.",
+            },
+            PrimaryButtonText = "Use automatic DNS and exit",
+            SecondaryButtonText = $"Exit and keep {profileInUse.DisplayName}",
+            CloseButtonText = "Don't exit",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        ContentDialogResult answer;
+        try
+        {
+            answer = await exitDialog.ShowAsync();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another dialog is already open in this window. The user answers that one first.
+            return false;
+        }
+
+        if (answer == ContentDialogResult.Secondary)
+        {
+            return true;
+        }
+
+        if (answer != ContentDialogResult.Primary)
+        {
+            return false;
+        }
+
+        // The provider stays remembered, so that it is offered again at the next start.
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(dnsChangeCoordinator.UseAutomaticDnsAsync);
+        return changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded;
     }
 
     private void LoadUserDnsProfiles()
@@ -198,6 +346,32 @@ public sealed partial class MainWindow : Window
             }
 
             ProvidersPanel.Children.Add(profilePanel);
+        }
+
+        UserProviderButtonsPanel.Children.Clear();
+        foreach (DnsProfile userProfile in userDnsProfiles)
+        {
+            Button useProviderButton = new() { Content = $"Use {userProfile.DisplayName}", Tag = userProfile.ProfileId, IsEnabled = !isDnsChangeRunning };
+            useProviderButton.Click += OnUseUserProviderClicked;
+
+            StackPanel useProviderPanel = new() { Spacing = 4 };
+            useProviderPanel.Children.Add(useProviderButton);
+            useProviderPanel.Children.Add(new TextBlock
+            {
+                Text = $"Sets {userProfile.DisplayName}, a provider you added, with encryption required. The first time, a second window shows its servers and asks you to confirm them.",
+                TextWrapping = TextWrapping.Wrap,
+            });
+            UserProviderButtonsPanel.Children.Add(useProviderPanel);
+        }
+    }
+
+    private async void OnUseUserProviderClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        string profileId = (string)((Button)sender).Tag;
+        DnsProfile? chosenProfile = userDnsProfiles.FirstOrDefault(profile => profile.ProfileId == profileId);
+        if (chosenProfile is not null)
+        {
+            await ApplyProfileChosenByUserAsync(chosenProfile);
         }
     }
 
@@ -308,6 +482,126 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnUseQuad9Clicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        await ApplyProfileChosenByUserAsync(DnsProfile.Quad9Secure);
+    }
+
+    /// <summary>
+    /// Applies a profile because the user pressed its button. This is the only way a
+    /// profile is ever applied.
+    /// </summary>
+    private async Task ApplyProfileChosenByUserAsync(DnsProfile profile)
+    {
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.ApplyProfileAsync(profile));
+        if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
+        {
+            return;
+        }
+
+        SavePreferences(appPreferences with { LastAppliedProfileId = profile.ProfileId });
+
+        // Configured is not the same as verified (PRD section 21): Windows is read again and
+        // the result is only reported as it stands there.
+        DnsObservation observationAfterChange = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        string? verificationProblem = DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterChange, profile);
+        if (verificationProblem is not null)
+        {
+            DnsChangeResultText.Text = verificationProblem;
+        }
+    }
+
+    private async void OnRestorePreviousSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(dnsChangeCoordinator.RestorePreviousSettingsAsync);
+        ForgetLastAppliedProfileAfter(changeResult);
+    }
+
+    /// <summary>
+    /// After the user deliberately went back to other settings, the provider they had set
+    /// is no longer offered again at the next start.
+    /// </summary>
+    private void ForgetLastAppliedProfileAfter(DnsChangeResult? changeResult)
+    {
+        if (changeResult?.Outcome == DnsChangeOutcome.Completed && appPreferences.LastAppliedProfileId is not null)
+        {
+            SavePreferences(appPreferences with { LastAppliedProfileId = null });
+        }
+    }
+
+    private async void OnUseAutomaticDnsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        // This lowers protection, so it is confirmed before Windows shows its own prompt.
+        ContentDialog confirmationDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Use automatic DNS?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted, and the status will show DNS Not Secured. Your current settings are saved first and can be restored.",
+            },
+            PrimaryButtonText = "Use automatic DNS",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await confirmationDialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(dnsChangeCoordinator.UseAutomaticDnsAsync);
+        ForgetLastAppliedProfileAfter(changeResult);
+    }
+
+    /// <summary>
+    /// Runs one DNS change the user chose, shows its result, and reads Windows again so the
+    /// status on the page is what Windows reports afterwards, whatever the helper said.
+    /// </summary>
+    /// <returns>The result, or null when the change could not be run at all.</returns>
+    private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync)
+    {
+        SetDnsChangeButtonsEnabled(false);
+        ReapplyOfferInfoBar.IsOpen = false;
+        DnsChangeResultText.Text = "Waiting for your approval in the Windows prompt. For a provider you added, a second window may ask you to confirm its servers. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.";
+        DnsChangeDetailText.Text = string.Empty;
+
+        try
+        {
+            DnsChangeResult changeResult = await runChangeAsync();
+
+            DnsChangeResultText.Text = changeResult.Message;
+            DnsChangeDetailText.Text = changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail;
+            return changeResult;
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            DnsChangeResultText.Text = "DNS Guardian could not confirm what happened. The status shown is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.";
+            DnsChangeDetailText.Text = "Technical detail: " + unexpectedException.GetType().Name;
+            return null;
+        }
+        finally
+        {
+            SetDnsChangeButtonsEnabled(true);
+            observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        }
+    }
+
+    private void SetDnsChangeButtonsEnabled(bool isEnabled)
+    {
+        isDnsChangeRunning = !isEnabled;
+        foreach (Button useProviderButton in UserProviderButtonsPanel.Children.OfType<StackPanel>().SelectMany(panel => panel.Children.OfType<Button>()))
+        {
+            useProviderButton.IsEnabled = isEnabled;
+        }
+
+        UseQuad9Button.IsEnabled = isEnabled;
+        RestorePreviousSettingsButton.IsEnabled = isEnabled;
+        UseAutomaticDnsButton.IsEnabled = isEnabled;
+    }
+
     private async void OnCheckElevatedHelperClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         CheckElevatedHelperButton.IsEnabled = false;
@@ -320,7 +614,7 @@ public sealed partial class MainWindow : Window
                 Guid.NewGuid(),
                 ElevatedHelperOperation.ReportHelperStatus);
 
-            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunSingleRequestAsync(request, CancellationToken.None);
+            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunAsync(request, decideWhetherToKeepAsync: null);
 
             ElevatedHelperResultText.Text = launchResult.Response is null
                 ? $"{launchResult.Status}: {launchResult.Detail}"

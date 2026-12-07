@@ -388,6 +388,8 @@ Runs only when a DNS mutation is required and exposes only validated operations 
 - `RestorePreviousDnsConfiguration`
 - `ResetToAutomaticDns`
 
+Owner decision, 2026-12-06: the helper may also apply a provider the user added, and only after an administrator has confirmed that provider's exact servers in a window the elevated helper itself shows.
+
 No arbitrary shell, PowerShell, executable, registry, or command interface.
 
 Terminate after the privileged operation unless future security review compellingly justifies a persistent component.
@@ -457,6 +459,8 @@ Prefer understandable application data formats over registry-heavy configuration
 ## 26. Startup behavior
 
 Start-with-Windows is optional. On startup, observe and evaluate first. Do not mutate DNS merely because the app launched.
+
+Owner decision, 2026-12-06: a user who turned off "Keep my DNS settings when DNS Guardian is closed" may be offered, never forced, two changes: to set the last provider again after the app starts, and to return to automatic DNS when they exit. The app only asks. DNS changes only when the user accepts, through the normal transactional path with its Windows approval prompt.
 
 ## 27. Microsoft Store goal
 

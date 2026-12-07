@@ -1,0 +1,1053 @@
+using System.Net;
+using DnsGuardian.Core.Adapters;
+using DnsGuardian.Core.Connectivity;
+using DnsGuardian.Core.DnsChange;
+using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Observation;
+using DnsGuardian.Core.Profiles;
+using Xunit;
+
+namespace DnsGuardian.Core.Tests;
+
+/// <summary>
+/// The rules these tests protect: secure DNS is never applied unless Windows reports normal
+/// Internet access (the captive portal rule); a change is kept only after Windows was
+/// watched long enough and still reports Internet access, and is rolled back otherwise;
+/// only the approved profile is ever sent to the elevated helper; and an uncertain or
+/// failed outcome is never described to the user as success.
+/// </summary>
+public sealed class DnsChangeCoordinatorTests
+{
+    // Written as plain numbers on purpose: shortening the watch is a safety decision, and
+    // these tests should fail when someone makes it.
+    private const int SecondsWatchedBeforeAChangeMayBeKept = 8;
+    private const int SecondsWatchedBeforeAChangeIsRolledBack = 30;
+
+    private const string HelperResponseDetail = "Detail text from the helper.";
+    private const string LaunchDetail = "Detail text from the launch.";
+
+    private static readonly DateTimeOffset ObservationTime = new(2026, 12, 6, 10, 30, 15, TimeSpan.Zero);
+    private static readonly IPAddress RouterAddress = IPAddress.Parse("192.168.1.1");
+
+    private static readonly NetworkAdapterHardwareFacts HardwareWifi =
+        new(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false);
+
+    private static readonly NetworkAdapterHardwareFacts VpnTunnel =
+        new(AdapterInterfaceKind.Tunnel, IsHardwareInterface: false, HasPhysicalConnector: false, UsesBluetoothMedium: false);
+
+    /// <summary>Every wait the coordinator asked for. Each completes at once, so "seconds waited" is the number of entries.</summary>
+    private readonly List<TimeSpan> requestedWaits = [];
+
+    public static TheoryData<WindowsConnectivityLevel> EveryLevelOtherThanInternetAccess =>
+        new(Enum.GetValues<WindowsConnectivityLevel>().Where(level => level != WindowsConnectivityLevel.InternetAccess));
+
+    /// <summary>The three changes a user can ask for, so that a rule can be checked for each of them.</summary>
+    private static IReadOnlyList<(string OperationName, Func<DnsChangeCoordinator, Task<DnsChangeResult>> RunAsync)> EveryChangeOperation { get; } =
+    [
+        ("apply Quad9", coordinator => coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure)),
+        ("use automatic DNS", coordinator => coordinator.UseAutomaticDnsAsync()),
+        ("restore previous settings", coordinator => coordinator.RestorePreviousSettingsAsync()),
+    ];
+
+    private int SecondsWaited => requestedWaits.Count;
+
+    private Task WaitWithoutDelayAsync(TimeSpan duration)
+    {
+        requestedWaits.Add(duration);
+        return Task.CompletedTask;
+    }
+
+    private DnsChangeCoordinator CreateCoordinator(
+        ScriptedElevatedHelperClient elevatedHelperClient,
+        ScriptedWindowsConnectivityMonitor windowsConnectivityMonitor)
+    {
+        elevatedHelperClient.ReadSecondsWaited = () => SecondsWaited;
+        return new DnsChangeCoordinator(elevatedHelperClient, windowsConnectivityMonitor, WaitWithoutDelayAsync);
+    }
+
+    private static ScriptedWindowsConnectivityMonitor CreateMonitorAlwaysReporting(WindowsConnectivityLevel connectivityLevel)
+    {
+        return new ScriptedWindowsConnectivityMonitor(() => connectivityLevel);
+    }
+
+    /// <summary>
+    /// A monitor whose answer depends on how many seconds the coordinator has waited since
+    /// the change. Second 0 is before the change.
+    /// </summary>
+    private ScriptedWindowsConnectivityMonitor CreateMonitorReportingBySecondsWaited(Func<int, WindowsConnectivityLevel> chooseLevelForSecondsWaited)
+    {
+        return new ScriptedWindowsConnectivityMonitor(() => chooseLevelForSecondsWaited(SecondsWaited));
+    }
+
+    private static DnsProfile CreateUserAddedProfile()
+    {
+        return new DnsProfile(
+            ProfileId: DnsProfile.UserProfileIdPrefix + "home-provider",
+            DisplayName: "Home provider",
+            Description: "A provider the user added.",
+            Ipv4Resolvers: [IPAddress.Parse("203.0.113.53")],
+            Ipv6Resolvers: [],
+            DnsOverHttpsTemplate: "https://dns.home-provider.example/dns-query",
+            EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
+            FilteringDescription: "None.",
+            VerificationDescription: "None.",
+            DocumentationUrl: null,
+            IsBuiltIn: false);
+    }
+
+    private void AssertEveryWaitWasOneObservationInterval()
+    {
+        Assert.All(requestedWaits, requestedWait => Assert.Equal(TimeSpan.FromSeconds(1), requestedWait));
+    }
+
+    // ---- ApplyProfileAsync: preconditions --------------------------------------------
+
+    [Fact]
+    public async Task ApplyingAUserAddedProfile_SendsItsDetailsWithTheOperationThatNeedsAdministratorConfirmation()
+    {
+        // SECURITY: a provider the user added never travels as an "approved profile". It
+        // goes with the one operation for which the helper asks an administrator first.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+        DnsProfile userProfile = CreateUserAddedProfile();
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(userProfile);
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Contains("Home provider", result.Message, StringComparison.Ordinal);
+
+        ElevatedHelperRequest sentRequest = helperClient.ReceivedRequests[0];
+        Assert.Equal(ElevatedHelperOperation.ApplyUserAddedDnsProfile, sentRequest.Operation);
+        Assert.Equal(userProfile.ProfileId, sentRequest.ProfileId);
+        Assert.NotNull(sentRequest.UserProfile);
+        Assert.Equal("Home provider", sentRequest.UserProfile.DisplayName);
+        Assert.Equal(["203.0.113.53"], sentRequest.UserProfile.Ipv4Servers);
+        Assert.Empty(sentRequest.UserProfile.Ipv6Servers);
+        Assert.Equal("https://dns.home-provider.example/dns-query", sentRequest.UserProfile.DnsOverHttpsTemplate);
+    }
+
+    [Fact]
+    public async Task ApplyingQuad9_NeverCarriesProviderDetails()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.ApplyApprovedDnsProfile, helperClient.ReceivedRequests[0].Operation);
+        Assert.Null(helperClient.ReceivedRequests[0].UserProfile);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLevelOtherThanInternetAccess))]
+    public async Task ApplyingAUserAddedProfile_WhenWindowsDoesNotReportInternetAccess_IsNotStarted(WindowsConnectivityLevel connectivityLevel)
+    {
+        // The captive portal rule holds for every provider, not only Quad9.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(connectivityLevel));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(CreateUserAddedProfile());
+
+        Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
+        Assert.Empty(helperClient.ReceivedRequests);
+    }
+
+    [Fact]
+    public async Task ApplyingAUserAddedProfileWithAnUnencryptedAddress_IsNotStarted_AndTheHelperIsNeverRun()
+    {
+        DnsProfile profileWithoutEncryption = CreateUserAddedProfile() with { DnsOverHttpsTemplate = "http://dns.home-provider.example/dns-query" };
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(profileWithoutEncryption);
+
+        Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
+        Assert.Empty(helperClient.ReceivedRequests);
+    }
+
+    [Fact]
+    public async Task WhenTheAdministratorDoesNotConfirmTheProvider_TheUserIsToldNothingWasChanged()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.NotConfirmedByAdministrator);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(CreateUserAddedProfile());
+
+        Assert.Equal(DnsChangeOutcome.ElevationDeclined, result.Outcome);
+        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ApplyingAProfileThatOnlyCopiesQuad9sAddresses_IsNotStarted()
+    {
+        DnsProfile lookalikeProfile = DnsProfile.Quad9Secure with { ProfileId = DnsProfile.UserProfileIdPrefix + "quad9-secure", IsBuiltIn = false };
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(lookalikeProfile);
+
+        Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
+        Assert.Empty(helperClient.ReceivedRequests);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLevelOtherThanInternetAccess))]
+    public async Task ApplyingQuad9_WhenWindowsDoesNotReportInternetAccess_IsNotStarted_AndTheHelperIsNeverRun(
+        WindowsConnectivityLevel connectivityLevel)
+    {
+        // The captive portal rule: on a network that still needs a sign-in, encrypted DNS
+        // to Quad9 would stop the sign-in page from appearing.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(connectivityLevel));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
+        Assert.Empty(helperClient.ReceivedRequests);
+        Assert.Empty(requestedWaits);
+        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ApplyingWithoutAProfile_IsRefused()
+    {
+        DnsChangeCoordinator coordinator = CreateCoordinator(
+            ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => coordinator.ApplyProfileAsync(null!));
+    }
+
+    // ---- ApplyProfileAsync: the request ----------------------------------------------
+
+    [Fact]
+    public async Task ApplyingQuad9_WithInternetAccess_SendsOneRequestNamingTheQuad9Profile()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        ElevatedHelperRequest request = Assert.Single(helperClient.ReceivedRequests);
+        Assert.Equal(ElevatedHelperOperation.ApplyApprovedDnsProfile, request.Operation);
+        Assert.Equal("quad9-secure", request.ProfileId);
+        Assert.Equal(ElevatedHelperProtocolConstants.CurrentProtocolVersion, request.ProtocolVersion);
+        Assert.NotEqual(Guid.Empty, request.RequestId);
+        Assert.Null(ElevatedHelperRequestValidator.FindRejectionReason(request));
+        Assert.True(helperClient.WasGivenADecisionCallback);
+    }
+
+    [Fact]
+    public async Task EachChange_UsesANewRequestIdentifier()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.NoChangeNeeded);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(2, helperClient.ReceivedRequests.Count);
+        Assert.NotEqual(helperClient.ReceivedRequests[0].RequestId, helperClient.ReceivedRequests[1].RequestId);
+    }
+
+    // ---- Watching connectivity after a change ----------------------------------------
+
+    [Fact]
+    public async Task WhenWindowsKeepsReportingInternetAccess_TheChangeIsKept_ButOnlyAfterTheMinimumWatchTime()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, SecondsWaited);
+        AssertEveryWaitWasOneObservationInterval();
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Contains("Quad9", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWatchTimes_AreTheOnesTheseTestsCountIn()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(SecondsWatchedBeforeAChangeMayBeKept), DnsChangeCoordinator.MinimumObservationTime);
+        Assert.Equal(TimeSpan.FromSeconds(SecondsWatchedBeforeAChangeIsRolledBack), DnsChangeCoordinator.MaximumObservationTime);
+        Assert.Equal(TimeSpan.FromSeconds(1), DnsChangeCoordinator.ObservationInterval);
+    }
+
+    [Fact]
+    public void TheLongestWatch_EndsBeforeTheHelperStopsWaitingForADecision()
+    {
+        // If the app could still be watching when the helper gives up, a "keep" decision
+        // could arrive after the helper already put the previous settings back.
+        Assert.True(DnsChangeCoordinator.MaximumObservationTime < ElevatedHelperProtocolConstants.AppDecisionDeadline);
+        Assert.True(ElevatedHelperProtocolConstants.AppDecisionDeadline < ElevatedHelperProtocolConstants.HelperDecisionTimeout);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryLevelOtherThanInternetAccess))]
+    public async Task WhenInternetAccessIsLostAndNeverReturns_TheChangeIsRolledBack_AfterExactlyTheMaximumWatchTime(
+        WindowsConnectivityLevel levelAfterTheChange)
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : levelAfterTheChange);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
+        AssertEveryWaitWasOneObservationInterval();
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+        Assert.Contains("previous settings back", result.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(20)]
+    // The last moment that still counts.
+    [InlineData(30)]
+    public async Task WhenInternetAccessIsLostForAWhileAndReturnsBeforeTheMaximum_TheChangeIsKept(int secondWhenInternetAccessReturns)
+    {
+        // Windows can report "no Internet" for a few seconds after any DNS change while it
+        // checks the connection again. That alone must not undo a working change.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited == 0 || secondsWaited >= secondWhenInternetAccessReturns
+                ? WindowsConnectivityLevel.InternetAccess
+                : WindowsConnectivityLevel.None);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(secondWhenInternetAccessReturns, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+    }
+
+    [Fact]
+    public async Task WhenInternetAccessReturnsBeforeTheMinimumWatchTime_TheChangeIsKeptOnlyOnceTheMinimumIsReached()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited is 1 or 2 ? WindowsConnectivityLevel.None : WindowsConnectivityLevel.InternetAccess);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, helperClient.SecondsWaitedWhenDecisionWasMade);
+    }
+
+    [Fact]
+    public async Task WhenInternetAccessIsReportedOnlyInTheFirstSeconds_TheChangeIsRolledBack()
+    {
+        // Windows takes a moment to notice that DNS stopped working, so what it reports
+        // in the first seconds after a change is never a reason to keep the change.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited < SecondsWatchedBeforeAChangeMayBeKept ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+    }
+
+    [Fact]
+    public async Task WhenTheNetworkTurnsOutToNeedASignIn_TheChangeIsRolledBack()
+    {
+        // "Constrained" is what Windows reports behind a sign-in page. It is not Internet access.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.ConstrainedInternetAccess);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+    }
+
+    [Fact]
+    public async Task WhenTheHelperCannotConfirmTheRollBack_TheResultSaysSoPlainly()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(
+            outcomeAfterRollBack: ElevatedHelperOutcome.RollbackFailed);
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.RollbackFailed, result.Outcome);
+        Assert.Contains("could not confirm", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Automatic", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WhenNoChangeWasNeeded_NothingIsWatched()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.NoChangeNeeded);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
+        Assert.Empty(requestedWaits);
+        Assert.Empty(helperClient.RecordedDecisions);
+    }
+
+    // ---- UseAutomaticDnsAsync --------------------------------------------------------
+
+    [Theory]
+    [MemberData(nameof(EveryLevelOtherThanInternetAccess))]
+    public async Task UsingAutomaticDns_WithoutInternetAccessBeforehand_RunsTheHelper_AndKeepsTheChangeWithoutWatching(
+        WindowsConnectivityLevel connectivityLevel)
+    {
+        // This is the way out when a sign-in page cannot be reached. There is no working
+        // connection to lose, and a roll back would put the user back where they were stuck.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(connectivityLevel));
+
+        DnsChangeResult result = await coordinator.UseAutomaticDnsAsync();
+
+        ElevatedHelperRequest request = Assert.Single(helperClient.ReceivedRequests);
+        Assert.Equal(ElevatedHelperOperation.UseAutomaticDns, request.Operation);
+        Assert.Null(request.ProfileId);
+        Assert.Null(ElevatedHelperRequestValidator.FindRejectionReason(request));
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Empty(requestedWaits);
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+    }
+
+    [Fact]
+    public async Task UsingAutomaticDns_WithInternetAccessThatStays_KeepsTheChangeAfterTheMinimumWatchTime()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.UseAutomaticDnsAsync();
+
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, helperClient.SecondsWaitedWhenDecisionWasMade);
+        AssertEveryWaitWasOneObservationInterval();
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        // Automatic DNS is not a secure state, and the message must not suggest it is.
+        Assert.Contains("not encrypted", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UsingAutomaticDns_WithInternetAccessThatIsThenLost_RollsTheChangeBackAfterTheMaximumWatchTime()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.LocalAccess);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        DnsChangeResult result = await coordinator.UseAutomaticDnsAsync();
+
+        Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+    }
+
+    [Fact]
+    public async Task UsingAutomaticDns_WithInternetAccessThatReturnsInTime_KeepsTheChange()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited is 0 or >= 15 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, monitor);
+
+        await coordinator.UseAutomaticDnsAsync();
+
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(15, helperClient.SecondsWaitedWhenDecisionWasMade);
+    }
+
+    // ---- RestorePreviousSettingsAsync ------------------------------------------------
+
+    [Theory]
+    [InlineData(WindowsConnectivityLevel.None)]
+    [InlineData(WindowsConnectivityLevel.ConstrainedInternetAccess)]
+    [InlineData(WindowsConnectivityLevel.InternetAccess)]
+    public async Task RestoringPreviousSettings_SendsTheRestoreRequestWithoutAProfile_AndWithoutADecisionCallback(
+        WindowsConnectivityLevel connectivityLevel)
+    {
+        // Restoring is itself the undo, so there is no second step to decide, and it must
+        // be possible whatever Windows reports about the connection.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.Succeeded);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(connectivityLevel));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        ElevatedHelperRequest request = Assert.Single(helperClient.ReceivedRequests);
+        Assert.Equal(ElevatedHelperOperation.RestorePreviousDnsSettings, request.Operation);
+        Assert.Null(request.ProfileId);
+        Assert.Equal(ElevatedHelperProtocolConstants.CurrentProtocolVersion, request.ProtocolVersion);
+        Assert.NotEqual(Guid.Empty, request.RequestId);
+        Assert.Null(ElevatedHelperRequestValidator.FindRejectionReason(request));
+        Assert.False(helperClient.WasGivenADecisionCallback);
+        Assert.Empty(requestedWaits);
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+    }
+
+    [Fact]
+    public async Task RestoringPreviousSettings_WhenThereAreNone_SaysNothingWasChanged()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.NoChangeNeeded);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
+        Assert.Contains("Nothing was changed", result.Message, StringComparison.Ordinal);
+    }
+
+    // ---- From what the helper did to what the user is told ---------------------------
+
+    [Theory]
+    [InlineData(ElevatedHelperLaunchStatus.ElevationDeclinedByUser, DnsChangeOutcome.ElevationDeclined)]
+    [InlineData(ElevatedHelperLaunchStatus.HelperExecutableMissing, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperLaunchStatus.HelperFailedToStart, DnsChangeOutcome.Failed)]
+    // The helper may have changed settings before it went silent, so this is not a plain failure.
+    [InlineData(ElevatedHelperLaunchStatus.HelperDidNotRespond, DnsChangeOutcome.OutcomeUnknown)]
+    [InlineData(ElevatedHelperLaunchStatus.UnexpectedPeerRejected, DnsChangeOutcome.OutcomeUnknown)]
+    public async Task EachWayALaunchCanEndWithoutAResponse_IsReportedAsItsOwnOutcome(
+        ElevatedHelperLaunchStatus launchStatus,
+        DnsChangeOutcome expectedOutcome)
+    {
+        foreach ((string operationName, Func<DnsChangeCoordinator, Task<DnsChangeResult>> runAsync) in EveryChangeOperation)
+        {
+            ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(launchStatus);
+            DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+            DnsChangeResult result = await runAsync(coordinator);
+
+            Assert.True(expectedOutcome == result.Outcome, $"'{operationName}' ended as {result.Outcome}, expected {expectedOutcome}.");
+        }
+    }
+
+    [Fact]
+    public async Task EveryLaunchStatus_IsCoveredByTheMappingTests()
+    {
+        // When a launch status is added, the test above must say what the user is told.
+        ElevatedHelperLaunchStatus[] expectedStatuses =
+        [
+            ElevatedHelperLaunchStatus.HelperResponded,
+            ElevatedHelperLaunchStatus.ElevationDeclinedByUser,
+            ElevatedHelperLaunchStatus.HelperExecutableMissing,
+            ElevatedHelperLaunchStatus.HelperFailedToStart,
+            ElevatedHelperLaunchStatus.HelperDidNotRespond,
+            ElevatedHelperLaunchStatus.UnexpectedPeerRejected,
+        ];
+        Assert.Equal(expectedStatuses, Enum.GetValues<ElevatedHelperLaunchStatus>());
+
+        // A status this version does not know is treated as "not known", never as success.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse((ElevatedHelperLaunchStatus)9999);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        Assert.Equal(DnsChangeOutcome.OutcomeUnknown, result.Outcome);
+    }
+
+    [Fact]
+    public async Task ElevationDeclined_SaysNothingWasChanged()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus.ElevationDeclinedByUser);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.ElevationDeclined, result.Outcome);
+        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Empty(requestedWaits);
+    }
+
+    [Theory]
+    [InlineData(ElevatedHelperLaunchStatus.HelperExecutableMissing)]
+    [InlineData(ElevatedHelperLaunchStatus.HelperFailedToStart)]
+    [InlineData(ElevatedHelperLaunchStatus.HelperDidNotRespond)]
+    [InlineData(ElevatedHelperLaunchStatus.UnexpectedPeerRejected)]
+    public async Task LaunchThatWentWrong_CarriesTheLaunchDetailForDiagnosis(ElevatedHelperLaunchStatus launchStatus)
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(launchStatus);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.UseAutomaticDnsAsync();
+
+        Assert.Equal(LaunchDetail, result.TechnicalDetail);
+    }
+
+    [Fact]
+    public async Task LaunchReportedAsRespondedButWithoutAResponse_IsOutcomeUnknown()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus.HelperResponded);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        Assert.Equal(DnsChangeOutcome.OutcomeUnknown, result.Outcome);
+    }
+
+    [Theory]
+    [InlineData(ElevatedHelperOutcome.Succeeded, DnsChangeOutcome.Completed)]
+    [InlineData(ElevatedHelperOutcome.NoChangeNeeded, DnsChangeOutcome.NoChangeNeeded)]
+    [InlineData(ElevatedHelperOutcome.RolledBack, DnsChangeOutcome.RolledBack)]
+    [InlineData(ElevatedHelperOutcome.RollbackFailed, DnsChangeOutcome.RollbackFailed)]
+    [InlineData(ElevatedHelperOutcome.Failed, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.RejectedInvalidRequest, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.RejectedNotElevated, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.RejectedUnsafeHelper, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.NotConfirmedByAdministrator, DnsChangeOutcome.ElevationDeclined)]
+    // "Awaiting decision" as the last word means the exchange stopped half way.
+    [InlineData(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, DnsChangeOutcome.OutcomeUnknown)]
+    [InlineData(ElevatedHelperOutcome.Unknown, DnsChangeOutcome.OutcomeUnknown)]
+    [InlineData((ElevatedHelperOutcome)9999, DnsChangeOutcome.OutcomeUnknown)]
+    public async Task EachFinalAnswerOfTheHelper_IsReportedAsItsOwnOutcome(ElevatedHelperOutcome helperOutcome, DnsChangeOutcome expectedOutcome)
+    {
+        foreach ((string operationName, Func<DnsChangeCoordinator, Task<DnsChangeResult>> runAsync) in EveryChangeOperation)
+        {
+            ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(helperOutcome);
+            DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+            DnsChangeResult result = await runAsync(coordinator);
+
+            Assert.True(expectedOutcome == result.Outcome, $"'{operationName}' ended as {result.Outcome}, expected {expectedOutcome}.");
+            Assert.Equal(HelperResponseDetail, result.TechnicalDetail);
+            Assert.False(string.IsNullOrWhiteSpace(result.Message), $"'{operationName}' gave no message.");
+        }
+    }
+
+    [Fact]
+    public void EveryHelperOutcome_IsCoveredByTheMappingTest()
+    {
+        // When an outcome is added, the test above must say what the user is told.
+        ElevatedHelperOutcome[] expectedOutcomes =
+        [
+            ElevatedHelperOutcome.Unknown,
+            ElevatedHelperOutcome.Succeeded,
+            ElevatedHelperOutcome.RejectedInvalidRequest,
+            ElevatedHelperOutcome.RejectedNotElevated,
+            ElevatedHelperOutcome.Failed,
+            ElevatedHelperOutcome.ChangeAppliedAwaitingDecision,
+            ElevatedHelperOutcome.NoChangeNeeded,
+            ElevatedHelperOutcome.RolledBack,
+            ElevatedHelperOutcome.RollbackFailed,
+            ElevatedHelperOutcome.RejectedUnsafeHelper,
+            ElevatedHelperOutcome.NotConfirmedByAdministrator,
+        ];
+
+        Assert.Equal(expectedOutcomes, Enum.GetValues<ElevatedHelperOutcome>());
+    }
+
+    [Fact]
+    public async Task TheSuccessMessage_IsNeverGivenForAnythingButSuccess()
+    {
+        // The product must never turn uncertainty or failure into success. Every way a
+        // change can end other than "Succeeded" is tried for each of the three changes.
+        foreach ((string operationName, Func<DnsChangeCoordinator, Task<DnsChangeResult>> runAsync) in EveryChangeOperation)
+        {
+            DnsChangeResult successResult = await runAsync(CreateCoordinator(
+                ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.Succeeded),
+                CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
+            Assert.Equal(DnsChangeOutcome.Completed, successResult.Outcome);
+
+            List<(string Description, ScriptedElevatedHelperClient HelperClient)> endingsOtherThanSuccess = [];
+            foreach (ElevatedHelperOutcome helperOutcome in Enum.GetValues<ElevatedHelperOutcome>().Append((ElevatedHelperOutcome)9999))
+            {
+                if (helperOutcome == ElevatedHelperOutcome.Succeeded)
+                {
+                    continue;
+                }
+
+                endingsOtherThanSuccess.Add(($"only answer {helperOutcome}", ScriptedElevatedHelperClient.AnsweringOnce(helperOutcome)));
+                endingsOtherThanSuccess.Add((
+                    $"answer {helperOutcome} after the decision",
+                    ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(outcomeAfterKeep: helperOutcome, outcomeAfterRollBack: helperOutcome)));
+            }
+
+            foreach (ElevatedHelperLaunchStatus launchStatus in Enum.GetValues<ElevatedHelperLaunchStatus>().Append((ElevatedHelperLaunchStatus)9999))
+            {
+                endingsOtherThanSuccess.Add(($"launch ended as {launchStatus}", ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(launchStatus)));
+            }
+
+            foreach ((string description, ScriptedElevatedHelperClient helperClient) in endingsOtherThanSuccess)
+            {
+                DnsChangeResult result = await runAsync(CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
+
+                Assert.True(result.Outcome != DnsChangeOutcome.Completed, $"'{operationName}', {description}: reported as Completed.");
+                Assert.True(result.Message != successResult.Message, $"'{operationName}', {description}: the success message was shown.");
+            }
+        }
+    }
+
+    [Fact]
+    public async Task WhenTheOutcomeIsNotKnown_TheUserIsToldHowToGetBackToAWorkingState()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus.HelperDidNotRespond);
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.OutcomeUnknown, result.Outcome);
+        Assert.Contains("could not confirm", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Restore previous settings", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Use automatic DNS", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Coordinator_WithoutItsCollaborators_IsRefused()
+    {
+        Assert.Throws<ArgumentNullException>(() => new DnsChangeCoordinator(null!, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
+        Assert.Throws<ArgumentNullException>(() => new DnsChangeCoordinator(ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.Succeeded), null!));
+    }
+
+    // ---- FindProfileVerificationProblem ----------------------------------------------
+
+    [Fact]
+    public void WhenEveryConnectionUsesOnlyQuad9WithRequiredEncryption_NoProblemIsFound()
+    {
+        DnsObservation observation = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Ethernet", TestAdapters.HardwareEthernet));
+
+        Assert.Null(DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void WhenAConnectionUsesOnlyTheIpv4Quad9ServersWithRequiredEncryption_NoProblemIsFound()
+    {
+        IReadOnlyList<IPAddress> quad9Ipv4Servers = DnsProfile.Quad9Secure.Ipv4Resolvers;
+        NetworkAdapterDnsConfiguration adapter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: quad9Ipv4Servers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(quad9Ipv4Servers, allowsFallbackToPlaintext: false),
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured);
+
+        Assert.Null(DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(adapter), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void WhenOneConnectionIsStillOnTheRouterAddress_TheProblemNamesThatConnection()
+    {
+        NetworkAdapterDnsConfiguration adapterStillOnRouter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Office Ethernet",
+            ipv4DnsServers: [RouterAddress]);
+        DnsObservation observation = CreateObservation(CreateAdapterSetToQuad9("Home Wi-Fi", HardwareWifi), adapterStillOnRouter);
+
+        string? problem = DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure);
+
+        Assert.NotNull(problem);
+        Assert.Contains("\"Office Ethernet\"", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain("Home Wi-Fi", problem, StringComparison.Ordinal);
+        Assert.Contains("Quad9", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAConnectionHasARouterAddressNextToTheQuad9Servers_AProblemIsFound()
+    {
+        // One server outside the profile is enough: Windows may send lookups to it.
+        List<IPAddress> ipv4Servers = [.. DnsProfile.Quad9Secure.Ipv4Resolvers, RouterAddress];
+        NetworkAdapterDnsConfiguration adapter = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            displayName: "Wi-Fi",
+            ipv4DnsServers: ipv4Servers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(ipv4Servers, allowsFallbackToPlaintext: false));
+
+        Assert.NotNull(DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(adapter), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void WhenTheQuad9ServersAllowFallbackToUnencryptedDns_AProblemIsFound()
+    {
+        // The right servers are not enough: with fallback allowed, lookups may leave unencrypted.
+        DnsObservation observation = CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi, allowsFallbackToPlaintext: true));
+
+        string? problem = DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure);
+
+        Assert.NotNull(problem);
+        Assert.Contains("\"Wi-Fi\"", problem, StringComparison.Ordinal);
+        Assert.Contains("encryption", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenTheQuad9ServersHaveNoEncryptionSettingAtAll_AProblemIsFound()
+    {
+        NetworkAdapterDnsConfiguration adapter = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            displayName: "Wi-Fi",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            ipv6DnsServers: DnsProfile.Quad9Secure.Ipv6Resolvers);
+
+        Assert.NotNull(DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(adapter), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void WhenOnlyOneQuad9ServerAllowsFallback_AProblemIsFound()
+    {
+        List<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings =
+        [
+            .. CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false),
+            .. CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv6Resolvers, allowsFallbackToPlaintext: true),
+        ];
+        NetworkAdapterDnsConfiguration adapter = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            displayName: "Wi-Fi",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            ipv6DnsServers: DnsProfile.Quad9Secure.Ipv6Resolvers,
+            dnsOverHttpsServerSettings: dnsOverHttpsServerSettings);
+
+        Assert.NotNull(DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(adapter), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void WhenAConnectionReportsNoDnsServers_AProblemIsFound()
+    {
+        NetworkAdapterDnsConfiguration adapterWithoutServers = TestAdapters.Create(isOperational: true, HardwareWifi, displayName: "Wi-Fi");
+
+        Assert.NotNull(DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(adapterWithoutServers), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void WhenThereIsNoActiveWifiOrEthernetConnection_AProblemIsFound()
+    {
+        // Nothing to check is not the same as checked and fine.
+        NetworkAdapterDnsConfiguration disconnectedAdapter = TestAdapters.Create(
+            isOperational: false,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false));
+
+        string? problemWithDisconnectedAdapter = DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(disconnectedAdapter), DnsProfile.Quad9Secure);
+        string? problemWithNoAdapters = DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(), DnsProfile.Quad9Secure);
+
+        Assert.NotNull(problemWithDisconnectedAdapter);
+        Assert.Contains("could not check", problemWithDisconnectedAdapter, StringComparison.Ordinal);
+        Assert.NotNull(problemWithNoAdapters);
+        Assert.Contains("could not check", problemWithNoAdapters, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AVpnAdapterWithOtherDnsServers_DoesNotCauseAProblem()
+    {
+        // DNS Guardian leaves VPN adapters alone, so what a VPN uses says nothing about
+        // whether the change to the user's own connections worked.
+        NetworkAdapterDnsConfiguration vpnAdapter = TestAdapters.Create(
+            isOperational: true,
+            VpnTunnel,
+            displayName: "Work VPN",
+            ipv4DnsServers: [IPAddress.Parse("10.8.0.1")]);
+        NetworkAdapterDnsConfiguration virtualAdapter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.SoftwareEthernet,
+            displayName: "vEthernet (WSL)",
+            ipv4DnsServers: [IPAddress.Parse("172.20.0.1")]);
+        DnsObservation observation = CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi), vpnAdapter, virtualAdapter);
+
+        Assert.Null(DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void FindProfileVerificationProblem_WithoutAnObservationOrAProfile_IsRefused()
+    {
+        DnsObservation observation = CreateObservation();
+
+        Assert.Throws<ArgumentNullException>(() => DnsChangeCoordinator.FindProfileVerificationProblem(null!, DnsProfile.Quad9Secure));
+        Assert.Throws<ArgumentNullException>(() => DnsChangeCoordinator.FindProfileVerificationProblem(observation, null!));
+    }
+
+    private static List<DnsOverHttpsServerSetting> CreateQuad9DnsOverHttpsSettings(IEnumerable<IPAddress> serverAddresses, bool allowsFallbackToPlaintext)
+    {
+        return serverAddresses
+            .Select(serverAddress => new DnsOverHttpsServerSetting(
+                serverAddress,
+                DnsProfile.Quad9Secure.DnsOverHttpsTemplate,
+                UsesWindowsKnownServerTemplate: false,
+                allowsFallbackToPlaintext))
+            .ToList();
+    }
+
+    private static NetworkAdapterDnsConfiguration CreateAdapterSetToQuad9(
+        string displayName,
+        NetworkAdapterHardwareFacts hardwareFacts,
+        bool allowsFallbackToPlaintext = false)
+    {
+        return TestAdapters.Create(
+            isOperational: true,
+            hardwareFacts,
+            displayName,
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            ipv6DnsServers: DnsProfile.Quad9Secure.Ipv6Resolvers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.AllResolvers, allowsFallbackToPlaintext),
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured,
+            ipv6DnsServerSource: DnsServerSource.ManuallyConfigured);
+    }
+
+    /// <summary>An observation of the given adapters, each assessed by the product's own adapter policy.</summary>
+    private static DnsObservation CreateObservation(params NetworkAdapterDnsConfiguration[] adapterConfigurations)
+    {
+        return new DnsObservation(
+            ObservationTime,
+            ObservationTrigger.UserRequested,
+            new WindowsConnectivityState(WindowsConnectivityLevel.InternetAccess, ObservationTime),
+            adapterConfigurations
+                .Select(adapterConfiguration => new ObservedNetworkAdapter(adapterConfiguration, AdapterPolicy.Assess(adapterConfiguration)))
+                .ToList(),
+            DnsOverHttpsSystemPolicy.NotConfigured);
+    }
+
+    /// <summary>
+    /// Stands in for Windows: reports the connectivity level a test scripted. It never
+    /// raises the change event, because the coordinator must not depend on it.
+    /// </summary>
+    private sealed class ScriptedWindowsConnectivityMonitor(Func<WindowsConnectivityLevel> readScriptedLevel) : IWindowsConnectivityMonitor
+    {
+        public event EventHandler? WindowsNetworkStatusChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public WindowsConnectivityState ReadCurrentConnectivityState()
+        {
+            return new WindowsConnectivityState(readScriptedLevel(), ObservationTime);
+        }
+    }
+
+    /// <summary>
+    /// Stands in for the elevated helper and its launch. It records what it was asked and
+    /// follows the same exchange as the real one: one answer, or "awaiting decision"
+    /// followed by the answer to the decision.
+    /// </summary>
+    private sealed class ScriptedElevatedHelperClient : IElevatedHelperClient
+    {
+        private readonly ElevatedHelperLaunchStatus launchStatus;
+        private readonly bool includesResponse;
+        private readonly ElevatedHelperOutcome firstOutcome;
+        private readonly bool asksForDecision;
+        private readonly ElevatedHelperOutcome outcomeAfterKeep;
+        private readonly ElevatedHelperOutcome outcomeAfterRollBack;
+
+        private ScriptedElevatedHelperClient(
+            ElevatedHelperLaunchStatus launchStatus,
+            bool includesResponse,
+            ElevatedHelperOutcome firstOutcome,
+            bool asksForDecision,
+            ElevatedHelperOutcome outcomeAfterKeep,
+            ElevatedHelperOutcome outcomeAfterRollBack)
+        {
+            this.launchStatus = launchStatus;
+            this.includesResponse = includesResponse;
+            this.firstOutcome = firstOutcome;
+            this.asksForDecision = asksForDecision;
+            this.outcomeAfterKeep = outcomeAfterKeep;
+            this.outcomeAfterRollBack = outcomeAfterRollBack;
+        }
+
+        public List<ElevatedHelperRequest> ReceivedRequests { get; } = [];
+
+        public bool WasGivenADecisionCallback { get; private set; }
+
+        public List<ElevatedHelperOperation> RecordedDecisions { get; } = [];
+
+        /// <summary>How many waits the coordinator had asked for when it returned its decision.</summary>
+        public int? SecondsWaitedWhenDecisionWasMade { get; private set; }
+
+        /// <summary>Set by the test class so the client can note when a decision arrived.</summary>
+        public Func<int>? ReadSecondsWaited { get; set; }
+
+        /// <summary>The helper gives one answer and the exchange ends, whatever the answer is.</summary>
+        public static ScriptedElevatedHelperClient AnsweringOnce(ElevatedHelperOutcome onlyOutcome)
+        {
+            return new ScriptedElevatedHelperClient(
+                ElevatedHelperLaunchStatus.HelperResponded,
+                includesResponse: true,
+                onlyOutcome,
+                asksForDecision: false,
+                ElevatedHelperOutcome.Unknown,
+                ElevatedHelperOutcome.Unknown);
+        }
+
+        /// <summary>
+        /// The helper changes the settings, answers "awaiting decision", asks the app to
+        /// decide, and then answers the decision.
+        /// </summary>
+        public static ScriptedElevatedHelperClient ApplyingTheChangeThenAskingForADecision(
+            ElevatedHelperOutcome outcomeAfterKeep = ElevatedHelperOutcome.Succeeded,
+            ElevatedHelperOutcome outcomeAfterRollBack = ElevatedHelperOutcome.RolledBack)
+        {
+            return new ScriptedElevatedHelperClient(
+                ElevatedHelperLaunchStatus.HelperResponded,
+                includesResponse: true,
+                ElevatedHelperOutcome.ChangeAppliedAwaitingDecision,
+                asksForDecision: true,
+                outcomeAfterKeep,
+                outcomeAfterRollBack);
+        }
+
+        /// <summary>The launch ends with the given status and no response from the helper.</summary>
+        public static ScriptedElevatedHelperClient EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus launchStatus)
+        {
+            return new ScriptedElevatedHelperClient(
+                launchStatus,
+                includesResponse: false,
+                ElevatedHelperOutcome.Unknown,
+                asksForDecision: false,
+                ElevatedHelperOutcome.Unknown,
+                ElevatedHelperOutcome.Unknown);
+        }
+
+        public async Task<ElevatedHelperLaunchResult> RunAsync(
+            ElevatedHelperRequest request,
+            Func<Task<ElevatedHelperOperation>>? decideWhetherToKeepAsync)
+        {
+            ReceivedRequests.Add(request);
+            WasGivenADecisionCallback = decideWhetherToKeepAsync is not null;
+
+            if (!includesResponse)
+            {
+                return new ElevatedHelperLaunchResult(launchStatus, Response: null, LaunchDetail);
+            }
+
+            if (!asksForDecision)
+            {
+                return CreateLaunchResult(request, firstOutcome);
+            }
+
+            // As the interface documents: without a callback an applied change is rolled back.
+            ElevatedHelperOperation decision = ElevatedHelperOperation.RollBackAppliedChange;
+            if (decideWhetherToKeepAsync is not null)
+            {
+                decision = await decideWhetherToKeepAsync();
+                RecordedDecisions.Add(decision);
+                SecondsWaitedWhenDecisionWasMade = ReadSecondsWaited?.Invoke();
+            }
+
+            ElevatedHelperOutcome outcomeAfterDecision = decision == ElevatedHelperOperation.KeepAppliedChange
+                ? outcomeAfterKeep
+                : outcomeAfterRollBack;
+            return CreateLaunchResult(request, outcomeAfterDecision);
+        }
+
+        private ElevatedHelperLaunchResult CreateLaunchResult(ElevatedHelperRequest request, ElevatedHelperOutcome outcome)
+        {
+            ElevatedHelperResponse response = new(request.RequestId, outcome, IsHelperProcessElevated: true, HelperResponseDetail);
+            return new ElevatedHelperLaunchResult(launchStatus, response, LaunchDetail);
+        }
+    }
+}
