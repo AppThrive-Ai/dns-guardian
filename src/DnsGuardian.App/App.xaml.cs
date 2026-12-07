@@ -50,6 +50,11 @@ public partial class App : Application
                 _ => "StateNoInternet.ico",
             });
         };
+
+        // A notification only informs, and selecting it only opens the window.
+        mainWindow.NotificationRequested += (_, notification) =>
+            notificationAreaIcon.ShowNotification(notification.Title, notification.Message, notification.IsWarning);
+
         mainWindow.StartObserving();
 
         // A second launch (for example from the Start menu) is redirected here by Program.Main.

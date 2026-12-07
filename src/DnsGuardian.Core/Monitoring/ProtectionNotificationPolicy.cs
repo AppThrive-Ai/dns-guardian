@@ -1,0 +1,142 @@
+using DnsGuardian.Core.Evaluation;
+
+namespace DnsGuardian.Core.Monitoring;
+
+/// <summary>Why a notification is shown.</summary>
+public enum ProtectionNotificationKind
+{
+    /// <summary>DNS was secured or partly secured and is now not secured.</summary>
+    DnsNoLongerSecured = 0,
+
+    /// <summary>DNS was secured and is now only partly secured.</summary>
+    ProtectionReduced = 1,
+
+    /// <summary>The state is better than it was.</summary>
+    ProtectionImproved = 2,
+
+    /// <summary>The state is the same, but something other than DNS Guardian changed who provides DNS.</summary>
+    DnsProviderChanged = 3,
+}
+
+/// <summary>One notification to show the user.</summary>
+/// <param name="Kind">Why it is shown.</param>
+/// <param name="Title">The state or event, in a few words.</param>
+/// <param name="Message">One or two plain sentences.</param>
+public sealed record ProtectionNotification(ProtectionNotificationKind Kind, string Title, string Message);
+
+/// <summary>
+/// Decides when the user is notified (PRD sections 14A and 34): only when protection
+/// materially changes, never for an unchanged state, and never for loss of connectivity.
+/// </summary>
+/// <remarks>
+/// A notification only informs. It never changes DNS, and selecting it only opens the app.
+/// </remarks>
+public static class ProtectionNotificationPolicy
+{
+    /// <summary>Decides whether an evaluation made while Windows reports Internet access calls for a notification.</summary>
+    /// <param name="lastStateWithInternet">
+    /// The state when Windows last reported Internet access, or null when DNS Guardian has
+    /// never evaluated DNS on this PC. Loss of connectivity in between is ignored: what
+    /// matters is whether protection came back.
+    /// </param>
+    /// <param name="lastProviderKey">Who provided DNS then (see <see cref="ComposeProviderKey"/>), or null when DNS was not secured.</param>
+    /// <param name="lastProviderDescription">The same, in words for the user.</param>
+    /// <param name="evaluation">The evaluation now.</param>
+    /// <param name="namesOfAdaptersChangedByOthers">
+    /// The connections whose DNS configuration was just seen to change, other than by DNS
+    /// Guardian itself. Used only to say what changed.
+    /// </param>
+    /// <param name="haveDnsServersChanged">
+    /// True when the DNS server addresses in use differ from those in use at the last state
+    /// with Internet access. A provider is only reported as changed when they do: giving a
+    /// name to servers already in use is not a change.
+    /// </param>
+    /// <returns>The notification to show, or null to stay quiet.</returns>
+    public static ProtectionNotification? Decide(
+        DnsProtectionState? lastStateWithInternet,
+        string? lastProviderKey,
+        string? lastProviderDescription,
+        DnsProtectionEvaluation evaluation,
+        IReadOnlyList<string> namesOfAdaptersChangedByOthers,
+        bool haveDnsServersChanged)
+    {
+        ArgumentNullException.ThrowIfNull(evaluation);
+        ArgumentNullException.ThrowIfNull(namesOfAdaptersChangedByOthers);
+
+        // No Internet access is a connection matter, not a security event, and a first
+        // evaluation is not a change.
+        if (evaluation.State == DnsProtectionState.NoInternet || lastStateWithInternet is null)
+        {
+            return null;
+        }
+
+        string stateName = DnsProtectionDescriber.DescribeState(evaluation.State);
+        string providers = DnsProtectionDescriber.DescribeProviders(evaluation);
+
+        if (evaluation.State < lastStateWithInternet)
+        {
+            string cause = namesOfAdaptersChangedByOthers.Count == 0
+                ? string.Empty
+                : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
+
+            return evaluation.State == DnsProtectionState.DnsNotSecured
+                ? new ProtectionNotification(
+                    ProtectionNotificationKind.DnsNoLongerSecured,
+                    stateName,
+                    $"{cause}DNS was {(lastStateWithInternet == DnsProtectionState.DnsSecured ? "secured" : "partly secured")} before and is not secured now. Select this message to open DNS Guardian and see why.")
+                : new ProtectionNotification(
+                    ProtectionNotificationKind.ProtectionReduced,
+                    stateName,
+                    $"{cause}Windows is now allowed to fall back to unencrypted DNS. Select this message to open DNS Guardian and see why.");
+        }
+
+        if (evaluation.State > lastStateWithInternet)
+        {
+            return evaluation.State == DnsProtectionState.DnsSecured
+                ? new ProtectionNotification(
+                    ProtectionNotificationKind.ProtectionImproved,
+                    stateName,
+                    $"DNS is now secured. It is provided by {providers}.")
+                : new ProtectionNotification(
+                    ProtectionNotificationKind.ProtectionImproved,
+                    stateName,
+                    $"DNS lookups are now set to be encrypted, and are provided by {providers}, but Windows is allowed to fall back to unencrypted DNS.");
+        }
+
+        // Same state. While DNS is not secured there is nothing more to say. While it is
+        // secured, a different provider is worth knowing about: the state alone would not
+        // show it. The caller does not ask when DNS Guardian itself made the change. The
+        // message does not say who did: that is only ever known for DNS Guardian's own
+        // completed changes.
+        bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;
+        if (isEncrypted
+            && haveDnsServersChanged
+            && lastProviderKey is not null
+            && lastProviderKey != ComposeProviderKey(evaluation))
+        {
+            string before = lastProviderDescription is null ? string.Empty : $" Before, it was {lastProviderDescription}.";
+            return new ProtectionNotification(
+                ProtectionNotificationKind.DnsProviderChanged,
+                "DNS provider changed",
+                $"DNS is now provided by {providers}.{before} Select this message to open DNS Guardian.");
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Identifies who provides DNS in an evaluation, independent of the order in which
+    /// Windows lists adapters.
+    /// </summary>
+    public static string ComposeProviderKey(DnsProtectionEvaluation evaluation)
+    {
+        ArgumentNullException.ThrowIfNull(evaluation);
+
+        IEnumerable<string> providerNames = evaluation.ProviderNames.Order(StringComparer.Ordinal);
+        IEnumerable<string> serverAddresses = evaluation.UnrecognizedServerAddresses
+            .Select(serverAddress => serverAddress.ToString())
+            .Order(StringComparer.Ordinal);
+
+        return string.Join("|", providerNames) + "||" + string.Join("|", serverAddresses);
+    }
+}

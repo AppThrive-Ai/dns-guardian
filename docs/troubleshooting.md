@@ -69,6 +69,36 @@ place and not be asked.
 If the app was closed by a crash, by Windows, or by shutting down the PC, it could not
 ask, and your DNS settings are as they were.
 
+## No notification appeared
+
+Check these in order:
+
+1. Open `Settings` in DNS Guardian and choose `Show a test notification`. If the test
+   appears, notifications work on this PC and the rest of this list explains why a
+   particular change was not announced.
+2. If the test does not appear, look in Windows: Settings > System > Notifications. Do Not
+   Disturb must be off, and notifications must be allowed for DNS Guardian.
+3. `Notify me when DNS protection changes` must be ticked under `Settings` in DNS Guardian.
+4. DNS Guardian must be running, in its window or in the notification area. A change made
+   while it was not running is announced when it next starts.
+5. Some changes are not announced on purpose: a change you made through DNS Guardian;
+   losing the Internet connection; the very first check on a PC; and a check that finds the
+   same state as before, such as moving between networks that all supply ordinary DNS.
+
+The tray icon and the window always show the current state, with or without a notification.
+`Recent DNS changes` lists what was noticed.
+
+A notification is shown about two to ten seconds after a change, because DNS Guardian waits
+for the network to settle before it looks.
+
+## The history says the origin of a change is not known
+
+That is the normal answer. Windows does not tell apps which program changes DNS settings,
+so DNS Guardian cannot name one and does not guess. It says more only in two cases: the
+change was its own, made at your request, or the network supplied different servers, as
+happens when you join another network. A VPN, security software, Windows Settings, or you
+yourself changing DNS all appear as "not known".
+
 ## "This build of the helper will refuse to change DNS settings"
 
 Shown by `Check administrator helper`, or as the technical detail of a change that could not

@@ -147,6 +147,23 @@ public sealed class DnsObservationMonitor : IDisposable
         return observation;
     }
 
+    /// <summary>
+    /// Asks for an observation once things have settled, for a reason other than the two
+    /// change signals the monitor listens to itself (for example the PC waking from sleep).
+    /// Like every signal, this leads to a fresh read and nothing else. Safe to call from
+    /// any thread.
+    /// </summary>
+    /// <param name="trigger">Why the observation is wanted.</param>
+    public void ObserveAfterSettling(ObservationTrigger trigger)
+    {
+        lock (observationLock)
+        {
+            RememberTrigger(trigger);
+        }
+
+        debouncer.Signal();
+    }
+
     /// <inheritdoc />
     public void Dispose()
     {

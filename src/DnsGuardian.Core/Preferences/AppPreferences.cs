@@ -23,6 +23,16 @@ public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? Las
 {
     /// <summary>The preferences of a new installation.</summary>
     public static AppPreferences Default { get; } = new(KeepDnsSettingsBetweenRuns: true, LastAppliedProfileId: null);
+
+    /// <summary>
+    /// True (the default): a notification is shown when DNS protection materially changes.
+    /// False: the tray icon and the window still show every change, without notifications.
+    /// </summary>
+    /// <remarks>
+    /// A property with a default rather than a constructor parameter, so that a preferences
+    /// file written before this setting existed is still read.
+    /// </remarks>
+    public bool ShowNotifications { get; init; } = true;
 }
 
 /// <summary>Keeps <see cref="AppPreferences"/> in one small file in the app's own data folder.</summary>

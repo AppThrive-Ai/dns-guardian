@@ -20,6 +20,9 @@ public enum ObservationTrigger
 
     /// <summary>Windows DNS configuration may have changed.</summary>
     DnsConfigurationChangeSignal = 3,
+
+    /// <summary>The PC woke from sleep. Settings may have changed while it slept or as it reconnects.</summary>
+    SystemResumed = 4,
 }
 
 /// <summary>

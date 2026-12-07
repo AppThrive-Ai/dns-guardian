@@ -53,3 +53,43 @@ Network changes trigger a fresh DNS-security evaluation after debouncing. If pro
 A change from the last observed DNS configuration triggers comparison and protection reevaluation. If Internet remains available but the new state no longer meets the selected secure-DNS policy, transition to `DNS Not Secured` and notify once. Do not automatically restore the previous secure resolver solely because drift occurred.
 
 Where attribution cannot be proven, display `Source unknown` rather than guessing.
+
+## Notifications and the change history, as built in Milestone 6
+
+DNS Guardian must be running, in its window or in the notification area, to notice a change
+as it happens. A change made while it was not running is noticed the next time it starts.
+
+A notification is shown when, with Internet access:
+
+- DNS was secured or partly secured and is now not secured;
+- DNS was secured and Windows is now allowed to fall back to unencrypted DNS;
+- DNS becomes secured, or partly secured, after being less than that;
+- DNS is still secured, but something other than DNS Guardian changed the settings and a
+  different provider now answers.
+
+No notification is shown:
+
+- when a check finds the same state as before, however many network changes caused checks;
+- when the Internet connection is lost. That is a connection matter, not a security event.
+  When the connection returns, the state is compared with the one before it was lost;
+- for the first check DNS Guardian ever makes on a PC;
+- for a change you made through DNS Guardian. You asked for it and its result is in the window;
+- when DNS was not secured before and still is not, for example while moving between
+  networks that all supply ordinary DNS;
+- when `Notify me when DNS protection changes` is turned off under `Settings`. The tray icon
+  and the window still show every change.
+
+Selecting a notification opens DNS Guardian. A notification never changes DNS, and neither
+does a change that was noticed: DNS Guardian does not put settings back by itself.
+
+`Recent DNS changes` in the window lists the changes of DNS settings that were seen,
+newest first: the connection, the servers and encryption settings before and after, the
+time, and what is known about who made the change. There are three answers to that:
+
+- **Changed by DNS Guardian, at your request.** The change was seen at the end of a change
+  DNS Guardian itself made on one of your Wi-Fi or Ethernet connections.
+- **The network supplied different DNS servers.** The servers came from the network before
+  and after, as happens when you join another network.
+- **Not known.** Everything else. Windows does not tell apps which program changes DNS
+  settings, so DNS Guardian never names a program and never guesses from what happened to be
+  running at the time (`docs/feasibility-report.md`, "Process attribution").

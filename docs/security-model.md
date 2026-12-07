@@ -230,6 +230,31 @@ Windows, or the PC shuts down: the settings then stay as they were. A permanentl
 administrator service that would make these changes without prompts was declined by the
 owner.
 
+## Monitoring, the change history and notifications (Milestone 6)
+
+- Monitoring runs in the app, without administrator rights, and only reads. The code that
+  compares observations and decides on notifications (`DnsGuardian.Core`, namespace
+  `Monitoring`) has no way to change DNS. A change signal, a change that was noticed, and a
+  notification are never treated as permission to change anything. Drift is reported, not
+  repaired.
+- The elevated helper takes no part in monitoring and never reads the history file.
+- `dns-change-history.json` is in the app's own data folder, so any program running as the
+  user can edit it. It is only compared and shown. Nothing sets DNS from it. It is read
+  strictly: unknown or missing members, an invalid address, an undefined value, overlong
+  text, or more entries than DNS Guardian keeps make the whole file unusable, and
+  monitoring starts afresh. The worst a tampered file can cause is a wrong history entry, a
+  wrong notification, or a missing one.
+- A notification carries text only. Selecting it opens the DNS Guardian window, exactly as
+  `Open DNS Guardian` in the tray menu does. It offers no action that changes DNS.
+- Attribution is conservative. A change is put down to DNS Guardian only when it is seen
+  at the end of DNS Guardian's own change, the helper reported that change as made, and the
+  adapter is one DNS Guardian changes. No program is ever named.
+- Residual risk: a program that changes DNS and also edits the history file, or changes DNS
+  while DNS Guardian is not running and edits the remembered settings to match, can keep a
+  change from being announced. Both files are the user's own; DNS Guardian is not a defense
+  against software already running as the user. The state shown in the window and the tray
+  is always worked out from what Windows reports now, not from the file.
+
 ## Release gates for changing DNS: status
 
 These gates were set in Milestone 0. This is where each stands at the end of Milestone 5.

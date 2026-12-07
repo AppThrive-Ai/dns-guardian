@@ -23,6 +23,11 @@ namespace DnsGuardian.App.Tray;
 /// <para>
 /// Interaction: a left or right click opens the menu; a double-click opens DNS Guardian.
 /// </para>
+/// <para>
+/// Notifications are shown through the same icon. Windows presents them as ordinary
+/// notifications and applies the user's Do Not Disturb settings to them. Selecting one opens
+/// DNS Guardian; it can do nothing else.
+/// </para>
 /// </remarks>
 internal sealed class NotificationAreaIcon : IDisposable
 {
@@ -32,6 +37,8 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const nuint OpenMenuCommand = 1;
     private const nuint ExitMenuCommand = 2;
     private const int MaximumTooltipLength = 127;
+    private const int MaximumNotificationTitleLength = 63;
+    private const int MaximumNotificationMessageLength = 255;
 
     private readonly HWND ownerWindowHandle;
     private readonly SUBCLASSPROC windowMessageHandler;
@@ -101,6 +108,28 @@ internal sealed class NotificationAreaIcon : IDisposable
         iconHandle = newIconHandle;
         AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY);
         PInvoke.DestroyIcon(previousIconHandle);
+    }
+
+    /// <summary>
+    /// Shows a notification from the icon. Selecting it raises <see cref="OpenRequested"/>.
+    /// </summary>
+    /// <param name="title">A few words. Windows shows at most 63 characters.</param>
+    /// <param name="message">One or two sentences. Windows shows at most 255 characters.</param>
+    /// <param name="isWarning">True to show the warning symbol next to the text, false for the information symbol.</param>
+    internal void ShowNotification(string title, string message, bool isWarning)
+    {
+        NOTIFYICONDATAW iconData = CreateIconData();
+        iconData.uFlags |= NOTIFY_ICON_DATA_FLAGS.NIF_INFO;
+        iconData.szInfoTitle = title.Length > MaximumNotificationTitleLength ? title[..MaximumNotificationTitleLength] : title;
+        iconData.szInfo = message.Length > MaximumNotificationMessageLength ? message[..MaximumNotificationMessageLength] : message;
+
+        // NIIF_RESPECT_QUIET_TIME: Windows holds notifications back during the first hour
+        // after a new user signs in for the first time. Nothing DNS Guardian reports is
+        // urgent enough to break that.
+        iconData.dwInfoFlags = (isWarning ? NOTIFY_ICON_INFOTIP_FLAGS.NIIF_WARNING : NOTIFY_ICON_INFOTIP_FLAGS.NIIF_INFO)
+            | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_RESPECT_QUIET_TIME;
+
+        PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, iconData);
     }
 
     public void Dispose()
@@ -229,6 +258,11 @@ internal sealed class NotificationAreaIcon : IDisposable
             case PInvoke.WM_LBUTTONDBLCLK:
                 pendingLeftClickTimer.Stop();
                 ignoreNextLeftButtonUp = true;
+                OpenRequested?.Invoke(this, EventArgs.Empty);
+                break;
+
+            case PInvoke.NIN_BALLOONUSERCLICK:
+                // The user selected a notification. It offers one thing: opening the app.
                 OpenRequested?.Invoke(this, EventArgs.Empty);
                 break;
 
