@@ -207,7 +207,7 @@ A `DnsProfile` (in `DnsGuardian.Core`) describes a secure DNS provider with the 
 section 12 lists: identifier, name, description, IPv4 and IPv6 servers, DNS-over-HTTPS
 address, encryption behavior, filtering, what DNS Guardian can verify, and documentation.
 
-- **One built-in profile: Quad9.** It is the only provider the app offers.
+- **Two built-in profiles, both Quad9.** `Quad9` (recommended) and `Quad9 (no malware blocking)` (added in Milestone 8). Quad9 is the only provider the app offers.
 - **User-added profiles.** The user can add another secure DNS provider. `DnsProfileValidator`
   checks every detail and builds the profile. A user-added profile always requires
   encryption, and only an `https://` DNS-over-HTTPS address is accepted, so a user-added

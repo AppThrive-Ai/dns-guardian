@@ -1,4 +1,5 @@
 using System.Net;
+using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Profiles;
 using Xunit;
 
@@ -14,10 +15,10 @@ public sealed class DnsProfileValidatorTests
 {
     private const string ValidProfileId = "user-home-dns";
     private const string ValidDisplayName = "Home DNS";
-    private const string ValidIpv4ResolverText = "94.140.14.14";
-    private const string SecondValidIpv4ResolverText = "94.140.15.15";
-    private const string ValidIpv6ResolverText = "2a10:50c0::ad1:ff";
-    private const string SecondValidIpv6ResolverText = "2a10:50c0::ad2:ff";
+    private const string ValidIpv4ResolverText = "194.242.2.2";
+    private const string SecondValidIpv4ResolverText = "194.242.2.3";
+    private const string ValidIpv6ResolverText = "2a07:e340::ad1:ff";
+    private const string SecondValidIpv6ResolverText = "2a07:e340::ad2:ff";
     private const string ValidDnsOverHttpsTemplate = "https://dns.home-provider.example/dns-query";
 
     // ---- Accepted ------------------------------------------------------------------
@@ -107,8 +108,8 @@ public sealed class DnsProfileValidatorTests
     public void AddressesWithSpacesAroundThem_AreAccepted()
     {
         DnsProfile profile = AssertAccepted(Validate(
-            ipv4ResolverTexts: ["  94.140.14.14 "],
-            ipv6ResolverTexts: [" 2a10:50c0::ad1:ff  "]));
+            ipv4ResolverTexts: ["  194.242.2.2 "],
+            ipv6ResolverTexts: [" 2a07:e340::ad1:ff  "]));
 
         Assert.Equal(ParseAddresses(ValidIpv4ResolverText), profile.Ipv4Resolvers);
         Assert.Equal(ParseAddresses(ValidIpv6ResolverText), profile.Ipv6Resolvers);
@@ -138,7 +139,7 @@ public sealed class DnsProfileValidatorTests
     {
         DnsProfile profile = AssertAccepted(Validate(
             ipv4ResolverTexts: [],
-            ipv6ResolverTexts: ["2A10:50C0:0000:0000:0000:0000:0AD1:00FF"]));
+            ipv6ResolverTexts: ["2A07:E340:0000:0000:0000:0000:0AD1:00FF"]));
 
         Assert.Equal(ParseAddresses(ValidIpv6ResolverText), profile.Ipv6Resolvers);
     }
@@ -260,13 +261,13 @@ public sealed class DnsProfileValidatorTests
     [Theory]
     [InlineData("not an address")]
     [InlineData("dns.example")]
-    [InlineData("94.140.14")]
-    [InlineData("94.140.14.14.14")]
-    [InlineData("94.140.14.256")]
-    [InlineData("94.140.14.14:53")]
-    [InlineData("94.140.14.14/24")]
+    [InlineData("194.242.2")]
+    [InlineData("194.242.2.2.14")]
+    [InlineData("194.242.2.256")]
+    [InlineData("194.242.2.2:53")]
+    [InlineData("194.242.2.2/24")]
     [InlineData("94,140,14,14")]
-    [InlineData("https://94.140.14.14")]
+    [InlineData("https://194.242.2.2")]
     public void MalformedIpv4Address_IsRejected(string addressText)
     {
         AssertRejected(Validate(ipv4ResolverTexts: [addressText], ipv6ResolverTexts: []));
@@ -274,10 +275,10 @@ public sealed class DnsProfileValidatorTests
 
     [Theory]
     [InlineData("not an address")]
-    [InlineData("2a10:50c0::ad1::ff")]
-    [InlineData("2a10:50c0:ad1:ff")]
-    [InlineData("2a10:50c0::ad1:gggg")]
-    [InlineData("2a10:50c0::ad1:ff/64")]
+    [InlineData("2a07:e340::ad1::ff")]
+    [InlineData("2a07:e340:ad1:ff")]
+    [InlineData("2a07:e340::ad1:gggg")]
+    [InlineData("2a07:e340::ad1:ff/64")]
     public void MalformedIpv6Address_IsRejected(string addressText)
     {
         AssertRejected(Validate(ipv4ResolverTexts: [], ipv6ResolverTexts: [addressText]));
@@ -310,7 +311,7 @@ public sealed class DnsProfileValidatorTests
 
     [Theory]
     [InlineData("fe80::1%12")]
-    [InlineData("2a10:50c0::ad1:ff%12")]
+    [InlineData("2a07:e340::ad1:ff%12")]
     [InlineData("fe80::1%eth0")]
     public void Ipv6AddressWithAZone_IsRejected_BecauseItNamesAnAdapterOnThisPc(string addressText)
     {
@@ -336,7 +337,7 @@ public sealed class DnsProfileValidatorTests
     [InlineData("ff02::1")]
     [InlineData("ff05::1:3")]
     [InlineData("::ffff:9.9.9.9")]
-    [InlineData("::ffff:94.140.14.14")]
+    [InlineData("::ffff:194.242.2.2")]
     public void Ipv6AddressThatCannotBeADnsServer_IsRejected(string addressText)
     {
         AssertRejected(Validate(ipv4ResolverTexts: [], ipv6ResolverTexts: [addressText]));
@@ -362,13 +363,13 @@ public sealed class DnsProfileValidatorTests
     {
         AssertRejected(Validate(
             ipv4ResolverTexts: [],
-            ipv6ResolverTexts: ["2a10:50c0::ad1:ff", "2A10:50C0:0:0:0:0:AD1:FF"]));
+            ipv6ResolverTexts: ["2a07:e340::ad1:ff", "2A07:E340:0:0:0:0:AD1:FF"]));
     }
 
     [Fact]
     public void MoreThanTwoIpv4Addresses_IsRejected()
     {
-        AssertRejected(Validate(ipv4ResolverTexts: ["94.140.14.14", "94.140.15.15", "94.140.14.15"], ipv6ResolverTexts: []));
+        AssertRejected(Validate(ipv4ResolverTexts: ["194.242.2.2", "194.242.2.3", "194.242.2.4"], ipv6ResolverTexts: []));
     }
 
     [Fact]
@@ -376,7 +377,7 @@ public sealed class DnsProfileValidatorTests
     {
         AssertRejected(Validate(
             ipv4ResolverTexts: [],
-            ipv6ResolverTexts: ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff", "2a10:50c0::ad3:ff"]));
+            ipv6ResolverTexts: ["2a07:e340::ad1:ff", "2a07:e340::ad2:ff", "2a07:e340::ad3:ff"]));
     }
 
     [Theory]
@@ -463,7 +464,7 @@ public sealed class DnsProfileValidatorTests
     [InlineData("https:\\\\dns.home-provider.example\\dns-query")]
     [InlineData("https://")]
     [InlineData("https:///dns-query")]
-    [InlineData("94.140.14.14")]
+    [InlineData("194.242.2.2")]
     public void DnsOverHttpsAddressThatIsNotAnHttpsAddress_IsRejected_BecauseLookupsWouldNotBeEncrypted(string dnsOverHttpsTemplate)
     {
         AssertRejected(Validate(dnsOverHttpsTemplate: dnsOverHttpsTemplate));
@@ -763,5 +764,159 @@ public sealed class DnsProfileValidatorTests
 
         Assert.Contains(result.Problems, problem => problem.Contains("Quad9", StringComparison.Ordinal));
         Assert.Contains(result.Problems, problem => problem.Contains("Cloudflare", StringComparison.Ordinal));
+    }
+
+    // ---- A well-known provider added as itself ------------------------------------------
+
+    [Theory]
+    [InlineData("Cloudflare", "1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "https://cloudflare-dns.com/dns-query")]
+    [InlineData("Google Public DNS", "8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "https://dns.google/dns-query")]
+    [InlineData("AdGuard", "94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "https://dns.adguard-dns.com/dns-query")]
+    public void AWellKnownProvider_CanBeAddedAsItself(string providerName, string firstIpv4, string secondIpv4, string ipv6, string dnsOverHttpsTemplate)
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", providerName, [firstIpv4, secondIpv4], [ipv6], dnsOverHttpsTemplate, DnsProfile.BuiltIn);
+
+        Assert.Empty(result.Problems);
+        Assert.NotNull(result.Profile);
+        Assert.Equal(providerName, result.Profile.DisplayName);
+        Assert.False(result.Profile.IsBuiltIn);
+        Assert.Equal(ProfileEncryptionBehavior.EncryptionRequired, result.Profile.EncryptionBehavior);
+    }
+
+    [Fact]
+    public void AWellKnownProvidersServers_CannotBeAddedUnderAnotherName()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "My fast DNS", ["1.1.1.1"], [], "https://cloudflare-dns.com/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+        Assert.Contains("These DNS servers belong to Cloudflare. Use the name Cloudflare.", result.Problems);
+    }
+
+    [Fact]
+    public void AWellKnownProvidersServers_CannotBeAddedWithAnotherDnsOverHttpsAddress()
+    {
+        // Otherwise lookups shown as "Cloudflare" could be sent to someone else's server.
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Cloudflare", ["1.1.1.1"], [], "https://dns.example/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+        Assert.Contains("The DNS over HTTPS address of Cloudflare is https://cloudflare-dns.com/dns-query.", result.Problems);
+    }
+
+    [Fact]
+    public void AWellKnownProvidersName_StillCannotBeGivenToOtherServers()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Cloudflare", ["203.0.113.5"], [], "https://dns.example/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+    }
+
+    [Fact]
+    public void ServersOfTwoWellKnownProviders_CannotBeMixedInOneProvider()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Cloudflare", ["1.1.1.1", "8.8.8.8"], [], "https://cloudflare-dns.com/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+    }
+
+    [Fact]
+    public void Quad9_WhichIsAlreadyOffered_CannotBeAddedAgain()
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-well-known", "Quad9", ["9.9.9.9"], [], "https://dns.quad9.net/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+    }
+
+    [Fact]
+    public void AWellKnownProvider_CannotBeAddedTwice()
+    {
+        DnsProfile cloudflare = DnsProfileValidator.Validate(
+            "user-first", "Cloudflare", ["1.1.1.1"], [], "https://cloudflare-dns.com/dns-query", DnsProfile.BuiltIn).Profile!;
+
+        DnsProfileValidationResult second = DnsProfileValidator.Validate(
+            "user-second", "Cloudflare", ["1.0.0.1"], [], "https://cloudflare-dns.com/dns-query", [.. DnsProfile.BuiltIn, cloudflare]);
+
+        Assert.Null(second.Profile);
+    }
+
+    [Theory]
+    [InlineData("1.1.1.1", "Cloudflare")]
+    [InlineData(" 1.0.0.1 ", "Cloudflare")]
+    [InlineData("2606:4700:4700::1111", "Cloudflare")]
+    [InlineData("8.8.4.4", "Google Public DNS")]
+    [InlineData("2001:4860:4860::8844", "Google Public DNS")]
+    [InlineData("94.140.15.15", "AdGuard")]
+    [InlineData("2a10:50c0::ad2:ff", "AdGuard")]
+    public void TheFormIsFilledIn_ForAnAddressOfAWellKnownProvider(string enteredText, string expectedProviderName)
+    {
+        Assert.Equal(expectedProviderName, DnsProfileValidator.FindWellKnownProviderForAddress(enteredText)?.ProviderName);
+    }
+
+    [Theory]
+    [InlineData("9.9.9.9")]
+    [InlineData("203.0.113.5")]
+    [InlineData("1.1.1")]
+    [InlineData("cloudflare")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void TheFormIsNotFilledIn_ForQuad9_ForOtherAddresses_OrForTextThatIsNotAnAddress(string? enteredText)
+    {
+        Assert.Null(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
+    }
+
+    [Fact]
+    public void Quad9WithoutMalwareBlocking_WhichIsAlreadyOffered_CannotBeAddedByHand()
+    {
+        DnsProfileValidationResult asItself = DnsProfileValidator.Validate(
+            "user-quad9-unfiltered", "Quad9 (no malware blocking)", ["9.9.9.10", "149.112.112.10"], ["2620:fe::10", "2620:fe::fe:10"],
+            "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
+        DnsProfileValidationResult underAnotherName = DnsProfileValidator.Validate(
+            "user-quad9-unfiltered", "Quad9 secure", ["9.9.9.10"], [], "https://dns10.quad9.net/dns-query", DnsProfile.BuiltIn);
+
+        Assert.Null(asItself.Profile);
+        Assert.Null(underAnotherName.Profile);
+    }
+
+    [Fact]
+    public void Quad9WithoutMalwareBlocking_IsNotInTheListWindowsCarries()
+    {
+        // Otherwise a connection set to "use Windows' own list" for these servers would be
+        // reported as encrypted when it is not.
+        Assert.False(DnsProvider.Quad9WithoutMalwareBlocking.IsInWindowsKnownServerList);
+    }
+
+    [Theory]
+    [InlineData("9.9.9.10")]
+    [InlineData("149.112.112.10")]
+    [InlineData("2620:fe::fe:10")]
+    public void TheFormIsNotFilledIn_ForAnAddressOfQuad9WithoutMalwareBlocking_WhichIsAlreadyOffered(string enteredText)
+    {
+        Assert.Null(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText));
+    }
+
+    [Theory]
+    [InlineData("https://cloudflare-dns.com/dns-query", "Cloudflare")]
+    [InlineData(" https://DNS.Google/dns-query ", "Google Public DNS")]
+    [InlineData("https://dns.adguard-dns.com/dns-query", "AdGuard")]
+    public void TheFormIsFilledIn_ForTheDnsOverHttpsAddressOfAWellKnownProvider(string enteredText, string expectedProviderName)
+    {
+        Assert.Equal(expectedProviderName, DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText)?.ProviderName);
+    }
+
+    [Theory]
+    [InlineData("https://dns.quad9.net/dns-query")]
+    [InlineData("https://dns10.quad9.net/dns-query")]
+    [InlineData("https://dns.example/dns-query")]
+    [InlineData("cloudflare")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void TheFormIsNotFilledIn_ForQuad9sOwnDnsOverHttpsAddress_OrAnyOtherText(string? enteredText)
+    {
+        Assert.Null(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText));
     }
 }

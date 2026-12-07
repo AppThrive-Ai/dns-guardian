@@ -19,21 +19,21 @@ public sealed class DnsProfileTests
     private const string UserProviderName = "Home DNS";
     private const string UserProviderDnsOverHttpsTemplate = "https://dns.home-provider.example/dns-query";
 
-    private static readonly IPAddress UserProviderIpv4Address = IPAddress.Parse("94.140.14.14");
-    private static readonly IPAddress UserProviderIpv6Address = IPAddress.Parse("2a10:50c0::ad1:ff");
+    private static readonly IPAddress UserProviderIpv4Address = IPAddress.Parse("194.242.2.2");
+    private static readonly IPAddress UserProviderIpv6Address = IPAddress.Parse("2a07:e340::ad1:ff");
 
     private static readonly DateTimeOffset ObservationTime = new(2026, 3, 14, 9, 26, 53, TimeSpan.Zero);
 
     // ---- The built-in profile ------------------------------------------------------
 
     [Fact]
-    public void BuiltIn_IsExactlyOneProfile_Quad9()
+    public void BuiltIn_StartsWithQuad9_TheRecommendedProfile()
     {
-        DnsProfile onlyBuiltInProfile = Assert.Single(DnsProfile.BuiltIn);
+        DnsProfile firstBuiltInProfile = DnsProfile.BuiltIn[0];
 
-        Assert.Same(DnsProfile.Quad9Secure, onlyBuiltInProfile);
-        Assert.Equal("Quad9", onlyBuiltInProfile.DisplayName);
-        Assert.True(onlyBuiltInProfile.IsBuiltIn);
+        Assert.Same(DnsProfile.Quad9Secure, firstBuiltInProfile);
+        Assert.Equal("Quad9", firstBuiltInProfile.DisplayName);
+        Assert.True(firstBuiltInProfile.IsBuiltIn);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class DnsProfileTests
     [Fact]
     public void GetRecognizedProviders_IsTheBuiltInProvidersFollowedByTheUserProfilesInOrder()
     {
-        DnsProfile firstUserProfile = CreateUserProfile("user-first", "First provider", "94.140.14.14");
+        DnsProfile firstUserProfile = CreateUserProfile("user-first", "First provider", "194.242.2.2");
         DnsProfile secondUserProfile = CreateUserProfile("user-second", "Second provider", "76.76.2.0");
 
         IReadOnlyList<DnsProvider> recognizedProviders = DnsProfile.GetRecognizedProviders([firstUserProfile, secondUserProfile]);
@@ -296,5 +296,21 @@ public sealed class DnsProfileTests
             new WindowsConnectivityState(WindowsConnectivityLevel.InternetAccess, ObservationTime),
             adapters.Select(adapter => new ObservedNetworkAdapter(adapter, AdapterPolicy.Assess(adapter))).ToList(),
             DnsOverHttpsSystemPolicy.NotConfigured);
+    }
+
+    [Fact]
+    public void Quad9WithoutMalwareBlocking_IsOfferedSecond_AndItsNameAndTextSayWhatIsMissing()
+    {
+        DnsProfile profile = DnsProfile.Quad9WithoutMalwareBlocking;
+
+        Assert.Equal([DnsProfile.Quad9Secure, profile], DnsProfile.BuiltIn);
+        Assert.True(profile.IsBuiltIn);
+        Assert.Contains("no malware blocking", profile.DisplayName, StringComparison.Ordinal);
+        Assert.StartsWith("Does not block any websites", profile.FilteringDescription, StringComparison.Ordinal);
+        Assert.Equal(ProfileEncryptionBehavior.EncryptionRequired, profile.EncryptionBehavior);
+        Assert.Equal("https://dns10.quad9.net/dns-query", profile.DnsOverHttpsTemplate);
+        Assert.Equal(["9.9.9.10", "149.112.112.10"], profile.Ipv4Resolvers.Select(address => address.ToString()));
+        Assert.Equal(["2620:fe::10", "2620:fe::fe:10"], profile.Ipv6Resolvers.Select(address => address.ToString()));
+        Assert.Empty(profile.AllResolvers.Intersect(DnsProfile.Quad9Secure.AllResolvers));
     }
 }

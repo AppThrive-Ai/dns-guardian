@@ -19,8 +19,8 @@ public sealed class DnsProtectionDescriberTests
     private const string GenericFindingDescription = "A check could not be completed.";
 
     private static readonly IPAddress Quad9Address = IPAddress.Parse("9.9.9.9");
-    private static readonly IPAddress UnrecognizedProviderAddress = IPAddress.Parse("94.140.14.14");
-    private static readonly IPAddress SecondUnrecognizedProviderAddress = IPAddress.Parse("94.140.15.15");
+    private static readonly IPAddress UnrecognizedProviderAddress = IPAddress.Parse("194.242.2.2");
+    private static readonly IPAddress SecondUnrecognizedProviderAddress = IPAddress.Parse("194.242.2.3");
 
     private static readonly DateTimeOffset EvaluationTime = new(2026, 3, 14, 9, 26, 53, TimeSpan.Zero);
 
@@ -82,7 +82,7 @@ public sealed class DnsProtectionDescriberTests
         string summary = DnsProtectionDescriber.DescribeSummary(
             CreateSecuredEvaluation(unrecognizedServerAddresses: [UnrecognizedProviderAddress]));
 
-        Assert.Contains("94.140.14.14", summary);
+        Assert.Contains("194.242.2.2", summary);
         Assert.Contains("a provider DNS Guardian does not recognize", summary);
     }
 
@@ -110,7 +110,7 @@ public sealed class DnsProtectionDescriberTests
         string summary = DnsProtectionDescriber.DescribeSummary(
             CreateSecuredEvaluation(unrecognizedServerAddresses: [UnrecognizedProviderAddress, SecondUnrecognizedProviderAddress]));
 
-        Assert.Contains("providers DNS Guardian does not recognize (94.140.14.14, 94.140.15.15)", summary);
+        Assert.Contains("providers DNS Guardian does not recognize (194.242.2.2, 194.242.2.3)", summary);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class DnsProtectionDescriberTests
         string summary = DnsProtectionDescriber.DescribeSummary(
             CreateSecuredEvaluation(providerNames: [Quad9Name], unrecognizedServerAddresses: [UnrecognizedProviderAddress]));
 
-        Assert.Contains("Quad9 and a provider DNS Guardian does not recognize (94.140.14.14)", summary);
+        Assert.Contains("Quad9 and a provider DNS Guardian does not recognize (194.242.2.2)", summary);
     }
 
     [Fact]

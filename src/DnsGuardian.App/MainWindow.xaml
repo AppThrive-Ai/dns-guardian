@@ -140,8 +140,13 @@
                                    Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
 
                         <StackPanel Spacing="4">
-                            <Button x:Name="UseQuad9Button" Content="Use Quad9" Click="OnUseQuad9Clicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required." />
+                            <Button x:Name="UseQuad9Button" Content="Use Quad9 (recommended)" Click="OnUseQuad9Clicked" />
+                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required. Quad9 blocks websites known to spread malware or steal passwords, and does not keep a record of your IP address." />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <Button x:Name="UseQuad9WithoutMalwareBlockingButton" Content="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" />
+                            <TextBlock TextWrapping="Wrap" Text="The same provider, with the same encryption and the same privacy, but no website is blocked: you lose the protection against sites known to spread malware or steal passwords. Choose this only when Quad9's blocking stops a website you are sure is safe. Quad9 itself describes this service as for experts only." />
                         </StackPanel>
 
                         <!-- One "Use <name>" button for each provider the user added. Filled in code. -->
@@ -177,14 +182,14 @@
                         <TextBlock TextWrapping="Wrap" Text="Use the details the provider publishes. Encryption is always required for a provider you add, so its DNS over HTTPS address is needed." />
                         <TextBox x:Name="NewProviderNameBox" Header="Name" MaxLength="60" HorizontalAlignment="Left" Width="360" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="NewProviderIpv4PreferredBox" Header="IPv4 DNS server" PlaceholderText="for example 192.0.2.53" Width="230" />
-                            <TextBox x:Name="NewProviderIpv4AlternateBox" Header="Second IPv4 server (optional)" Width="230" />
+                            <TextBox x:Name="NewProviderIpv4PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv4 DNS server" PlaceholderText="for example 192.0.2.53" Width="230" />
+                            <TextBox x:Name="NewProviderIpv4AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv4 server (optional)" Width="230" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="NewProviderIpv6PreferredBox" Header="IPv6 DNS server (optional)" Width="230" />
-                            <TextBox x:Name="NewProviderIpv6AlternateBox" Header="Second IPv6 server (optional)" Width="230" />
+                            <TextBox x:Name="NewProviderIpv6PreferredBox" LostFocus="OnNewProviderAddressLostFocus" Header="IPv6 DNS server (optional)" Width="230" />
+                            <TextBox x:Name="NewProviderIpv6AlternateBox" LostFocus="OnNewProviderAddressLostFocus" Header="Second IPv6 server (optional)" Width="230" />
                         </StackPanel>
-                        <TextBox x:Name="NewProviderTemplateBox" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" HorizontalAlignment="Left" Width="468" />
+                        <TextBox x:Name="NewProviderTemplateBox" LostFocus="OnNewProviderDnsOverHttpsAddressLostFocus" Header="DNS over HTTPS address" PlaceholderText="https://..." MaxLength="512" HorizontalAlignment="Left" Width="468" />
                         <Button x:Name="AddProviderButton" Content="Add provider" Click="OnAddProviderClicked" />
                         <TextBlock x:Name="NewProviderProblemsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                     </StackPanel>

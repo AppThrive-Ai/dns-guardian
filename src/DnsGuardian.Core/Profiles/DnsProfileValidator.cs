@@ -74,11 +74,36 @@ public static class DnsProfileValidator
         }
 
         string trimmedDisplayName = (displayName ?? string.Empty).Trim();
-        AddDisplayNameProblems(trimmedDisplayName, existingProfiles, problems);
+        string trimmedTemplate = (dnsOverHttpsTemplate ?? string.Empty).Trim();
+
+        // Parsed into a separate list first, so that the messages keep their order: name,
+        // then addresses.
+        List<string> addressProblems = [];
+        List<IPAddress> ipv4Resolvers = ParseResolvers(ipv4ResolverTexts, AddressFamily.InterNetwork, "IPv4", addressProblems);
+        List<IPAddress> ipv6Resolvers = ParseResolvers(ipv6ResolverTexts, AddressFamily.InterNetworkV6, "IPv6", addressProblems);
+
+        // A well-known provider that DNS Guardian names but does not offer may be added by
+        // the user, but only as itself: its own servers, under its own name, with its own
+        // DNS-over-HTTPS address. Anything else that touches its name, servers or address
+        // is refused below, as before.
+        DnsProvider? wellKnownProviderBeingAdded = FindWellKnownProviderOwningAll([.. ipv4Resolvers, .. ipv6Resolvers]);
+        if (wellKnownProviderBeingAdded is not null)
+        {
+            if (!string.Equals(trimmedDisplayName, wellKnownProviderBeingAdded.ProviderName, StringComparison.Ordinal))
+            {
+                problems.Add($"These DNS servers belong to {wellKnownProviderBeingAdded.ProviderName}. Use the name {wellKnownProviderBeingAdded.ProviderName}.");
+            }
+
+            if (!string.Equals(trimmedTemplate, wellKnownProviderBeingAdded.DnsOverHttpsTemplate, StringComparison.Ordinal))
+            {
+                problems.Add($"The DNS over HTTPS address of {wellKnownProviderBeingAdded.ProviderName} is {wellKnownProviderBeingAdded.DnsOverHttpsTemplate}.");
+            }
+        }
+
+        AddDisplayNameProblems(trimmedDisplayName, existingProfiles, wellKnownProviderBeingAdded, problems);
 
         int problemCountBeforeAddresses = problems.Count;
-        List<IPAddress> ipv4Resolvers = ParseResolvers(ipv4ResolverTexts, AddressFamily.InterNetwork, "IPv4", problems);
-        List<IPAddress> ipv6Resolvers = ParseResolvers(ipv6ResolverTexts, AddressFamily.InterNetworkV6, "IPv6", problems);
+        problems.AddRange(addressProblems);
 
         // Said only when nothing was entered. When an address was entered but refused, the
         // message about that address is the useful one.
@@ -87,10 +112,9 @@ public static class DnsProfileValidator
             problems.Add("Enter at least one DNS server address.");
         }
 
-        AddAddressOwnershipProblems([.. ipv4Resolvers, .. ipv6Resolvers], existingProfiles, problems);
+        AddAddressOwnershipProblems([.. ipv4Resolvers, .. ipv6Resolvers], existingProfiles, wellKnownProviderBeingAdded, problems);
 
-        string trimmedTemplate = (dnsOverHttpsTemplate ?? string.Empty).Trim();
-        AddDnsOverHttpsTemplateProblems(trimmedTemplate, problems);
+        AddDnsOverHttpsTemplateProblems(trimmedTemplate, wellKnownProviderBeingAdded, problems);
 
         if (problems.Count > 0)
         {
@@ -114,6 +138,54 @@ public static class DnsProfileValidator
     }
 
     /// <summary>
+    /// Finds the well-known provider a DNS server address belongs to, for filling in the
+    /// rest of the "Add a provider" form. Returns null for text that is not an address, for
+    /// an address of no well-known provider, and for the Quad9 services, which are already offered.
+    /// </summary>
+    /// <remarks>
+    /// The details come from the fixed list in <see cref="DnsProvider.BuiltIn"/>, which
+    /// matches what Windows ships. The list Windows holds on a PC is not read for this,
+    /// because any program with administrator rights can add entries to it.
+    /// </remarks>
+    public static DnsProvider? FindWellKnownProviderForAddress(string? addressText)
+    {
+        return IPAddress.TryParse((addressText ?? string.Empty).Trim(), out IPAddress? serverAddress)
+            ? FindWellKnownProviderOwningAll([serverAddress])
+            : null;
+    }
+
+    /// <summary>
+    /// Finds the well-known provider a DNS-over-HTTPS address belongs to, for filling in
+    /// the rest of the "Add a provider" form. Returns null for any other text and for
+    /// the Quad9 services, which are already offered.
+    /// </summary>
+    public static DnsProvider? FindWellKnownProviderForDnsOverHttpsAddress(string? dnsOverHttpsAddressText)
+    {
+        string trimmedText = (dnsOverHttpsAddressText ?? string.Empty).Trim();
+        return DnsProvider.BuiltIn.FirstOrDefault(provider =>
+            !IsOfferedByDnsGuardian(provider)
+            && string.Equals(provider.DnsOverHttpsTemplate, trimmedText, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// True for the providers DNS Guardian offers with a button of their own. They cannot
+    /// also be added by hand, and the form is never filled in with their details.
+    /// </summary>
+    public static bool IsOfferedByDnsGuardian(DnsProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        return provider == DnsProvider.Quad9 || provider == DnsProvider.Quad9WithoutMalwareBlocking;
+    }
+
+    private static DnsProvider? FindWellKnownProviderOwningAll(List<IPAddress> resolvers)
+    {
+        return resolvers.Count == 0
+            ? null
+            : DnsProvider.BuiltIn.FirstOrDefault(provider =>
+                !IsOfferedByDnsGuardian(provider) && resolvers.All(provider.ServerAddresses.Contains));
+    }
+
+    /// <summary>
     /// A user profile identifier is the fixed prefix followed by 1 to 40 lowercase letters,
     /// digits, or hyphens. It is used as a key only, never as a path or a command.
     /// </summary>
@@ -131,7 +203,11 @@ public static class DnsProfileValidator
             && suffix.All(character => character is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
     }
 
-    private static void AddDisplayNameProblems(string trimmedDisplayName, IReadOnlyList<DnsProfile> existingProfiles, List<string> problems)
+    private static void AddDisplayNameProblems(
+        string trimmedDisplayName,
+        IReadOnlyList<DnsProfile> existingProfiles,
+        DnsProvider? wellKnownProviderBeingAdded,
+        List<string> problems)
     {
         if (trimmedDisplayName.Length == 0)
         {
@@ -156,7 +232,7 @@ public static class DnsProfileValidator
         // not caught (a documented limitation).
         string comparableName = ToComparableName(trimmedDisplayName);
         IEnumerable<string> takenNames = existingProfiles.Select(profile => profile.DisplayName)
-            .Concat(DnsProvider.BuiltIn.Select(provider => provider.ProviderName));
+            .Concat(DnsProvider.BuiltIn.Where(provider => provider != wellKnownProviderBeingAdded).Select(provider => provider.ProviderName));
         if (takenNames.Any(takenName => string.Equals(ToComparableName(takenName), comparableName, StringComparison.Ordinal)))
         {
             problems.Add($"There is already a provider called {trimmedDisplayName}. Choose another name.");
@@ -280,10 +356,15 @@ public static class DnsProfileValidator
         return !serverAddress.IsIPv6LinkLocal && !serverAddress.IsIPv6SiteLocal && !isEmbeddedIpv4Address;
     }
 
-    private static void AddAddressOwnershipProblems(List<IPAddress> resolvers, IReadOnlyList<DnsProfile> existingProfiles, List<string> problems)
+    private static void AddAddressOwnershipProblems(
+        List<IPAddress> resolvers,
+        IReadOnlyList<DnsProfile> existingProfiles,
+        DnsProvider? wellKnownProviderBeingAdded,
+        List<string> problems)
     {
         // One address must mean one provider, or the app could not say who answers lookups.
         IEnumerable<DnsProvider> knownProviders = DnsProvider.BuiltIn
+            .Where(provider => provider != wellKnownProviderBeingAdded)
             .Concat(existingProfiles.Select(profile => profile.ToRecognizedProvider()));
 
         foreach (DnsProvider knownProvider in knownProviders)
@@ -297,7 +378,7 @@ public static class DnsProfileValidator
         }
     }
 
-    private static void AddDnsOverHttpsTemplateProblems(string trimmedTemplate, List<string> problems)
+    private static void AddDnsOverHttpsTemplateProblems(string trimmedTemplate, DnsProvider? wellKnownProviderBeingAdded, List<string> problems)
     {
         if (trimmedTemplate.Length == 0)
         {
@@ -347,7 +428,8 @@ public static class DnsProfileValidator
         // DNS Guardian names itself. Two of the user's own entries may share one: a provider
         // can offer several services through the same address.
         DnsProvider? templateOwner = DnsProvider.BuiltIn.FirstOrDefault(provider =>
-            string.Equals(provider.DnsOverHttpsTemplate, trimmedTemplate, StringComparison.OrdinalIgnoreCase));
+            provider != wellKnownProviderBeingAdded
+            && string.Equals(provider.DnsOverHttpsTemplate, trimmedTemplate, StringComparison.OrdinalIgnoreCase));
         if (templateOwner is not null)
         {
             problems.Add($"That DNS over HTTPS address already belongs to {templateOwner.ProviderName}, which DNS Guardian already knows.");

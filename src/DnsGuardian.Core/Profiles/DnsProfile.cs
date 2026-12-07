@@ -53,7 +53,7 @@ public sealed record DnsProfile(
     public const string UserProfileIdPrefix = "user-";
 
     /// <summary>
-    /// Quad9 Secure: the one provider DNS Guardian offers by default (PRD section 12). It is
+    /// Quad9 Secure: the provider DNS Guardian recommends by default (PRD section 12). It is
     /// the recommended starting point, not the product's identity.
     /// </summary>
     public static DnsProfile Quad9Secure { get; } = new(
@@ -69,8 +69,30 @@ public sealed record DnsProfile(
         DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/",
         IsBuiltIn: true);
 
-    /// <summary>The profiles that ship with DNS Guardian. Exactly one: Quad9.</summary>
-    public static IReadOnlyList<DnsProfile> BuiltIn { get; } = [Quad9Secure];
+    /// <summary>
+    /// Quad9's service without malware blocking: the same operator, privacy policy and
+    /// encryption as <see cref="Quad9Secure"/>, but no website is blocked. Offered for the
+    /// case where Quad9's blocking stops a site the user needs (owner decision). Its name
+    /// always says what is missing, so the status never implies blocking.
+    /// </summary>
+    public static DnsProfile Quad9WithoutMalwareBlocking { get; } = new(
+        ProfileId: "quad9-unfiltered",
+        DisplayName: DnsProvider.Quad9WithoutMalwareBlocking.ProviderName,
+        Description: "The same free, non-profit DNS service as Quad9, with the same privacy: it does not keep a record of your IP address.",
+        Ipv4Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList(),
+        Ipv6Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
+        DnsOverHttpsTemplate: DnsProvider.Quad9WithoutMalwareBlocking.DnsOverHttpsTemplate,
+        EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
+        FilteringDescription: "Does not block any websites, including ones known to spread malware or steal passwords. Still checks that answers have not been tampered with (DNSSEC).",
+        VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
+        DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/",
+        IsBuiltIn: true);
+
+    /// <summary>
+    /// The profiles that ship with DNS Guardian: Quad9, and Quad9 without malware blocking.
+    /// Quad9 is first and is the one recommended.
+    /// </summary>
+    public static IReadOnlyList<DnsProfile> BuiltIn { get; } = [Quad9Secure, Quad9WithoutMalwareBlocking];
 
     /// <summary>Every resolver address of the profile, IPv4 first.</summary>
     public IEnumerable<IPAddress> AllResolvers => Ipv4Resolvers.Concat(Ipv6Resolvers);

@@ -561,6 +561,92 @@ public sealed partial class MainWindow : Window
         NewProviderProblemsText.Text = $"{validationResult.Profile.DisplayName} was added. Nothing was changed in Windows.";
     }
 
+    /// <summary>
+    /// When the DNS server address just entered belongs to a well-known provider, fills in
+    /// the empty fields of the form with that provider's details.
+    /// </summary>
+    private void OnNewProviderAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
+    {
+        string enteredText = ((TextBox)sender).Text.Trim();
+        if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
+            .Any(provider => provider.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText)))
+        {
+            NewProviderProblemsText.Text = "That is a Quad9 server. Quad9 is already offered, with and without malware blocking: see Change DNS.";
+            return;
+        }
+
+        FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForAddress(enteredText), "server");
+    }
+
+    /// <summary>The same, when the DNS over HTTPS address entered belongs to a well-known provider.</summary>
+    private void OnNewProviderDnsOverHttpsAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
+    {
+        string enteredText = ((TextBox)sender).Text.Trim();
+        if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
+            .Any(provider => string.Equals(enteredText, provider.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase)))
+        {
+            NewProviderProblemsText.Text = "That is a Quad9 address. Quad9 is already offered, with and without malware blocking: see Change DNS.";
+            return;
+        }
+
+        FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText), "DNS over HTTPS address");
+    }
+
+    /// <summary>
+    /// Fills the empty fields of the form with a well-known provider's details. Nothing is
+    /// added or changed until the user presses Add provider, and nothing the user typed is
+    /// overwritten. No other provider is named in the form before the user has typed one
+    /// of its details (owner decision).
+    /// </summary>
+    private void FillInWellKnownProvider(DnsProvider? wellKnownProvider, string whatWasEntered)
+    {
+        if (wellKnownProvider is null)
+        {
+            return;
+        }
+
+        List<string> ipv4Addresses = wellKnownProvider.ServerAddresses
+            .Where(serverAddress => serverAddress.AddressFamily == AddressFamily.InterNetwork)
+            .Select(serverAddress => serverAddress.ToString())
+            .ToList();
+        List<string> ipv6Addresses = wellKnownProvider.ServerAddresses
+            .Where(serverAddress => serverAddress.AddressFamily == AddressFamily.InterNetworkV6)
+            .Select(serverAddress => serverAddress.ToString())
+            .ToList();
+
+        FillAddressBoxes(NewProviderIpv4PreferredBox, NewProviderIpv4AlternateBox, ipv4Addresses);
+        FillAddressBoxes(NewProviderIpv6PreferredBox, NewProviderIpv6AlternateBox, ipv6Addresses);
+        FillWhenEmpty(NewProviderNameBox, wellKnownProvider.ProviderName);
+        FillWhenEmpty(NewProviderTemplateBox, wellKnownProvider.DnsOverHttpsTemplate);
+
+        NewProviderProblemsText.Text = $"That {whatWasEntered} belongs to {wellKnownProvider.ProviderName}. The rest was filled in with the details {(wellKnownProvider.IsInWindowsKnownServerList ? $"Windows carries for {wellKnownProvider.ProviderName}" : $"{wellKnownProvider.ProviderName} publishes")}. Check them, then choose Add provider. DNS Guardian offers Quad9 and does not recommend other providers; see each provider's own privacy policy.";
+    }
+
+    /// <summary>Puts the provider's addresses the user has not entered into the boxes that are still empty.</summary>
+    private static void FillAddressBoxes(TextBox preferredBox, TextBox alternateBox, List<string> providerAddresses)
+    {
+        List<string> addressesNotEntered = providerAddresses
+            .Where(address => preferredBox.Text.Trim() != address && alternateBox.Text.Trim() != address)
+            .ToList();
+
+        foreach (TextBox addressBox in new[] { preferredBox, alternateBox })
+        {
+            if (string.IsNullOrWhiteSpace(addressBox.Text) && addressesNotEntered.Count > 0)
+            {
+                addressBox.Text = addressesNotEntered[0];
+                addressesNotEntered.RemoveAt(0);
+            }
+        }
+    }
+
+    private static void FillWhenEmpty(TextBox textBox, string text)
+    {
+        if (string.IsNullOrWhiteSpace(textBox.Text))
+        {
+            textBox.Text = text;
+        }
+    }
+
     private void OnRemoveProviderClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         string profileId = (string)((Button)sender).Tag;
@@ -635,6 +721,11 @@ public sealed partial class MainWindow : Window
     private async void OnUseQuad9Clicked(object sender, RoutedEventArgs routedEventArguments)
     {
         await ApplyProfileChosenByUserAsync(DnsProfile.Quad9Secure);
+    }
+
+    private async void OnUseQuad9WithoutMalwareBlockingClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        await ApplyProfileChosenByUserAsync(DnsProfile.Quad9WithoutMalwareBlocking);
     }
 
     /// <summary>
@@ -818,6 +909,7 @@ public sealed partial class MainWindow : Window
         }
 
         UseQuad9Button.IsEnabled = isEnabled;
+        UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;
     }
