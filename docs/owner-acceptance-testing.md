@@ -236,6 +236,21 @@ provider. Restore your settings afterwards.
 
 ## Milestone 5 safe-change build
 
+**On a build from the Milestone 9 branch or later, read these steps with the following
+changes.** The steps below were written for the Milestone 5 package.
+
+- `Use Quad9` is now `Use Quad9 (recommended)`.
+- The helper's second window (steps h and j) has `OK` and `Cancel`, not Yes and No. `Cancel`
+  is the default, and the name is labelled "typed by whoever added it".
+- In step h, typing `94.140.14.14` fills in the rest of AdGuard's details, IPv6 servers
+  included. Keep the name `AdGuard`: another name is refused for these servers.
+- After a provider is set, the result says "a test lookup was answered".
+- The exit question (steps l to n) has `Yes, go back`, `No, just exit` and `Don't exit`.
+- In step n the offer bar is directly under the status bar.
+- Removing a provider that was confirmed shows a Windows prompt, to remove the confirmation.
+- `Check administrator helper` (step a) starts with "The helper is running with
+  administrator rights." and ends with the technical detail.
+
 This is the first build that changes a Windows setting. It adds the `Change DNS` section
 with `Use Quad9`, a `Use <name>` button for each provider you added, `Restore previous
 settings`, `Use automatic DNS`, and the checkbox `Keep my DNS settings when DNS Guardian
