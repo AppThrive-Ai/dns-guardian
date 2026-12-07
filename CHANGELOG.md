@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### After Milestone 9
+
+- Faster reaction to a DNS change (owner decision 81). The window and the tray icon now follow a change within a moment, and the notification comes after about one to four seconds; before, everything waited two to ten. A notification and a history entry are still made only once Windows has finished writing the change.
+
 ### Milestone 9 - release hardening (in progress)
 
 - **Removed (owner decision 80): adding your own DNS provider.** DNS Guardian now sets Quad9 only, with or without malware blocking. Gone: the `Add a provider` form, `Use <name>` buttons for added providers, removing a provider, the second confirmation window, and `Forget confirmed providers`. Entries below that describe these are history. If you prefer another provider, set it in Windows Settings: DNS Guardian still names it and reports `DNS Secured` when it is encrypted without fallback, and adds that it was not set by DNS Guardian.

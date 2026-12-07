@@ -18,6 +18,7 @@ public sealed class DnsObservationMonitorTests : IDisposable
     private readonly FakeSources sources = new();
     private readonly DnsObservationMonitor monitor;
     private readonly List<DnsObservation> observationsMade = [];
+    private readonly List<DnsObservation> earlyObservationsMade = [];
 
     public DnsObservationMonitorTests()
     {
@@ -30,6 +31,7 @@ public sealed class DnsObservationMonitorTests : IDisposable
             DnsObservationMonitor.DefaultSettleInterval,
             DnsObservationMonitor.DefaultMaximumDelay);
         monitor.ObservationMade += (_, observation) => observationsMade.Add(observation);
+        monitor.EarlyObservationMade += (_, observation) => earlyObservationsMade.Add(observation);
     }
 
     public void Dispose() => monitor.Dispose();
@@ -88,7 +90,80 @@ public sealed class DnsObservationMonitorTests : IDisposable
         fakeTime.Advance(DnsObservationMonitor.DefaultSettleInterval);
 
         Assert.Equal(ObservationTrigger.SystemResumed, Assert.Single(observationsMade).Trigger);
-        Assert.Equal(["connectivity", "adapters"], sources.ReadOrder);
+
+        // Read twice, early and settled, each time connectivity first.
+        Assert.Equal(["connectivity", "adapters", "connectivity", "adapters"], sources.ReadOrder);
+    }
+
+    [Fact]
+    public void TheFirstSignalOfABurst_IsFollowedAtOnceByAnEarlyObservation_WhichIsNotTheOneToRelyOn()
+    {
+        sources.RaiseDnsConfigurationMayHaveChanged();
+        fakeTime.Advance(TimeSpan.Zero);
+
+        // Shown at once, but Windows may still be writing: nothing is compared, recorded
+        // or notified about until the settled observation.
+        Assert.Equal(ObservationTrigger.DnsConfigurationChangeSignal, Assert.Single(earlyObservationsMade).Trigger);
+        Assert.Empty(observationsMade);
+
+        fakeTime.Advance(DnsObservationMonitor.DefaultSettleInterval);
+
+        Assert.Single(earlyObservationsMade);
+        Assert.Single(observationsMade);
+    }
+
+    [Fact]
+    public void LaterSignalsOfTheSameBurst_CauseNoFurtherEarlyObservation()
+    {
+        sources.RaiseDnsConfigurationMayHaveChanged();
+        fakeTime.Advance(TimeSpan.Zero);
+        sources.RaiseWindowsNetworkStatusChanged();
+        sources.RaiseDnsConfigurationMayHaveChanged();
+        fakeTime.Advance(TimeSpan.Zero);
+
+        Assert.Single(earlyObservationsMade);
+    }
+
+    [Fact]
+    public void AfterABurstHasSettled_TheNextSignalGetsAnEarlyObservationAgain()
+    {
+        sources.RaiseDnsConfigurationMayHaveChanged();
+        fakeTime.Advance(DnsObservationMonitor.DefaultSettleInterval);
+        sources.RaiseWindowsNetworkStatusChanged();
+        fakeTime.Advance(TimeSpan.Zero);
+
+        Assert.Equal(2, earlyObservationsMade.Count);
+        Assert.Equal(ObservationTrigger.WindowsNetworkStatusChanged, earlyObservationsMade[1].Trigger);
+    }
+
+    [Fact]
+    public void AnEarlyObservation_SeesWhatWindowsHoldsAtThatMoment_AndTheSettledOneSeesTheEnd()
+    {
+        // Windows writes the servers first and the encryption settings after: an early
+        // read can land in between.
+        sources.Adapters = [TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, ipv4DnsServers: [Quad9Primary])];
+        sources.RaiseDnsConfigurationMayHaveChanged();
+        fakeTime.Advance(TimeSpan.Zero);
+
+        sources.Adapters = [TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, ipv4DnsServers: [RouterAddress])];
+        sources.RaiseDnsConfigurationMayHaveChanged();
+        fakeTime.Advance(DnsObservationMonitor.DefaultSettleInterval);
+
+        Assert.Equal(Quad9Primary, Assert.Single(earlyObservationsMade).Adapters[0].Configuration.EffectiveIpv4DnsServers[0]);
+        Assert.Equal(RouterAddress, Assert.Single(observationsMade).Adapters[0].Configuration.EffectiveIpv4DnsServers[0]);
+    }
+
+    [Fact]
+    public void AContinuousStreamOfSignals_StillLeadsToASettledObservationWithinTheMaximumDelay()
+    {
+        TimeSpan step = TimeSpan.FromMilliseconds(500);
+        for (TimeSpan waited = TimeSpan.Zero; waited < DnsObservationMonitor.DefaultMaximumDelay; waited += step)
+        {
+            sources.RaiseWindowsNetworkStatusChanged();
+            fakeTime.Advance(step);
+        }
+
+        Assert.Single(observationsMade);
     }
 
     [Fact]
@@ -99,7 +174,7 @@ public sealed class DnsObservationMonitorTests : IDisposable
         sources.RaiseWindowsNetworkStatusChanged();
         fakeTime.Advance(DnsObservationMonitor.DefaultSettleInterval);
 
-        Assert.Equal(["connectivity", "adapters"], sources.ReadOrder);
+        Assert.Equal(["connectivity", "adapters", "connectivity", "adapters"], sources.ReadOrder);
     }
 
     [Fact]

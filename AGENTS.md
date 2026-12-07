@@ -72,7 +72,7 @@ Treat captive/guest Wi-Fi as a first-class safety case. Use Windows native const
 
 ## Network-change event rule
 
-Use native Windows network-status change notifications as the trigger for debounced DNS-security reevaluation. Re-read Windows connectivity first; only evaluate DNS security when normal Internet access is present. Update UI state every time the effective state changes, but notify only for meaningful protection-state transitions. Suppress duplicate alerts. Never treat a network-change event as authorization to change DNS.
+Use native Windows network-status change notifications as the trigger for debounced DNS-security reevaluation. A read made at once on the first notification may update what is displayed, and nothing else: only the debounced reevaluation is compared with the last state, recorded, or notified about. Re-read Windows connectivity first; only evaluate DNS security when normal Internet access is present. Update UI state every time the effective state changes, but notify only for meaningful protection-state transitions. Suppress duplicate alerts. Never treat a network-change event as authorization to change DNS.
 
 ## DNS drift and attribution rule
 

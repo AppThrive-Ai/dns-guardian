@@ -84,10 +84,14 @@ The flow is:
 1. **Signals.** Two signals from Windows start the flow: "network status changed" and "DNS
    configuration may have changed". Neither says what changed. The first read at startup and
    the `Verify now` button skip the wait and read at once.
-2. **Debounce.** Windows raises several signals in quick succession when a network changes.
-   `ObservationDebouncer` waits until the signals have been quiet for 2 seconds, then asks for
-   one read. A stream of signals that never stops cannot postpone the read by more than
-   10 seconds after the first signal.
+2. **Early read, then debounce.** Windows raises several signals in quick succession when a
+   network changes, and writes one change in several steps. The first signal of a burst is
+   followed at once by an early read (`DnsObservationMonitor.EarlyObservationMade`), which
+   only updates the window and the tray icon: it may show settings half-written.
+   `ObservationDebouncer` waits until the signals have been quiet for 1 second, then asks for
+   the read that counts: only that one is compared with the last state, recorded in the
+   history, or notified about (decision 81). A stream of signals that never stops cannot
+   postpone it by more than 4 seconds after the first signal.
 3. **Read.** `DnsObservationMonitor` reads connectivity first, then all adapters, and
    assesses each adapter with `AdapterPolicy`.
 4. **Describe.** `DnsObservationDescriber` turns the observation into the text the app shows.
