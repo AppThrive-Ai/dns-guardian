@@ -165,7 +165,7 @@ One round of checks:
    should disappear, the tray icon should be a green disc with a check mark, and the
    tooltip should read "DNS Guardian - DNS Secured by Quad9".
 3. **Partly Secured (yellow).** Edit again and turn `Fallback to plaintext` on for one
-   server. The state should become `DNS Partly Secured`, described as potentially unsafe
+   server. The state should become `DNS Partly Secured`, described as not fully private
    because Windows may fall back to unencrypted DNS. The tray icon should be a yellow disc
    with a ring. Turn fallback off again: back to green.
 4. **Another provider is still secured.** Change both servers to `1.1.1.1` and `1.0.0.1`,

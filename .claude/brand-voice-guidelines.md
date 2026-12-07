@@ -109,7 +109,7 @@ buttons and Diagnostics.
 |---|---|---|---|
 | State headline | Flat, factual label | 2-3 words | `DNS Secured` / `DNS Not Secured` |
 | State summary | Factual, complete sentence, names the provider | 1-2 sentences | "Your DNS lookups are set to be encrypted, and are provided by Quad9." |
-| Something needs attention | Direct, with the reason first and one way forward | 2-3 sentences | "Potentially unsafe. Your DNS lookups are set to be encrypted ... but Windows is allowed to fall back to unencrypted DNS, which is not private." |
+| Something needs attention | Direct, with the reason first and one way forward | 2-3 sentences | "Not fully private. Your DNS lookups are set to be encrypted ... but Windows is allowed to fall back to unencrypted DNS, which is not private." |
 | First run (not yet written) | Welcoming, one sentence of purpose, then what the user sees and can do | 3-4 sentences | Illustration: "DNS Guardian shows who answers your PC's DNS lookups and whether others can see them. It only looks, until you choose to change something." |
 | Before a change | Careful, sets expectations, mentions the Windows prompt and the undo | 2-4 sentences | "Windows will ask you first. ... It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access." |
 | Button | Verb plus object, the thing it does | 1-5 words | `Use Quad9 (recommended)`, `Restore previous settings`, `Verify now` |
@@ -152,10 +152,8 @@ Quad9's second service is always `Quad9 (no malware blocking)`.
 ### Never
 
 - "safe", "protected", "secure" as a promise about the user ("You are safe"). The states
-  describe DNS settings. One deliberate exception (owner decision, 2026-12-07): the
-  partly-secured summary opens with "Potentially unsafe.", because "partly" alone reads as
-  mostly fine and the fallback to unencrypted DNS is the thing the user must not miss.
-  "Unsafe" is used there and nowhere else.
+  describe DNS settings. The partly-secured summary opens with "Not fully private."
+  (owner decision, 2026-12-07; it replaced "Potentially unsafe.").
 - "anonymous", "untraceable", "private browsing", "hides your activity". Encrypted DNS does
   none of these.
 - Any statement about what a provider does with data, stated as fact. Quad9 "states"; other
@@ -234,7 +232,8 @@ illustration, not a quotation.
 3. **The voice is modelled on Quad9's** (section above), for register and warmth.
 4. **The Store listing must say the app makes one network contact**, the test lookup after
    Quad9 is set. Corrected in `docs/store-release.md`.
-5. **"Potentially unsafe" is deliberate**, in the partly-secured summary only.
+5. **The partly-secured summary opens with "Not fully private."** "Unsafe" is not used
+   anywhere.
 
 ## Still open
 
