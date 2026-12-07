@@ -97,10 +97,7 @@ public partial class App : Application
     {
         appNotifier?.Unregister();
         notificationAreaIcon?.Dispose();
-
-        // Closing the only window ends the app. Calling Exit() as well asked the
-        // framework to shut down twice, and every exit then left an "Application Error"
-        // record (CoreMessagingXP.dll, 0xc000027b) in Windows' log, unseen by the user.
         mainWindow?.CloseForExit();
+        Exit();
     }
 }

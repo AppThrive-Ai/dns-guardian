@@ -170,6 +170,11 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows the window (it may be hidden in the tray) and brings it to the front.</summary>
     public void ShowAndBringToFront()
     {
+        if (isExiting)
+        {
+            return;
+        }
+
         AppWindow.Show();
         Activate();
     }
@@ -244,6 +249,14 @@ public sealed partial class MainWindow : Window
 
     private void ShowObservation(DnsObservation observation)
     {
+        // An observation made just before exiting is queued for this thread and arrives
+        // after the window has been closed. Setting the title of a closed window throws,
+        // which ended every exit with an "Application Error" record in Windows' log.
+        if (isExiting)
+        {
+            return;
+        }
+
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, recognizedProviders);
 
         StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
@@ -1368,6 +1381,10 @@ public sealed partial class MainWindow : Window
     private async Task RefreshStartupTaskStateAsync()
     {
         StartupTask? startupTask = await TryGetStartupTaskAsync();
+        if (isExiting)
+        {
+            return;
+        }
 
         bool isOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
         bool canBeChangedHere = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
