@@ -502,8 +502,10 @@ public sealed partial class MainWindow : Window
                 IsTextSelectionEnabled = true,
                 Text = $"Windows is set to use {profileInUse.DisplayName}. You chose not to keep your DNS settings when DNS Guardian is closed. Going back to automatic DNS needs your approval in a Windows prompt and takes about ten seconds. Lookups are then usually not encrypted. DNS Guardian will offer {profileInUse.DisplayName} again the next time it starts.",
             },
-            PrimaryButtonText = "Automatic DNS, then exit",
-            SecondaryButtonText = "Exit, keep settings",
+            // Three buttons share one row: labels of twenty characters were cut off on a
+            // 1280x800 screen (issue 15). These answer the question in the title.
+            PrimaryButtonText = "Yes, go back",
+            SecondaryButtonText = "No, just exit",
             CloseButtonText = "Don't exit",
             DefaultButton = ContentDialogButton.Close,
         };
@@ -1174,7 +1176,7 @@ public sealed partial class MainWindow : Window
 
             ElevatedHelperResultText.Text = launchResult.Response is null
                 ? $"{launchResult.Status}: {launchResult.Detail}"
-                : $"{launchResult.Status}: outcome {launchResult.Response.Outcome}, helper elevated: {(launchResult.Response.IsHelperProcessElevated ? "yes" : "no")}. {launchResult.Response.Detail}";
+                : $"{launchResult.Response.Detail} Technical detail: {launchResult.Status}, outcome {launchResult.Response.Outcome}, helper elevated: {(launchResult.Response.IsHelperProcessElevated ? "yes" : "no")}.";
         }
         catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

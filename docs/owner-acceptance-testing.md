@@ -296,11 +296,11 @@ k. **Exit with the checkbox on.** With a provider set and `Keep my DNS settings 
 l. **Exit with the checkbox off: "Don't exit".** Untick the checkbox. Choose Exit from the
    tray. A dialog should ask "Go back to automatic DNS before exiting?" with three choices.
    Choose `Don't exit`. The app should keep running and nothing should change.
-m. **"Exit, keep settings".** Choose Exit again and then `Exit, keep settings`. The app
+m. **"No, just exit".** Choose Exit again and then `No, just exit`. The app
    should end, with the provider still set. Start the app: no offer should appear, because
    the provider is still in use.
-n. **"Automatic DNS, then exit", then the offer at start.** Choose Exit and then
-   `Automatic DNS, then exit`. Approve the Windows prompt. After roughly 10 seconds the app
+n. **"Yes, go back", then the offer at start.** Choose Exit and then
+   `Yes, go back`. Approve the Windows prompt. After roughly 10 seconds the app
    should end. Windows Settings should show automatic DNS. Start the app again: the state
    should be `DNS Not Secured`, nothing should have been changed, and a bar near the top
    should offer `Use <provider>`. Choose it and approve: the provider should be set again,

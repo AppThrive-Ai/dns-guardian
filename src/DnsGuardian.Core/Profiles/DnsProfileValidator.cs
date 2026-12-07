@@ -429,6 +429,14 @@ public static class DnsProfileValidator
             return;
         }
 
+        // Windows refused such an address with error 87 when it was applied (issue 13), so
+        // it is refused here, before anyone is asked to approve anything.
+        if (templateAddress!.HostNameType != UriHostNameType.Dns)
+        {
+            problems.Add("The DNS over HTTPS address must use the provider's name, such as dns.example.com, not a numeric address. Windows does not accept a numeric address there.");
+            return;
+        }
+
         // Plain visible ASCII only: no spaces, no invisible characters, no lookalike letters.
         if (trimmedTemplate.Any(character => character is < '!' or > '~'))
         {

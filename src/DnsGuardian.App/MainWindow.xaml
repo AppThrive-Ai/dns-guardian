@@ -36,6 +36,16 @@
                     Title="Checking"
                     AutomationProperties.LiveSetting="Polite" />
 
+                <!--
+                    Directly under the state, so that it is on screen when the app opens
+                    (issue 11: it used to sit below the fold).
+                -->
+                <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
                 <StackPanel x:Name="FindingsPanel" Spacing="4" Visibility="Collapsed">
                     <TextBlock Text="Why this status" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
@@ -128,12 +138,6 @@
                     name who answers lookups. Switching to one arrives with the safe-change
                     path, which needs administrator approval.
                 -->
-                <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
-                    <InfoBar.ActionButton>
-                        <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-
                 <Expander x:Name="ChangeDnsExpander" Header="Change DNS" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
                         <TextBlock TextWrapping="Wrap"

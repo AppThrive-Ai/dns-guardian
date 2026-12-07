@@ -977,4 +977,21 @@ public sealed class DnsProfileValidatorTests
     {
         AssertRejected(Validate(dnsOverHttpsTemplate: dnsOverHttpsTemplate));
     }
+
+    [Theory]
+    [InlineData("https://203.0.113.53/dns-query")]
+    [InlineData("https://[2001:db8::53]/dns-query")]
+    public void DnsOverHttpsAddressWithANumericAddressAsHost_IsRefused_BecauseWindowsDoesNotAcceptIt(string dnsOverHttpsTemplate)
+    {
+        DnsProfileValidationResult result = DnsProfileValidator.Validate(
+            "user-numeric-host",
+            "Numeric host",
+            ["203.0.113.53"],
+            [],
+            dnsOverHttpsTemplate,
+            DnsProfile.BuiltIn);
+
+        Assert.Null(result.Profile);
+        Assert.Contains(result.Problems, problem => problem.Contains("numeric address", StringComparison.Ordinal));
+    }
 }

@@ -5,10 +5,11 @@
 ### Milestone 9 - release hardening (in progress)
 
 - Accessibility: the protection state, the result of a DNS change and the messages of `Add a provider` are announced to screen readers; keyboard focus returns to the button pressed; the `Add a provider` form shrinks with the window; sub-headings are headings; `Exit DNS Guardian` is also under `Settings`; the tray menu has access keys.
-- Dialog buttons are shorter: `Change anyway`, `Automatic DNS, then exit`, `Exit, keep settings`.
+- Dialog buttons are shorter: `Change anyway`, and `Yes, go back` / `No, just exit` / `Don't exit` when exiting.
 - Security review of the elevated helper. Fixed: provider names are limited to plain English letters, digits and a few marks; a name containing Quad9, Cloudflare, Google or AdGuard needs that provider's own DNS over HTTPS domain; lookalike addresses are refused; the helper's confirmation window has OK and Cancel so that no letter key answers it. Open, recorded in `docs/threat-model.md`: the confirmation window can be covered by another program's window; a user can block changes by creating the data folder first.
 - Removing a provider you added now also removes its confirmation, after a Windows prompt, so its servers cannot be set again without the confirmation window. No prompt is shown for a provider that was never used.
 - When a DNS change fails because the folder for saved settings is not protected, the message now names the folder and says how an administrator recovers.
+- From the acceptance pre-check of Milestone 5: the offer to set your provider again is now directly under the status, so it is on screen when the app opens (issue 11); a DNS over HTTPS address with a numeric address as its host is refused when adding a provider, because Windows does not accept it (issue 13); the exit question's buttons are short enough for a 1280x800 screen (issue 15); the result of `Check administrator helper` starts with the plain sentence.
 - New: `Forget confirmed providers` under `DNS providers`. Servers you confirmed once used to stay confirmed for good, even after removing the provider; this makes DNS Guardian ask again. It needs a Windows prompt and changes no DNS setting.
 - New: `Use Quad9 without malware blocking` now asks for confirmation first, with `Cancel` as the default.
 - New: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `docs/threat-model.md`, `docs/releasing.md`, a privacy review in `docs/privacy.md`, Store preparation in `docs/store-release.md`.
