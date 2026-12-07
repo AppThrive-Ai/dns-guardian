@@ -511,6 +511,12 @@ e. Turn on a contrast theme (Settings, Accessibility, Contrast themes). Expected
 f. Right-click the tray icon. Expected: `Open DNS Guardian` in bold and `Exit`; with the menu open, the O and X keys choose them. The icon is sharp.
 g. Under `Settings`, choose `Exit DNS Guardian`, then `Don't exit`. Expected: the same question as Exit in the tray menu, and the app keeps running.
 
+Who answers your lookups (status line)
+
+g2. With Windows on automatic DNS (choose `Use automatic DNS` if it is not), read the status. Expected: `DNS Not Secured`, and after the first sentence: "Your DNS settings point to <address> on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network." No provider is named that DNS Guardian cannot know.
+g3. In Windows Settings, set the connection's DNS by hand to `8.8.8.8` with DNS over HTTPS off, and choose `Verify now`. Expected: `DNS Not Secured`, and "Your DNS settings point to Google Public DNS." Then set `208.67.222.222` the same way. Expected: "Your DNS settings point to 208.67.222.222, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name."
+g4. In Windows Settings, set DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on (automatic template), and choose `Verify now`, with Cloudflare not in the app's list. Expected: `DNS Secured`, "provided by Cloudflare", followed by "Cloudflare is not in DNS Guardian's list of providers. It was set outside DNS Guardian, or removed from the list afterwards." Add Cloudflare in `DNS providers`: the extra sentence goes away. Set DNS back to automatic in Windows Settings when done.
+
 Screen reader
 
 h. Start Narrator (Ctrl+Win+Enter) and choose `Verify now`. Expected: Narrator says the state when it changes, not on every check. Move by heading (H): `Signs of an organization`, `Add a provider` and the other sub-headings are found. In `Add a provider`, type `9.9.9.9` and press Tab: the note is spoken. Stop Narrator.

@@ -13,6 +13,7 @@
 - After you set a provider, DNS Guardian now has Windows make one test lookup of the provider's own name, and puts your previous settings back when nothing answers (issue 12). Before, a provider whose servers did not answer was kept and shown as `DNS Secured`. This is the app's only network contact; `docs/privacy.md` describes it.
 - Removing a provider, or forgetting confirmed providers, while Windows is set to a provider you added now asks first and switches to Quad9 before removing anything. Before, the provider disappeared from the list and stayed set in Windows.
 - The status now says when the provider Windows is set to is not in DNS Guardian's list of providers (set outside DNS Guardian, or removed from the list).
+- With `DNS Not Secured`, the status now says who answers your lookups, as far as the settings show it: a provider by name, your router, or an address DNS Guardian does not recognize.
 - New: `Forget confirmed providers` under `DNS providers`. Servers you confirmed once used to stay confirmed for good, even after removing the provider; this makes DNS Guardian ask again. It needs a Windows prompt and changes no DNS setting.
 - New: `Use Quad9 without malware blocking` now asks for confirmation first, with `Cancel` as the default.
 - New: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `docs/threat-model.md`, `docs/releasing.md`, a privacy review in `docs/privacy.md`, Store preparation in `docs/store-release.md`.

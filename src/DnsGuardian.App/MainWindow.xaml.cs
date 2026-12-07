@@ -251,9 +251,14 @@ public sealed partial class MainWindow : Window
         string providersNotInTheList = DnsProtectionDescriber.DescribeProvidersNotInTheList(
             evaluation,
             DnsProfile.BuiltIn.Concat(userDnsProfiles).Select(profile => profile.DisplayName));
-        StateInfoBar.Message = providersNotInTheList.Length == 0
-            ? DnsProtectionDescriber.DescribeSummary(evaluation)
-            : $"{DnsProtectionDescriber.DescribeSummary(evaluation)} {providersNotInTheList}";
+        // When DNS is not secured, the status also says who answers, as far as the settings
+        // show it. That is usually the router, behind which the provider cannot be seen.
+        string whoAnswersWhenNotSecured = evaluation.State == DnsProtectionState.DnsNotSecured
+            ? DnsExplainer.ExplainWhoAnswers(observation, evaluation)
+            : string.Empty;
+        StateInfoBar.Message = string.Join(
+            " ",
+            new[] { DnsProtectionDescriber.DescribeSummary(evaluation), providersNotInTheList, whoAnswersWhenNotSecured }.Where(part => part.Length > 0));
         StateInfoBar.Severity = evaluation.State switch
         {
             DnsProtectionState.DnsSecured => InfoBarSeverity.Success,

@@ -57,7 +57,9 @@ public static class DnsProtectionDescriber
         ArgumentNullException.ThrowIfNull(evaluation);
         ArgumentNullException.ThrowIfNull(namesOfProvidersInTheList);
 
-        if (evaluation.State == DnsProtectionState.NoInternet)
+        // When DNS is not secured the status says who answers in full instead
+        // (DnsExplainer.ExplainWhoAnswers), and without Internet access nothing is evaluated.
+        if (evaluation.State is not (DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured))
         {
             return string.Empty;
         }

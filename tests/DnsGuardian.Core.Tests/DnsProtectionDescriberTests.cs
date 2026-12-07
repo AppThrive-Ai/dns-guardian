@@ -426,6 +426,14 @@ public sealed class DnsProtectionDescriberTests
     }
 
     [Fact]
+    public void WhenDnsIsNotSecured_NothingIsSaidAboutTheList_BecauseTheStatusSaysWhoAnswersInstead()
+    {
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
+            CreateNotSecuredEvaluation(ProtectionFindingKind.PlaintextFallbackAllowed, ["Google Public DNS"]),
+            ["Quad9"]));
+    }
+
+    [Fact]
     public void WithoutInternetAccess_NothingIsSaidAboutTheList()
     {
         Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
