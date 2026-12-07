@@ -24,7 +24,7 @@ disagree, `docs/security-model.md` and the code are right and this file is out o
 | The elevated helper (`DnsGuardian.ElevatedHelper`) | An administrator, after a Windows approval prompt, for one operation, then it exits | Writing DNS settings on adapters it chooses itself, from a small fixed set of sources. |
 | The pipe between them | Created by the app for one launch | Carrying one request, one response, and for a change one decision. |
 | Per-user files (`preferences.json`, `user-dns-providers.json`, `dns-change-history.json`) | The app's data folder in the user's profile | Display and offers only. Nothing privileged reads them. |
-| Administrator-only files (`previous-dns-settings.json`, `confirmed-dns-providers.json`) | `AppThrive DNS Guardian` under the computer-wide program data folder | Read and written by the helper only, after the folder passes its checks. |
+| Administrator-only files (`previous-dns-settings.json`, `confirmed-dns-providers.json`) | `AppThrive DNS Guardian` under the computer-wide program data folder | Written by the helper only, after the folder passes its checks. Readable by users of the PC; the app reads the confirmed list to decide whether a removal needs the helper. A wrong answer there only costs or saves a Windows prompt: the helper decides from its own read. |
 | Windows | The system | Connectivity state, the DNS settings API, the approval prompt, package integrity, the isolation of elevated windows. Trusted. |
 
 The boundary that matters is between the app and the helper. The rule from

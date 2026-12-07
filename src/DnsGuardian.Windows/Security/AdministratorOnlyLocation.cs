@@ -34,6 +34,7 @@ public static class AdministratorOnlyLocation
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
     private static readonly SecurityIdentifier Administrators = new(WellKnownSidType.BuiltinAdministratorsSid, null);
     private static readonly SecurityIdentifier CreatorOwner = new(WellKnownSidType.CreatorOwnerSid, null);
+    private static readonly SecurityIdentifier Users = new(WellKnownSidType.BuiltinUsersSid, null);
 
     // The Windows Modules Installer service, which owns Windows' own files.
     private static readonly SecurityIdentifier TrustedInstaller = new("S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464");
@@ -70,6 +71,11 @@ public static class AdministratorOnlyLocation
     /// PRIVILEGE: creating the folder requires administrator rights. A folder that already
     /// exists is never repaired: if it does not pass the check it may have been prepared by
     /// someone else, and it is refused.
+    /// Users of the PC may read the folder, and nothing more. The app, which runs without
+    /// administrator rights, reads the list of confirmed providers there to know whether
+    /// removing a provider needs the helper. What the folder holds (DNS server addresses
+    /// and provider names) is nothing a user cannot already read from Windows. A folder made
+    /// by an earlier version, which passes the check, is given the same read entry.
     /// </remarks>
     /// <returns>True when the folder exists afterwards and passes <see cref="IsChangeableOnlyByAdministrators"/>.</returns>
     public static bool TryCreateOrConfirm(string directoryPath)
@@ -96,17 +102,61 @@ public static class AdministratorOnlyLocation
                         AccessControlType.Allow));
                 }
 
+                directorySecurity.AddAccessRule(CreateReadRuleForUsers());
+
                 // Created with its protection in one step, so there is no moment at which
                 // the folder exists with weaker rules.
                 directorySecurity.CreateDirectory(directoryPath);
             }
 
+            if (!IsChangeableOnlyByAdministrators(directoryPath))
+            {
+                return false;
+            }
+
+            LetUsersReadWhenTheyCannot(directoryPath);
             return IsChangeableOnlyByAdministrators(directoryPath);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SystemException)
         {
             return false;
         }
+    }
+
+    private static FileSystemAccessRule CreateReadRuleForUsers()
+    {
+        return new FileSystemAccessRule(
+            Users,
+            FileSystemRights.ReadAndExecute,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow);
+    }
+
+    /// <summary>
+    /// Adds the read entry for users to a folder that has none. Called only for a folder
+    /// that has just passed <see cref="IsChangeableOnlyByAdministrators"/>, so only
+    /// administrators could have shaped it. Adds no right to change anything.
+    /// </summary>
+    private static void LetUsersReadWhenTheyCannot(string directoryPath)
+    {
+        DirectoryInfo directory = new(directoryPath);
+        DirectorySecurity directorySecurity = directory.GetAccessControl(AccessControlSections.Access);
+
+        bool usersCanRead = directorySecurity
+            .GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier))
+            .OfType<FileSystemAccessRule>()
+            .Any(accessRule =>
+                accessRule.AccessControlType == AccessControlType.Allow
+                && accessRule.IdentityReference.Equals(Users)
+                && accessRule.FileSystemRights.HasFlag(FileSystemRights.ReadAndExecute));
+        if (usersCanRead)
+        {
+            return;
+        }
+
+        directorySecurity.AddAccessRule(CreateReadRuleForUsers());
+        directory.SetAccessControl(directorySecurity);
     }
 
     /// <summary>The rule itself, separated from the file system so it can be tested with any security descriptor.</summary>

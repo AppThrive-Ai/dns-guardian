@@ -29,7 +29,8 @@ It must not contain DNS queries, domains visited, URLs, or browsing history. Con
 Before DNS Guardian changes DNS settings it saves the settings your connections had, so
 they can be put back. The file is `previous-dns-settings.json` in the folder
 `AppThrive DNS Guardian` under the computer-wide program data folder (usually
-`C:\ProgramData`). Only administrators can change that folder.
+`C:\ProgramData`). Only administrators can change that folder. Anyone with an account on
+the PC can read it.
 
 It holds, for each connection that was changed: the connection's name and hardware
 description, its identifier in Windows, the DNS server addresses, the DNS-over-HTTPS
@@ -45,7 +46,9 @@ folder.
 When an administrator confirms the servers of a provider you added, DNS Guardian remembers
 that, so it does not ask again for the same servers. The file is
 `confirmed-dns-providers.json` in the same `AppThrive DNS Guardian` folder under the
-computer-wide program data folder. Only administrators can change it.
+computer-wide program data folder. Only administrators can change it. Anyone with an
+account on the PC can read it; the app itself reads it, to know whether a provider you
+remove was confirmed.
 
 It holds the provider's name, its server addresses, and its DNS-over-HTTPS address: what
 was typed when the provider was added. It holds no DNS lookups or websites, and never

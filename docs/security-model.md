@@ -107,7 +107,10 @@ an administrator confirmed its servers.** How it works:
    `AppThrive DNS Guardian\confirmed-dns-providers.json` under the computer-wide program
    data folder. The folder is the same administrator-only folder as the snapshot, checked
    the same way on every use and never repaired. If the folder cannot be trusted, nothing
-   is changed.
+   is changed. Users of the PC can read the folder and nothing more (decision 78): the
+   app reads the list there to know whether removing a provider needs the helper. A
+   folder that passes the check but was made before users could read it is given that one
+   read entry; that is the only change the helper ever makes to an existing folder.
 4. If exactly these servers and this DNS-over-HTTPS address are in the list, the helper
    goes on. The name is not part of the comparison, so an earlier confirmation cannot be
    reused for other servers by repeating a name.
