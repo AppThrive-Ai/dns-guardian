@@ -158,8 +158,9 @@ So an inconclusive check cannot come out as Secured or Partly Secured.
 
 **The provider does not decide the state.** Any provider reached with required encryption
 is Secured. The app says who it is when it recognizes the addresses: Quad9, the other two
-services Windows itself knows (Cloudflare and Google Public DNS), and, from Milestone 4,
-providers the user adds. Anything else is described as a provider DNS Guardian does not
+services Windows itself knows (Cloudflare and Google Public DNS), and AdGuard. For a
+recognized provider other than Quad9 the status adds "<name> was not set by DNS Guardian,
+which sets only Quad9." Anything else is described as a provider DNS Guardian does not
 recognize, with its address, and never as unsafe. A provider's address reached through some
 other DNS-over-HTTPS address is not credited to that provider. The servers of a VPN or
 other active adapter count too, because lookups may go through them; the tray tooltip names
@@ -207,39 +208,34 @@ A `DnsProfile` (in `DnsGuardian.Core`) describes a secure DNS provider with the 
 section 12 lists: identifier, name, description, IPv4 and IPv6 servers, DNS-over-HTTPS
 address, encryption behavior, filtering, what DNS Guardian can verify, and documentation.
 
-- **Two built-in profiles, both Quad9.** `Quad9` (recommended) and `Quad9 (no malware blocking)` (added in Milestone 8). Quad9 is the only provider the app offers.
-- **User-added profiles.** The user can add another secure DNS provider. `DnsProfileValidator`
-  checks every detail and builds the profile. A user-added profile always requires
-  encryption, and only an `https://` DNS-over-HTTPS address is accepted, so a user-added
-  provider can never describe unencrypted DNS as secure. Its name cannot be that of a
-  provider DNS Guardian already knows, and its addresses cannot belong to one.
-- **Storage.** `UserDnsProfileStore` keeps user-added profiles in one small JSON file in the
-  app's own local data folder. The file is treated as untrusted when read: it is parsed
-  strictly, every entry is validated again, and entries that fail are left out.
+- **Two profiles, both Quad9.** `Quad9` (recommended) and `Quad9 (no malware blocking)`
+  (added in Milestone 8). They are compiled into the product, and they are the only
+  providers DNS Guardian can set. Quad9 is a non-profit that states it does not keep a
+  record of the user's IP address; DNS Guardian cannot verify what any provider does.
+- **No profiles of the user's own (owner decision 80, 2026-12-07).** From Milestone 4 until
+  that decision the user could add another provider. `DnsProfileValidator`,
+  `UserDnsProfileStore` and the file `user-dns-providers.json` are removed. A file left by
+  an earlier preview build is never read again and goes when the app is uninstalled.
 
-Adding a provider can never by itself turn the state green. A connection set to "use
-Windows' own list" for encryption is accepted only for the providers Windows ships settings
-for (Quad9, Cloudflare, Google). For a user-added provider the DNS-over-HTTPS address must
-be set explicitly in Windows, because Windows has no entry for it.
+Recognizing a provider is separate from setting one. The evaluator is given the list
+`DnsProvider.BuiltIn` (Quad9, Quad9 without malware blocking, Cloudflare, Google Public
+DNS, AdGuard) only to *name* who answers. A user who wants another provider sets it in
+Windows Settings; DNS Guardian reports on it like on any other and shows `DNS Secured` when
+it is reached with required encryption.
 
-Known limitation: a name that imitates a known provider using lookalike letters from
-another alphabet is not caught. Names that differ only by spacing, punctuation, case,
-full-width forms or invisible characters are.
+A connection set to "use Windows' own list" for encryption is accepted only for the
+providers Windows ships settings for (Quad9, Cloudflare, Google). For any other server the
+DNS-over-HTTPS address must be set explicitly in Windows, because Windows has no entry for
+it.
 
-In Milestone 4 a profile was only used to *name* the provider in use: the evaluator is
-given the well-known providers plus the user's. Adding or removing a profile never changes
-DNS. Applying a profile arrived in Milestone 5 (below).
-
-The elevated helper does not read per-user files, so a provider the user added reaches it
-inside the request. Decided by the owner on 2026-12-06: the helper applies such a provider
-only after an administrator confirmed its exact servers in a window the helper shows
-itself, and remembers the confirmation in its administrator-only folder
-(`docs/security-model.md`, "Decision: applying a provider the user added").
+The elevated helper does not read per-user files and takes no server address in a request.
+It sets a provider only from the two profiles compiled into it (`docs/security-model.md`,
+"Decision: the helper sets Quad9 only").
 
 ## Transactional DNS change (Milestone 5)
 
 From this milestone DNS Guardian can change DNS settings, only when the user chooses an
-action under `Change DNS`: `Use Quad9`, `Use <name>` for a provider they added,
+action under `Change DNS`: `Use Quad9`, `Use Quad9 without malware blocking`,
 `Restore previous settings`, or `Use automatic DNS`. The security rules are in `docs/security-model.md`, "How a DNS change
 works". The pieces:
 
@@ -256,8 +252,7 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
   connectivity Windows reports, decides keep or roll back, and turns the outcome into a
   plain-language `DnsChangeResult`. It never contacts any server itself.
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
-  outcomes, and the validator that holds the approved profile table and checks the details
-  of a provider the user added.
+  outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): the user's choice whether to
   keep DNS settings when the app is closed, and the identifier of the provider last set.
 - `BetweenRunsDnsOffer`: decides whether to *ask* at start and at exit. It never changes
@@ -272,20 +267,15 @@ In `DnsGuardian.Windows`:
   `SetInterfaceDnsSettings`.
 - `AdministratorOnlyLocation` checks, and creates, folders only administrators can change.
   `AdministratorOnlySnapshotFile` keeps the snapshot in such a folder.
-- `AdministratorOnlyApprovedProviderFile` keeps the user-added providers an administrator
-  confirmed, in the same folder.
-- `AdministratorConfirmationWindow` is the window in which the elevated helper asks an
-  administrator to confirm a provider's servers.
 
 In `DnsGuardian.ElevatedHelper` (the only elevated code):
 
 - `HelperSafetyFacts`: what the helper established about itself: elevated, compiled to
   native code, running from a protected folder. All three are required to change DNS.
 - `PrivilegedDnsChanger`: the only code that changes DNS settings. Apply, keep, roll back,
-  restore. `ApplyUserAddedProfile` first makes sure an administrator confirmed the servers.
+  restore.
 - `IPrivilegedDnsEnvironment`: everything outside the process that the changer touches
-  (adapters, settings, snapshot file, the list of confirmed providers, and the
-  confirmation window). `WindowsPrivilegedDnsEnvironment` is the real one;
+  (adapters, settings, and the snapshot file). `WindowsPrivilegedDnsEnvironment` is the real one;
   tests use a simulated one so the rollback rules can be exercised without touching a real
   adapter.
 - `ElevatedHelperSession`: the pipe exchange and the wait for the decision.
@@ -296,9 +286,7 @@ One change, in order:
 2. For a profile, the coordinator checks that Windows reports normal Internet access, and
    stops otherwise without any prompt.
 3. The launcher shows the Windows elevation prompt and starts the helper.
-4. The helper validates the request and its own safety facts. For a provider the user
-   added whose servers were not confirmed before, it shows its confirmation window and
-   stops unless the answer is Yes.
+4. The helper validates the request and its own safety facts.
 5. The helper reads the current settings, saves the snapshot, writes the new settings and
    reads them back; on any failure it puts back what it touched.
 6. The helper answers that the change is applied and waits for the decision.
@@ -439,7 +427,7 @@ itself.
 | `WindowsManagedEnvironmentReader` | Windows | Reads the signals. Read-only, unelevated, and contacts nothing on the network. |
 | `OrganizationManagementAssessor` | Core | Weighs the signals and the current observation into `NoIndication`, `Possible` or `Likely`, with the list of signs found. A pure function. |
 | `OrganizationManagementDescriber` | Core | The text for the main page, for each sign, and for the warning shown before a provider is set. |
-| `MainWindow.ConfirmChangeDespiteOrganizationOrVpnAsync` | App | Shows the warning and takes the user's answer before `Use Quad9`, a `Use <name>` button, or the offer to set a provider again goes ahead. |
+| `MainWindow.ConfirmChangeDespiteOrganizationOrVpnAsync` | App | Shows the warning and takes the user's answer before `Use Quad9`, `Use Quad9 without malware blocking`, or the offer to set a provider again goes ahead. |
 
 ### The signals
 

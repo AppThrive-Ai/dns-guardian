@@ -44,16 +44,18 @@ Internet access after a change. If browsing still does not work, try these in or
 DNS settings applied through DNS Guardian are ordinary Windows settings. Uninstalling the
 app does not remove them; use step 2 or 3 first if you want them gone.
 
-## A second window asks to confirm DNS servers
+## I want a provider other than Quad9
 
-When you choose `Use <name>` for a provider you added, Windows asks for approval as usual.
-The first time those servers are used on this PC, a second window titled "DNS Guardian:
-confirm DNS provider" then lists the provider's name, its server addresses and its
-DNS-over-HTTPS address. Compare them with what the provider publishes and answer Yes only
-if they match. No is the default and changes nothing. You are asked once for a given set
-of servers.
+DNS Guardian sets Quad9 and no other provider. To use another one, set it in Windows:
+Settings > Network & internet > your connection > `DNS server assignment` > `Edit` >
+`Manual`, enter the provider's servers, and choose `On (manual template)` for DNS over
+HTTPS with the address the provider publishes. DNS Guardian then reports on it as on any
+other: `DNS Secured` when lookups are encrypted with no unencrypted fallback, and the
+provider's name when it recognizes the servers. For a recognized provider the status adds
+that it was not set by DNS Guardian.
 
-If this window appears when you did not press a `Use <name>` button yourself, answer No.
+Earlier preview builds had `Add a provider` and a second window that asked to confirm a
+provider's servers. Both were removed.
 
 The app waits five minutes for your answer. If you answer later, the app reports that it
 could not confirm what happened, and any change is put back.
@@ -145,9 +147,8 @@ delete the folder, and try again. DNS Guardian then creates it correctly.
 
 After you set a provider, DNS Guardian has Windows look up one name through the new servers.
 When nothing answers within a few seconds, it puts your previous settings back, so that you
-are not left without working lookups. Check the provider's server addresses and its DNS over
-HTTPS address against what the provider publishes, or try again later. A network that blocks
-encrypted DNS to that provider has the same effect.
+are not left without working lookups. Try again later. A network that blocks encrypted DNS
+to Quad9 has the same effect; on such a network `Use automatic DNS` keeps working.
 
 ## Registry entries for a provider stay after going back to automatic DNS
 

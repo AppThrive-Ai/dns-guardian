@@ -160,7 +160,8 @@ Description:
 > If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
 > required. Your previous settings are saved first. If Windows loses Internet access after
 > the change, DNS Guardian puts them back by itself. You can restore them yourself at any
-> time, or add a provider of your own.
+> time. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
+> still tells you whether your DNS is secured.
 >
 > DNS Guardian uses the secure DNS built into Windows 11. It is not a VPN, a proxy or a
 > filter, and your lookups never pass through it. It has no account, no ads and no

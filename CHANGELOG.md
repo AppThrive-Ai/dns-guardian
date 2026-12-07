@@ -4,6 +4,10 @@
 
 ### Milestone 9 - release hardening (in progress)
 
+- **Removed (owner decision 80): adding your own DNS provider.** DNS Guardian now sets Quad9 only, with or without malware blocking. Gone: the `Add a provider` form, `Use <name>` buttons for added providers, removing a provider, the second confirmation window, and `Forget confirmed providers`. Entries below that describe these are history. If you prefer another provider, set it in Windows Settings: DNS Guardian still names it and reports `DNS Secured` when it is encrypted without fallback, and adds that it was not set by DNS Guardian.
+- If you had added a provider with an earlier preview build and Windows is set to it, nothing changes in Windows. The provider is no longer listed in DNS Guardian, and its files are no longer read.
+- Only administrators can read DNS Guardian's folder under the program data folder again (decision 78 reversed).
+
 - Accessibility: the protection state, the result of a DNS change and the messages of `Add a provider` are announced to screen readers; keyboard focus returns to the button pressed; the `Add a provider` form shrinks with the window; sub-headings are headings; `Exit DNS Guardian` is also under `Settings`; the tray menu has access keys.
 - Dialog buttons are shorter: `Change anyway`, and `Yes, go back` / `No, just exit` / `Don't exit` when exiting.
 - Security review of the elevated helper. Fixed: provider names are limited to plain English letters, digits and a few marks; a name containing Quad9, Cloudflare, Google or AdGuard needs that provider's own DNS over HTTPS domain; lookalike addresses are refused; the helper's confirmation window has OK and Cancel so that no letter key answers it. Open, recorded in `docs/threat-model.md`: the confirmation window can be covered by another program's window; a user can block changes by creating the data folder first.

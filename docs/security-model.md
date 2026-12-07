@@ -23,7 +23,6 @@ Normal flow:
 Permitted conceptual operations:
 
 - apply an approved profile;
-- apply a provider the user added, after an administrator confirmed its servers in the helper's own window;
 - restore captured configuration;
 - reset DNS to automatic.
 
@@ -47,7 +46,7 @@ Process attribution must be evidence-based. Never assign blame to a process sole
 
 - The app starts the helper with a Windows elevation prompt only for an action the user asked for. Nothing elevates at install or at startup.
 - One launch handles one operation and then the helper exits. A status check or a restore is one request and one response. A DNS change is two: the request, then the decision to keep the change or roll it back (see "How a DNS change works").
-- The request names an operation from a closed enumeration and, for one operation only, the identifier of an approved profile. One other operation carries the details of a provider the user added, which the helper uses only after an administrator confirmed them (see "Decision: applying a provider the user added"). No request can carry an adapter, a command, script, executable path, or registry path. Unknown fields and unknown operations are rejected.
+- The request names an operation from a closed enumeration and, for one operation only, the identifier of an approved profile. No request can carry a DNS server address, an adapter, a command, script, executable path, or registry path (see "Decision: the helper sets Quad9 only"). Unknown fields and unknown operations are rejected.
 - The helper checks that its caller is the DNS Guardian app executable installed beside it. It asks Windows for the caller's executable with `QueryFullProcessImageName`, which also works when the caller belongs to a different account. This is defence in depth, not a security boundary (see "What the helper may trust").
 - The app accepts a connection only from the helper process it started.
 - The pipe between them grants access to the local Administrators group only, and denies access from the network. The current user is deliberately not granted access: the app already holds its end, and the elevated helper always holds the Administrators group.
@@ -69,9 +68,7 @@ cause more than one of a few fixed, safe outcomes.**
 Consequences for every DNS-changing operation:
 
 - A request names a DNS profile by identifier. The addresses and DoH templates come from a
-  table compiled into the helper. The one exception is a provider the user added: its
-  request carries addresses, and they are used only after an administrator confirmed
-  exactly those addresses in a window the helper shows itself.
+  table compiled into the helper. There is no exception: no request can carry an address.
 - The helper captures the rollback snapshot itself, immediately before it changes anything,
   and stores it where only administrators can write. A restore request carries nothing:
   the helper restores the one snapshot it made. It can never carry snapshot contents. Otherwise "restore" would mean "set any
@@ -82,91 +79,47 @@ Consequences for every DNS-changing operation:
 - The app never reports success because the helper said so. It re-reads the configuration
   from Windows and reports what it observes. "No response" means "state unknown: re-observe".
 
-### Decision: applying a provider the user added
+### Decision: the helper sets Quad9 only
 
-Since Milestone 4 the user can add their own DNS provider. The helper's table of profiles
-is compiled in, and the helper does not read per-user files, so applying such a provider
-means its addresses must reach the helper in a request.
+**Decided by the owner on 2026-12-07 (decision 80): DNS Guardian sets Quad9 and no other
+provider.** The two Quad9 profiles compiled into the helper (`quad9-secure` and
+`quad9-unfiltered`) are the only providers it can set. A request has no member that could
+carry a server address, and a request with an unknown member is rejected. The protocol
+version is 4.
 
-**First decision by the owner on 2026-12-06: the helper applies Quad9 only.** Superseded
-the same day, after the owner tried the Milestone 4 build:
+History. From 2026-12-06 until this decision the helper could also apply a provider the
+user had added, after an administrator confirmed its servers in a window the helper
+showed. That path, its confirmation window, the list of confirmed providers
+(`confirmed-dns-providers.json`), the rules for provider names and lookalike addresses,
+and the 5-minute wait for the window are all removed. With them goes the risk the owner
+had accepted for that feature: a hostile program running as the user can no longer bring
+servers of its own choosing in front of an administrator. The worst a hostile request can
+now cause, after the user approves the Windows prompt, is Quad9, the network's own DNS, or
+the settings the helper itself saved earlier.
 
-**Decided by the owner on 2026-12-06: the helper can apply a provider the user added, after
-an administrator confirmed its servers.** How it works:
+The finding of the Milestone 9 security review that another program could cover the text
+of the confirmation window (decision 69) is closed by this removal: there is no window.
 
-1. The app sends `ApplyUserAddedDnsProfile` with the provider's name, up to two IPv4 and
-   two IPv6 server addresses, and its DNS-over-HTTPS address. This is untrusted text.
-2. The helper checks it with the same rules as when the user typed it
-   (`DnsProfileValidator`): real server addresses only, an `https://` address, encryption
-   always required, and neither the name nor an address of a provider DNS Guardian offers
-   itself. A well-known provider that DNS Guardian only names (Cloudflare, Google Public
-   DNS, AdGuard) is accepted solely as itself: its own servers, under its own name, with
-   its own DNS-over-HTTPS address. So the confirmation window can never show "Quad9" or
-   "Cloudflare" above other servers, or another name above theirs.
-3. The helper looks in its list of confirmed providers,
-   `AppThrive DNS Guardian\confirmed-dns-providers.json` under the computer-wide program
-   data folder. The folder is the same administrator-only folder as the snapshot, checked
-   the same way on every use and never repaired. If the folder cannot be trusted, nothing
-   is changed. Users of the PC can read the folder and nothing more (decision 78): the
-   app reads the list there to know whether removing a provider needs the helper. A
-   folder that passes the check but was made before users could read it is given that one
-   read entry; that is the only change the helper ever makes to an existing folder.
-4. If exactly these servers and this DNS-over-HTTPS address are in the list, the helper
-   goes on. The name is not part of the comparison, so an earlier confirmation cannot be
-   reused for other servers by repeating a name.
-5. Otherwise the helper shows its own window with the name, the addresses and the
-   DNS-over-HTTPS address, and asks whether to use them. The buttons are OK and Cancel,
-   with Cancel as the default; no letter key answers the window. Only an explicit OK
-   continues. The helper then saves the provider to the list; if it
-   cannot be saved safely, nothing is changed.
-6. From here the change is the same transaction as for Quad9: snapshot, write, read back,
-   wait for the decision, roll back unless told to keep.
+The helper's data folder holds only the saved previous settings. It is created owned by
+the Administrators group, takes nothing from its parent folder, and grants full control to
+Windows itself (SYSTEM) and to Administrators only. Other users of the PC get no access
+(decision 78, which let them read it, is reversed). A folder that exists and does not
+pass the check is refused, never repaired.
 
-What the window can be trusted for: the elevated helper shows it, and Windows does not let
-a program without administrator rights change an elevated window's text or press its
-buttons.
+A `confirmed-dns-providers.json` left in that folder by an earlier preview build is never
+read again. It stays until an administrator deletes the folder.
 
-What it cannot be trusted for (found in the Milestone 9 security review): the window is on
-the user's own desktop, so a program running as the user can draw a window of its own over
-this one's text and show other servers there, leaving the buttons uncovered. Windows' own
-approval prompt avoids this with a separate desktop; this window does not. A person who
-approves the Windows prompt for a program they did not start, and then presses OK, can be
-shown false details. Closing this needs the confirmation to be shown on a separate desktop
-the helper creates, which is not built. It is recorded as an open risk for the owner in
-`docs/threat-model.md`.
-
-The name in the window is labelled as typed by whoever added the provider. Names can hold
-only plain English letters, digits, spaces and a few marks, cannot be or contain the name
-of a provider DNS Guardian names unless the DNS-over-HTTPS address is in that provider's
-own domain, and a DNS-over-HTTPS address that merely looks like such a provider's is
-refused. The helper applies these rules itself; it does not rely on the app.
-
-The app waits up to 5 minutes for the first answer of this operation, because a person is
-reading the window. If the window is answered later than that, the app has stopped
-listening, and the helper puts any change back.
-
-What a request still cannot do: choose adapters, name a file or registry path, run a
-command, or supply snapshot contents.
-
-**Residual risk, stated plainly.** A hostile program running as the user can start the
-helper with servers of its own choosing. The user then sees the usual Windows approval
-prompt for DNS Guardian, followed by the helper's window showing those servers. The
-protection is the administrator reading that window and choosing Cancel. An administrator
-who chooses OK without reading it sends this PC's lookups to those servers, encrypted, until
-the setting is changed again. With Quad9 only, the worst such outcome was Quad9 or the
-network's own DNS. The owner accepted this in exchange for being able to choose a provider.
-The change is still saved first, watched, and rolled back if Windows loses Internet access.
+A user who wants another provider sets it in Windows Settings. DNS Guardian still reads
+and reports on it (see `docs/architecture.md`), and changes nothing about it unless the
+user chooses one of DNS Guardian's own actions.
 
 ## How a DNS change works (Milestone 5)
 
-The helper accepts four DNS-changing operations and two decision messages:
+The helper accepts three DNS-changing operations and two decision messages:
 
 | Message | What it does |
 |---|---|
-| `ForgetConfirmedDnsProvider` | Takes one user-added provider out of the list of confirmed providers, when the user removes it. Carries the details of the provider, checked as for `ApplyUserAddedDnsProfile` and used only to choose which entries to drop. Reads and writes no DNS setting. |
-| `ForgetConfirmedDnsProviders` | Empties the list of confirmed user-added providers. Takes nothing; reads and writes no DNS setting. The worst a hostile caller achieves is that the user is asked to confirm again. |
 | `ApplyApprovedDnsProfile` | Sets the approved profile named by identifier (`quad9-secure`, or `quad9-unfiltered` for Quad9 without malware blocking). Waits for a decision. |
-| `ApplyUserAddedDnsProfile` | Sets a provider the user added, whose details the request carries, after an administrator confirmed its servers (see the decision above). Waits for a decision. |
 | `UseAutomaticDns` | Makes the connections take their DNS servers from the network. Waits for a decision. |
 | `RestorePreviousDnsSettings` | Puts back what the helper saved before its most recent change. One step, no decision. |
 | `KeepAppliedChange` | Second message of a change: keep it. |
@@ -177,10 +130,9 @@ What the helper decides for itself, whatever the request says:
 - **Which adapters.** Only the active hardware Wi-Fi and Ethernet adapters, chosen by the
   same `AdapterPolicy` the app displays. VPN, virtual, tunnel, Bluetooth, mobile broadband
   and disconnected adapters are never written.
-- **Which settings.** Only from four places: the approved profile table compiled into the
-  product, "automatic" (no manual servers), the snapshot the helper saved itself, or a
-  provider the user added whose servers an administrator confirmed in the helper's window.
-- **Encryption.** Quad9 and every provider the user added are written with the
+- **Which settings.** Only from three places: the approved profile table compiled into the
+  product, "automatic" (no manual servers), or the snapshot the helper saved itself.
+- **Encryption.** Both Quad9 profiles are written with the
   DNS-over-HTTPS address set explicitly and unencrypted fallback not allowed. The fallback
   flag is set only when the settings being written say so, which today happens only when
   restoring a snapshot that had it.
@@ -315,7 +267,7 @@ These gates were set in Milestone 0. This is where each stands at the end of Mil
 |---|---|---|---|
 | 1. No code injection through the environment | The helper that ships is compiled to native code (Native AOT), so there is no .NET runtime for startup-hook or profiler variables to act on. A helper running on the .NET runtime detects that and refuses every DNS-changing operation. | The package script runs the published helper alone in an empty folder and requires it to start, which a managed helper cannot. Tests confirm a helper that is not natively compiled refuses to change DNS. | Native compilation happens in CI only: the development PC has no Visual Studio C++ build tools. Setting the variables against the installed native helper and observing that nothing loads has not been done by hand. |
 | 2. Refuse to run outside the installed package | The helper checks that its own folder is a real folder, owned by administrators or Windows, that nobody else can change, and refuses to change DNS otherwise. | Tests of the rule against access lists, including the access list of a real installed package folder, a user-writable folder, and a missing folder. | The check on the actually installed native helper, until the owner's acceptance round (the status check reports it). |
-| 3. Hostile-request rules | Requests cannot carry adapters, paths, commands, or snapshot contents. The helper chooses adapters and captures and keeps the snapshot itself. A built-in profile is named by identifier. Addresses arrive only for a provider the user added, and are used only after an administrator confirmed them in the helper's own window (changed by owner decision on 2026-12-06; see the residual risk above). | Tests that a request with any extra member is rejected, that only `quad9-secure` and `quad9-unfiltered` are accepted as built-in profiles (one test fails if that list grows), that a user-added provider is refused without confirmation and not asked about twice, and of every rollback rule against a simulated system. | The confirmation window itself on a real PC, until the owner's acceptance round. That an unelevated program cannot press its buttons relies on Windows and is not tested by us. |
+| 3. Hostile-request rules | Requests cannot carry adapters, paths, commands, or snapshot contents. The helper chooses adapters and captures and keeps the snapshot itself. A profile is named by identifier. No request can carry a server address (owner decision 80 of 2026-12-07 removed the one operation that did). | Tests that a request with any extra member is rejected, that only `quad9-secure` and `quad9-unfiltered` are accepted as profiles (one test fails if that list grows, another if the list of operations does), that a profile with any other identifier never reaches the helper, and of every rollback rule against a simulated system. | Nothing specific to this gate. |
 | 4. Tighten the pipe | Access for Administrators only; the current user's access removed; network access denied. | A test reads the pipe's access rules. | A real elevated helper connecting through the Administrators entry, until the owner's acceptance round. |
 | 5. Administrator Protection and standard users | The caller check uses `QueryFullProcessImageName`; the helper keeps nothing in the user's profile; the pipe relies on the Administrators group. This follows the documented design. | **Not tested on any machine.** | Windows Administrator Protection turned on, and a standard user elevating with another administrator's credentials. Both must be tested before a public release. They are optional steps in the owner checklist. |
 | 6. Separate deadlines | The helper waits 60 seconds for the decision; the app decides within 40; writing is never cancelled part-way; no decision means rollback. | Tests of the decision rules and of the "app goes away" case. The real 60-second timeout is not waited for in tests. | The timeout itself in a real run. |

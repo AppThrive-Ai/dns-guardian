@@ -91,17 +91,20 @@ Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
 
 ## Upgrading
 
-Installing a newer package over an older one keeps the app's data: `preferences.json`,
-`user-dns-providers.json` and `dns-change-history.json` in the app's own data folder. The
-two administrator-only files under the computer-wide program data folder are not part of
-the package and are not touched by an upgrade.
+Installing a newer package over an older one keeps the app's data: `preferences.json`
+and `dns-change-history.json` in the app's own data folder. The administrator-only file
+under the computer-wide program data folder is not part of the package and is not touched
+by an upgrade.
+
+Preview builds before owner decision 80 (2026-12-07) let a user add providers. An upgrade
+from one of them leaves `user-dns-providers.json` in the app's data folder and may leave
+`confirmed-dns-providers.json` in the administrator-only folder. Neither is read again.
 
 - DNS settings are not changed by installing, upgrading, or starting the app.
 - A setting added in a later version is read from an older file with its default. For
   example `ShowNotifications` defaults to on when an older `preferences.json` lacks it.
 - The files are read strictly. A history file a newer version cannot read is discarded
-  and monitoring starts afresh; DNS settings are not affected. A saved provider that no
-  longer passes the rules is left out of the list and reported in the app.
+  and monitoring starts afresh; DNS settings are not affected.
 - Stop the running app before installing; the test install script expects that.
 - Windows refuses a downgrade. To go back to an older build, uninstall first. The app's
   data is then removed.
@@ -133,14 +136,15 @@ If DNS Guardian is already uninstalled, go back to automatic DNS by hand:
 What is removed on uninstall:
 
 - the app, its helper, and the `Start with Windows` entry;
-- the app's own data folder with `preferences.json`, `user-dns-providers.json` and
-  `dns-change-history.json`.
+- the app's own data folder with `preferences.json` and `dns-change-history.json` (and
+  `user-dns-providers.json`, if an earlier preview build left one).
 
 What remains:
 
 - the DNS settings, as described above;
 - the folder `AppThrive DNS Guardian` under the computer-wide program data folder (usually
-  `C:\ProgramData`), with `previous-dns-settings.json` and `confirmed-dns-providers.json`.
+  `C:\ProgramData`), with `previous-dns-settings.json` (and `confirmed-dns-providers.json`,
+  if an earlier preview build left one; it is no longer used).
   Only administrators can change it. It holds settings only (`docs/privacy.md`). An
   administrator can delete it. If DNS Guardian is installed again, `Restore previous
   settings` can still use the saved settings;
@@ -155,8 +159,9 @@ From PRD section 39 (Milestone 9) and `START-HERE.md`.
 
 Done as far as it can be without a person at the PC:
 
-- Threat model (`docs/threat-model.md`) and an independent security review. One finding is
-  deferred (next list).
+- Threat model (`docs/threat-model.md`) and an independent security review. Its one
+  deferred finding, that another program could cover the helper's confirmation window
+  (decision 69), was closed by removing that window (decision 80).
 - Privacy review (`docs/privacy.md`, "Privacy review").
 
 Not complete:
@@ -164,10 +169,6 @@ Not complete:
 - Accessibility: built, and not yet checked by a person with the keyboard, a screen reader,
   a contrast theme, large text, and the light and dark themes
   (`docs/owner-acceptance-testing.md`, "Milestone 9").
-- The confirmation window of the elevated helper can be covered by another program's
-  window (`docs/threat-model.md`, open finding 1). Deferred by the owner on 2026-12-06 until
-  the milestones are done: then decide whether to show it on a separate desktop or to
-  accept the risk.
 - The license, chosen by the owner.
 - When the repository is made public: turn on private vulnerability reporting (repository
   Settings, Security). `SECURITY.md` tells people to use it, and GitHub offers it only for

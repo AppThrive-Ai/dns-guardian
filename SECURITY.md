@@ -43,13 +43,12 @@ There is no bug bounty.
   Windows approval prompt, or skip the saved previous settings and rollback.
 - **The pipe between the app and the helper**: access by another user or from the network,
   taking over either end, or a message that is accepted when it should be rejected.
-- **Provider validation** (`DnsProfileValidator`): a provider entry that passes itself off as
-  another provider, is applied without encryption, or reaches the helper's confirmation
-  window showing something other than what will be set.
-- **Stored files**: the administrator-only files under the computer-wide program data folder
-  (`previous-dns-settings.json`, `confirmed-dns-providers.json`), and anything a tampered
-  per-user file (`preferences.json`, `user-dns-providers.json`, `dns-change-history.json`)
-  can cause beyond a wrong display.
+- **Which servers can be set**: any way to make DNS Guardian set a DNS server other than
+  those of Quad9, the network's own, or the settings it saved itself before a change; or to
+  set Quad9 without encryption.
+- **Stored files**: the administrator-only file under the computer-wide program data folder
+  (`previous-dns-settings.json`), and anything a tampered per-user file (`preferences.json`,
+  `dns-change-history.json`) can cause beyond a wrong display.
 - **Packaging and the build**: anything that lets a package or helper other than the one
   built from this source be mistaken for it.
 - Anything that makes the app report `DNS Secured` when lookups are not set up to be

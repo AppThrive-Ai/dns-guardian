@@ -29,8 +29,9 @@ It must not contain DNS queries, domains visited, URLs, or browsing history. Con
 Before DNS Guardian changes DNS settings it saves the settings your connections had, so
 they can be put back. The file is `previous-dns-settings.json` in the folder
 `AppThrive DNS Guardian` under the computer-wide program data folder (usually
-`C:\ProgramData`). Only administrators can change that folder. Anyone with an account on
-the PC can read it.
+`C:\ProgramData`). Only administrators can read or change that folder. (Preview builds 0.1.1040.0 to
+0.1.1046.0 also let users of the PC read it. A folder such a build used keeps that entry
+until an administrator deletes the folder.)
 
 It holds, for each connection that was changed: the connection's name and hardware
 description, its identifier in Windows, the DNS server addresses, the DNS-over-HTTPS
@@ -41,19 +42,14 @@ the PC.
 The file is left behind when DNS Guardian is uninstalled. An administrator can delete the
 folder.
 
-## Confirmed DNS providers
+## Files left by earlier preview builds
 
-When an administrator confirms the servers of a provider you added, DNS Guardian remembers
-that, so it does not ask again for the same servers. The file is
-`confirmed-dns-providers.json` in the same `AppThrive DNS Guardian` folder under the
-computer-wide program data folder. Only administrators can change it. Anyone with an
-account on the PC can read it; the app itself reads it, to know whether a provider you
-remove was confirmed.
-
-It holds the provider's name, its server addresses, and its DNS-over-HTTPS address: what
-was typed when the provider was added. It holds no DNS lookups or websites, and never
-leaves the PC. Like the saved previous settings, it is left behind on uninstall and an
-administrator can delete the folder. Deleting it only means the confirmation is asked again.
+Preview builds before owner decision 80 let you add a DNS provider of your own. They kept
+`user-dns-providers.json` in the app's own data folder and `confirmed-dns-providers.json`
+in the `AppThrive DNS Guardian` folder under the computer-wide program data folder. Each
+held provider names, server addresses and DNS-over-HTTPS addresses. DNS Guardian no longer
+reads or writes either file. The first is removed when DNS Guardian is uninstalled; the
+second stays until an administrator deletes the folder.
 
 ## Preferences
 
@@ -61,8 +57,7 @@ DNS Guardian keeps three choices in `preferences.json` in its own data folder in
 user profile: whether to keep your DNS settings when the app is closed, the identifier
 of the provider you last set through the app, and whether to show notifications
 (`ShowNotifications`). Nothing else. It never leaves the PC and is
-removed when DNS Guardian is uninstalled. The providers you added are kept beside it in
-`user-dns-providers.json`.
+removed when DNS Guardian is uninstalled.
 
 ## DNS change history
 
@@ -118,10 +113,8 @@ not what is intended.
 | File | Where | Written by | What is in it | Leaves the PC | What removes it |
 |---|---|---|---|---|---|
 | `preferences.json` | The app's own data folder in your user profile | The app | Three choices: keep DNS settings when the app is closed, the identifier of the provider last set through the app, show notifications | Never | Uninstalling DNS Guardian |
-| `user-dns-providers.json` | Same folder | The app | The providers you added: name, DNS server addresses, DNS-over-HTTPS address | Never | `Remove` beside a provider removes that entry; uninstalling removes the file |
 | `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
 | `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
-| `confirmed-dns-providers.json` | Same administrator-only folder | The elevated helper | Providers whose servers an administrator confirmed: name, server addresses, DNS-over-HTTPS address | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
 
 Each file is written to a temporary file beside it first and then moved into place, so a
 temporary file with the same content can exist for a moment in the same folder.
@@ -139,10 +132,10 @@ lookups (`Dns.GetHostEntry` and similar) and pings. The app and the helper open 
 connection of their own, with **one exception, added on the owner's decision of 2026-12-06
 (decision 72):**
 
-- **One test lookup after you set a provider.** Directly after `Use <provider>` changes your
+- **One test lookup after you set Quad9.** Directly after `Use Quad9` (either service) changes your
   settings, DNS Guardian asks Windows to look up one name, to learn whether the new servers
-  answer at all. If nothing answers, your previous settings are put back. The name is the
-  provider's own, taken from its DNS over HTTPS address (for Quad9, `dns.quad9.net`).
+  answer at all. If nothing answers, your previous settings are put back. The name is
+  Quad9's own, taken from its DNS over HTTPS address (`dns.quad9.net` or `dns10.quad9.net`).
   Windows makes the lookup through the servers just set, encrypted as configured, so only
   that provider sees it, and it learns nothing it would not learn from your first ordinary
   lookup. It happens once per change you ask for: never on a timer, never when the network
@@ -194,7 +187,7 @@ analytics, advertising or crash-reporting library.
   internal address. The files stay on the PC.
 - Names of Wi-Fi networks are not recorded. Adapter names (for example "Wi-Fi") and
   hardware descriptions are.
-- The two administrator-only files stay behind after uninstall, because a packaged app
+- The administrator-only file stays behind after uninstall, because a packaged app
   cannot run code when it is uninstalled (`docs/releasing.md`).
 - There is no export of any of these files. If one is added later it needs its own review.
 - A Microsoft Store listing needs a privacy policy address. This document is the basis for
