@@ -68,7 +68,9 @@ These come from `AGENTS.md`. The short version:
   privilege requirements, risk decisions. They do not narrate syntax.
 - **XML documentation** on public APIs and on security-sensitive internal interfaces,
   including side effects and privilege requirements.
-- **No telemetry, no accounts, no network contact by the app itself.** See `docs/privacy.md`.
+- **No telemetry, no accounts, nothing sent to AppThrive.** The app's only network contact is
+  one test lookup after the user sets a provider. Adding any other needs the owner's
+  decision. See `docs/privacy.md`.
 - Do not reformat or rewrite unrelated code.
 
 ## For every change

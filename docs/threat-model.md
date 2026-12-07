@@ -109,7 +109,7 @@ Residual risk and not yet tested:
 - Setting the environment variables against the installed native helper and observing that
   nothing loads has not been done by hand.
 - **The executables inside the package are not individually signed.** Only the package is.
-  Planned for Milestone 9.
+  It needs the owner's release certificate (`docs/releasing.md`, "Before a public release").
 
 ### 4. Another user or the network reaches the pipe (attackers B and C)
 
@@ -227,8 +227,9 @@ PC.
 
 ### 11. Privacy
 
-Mitigations: the app makes no network connection of its own, has no account, telemetry or
-analytics, and stores settings only. The organization signals keep yes, no, a count or
+Mitigations: the app has no account, telemetry or analytics, contacts nothing of
+AppThrive's, and stores settings only. Its one network contact is a single lookup of the
+provider's own name, made by Windows directly after the user sets a provider. The organization signals keep yes, no, a count or
 unknown, in memory only; no domain, tenant or account name is kept. See the privacy review
 in `docs/privacy.md`.
 
@@ -287,4 +288,5 @@ These must be closed, or accepted by the owner, before a public release.
 | The helper's confirmation window, and that an unelevated program cannot press its buttons | The second relies on Windows and is not tested by this project. |
 | A real domain-joined, Entra-joined or device-managed PC | Not tested. |
 | The DNS write path on real Wi-Fi hardware | Exercised on the CI virtual machine and in the owner's acceptance rounds only. |
-| An independent security review of Milestones 6 to 8 | Planned for Milestone 9. |
+| An independent security review of Milestones 6 to 8 | Done in Milestone 9; findings above. The changes made after it (forgetting confirmations, the test lookup) were not reviewed independently. |
+| The test lookup with servers that do not answer, on a real PC | Rules tested against a simulated system. The lookup itself was run once by hand; the rollback it causes was not. |

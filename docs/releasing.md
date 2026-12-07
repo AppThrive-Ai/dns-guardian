@@ -1,8 +1,8 @@
 # Releasing
 
 How a build of DNS Guardian reaches a user, what a user gets when upgrading, and what is
-left after uninstalling. Steps that do not exist yet are marked **to be added in
-Milestone 9**. Nothing has been released publicly so far.
+left after uninstalling. Steps that do not exist yet are marked **not done**. Nothing has been released publicly
+so far.
 
 ## What exists today
 
@@ -27,8 +27,8 @@ CI numbers start at 1000 so that a CI package always installs over one built on 
 PC. Windows refuses to install a lower version over a higher one. The same number is used
 for the assemblies and for the package, and the app shows it under `Diagnostics`.
 
-The first two parts (`0.1`) are changed by hand. **To be added in Milestone 9:** the rule
-for when they change, and the version of the first public release.
+The first two parts (`0.1`) are changed by hand. **Not done:** the rule for when they change, and
+the version of the first public release. Both are the owner's to decide.
 
 ## The test package
 
@@ -49,8 +49,8 @@ About its signature:
   it.
 - **This is public test signing. It proves nothing about who built the package and must
   never be used for a public release.** Every build has a different certificate.
-- The executables inside the package are not signed individually. **To be added in
-  Milestone 9.**
+- The executables inside the package are not signed individually. **Not done:** it needs
+  the owner's release certificate.
 
 Only a package built in CI, or on a PC with the Visual Studio C++ build tools, contains the
 natively compiled helper that can change DNS. `BUILD-INFO.txt` says which helper a package
@@ -87,8 +87,7 @@ service, or distribution through the Microsoft Store, which signs the package it
 
 **Reproducible builds.** The .NET SDK is pinned in `global.json` and package versions in
 `Directory.Packages.props`, and there is one packaging script for developers and CI.
-Byte-for-byte reproducibility has not been attempted or checked. **To be looked at in
-Milestone 9.**
+Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
 
 ## Upgrading
 
@@ -110,7 +109,7 @@ the package and are not touched by an upgrade.
   identity is the same. A Store build will have a different identity and will not upgrade a
   test package: uninstall the test package first.
 
-**To be added in Milestone 9:** an upgrade test of the release package on a clean PC, from
+**Not done:** an upgrade test of the release package on a clean PC, from
 the previous released version.
 
 ## Uninstalling and recovery
@@ -145,21 +144,34 @@ What remains:
   Only administrators can change it. It holds settings only (`docs/privacy.md`). An
   administrator can delete it. If DNS Guardian is installed again, `Restore previous
   settings` can still use the saved settings;
+- for each DNS server address a provider had, an unused DNS over HTTPS entry that Windows
+  keeps for the adapter (`docs/troubleshooting.md`);
 - for a test package, the test certificate in `Trusted People` until the uninstall script,
   run as administrator, removes it.
 
 ## Before a public release
 
-From PRD section 39 (Milestone 9) and `START-HERE.md`. None of these is complete yet.
+From PRD section 39 (Milestone 9) and `START-HERE.md`.
 
-- Threat model (`docs/threat-model.md`) and an independent security review.
+Done as far as it can be without a person at the PC:
+
+- Threat model (`docs/threat-model.md`) and an independent security review. One finding is
+  deferred (next list).
 - Privacy review (`docs/privacy.md`, "Privacy review").
-- Accessibility: keyboard, screen reader, contrast, scaling, light and dark themes.
+
+Not complete:
+
+- Accessibility: built, and not yet checked by a person with the keyboard, a screen reader,
+  a contrast theme, large text, and the light and dark themes
+  (`docs/owner-acceptance-testing.md`, "Milestone 9").
 - The confirmation window of the elevated helper can be covered by another program's
   window (`docs/threat-model.md`, open finding 1). Deferred by the owner on 2026-12-06 until
   the milestones are done: then decide whether to show it on a separate desktop or to
   accept the risk.
 - The license, chosen by the owner.
+- When the repository is made public: turn on private vulnerability reporting (repository
+  Settings, Security). `SECURITY.md` tells people to use it, and GitHub offers it only for
+  public repositories.
 - Signing for release, and the executables inside the package signed.
 - Windows Administrator Protection and standard-user testing.
 - Upgrade and uninstall testing of the release package.

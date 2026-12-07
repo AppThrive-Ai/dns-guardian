@@ -148,8 +148,8 @@ command, or supply snapshot contents.
 **Residual risk, stated plainly.** A hostile program running as the user can start the
 helper with servers of its own choosing. The user then sees the usual Windows approval
 prompt for DNS Guardian, followed by the helper's window showing those servers. The
-protection is the administrator reading that window and answering No. An administrator who
-answers Yes without reading it sends this PC's lookups to those servers, encrypted, until
+protection is the administrator reading that window and choosing Cancel. An administrator
+who chooses OK without reading it sends this PC's lookups to those servers, encrypted, until
 the setting is changed again. With Quad9 only, the worst such outcome was Quad9 or the
 network's own DNS. The owner accepted this in exchange for being able to choose a provider.
 The change is still saved first, watched, and rolled back if Windows loses Internet access.
