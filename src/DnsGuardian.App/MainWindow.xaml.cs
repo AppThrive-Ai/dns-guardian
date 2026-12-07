@@ -746,6 +746,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (!await SwitchToQuad9IfInUseAsync(
+            new List<DnsProfile> { removedProfile },
+            $"Removing {removedProfile.DisplayName} would leave Windows set to a provider that is no longer in your list.",
+            "Switch and remove"))
+        {
+            ShowAddProviderMessage($"{removedProfile.DisplayName} was not removed, because Windows is still set to use it.");
+            return;
+        }
+
         if (!TrySaveUserDnsProfiles(userDnsProfiles.Where(profile => profile.ProfileId != profileId).ToList()))
         {
             return;
@@ -901,19 +910,23 @@ public sealed partial class MainWindow : Window
     /// Applies a profile because the user pressed its button. This is the only way a
     /// profile is ever applied.
     /// </summary>
-    private async Task ApplyProfileChosenByUserAsync(DnsProfile profile)
+    /// <summary>
+    /// Sets a provider because the user chose to. Returns true when the provider is set
+    /// afterwards (it was applied and kept, or was set already), false otherwise.
+    /// </summary>
+    private async Task<bool> ApplyProfileChosenByUserAsync(DnsProfile profile)
     {
         if (!await ConfirmChangeDespiteOrganizationOrVpnAsync(profile))
         {
             DnsChangeResultText.Text = "Nothing was changed.";
             DnsChangeDetailText.Text = string.Empty;
-            return;
+            return false;
         }
 
         DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.ApplyProfileAsync(profile));
         if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
         {
-            return;
+            return false;
         }
 
         SavePreferences(appPreferences with { LastAppliedProfileId = profile.ProfileId });
@@ -926,6 +939,60 @@ public sealed partial class MainWindow : Window
         {
             DnsChangeResultText.Text = verificationProblem;
         }
+
+        return true;
+    }
+
+    /// <summary>
+    /// When Windows is set to one of the given providers the user added, asks whether to
+    /// switch to Quad9 first, and does so through the normal change path when the user
+    /// agrees. Returns true when the caller may go on: none of them is in use, or the
+    /// switch to Quad9 succeeded.
+    /// </summary>
+    /// <remarks>
+    /// Owner decision 74: a provider that is removed, or whose confirmation is forgotten,
+    /// must not stay set in Windows without the user being told. The switch is the user's
+    /// explicit choice in this dialog, and it is an ordinary change: Windows prompt, saved
+    /// previous settings, rollback. Nothing is removed or forgotten when it does not succeed.
+    /// </remarks>
+    private async Task<bool> SwitchToQuad9IfInUseAsync(IReadOnlyList<DnsProfile> profilesBeingTakenAway, string whatIsBeingDone, string confirmButtonText)
+    {
+        DnsObservation currentObservation = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        DnsProfile? profileInUse = profilesBeingTakenAway.FirstOrDefault(profile => DnsChangeCoordinator.IsAnyConnectionSetToProfile(currentObservation, profile));
+        if (profileInUse is null)
+        {
+            return true;
+        }
+
+        ContentDialog switchDialog = new()
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = $"Windows is using {profileInUse.DisplayName} now",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Text = $"{whatIsBeingDone} DNS Guardian first switches your DNS to Quad9 (recommended), so that your lookups stay encrypted with a provider DNS Guardian offers. Windows will ask for your approval, possibly more than once. If the switch to Quad9 does not succeed, nothing else is changed.",
+            },
+            PrimaryButtonText = confirmButtonText,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        try
+        {
+            if (await switchDialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return false;
+            }
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            // Another dialog is already open in this window. Nothing is changed.
+            return false;
+        }
+
+        return await ApplyProfileChosenByUserAsync(DnsProfile.Quad9Secure);
     }
 
     /// <summary>
@@ -1111,6 +1178,15 @@ public sealed partial class MainWindow : Window
     {
         if (isDnsChangeRunning || isForgettingConfirmedProviders)
         {
+            return;
+        }
+
+        if (!await SwitchToQuad9IfInUseAsync(
+            userDnsProfiles,
+            "Forgetting confirmed providers would leave Windows set to a provider that is no longer confirmed.",
+            "Switch and forget"))
+        {
+            ShowForgetConfirmedProvidersResult("Confirmed providers were not forgotten, because Windows is still set to use one of them.");
             return;
         }
 

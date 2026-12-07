@@ -311,6 +311,26 @@ public sealed class DnsChangeCoordinator
     }
 
     /// <summary>
+    /// True when at least one of the user's active Wi-Fi or Ethernet connections has a DNS
+    /// server of the profile set, with or without encryption.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately looser than <see cref="FindProfileVerificationProblem"/>: it answers
+    /// "would taking this provider away leave a connection pointing at it?", so one server
+    /// on one connection is enough.
+    /// </remarks>
+    public static bool IsAnyConnectionSetToProfile(DnsObservation observation, DnsProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        return observation.ManagementCandidates.Any(adapter =>
+            adapter.GetDnsServers(AddressFamily.InterNetwork)
+                .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
+                .Any(server => !server.IsWindowsPlaceholderAddress && profile.AllResolvers.Contains(server.ServerAddress)));
+    }
+
+    /// <summary>
     /// Watches the connectivity Windows reports and decides whether the change stays.
     /// </summary>
     /// <remarks>
