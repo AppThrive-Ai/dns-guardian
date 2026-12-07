@@ -1,3 +1,4 @@
+using DnsGuardian.App.Notifications;
 using DnsGuardian.App.Tray;
 using DnsGuardian.Core.Evaluation;
 using Microsoft.UI.Xaml;
@@ -14,6 +15,7 @@ public partial class App : Application
 {
     private MainWindow? mainWindow;
     private NotificationAreaIcon? notificationAreaIcon;
+    private WindowsAppNotifier? appNotifier;
 
     /// <summary>Creates the application object.</summary>
     public App()
@@ -24,7 +26,12 @@ public partial class App : Application
     /// <inheritdoc />
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        // Created first: Windows requires the registration before the app reads how it was
+        // started (below), or a notification selected while the app was closed is lost.
+        appNotifier = new WindowsAppNotifier();
+
         mainWindow = new MainWindow();
+        appNotifier.OpenRequested += (_, _) => mainWindow.DispatcherQueue.TryEnqueue(mainWindow.ShowAndBringToFront);
 
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
@@ -57,9 +64,17 @@ public partial class App : Application
             });
         };
 
-        // A notification only informs, and selecting it only opens the window.
+        // A notification only informs, and selecting it only opens the window. It is shown
+        // as a Windows app notification, which stays in the notification center for someone
+        // who was away. The tray icon's own notification, which does not stay, is used only
+        // when Windows does not take the first kind.
         mainWindow.NotificationRequested += (_, notification) =>
-            notificationAreaIcon.ShowNotification(notification.Title, notification.Message, notification.IsWarning);
+        {
+            if (!appNotifier.TryShow(notification.Title, notification.Message))
+            {
+                notificationAreaIcon.ShowNotification(notification.Title, notification.Message, notification.IsWarning);
+            }
+        };
 
         mainWindow.StartObserving();
 
@@ -80,6 +95,7 @@ public partial class App : Application
 
     private void ExitApplication()
     {
+        appNotifier?.Unregister();
         notificationAreaIcon?.Dispose();
         mainWindow?.CloseForExit();
         Exit();

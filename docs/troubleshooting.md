@@ -103,6 +103,7 @@ Check these in order:
    particular change was not announced.
 2. If the test does not appear, look in Windows: Settings > System > Notifications. Do Not
    Disturb must be off, and notifications must be allowed for DNS Guardian.
+   A notification you missed is kept in the Windows notification center (Win+N).
 3. `Notify me when DNS protection changes` must be ticked under `Settings` in DNS Guardian.
 4. DNS Guardian must be running, in its window or in the notification area. A change made
    while it was not running is announced when it next starts.

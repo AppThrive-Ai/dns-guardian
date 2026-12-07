@@ -266,8 +266,15 @@ owner.
   text, or more entries than DNS Guardian keeps make the whole file unusable, and
   monitoring starts afresh. The worst a tampered file can cause is a wrong history entry, a
   wrong notification, or a missing one.
-- A notification carries text only. Selecting it opens the DNS Guardian window, exactly as
-  `Open DNS Guardian` in the tray menu does. It offers no action that changes DNS.
+- A notification carries text and one button, `Open DNS Guardian`. Selecting the
+  notification or the button opens the DNS Guardian window, exactly as `Open DNS Guardian`
+  in the tray menu does. It offers no action that changes DNS.
+- Notifications are Windows app notifications, so that one that was missed stays in the
+  Windows notification center. For a notification selected while the app is not running,
+  the package registers the app's own executable as the program Windows starts
+  (`windows.comServer` and `windows.toastNotificationActivation` in the manifest). That
+  start is unelevated and takes no input from the notification: the app opens its window
+  and observes, as on any start.
 - Attribution is conservative. A change is put down to DNS Guardian only when it is seen
   at the end of DNS Guardian's own change, the helper reported that change as made, and the
   adapter is one DNS Guardian changes. No program is ever named.

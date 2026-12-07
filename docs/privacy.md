@@ -89,6 +89,8 @@ list` under `Recent DNS changes` removes the list of changes. It keeps the setti
 seen, so that the next change is still noticed.
 
 Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.
+Windows keeps a notification in its notification center, for up to three days or until you
+clear it. Its text is the state and, where one is named, the DNS provider.
 
 ## Signs of an organization or VPN
 

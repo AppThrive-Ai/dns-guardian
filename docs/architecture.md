@@ -418,9 +418,10 @@ The comparison is with the state when Windows last reported Internet access.
 
 - No organization or VPN safety checks before a change. They were added in Milestone 7.
 - No process attribution. It is not available within the product's constraints.
-- Notifications have no buttons. A notification that was missed and is selected later in
-  the Windows notification center may not open the app. Windows App SDK app notifications
-  would allow both and are a candidate for Milestone 9.
+- Notifications were shown from the tray icon, which Windows does not keep in the
+  notification center. Milestone 9 changed them to Windows App SDK app notifications
+  (`WindowsAppNotifier`), which are kept there and carry an `Open DNS Guardian` button. The
+  tray icon's notification remains as the fallback when Windows does not take the other.
 - No export of the history.
 
 ## Organization and VPN safety (Milestone 7)

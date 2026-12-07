@@ -430,8 +430,9 @@ changes` list and the new settings in the window.
 
 Known limitations: DNS Guardian must be running to notice a change as it happens, so turn
 on `Start with Windows` if you want that after every sign-in; a notification appears two to
-ten seconds after a change, not instantly; a notification has no buttons, and one selected
-later from the Windows notification center may not open the app; Windows does not say which
+ten seconds after a change, not instantly; in builds before Milestone 9 a notification is
+gone after a few seconds and is not kept in the Windows notification center (changed in
+Milestone 9, step g5 there); Windows does not say which
 program changed DNS, so changes DNS Guardian did not make are "not known" unless the
 network supplied the servers; the first check ever made on a PC is not announced; no
 organization or VPN checks before a change in this build (added in Milestone 7), so do not
@@ -516,6 +517,10 @@ Who answers your lookups (status line)
 g2. With Windows on automatic DNS (choose `Use automatic DNS` if it is not), read the status. Expected: `DNS Not Secured`, and after the first sentence: "Your DNS settings point to <address> on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network." No provider is named that DNS Guardian cannot know.
 g3. In Windows Settings, set the connection's DNS by hand to `8.8.8.8` with DNS over HTTPS off, and choose `Verify now`. Expected: `DNS Not Secured`, and "Your DNS settings point to Google Public DNS." Then set `208.67.222.222` the same way. Expected: "Your DNS settings point to 208.67.222.222, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name."
 g4. In Windows Settings, set DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on (automatic template), and choose `Verify now`, with Cloudflare not in the app's list. Expected: `DNS Secured`, "provided by Cloudflare", followed by "Cloudflare is not in DNS Guardian's list of providers. It was set outside DNS Guardian, or removed from the list afterwards." Add Cloudflare in `DNS providers`: the extra sentence goes away. Set DNS back to automatic in Windows Settings when done.
+
+Notifications that stay
+
+g5. Under `Settings`, choose `Show a test notification`. Expected: a notification with the button `Open DNS Guardian`. Let it leave the screen without touching it, then open the Windows notification center (Win+N). Expected: the notification is listed there under DNS Guardian. Close the DNS Guardian window (the app stays in the tray) and select the notification in the list. Expected: the window opens. Show another test notification, exit DNS Guardian from the tray menu, and select that notification in the list. Expected: DNS Guardian starts and shows its window, with no Windows approval prompt and no change to DNS.
 
 Screen reader
 
