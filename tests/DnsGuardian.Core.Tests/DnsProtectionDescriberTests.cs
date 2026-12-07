@@ -388,6 +388,51 @@ public sealed class DnsProtectionDescriberTests
         }
     }
 
+    // ---- Providers the status names that are not in the user's list ----------------------
+
+    [Fact]
+    public void ProvidersDnsGuardianOffers_GetNoExtraSentence()
+    {
+        string[] namesInTheList = DnsGuardian.Core.Profiles.DnsProfile.BuiltIn.Select(profile => profile.DisplayName).ToArray();
+
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(CreateSecuredEvaluation(["Quad9"]), namesInTheList));
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
+            CreateSecuredEvaluation([DnsProvider.Quad9WithoutMalwareBlocking.ProviderName]),
+            namesInTheList));
+    }
+
+    [Fact]
+    public void RecognizedProviderThatIsNotInTheList_IsSaidToBeOutsideTheList_WithoutSayingWhoSetIt()
+    {
+        string sentence = DnsProtectionDescriber.DescribeProvidersNotInTheList(CreateSecuredEvaluation(["AdGuard"]), ["Quad9"]);
+
+        Assert.Equal("AdGuard is not in DNS Guardian's list of providers. It was set outside DNS Guardian, or removed from the list afterwards.", sentence);
+    }
+
+    [Fact]
+    public void ProviderTheUserAdded_GetsNoExtraSentence()
+    {
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(CreateSecuredEvaluation(["AdGuard"]), ["Quad9", "AdGuard"]));
+    }
+
+    [Fact]
+    public void SeveralProvidersOutsideTheList_AreNamedTogether()
+    {
+        string sentence = DnsProtectionDescriber.DescribeProvidersNotInTheList(
+            CreatePartlySecuredEvaluation(["Quad9", "Cloudflare", "Google Public DNS"]),
+            ["Quad9"]);
+
+        Assert.StartsWith("Cloudflare and Google Public DNS are not in DNS Guardian's list of providers. They were set", sentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithoutInternetAccess_NothingIsSaidAboutTheList()
+    {
+        Assert.Empty(DnsProtectionDescriber.DescribeProvidersNotInTheList(
+            CreateNoInternetEvaluation(ProtectionFindingKind.WindowsReportsNoInternet) with { ProviderNames = ["AdGuard"] },
+            ["Quad9"]));
+    }
+
     private static DnsProtectionEvaluation CreateSecuredEvaluation(
         string[]? providerNames = null,
         IPAddress[]? unrecognizedServerAddresses = null)

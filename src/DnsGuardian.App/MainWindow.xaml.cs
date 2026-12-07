@@ -246,7 +246,14 @@ public sealed partial class MainWindow : Window
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, recognizedProviders);
 
         StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
-        StateInfoBar.Message = DnsProtectionDescriber.DescribeSummary(evaluation);
+        // A provider the status names but the user cannot choose here gets a sentence saying
+        // so: otherwise "DNS Secured, provided by X" reads as if DNS Guardian looked after X.
+        string providersNotInTheList = DnsProtectionDescriber.DescribeProvidersNotInTheList(
+            evaluation,
+            DnsProfile.BuiltIn.Concat(userDnsProfiles).Select(profile => profile.DisplayName));
+        StateInfoBar.Message = providersNotInTheList.Length == 0
+            ? DnsProtectionDescriber.DescribeSummary(evaluation)
+            : $"{DnsProtectionDescriber.DescribeSummary(evaluation)} {providersNotInTheList}";
         StateInfoBar.Severity = evaluation.State switch
         {
             DnsProtectionState.DnsSecured => InfoBarSeverity.Success,

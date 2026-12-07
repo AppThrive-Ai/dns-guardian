@@ -41,6 +41,47 @@ public static class DnsProtectionDescriber
     }
 
     /// <summary>
+    /// Says, for a provider Windows is set to that DNS Guardian recognizes but that is not
+    /// in the list the user can choose from, that it is not in that list. Returns an empty
+    /// text when every named provider is in the list, or when DNS is not being evaluated.
+    /// </summary>
+    /// <remarks>
+    /// The sentence is about the list, not about who made the setting: DNS Guardian does
+    /// not know who set a provider unless it did so itself (attribution rule). It tells the
+    /// user why there is no button for a provider the status names.
+    /// </remarks>
+    /// <param name="evaluation">The evaluation shown.</param>
+    /// <param name="namesOfProvidersInTheList">The names of the providers the user can choose: the ones DNS Guardian offers and the ones the user added.</param>
+    public static string DescribeProvidersNotInTheList(DnsProtectionEvaluation evaluation, IEnumerable<string> namesOfProvidersInTheList)
+    {
+        ArgumentNullException.ThrowIfNull(evaluation);
+        ArgumentNullException.ThrowIfNull(namesOfProvidersInTheList);
+
+        if (evaluation.State == DnsProtectionState.NoInternet)
+        {
+            return string.Empty;
+        }
+
+        HashSet<string> namesInTheList = new(namesOfProvidersInTheList, StringComparer.Ordinal);
+        List<string> namesNotInTheList = evaluation.ProviderNames.Where(providerName => !namesInTheList.Contains(providerName)).ToList();
+        if (namesNotInTheList.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        string verb = namesNotInTheList.Count == 1 ? "is" : "are";
+        string pronoun = namesNotInTheList.Count == 1 ? "It was" : "They were";
+        return $"{JoinWithAnd(namesNotInTheList)} {verb} not in DNS Guardian's list of providers. {pronoun} set outside DNS Guardian, or removed from the list afterwards.";
+    }
+
+    private static string JoinWithAnd(List<string> names)
+    {
+        return names.Count <= 2
+            ? string.Join(" and ", names)
+            : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+    }
+
+    /// <summary>
     /// Says who provides DNS on this PC's active adapters: recognized providers by name, any
     /// others by address.
     /// </summary>
