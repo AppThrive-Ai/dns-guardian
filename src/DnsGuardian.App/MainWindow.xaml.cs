@@ -88,6 +88,7 @@ public sealed partial class MainWindow : Window
     private bool isAwaitingStateAfterOwnChange;
     private DateTimeOffset lastWatchedObservationAtUtc = DateTimeOffset.MinValue;
     private bool isExiting;
+    private readonly Dictionary<TextBox, string> textLastLookedAtByAddressBox = [];
     private bool isShowingStartupTaskState;
 
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
@@ -381,6 +382,7 @@ public sealed partial class MainWindow : Window
         RecentChangesText.Text = changeDescriptions.Count == 0
             ? "No changes of DNS settings have been seen yet."
             : string.Join(Environment.NewLine + Environment.NewLine, changeDescriptions);
+        ClearChangeHistoryButton.IsEnabled = changeDescriptions.Count > 0;
     }
 
     private void OnClearChangeHistoryClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -666,6 +668,11 @@ public sealed partial class MainWindow : Window
     private void OnNewProviderAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
     {
         string enteredText = ((TextBox)sender).Text.Trim();
+        if (!IsNewSinceLastLookedAt((TextBox)sender, enteredText))
+        {
+            return;
+        }
+
         if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
             .Any(provider => provider.ServerAddresses.Any(serverAddress => serverAddress.ToString() == enteredText)))
         {
@@ -680,6 +687,11 @@ public sealed partial class MainWindow : Window
     private void OnNewProviderDnsOverHttpsAddressLostFocus(object sender, RoutedEventArgs routedEventArguments)
     {
         string enteredText = ((TextBox)sender).Text.Trim();
+        if (!IsNewSinceLastLookedAt((TextBox)sender, enteredText))
+        {
+            return;
+        }
+
         if (DnsProvider.BuiltIn.Where(DnsProfileValidator.IsOfferedByDnsGuardian)
             .Any(provider => string.Equals(enteredText, provider.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase)))
         {
@@ -688,6 +700,25 @@ public sealed partial class MainWindow : Window
         }
 
         FillInWellKnownProvider(DnsProfileValidator.FindWellKnownProviderForDnsOverHttpsAddress(enteredText), "DNS over HTTPS address");
+    }
+
+    /// <summary>
+    /// True when the field holds something other than the last time it lost the focus.
+    /// </summary>
+    /// <remarks>
+    /// A field is looked at once per entry. Clicking Add provider also takes the focus from
+    /// the field; looking again then put the earlier note back over the reason Add provider
+    /// had just given for refusing (acceptance pre-check, Milestone 8 step b).
+    /// </remarks>
+    private bool IsNewSinceLastLookedAt(TextBox addressBox, string enteredText)
+    {
+        if (textLastLookedAtByAddressBox.TryGetValue(addressBox, out string? textLastLookedAt) && textLastLookedAt == enteredText)
+        {
+            return false;
+        }
+
+        textLastLookedAtByAddressBox[addressBox] = enteredText;
+        return true;
     }
 
     /// <summary>
@@ -895,7 +926,7 @@ public sealed partial class MainWindow : Window
             {
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
-                Text = "Your lookups stay encrypted and go to Quad9, as before. What you lose: websites known to spread malware or steal passwords are no longer blocked. Choose this only when Quad9's blocking stops a website you are sure is safe. Use Quad9 (recommended) turns the blocking back on.",
+                Text = "Your lookups are encrypted and go to Quad9. What you lose compared with Use Quad9 (recommended): websites known to spread malware or steal passwords are no longer blocked. Choose this only when Quad9's blocking stops a website you are sure is safe. Use Quad9 (recommended) turns the blocking back on.",
             },
             PrimaryButtonText = "Use without blocking",
             CloseButtonText = "Cancel",
@@ -1061,7 +1092,22 @@ public sealed partial class MainWindow : Window
     private async void OnRestorePreviousSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         DnsChangeResult? changeResult = await RunDnsChangeAsync(dnsChangeCoordinator.RestorePreviousSettingsAsync);
-        ForgetLastAppliedProfileAfter(changeResult);
+        if (changeResult?.Outcome != DnsChangeOutcome.Completed)
+        {
+            return;
+        }
+
+        // Restoring can put a provider back as well as take one away. The provider now in
+        // effect, if it is one from the list, is the one "last set through DNS Guardian":
+        // otherwise exiting with "keep my DNS settings" unticked asked nothing after a
+        // restore that brought Quad9 back (acceptance pre-check, Milestone 9 step f).
+        DnsObservation observationAfterRestore = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        DnsProfile? profileNowInEffect = DnsProfile.BuiltIn.Concat(userDnsProfiles)
+            .FirstOrDefault(profile => DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterRestore, profile) is null);
+        if (appPreferences.LastAppliedProfileId != profileNowInEffect?.ProfileId)
+        {
+            SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId });
+        }
     }
 
     /// <summary>

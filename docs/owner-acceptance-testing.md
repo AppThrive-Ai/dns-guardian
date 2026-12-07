@@ -384,7 +384,8 @@ c. **A change made outside DNS Guardian is announced once.** In Windows Settings
    back to `Automatic (DHCP)` and save. Within about ten seconds one notification titled
    "DNS Not Secured" should appear, naming your connection. The tray icon and the window
    should show `DNS Not Secured`. `Recent DNS changes` should have a new entry that ends
-   with "What made this change is not known." and names no program.
+   with "What made this change is not known. Windows does not tell apps which program
+   changes DNS settings." and names no program.
 d. **Nothing is put back.** Wait a minute, and choose `Verify now` a few times. Windows
    Settings should still show automatic DNS, the state should still be `DNS Not Secured`,
    and no second notification should appear.
@@ -531,11 +532,15 @@ Changes (Windows prompt)
 i. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, `Cancel` as the default. Choose `Cancel`: nothing happens and no Windows prompt appears.
 j. Under `DNS providers`, choose `Forget confirmed providers` and approve the Windows prompt. Expected: "Confirmed providers were forgotten ... No DNS setting was changed", and the status at the top does not change.
 k. Add a provider of your own (for example Cloudflare, by typing `1.1.1.1`) and choose `Use Cloudflare`. Expected: after the Windows prompt, a window from the helper with `OK` and `Cancel`, the name labelled "typed by whoever added it", and the servers. Press the Y key: nothing happens. Choose `Cancel`: nothing is changed.
-k2. Choose `OK` in that window this time and keep the change. Then choose `Use Quad9 (recommended)` to go back, and choose `Remove Cloudflare`. Expected: a Windows prompt, then "Its confirmation was removed too". Add Cloudflare again and use it: the helper's window with `OK` and `Cancel` appears again. Choose `Cancel`, and remove Cloudflare: this time no Windows prompt.
+k2. Choose `OK` in that window this time and keep the change. Then choose `Use Quad9 (recommended)` to go back, and choose `Remove Cloudflare`. Expected: a Windows prompt, then "Its confirmation was removed too". Add Cloudflare again and use it: the helper's window with `OK` and `Cancel` appears again. Choose `Cancel`, and remove Cloudflare: this time no Windows prompt, and the message is only "Cloudflare was removed from this list. No DNS setting was changed." (On a PC that ran a build before 0.1.1044, the first removal after the update can still show the prompt once.)
 k2b. Add Cloudflare again, use it (choose `OK`), and while it is set choose `Remove Cloudflare`. Expected: a dialog "Windows is using Cloudflare now" that says DNS will be switched to Quad9, with `Cancel` as the default. `Cancel`: Cloudflare stays listed and set. Again, with `Switch and remove`: after the Windows prompts the status names Quad9 and Cloudflare is gone from the list. The same question appears for `Forget confirmed providers` while a provider you added is set.
 k3. Add a provider whose servers do not answer (name `No Answer Test`, DNS servers `203.0.113.55, 203.0.113.56`, DNS over HTTPS address `https://dns.example.com/dns-query`) and use it, choosing `OK` in the helper's window. Expected: within about 20 seconds, "The servers of No Answer Test did not answer a test lookup, so DNS Guardian put your previous settings back", and the status is as before. Remove the provider.
 k4. In `Add a provider`, enter the DNS over HTTPS address `https://203.0.113.53/dns-query`. Expected: refused, with a sentence that a numeric address is not accepted there.
 l. In `Add a provider`, try the name `Quad9 Secure` with servers and a DNS over HTTPS address that are not Quad9's. Expected: refused, with a sentence that says a name with Quad9 in it needs an address ending in `quad9.net`. Try a name with an accented letter. Expected: refused, with the list of allowed characters.
+l2. Type the name `My Home DNS` and the DNS server `8.8.8.8`, press Tab so that the rest is filled in, click back into the DNS server field, and then click `Add provider` with the mouse. Expected: "These DNS servers belong to Google Public DNS. Use the name Google Public DNS." Nothing is added. Clear the form.
+l3. With `Keep my DNS settings when DNS Guardian is closed` unticked: choose `Use Quad9 (recommended)`, then `Use automatic DNS`, then `Restore previous settings` (Quad9 is back). Choose Exit. Expected: the question "Go back to automatic DNS before exiting?", as after `Use Quad9 (recommended)`. Choose `Don't exit`.
+l4. Exit DNS Guardian (tray menu, `Exit`; answer `No, just exit` if asked). Open Event Viewer, `Windows Logs`, `Application`. Expected: no `Application Error` entry for `DnsGuardian.App.exe` at the time of the exit. Start DNS Guardian again.
+l5. Tab through the whole window once more. Expected: after the last control the focus goes back to the first; there is no stop at which nothing shows the focus.
 m. Start a change with the keyboard (Tab to `Use Quad9 (recommended)`, Enter) and complete it. Expected: progress is shown under `Change DNS`, and afterwards the focus is back on the button you pressed.
 
 Not tested by hand before this round: everything above. Tested only by reading the running window through Windows' accessibility interface: that build 0.1.1031.0 starts and shows the state.
