@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request replaces the run in progress: its
+# package would be superseded anyway. Runs on main are never cancelled.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   build:
     runs-on: windows-2025
@@ -31,6 +37,14 @@ jobs:
       - name: Choose the build number
         shell: pwsh
         run: '"DNSGUARDIAN_BUILD_NUMBER=$(1000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
+
+      # Downloading every package takes about a minute per run. The cache key changes
+      # whenever a package version or the SDK does, so a stale cache is never used.
+      - name: Cache NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
 
       - name: Restore
         # Restore with the Release configuration: it adds the runtime pack that ReadyToRun compilation needs.
