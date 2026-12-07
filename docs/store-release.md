@@ -165,7 +165,8 @@ Description:
 >
 > DNS Guardian uses the secure DNS built into Windows 11. It is not a VPN, a proxy or a
 > filter, and your lookups never pass through it. It has no account, no ads and no
-> telemetry, and it makes no network connection of its own.
+> telemetry. It makes no network connection of its own, except one test lookup through
+> Quad9 right after you set it.
 >
 > It never changes your settings without being asked. It tells you when they change, and
 > it does not fight hotel or guest Wi-Fi sign-in pages, VPNs, or work-managed PCs.
