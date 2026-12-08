@@ -57,10 +57,10 @@ public partial class App : Application
             notificationAreaIcon.SetTooltipText(DnsProtectionDescriber.DescribeForTooltip(evaluation));
             notificationAreaIcon.SetIcon(evaluation.State switch
             {
-                DnsProtectionState.DnsSecured => "StateSecured.ico",
-                DnsProtectionState.DnsPartlySecured => "StatePartlySecured.ico",
-                DnsProtectionState.DnsNotSecured => "StateNotSecured.ico",
-                _ => "StateNoInternet.ico",
+                DnsProtectionState.DnsSecured => "StateSecured",
+                DnsProtectionState.DnsPartlySecured => "StatePartlySecured",
+                DnsProtectionState.DnsNotSecured => "StateNotSecured",
+                _ => "StateNoInternet",
             });
         };
 

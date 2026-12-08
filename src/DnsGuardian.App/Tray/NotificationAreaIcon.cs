@@ -44,6 +44,10 @@ internal sealed class NotificationAreaIcon : IDisposable
     private readonly SUBCLASSPROC windowMessageHandler;
     private readonly uint taskbarCreatedMessage;
     private HICON iconHandle;
+
+    // The state icon last asked for, kept so that it can be drawn again for the other
+    // taskbar theme. Null until the first state is known; the app icon shows until then.
+    private string? currentStateIconName;
     private readonly DispatcherQueueTimer pendingLeftClickTimer;
     private System.Drawing.Point pendingLeftClickPosition;
     private bool ignoreNextLeftButtonUp;
@@ -94,9 +98,19 @@ internal sealed class NotificationAreaIcon : IDisposable
     /// Changes the icon. The icon shows the state by symbol as well as by color, and the
     /// tooltip always carries the state as text.
     /// </summary>
-    /// <param name="iconFileName">The name of an icon file in the app's Assets folder.</param>
-    internal void SetIcon(string iconFileName)
+    /// <remarks>
+    /// Each state has two icons: bright colors for a dark taskbar, darker ones for a light
+    /// taskbar. The one that suits the taskbar is shown, and it is chosen again when the
+    /// person changes the Windows mode.
+    /// </remarks>
+    /// <param name="stateIconName">The name of a state icon in the app's Assets folder, without ".ico", for example "StateSecured".</param>
+    internal void SetIcon(string stateIconName)
     {
+        currentStateIconName = stateIconName;
+        string iconFileName = TaskbarTheme.IsLight()
+            ? $"{stateIconName}{TaskbarTheme.LightTaskbarFileNameSuffix}.ico"
+            : $"{stateIconName}.ico";
+
         HICON newIconHandle = LoadIconFromFile(Path.Combine(AppContext.BaseDirectory, "Assets", iconFileName));
         if (newIconHandle.IsNull)
         {
@@ -222,6 +236,14 @@ internal sealed class NotificationAreaIcon : IDisposable
         if (message == taskbarCreatedMessage)
         {
             AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_ADD);
+        }
+
+        // Windows sends this to every top-level window when a setting changes, the light or
+        // dark mode among them. It does not say reliably which one, so the icon is simply
+        // chosen again: that reads one value and changes nothing when the theme is the same.
+        if (message == PInvoke.WM_SETTINGCHANGE && currentStateIconName is not null)
+        {
+            SetIcon(currentStateIconName);
         }
 
         return PInvoke.DefSubclassProc(windowHandle, message, wParam, lParam);
