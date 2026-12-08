@@ -61,9 +61,11 @@ harmless for test packages.
 
 ## Continuous integration
 
-`.github/workflows/build.yml` restores, builds, tests, and runs the same packaging script on
-every push to `main` and every pull request. The installable package is uploaded as a
-workflow artifact named with its version. The workflow has no secrets. CI always builds
+`.github/workflows/build.yml` runs on every push to `main` and every pull request, as two
+jobs at the same time: `build` restores, builds and tests; `package` runs the same
+packaging script. The installable package is uploaded as a workflow artifact named with
+its version, also when a test fails, so use a package only from a run in which both jobs
+succeeded. The workflow has no secrets. CI always builds
 the native helper, so the CI package is the one to install for testing DNS changes.
 
 ## Versioning

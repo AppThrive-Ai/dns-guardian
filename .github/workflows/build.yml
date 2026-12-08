@@ -16,6 +16,10 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Two jobs that run at the same time, so that the package does not wait for the tests:
+# "build" compiles everything and runs the tests; "package" makes the installable test
+# package. The package is therefore uploaded even when a test fails. Use a package only
+# from a run in which both jobs succeeded.
 jobs:
   build:
     runs-on: windows-2025
@@ -31,20 +35,24 @@ jobs:
         with:
           global-json-file: global.json
 
-      # CI build numbers start at 1000 so a CI package always installs over a package built
-      # on a developer PC, where build numbers are small. Windows refuses to install a lower
-      # version over a higher one.
+      # The same number as the package job chooses, so that a build shown in the app can
+      # be matched to this run.
       - name: Choose the build number
         shell: pwsh
         run: '"DNSGUARDIAN_BUILD_NUMBER=$(1000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
 
-      # Downloading every package takes about a minute per run. The cache key changes
-      # whenever a package version or the SDK does, so a stale cache is never used.
+      # Downloading every package takes about a minute per run. The key changes whenever a
+      # package version, the SDK or a project file does. When it has changed, the newest
+      # earlier cache is used as the starting point (restore-keys), so only what is new is
+      # downloaded. Packages are kept by name and version, and the versions are pinned in
+      # Directory.Packages.props, so an older cache can add packages but never substitute one.
       - name: Cache NuGet packages
         uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
+          key: nuget-build-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
+          restore-keys: |
+            nuget-build-${{ runner.os }}-
 
       - name: Restore
         # Restore with the Release configuration: it adds the runtime pack that ReadyToRun compilation needs.
@@ -72,18 +80,49 @@ jobs:
           path: artifacts/test-results
           if-no-files-found: warn
 
+  # A pull request from a fork is unreviewed code. It is built and tested, but it never
+  # produces an "installable test package" that could be mistaken for a trusted one.
+  package:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the .NET SDK pinned in global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      # CI build numbers start at 1000 so a CI package always installs over a package built
+      # on a developer PC, where build numbers are small. Windows refuses to install a lower
+      # version over a higher one.
+      - name: Choose the build number
+        shell: pwsh
+        run: '"DNSGUARDIAN_BUILD_NUMBER=$(1000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
+
+      # A cache of its own: publishing needs packages the build job does not (the native
+      # compiler for the helper, the runtime packs), and does not need the test packages.
+      - name: Cache NuGet packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-package-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
+          restore-keys: |
+            nuget-package-${{ runner.os }}-
+
       # The package step also compiles the elevated helper to native code and checks that it
       # runs on its own. Only that helper is able to change DNS (docs/security-model.md).
       # Signed with a certificate created and destroyed inside this job. No signing secret exists.
-      # A pull request from a fork is unreviewed code. It is built and tested, but it never
-      # produces an "installable test package" that could be mistaken for a trusted one.
+      # The script fails when the package contains the screenshot states (ScreenshotStates.cs).
       - name: Build test package
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         shell: pwsh
         run: ./build/New-TestPackage.ps1 -BuildNumber ${{ env.DNSGUARDIAN_BUILD_NUMBER }} -Platform x64
 
       - name: Upload installable test package
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@v5
         with:
           name: DnsGuardian-test-package-0.1.${{ env.DNSGUARDIAN_BUILD_NUMBER }}.0-x64
