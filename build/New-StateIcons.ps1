@@ -40,10 +40,10 @@
     decision of 2026-12-07. To people with red-green color blindness teal looks close to
     grey, the No Internet color, which is one more reason the shapes differ.
 
-    DNS Not Secured is burnt orange, not red (owner's decision, 2026-12-07): it is the
-    ordinary state of a home network, and red is kept for real errors. DNS Partly Secured
-    is the teal lock with an amber badge: secured, with a caveat. This way orange and
-    amber, which are hard to tell apart, never have to be told apart.
+    DNS Not Secured is amber, not red (owner's decision, 2026-12-07): it is the ordinary
+    state of a home network, and red is kept for real errors. DNS Partly Secured is the
+    teal lock with a badge in the same amber: secured, with a caveat. The two amber marks
+    differ in shape: an open outlined lock, and a badge on a closed teal lock.
 
     Each mark fills its square to within one pixel on every side (owner's decision,
     2026-12-07), so that it does not look small beside other notification-area icons.
@@ -84,21 +84,21 @@ function New-StateIconList {
 
     $teal = [System.Drawing.ColorTranslator]::FromHtml($Colors.Teal)
     $amber = [System.Drawing.ColorTranslator]::FromHtml($Colors.Amber)
-    $burntOrange = [System.Drawing.ColorTranslator]::FromHtml($Colors.BurntOrange)
+    $notSecured = [System.Drawing.ColorTranslator]::FromHtml($Colors.NotSecured)
     $grey = [System.Drawing.ColorTranslator]::FromHtml($Colors.Grey)
 
     return @(
         [pscustomobject]@{ FileName = "StateSecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = $null; BadgeColor = $teal }
         [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation'; BadgeColor = $amber }
-        [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $burntOrange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null; BadgeColor = $burntOrange }
+        [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $notSecured; Body = 'Empty'; IsShackleOpen = $true; Badge = $null; BadgeColor = $notSecured }
         [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross'; BadgeColor = $grey }
     )
 }
 
-# For a dark taskbar: bright. The owner chose this teal and this orange on a real taskbar.
-$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#35C9C5'; Amber = '#FFC83D'; BurntOrange = '#D97757'; Grey = '#C8C8C8' }
+# For a dark taskbar: bright. The owner chose this teal and this amber on a real taskbar.
+$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; NotSecured = '#FFC107'; Grey = '#C8C8C8' }
 # For a light taskbar: the same hues, darkened until they show on a light ground.
-$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; BurntOrange = '#A9512E'; Grey = '#5C5C5C' }
+$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; NotSecured = '#9D5D00'; Grey = '#5C5C5C' }
 
 function New-TransparentBitmap {
     param([int] $Size)
