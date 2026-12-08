@@ -669,6 +669,20 @@ public static class HomeDescriber
         return $"{checkedSentence} Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";
     }
 
+    /// <summary>
+    /// The first line of the Explain my DNS page: which state the explanation is for, and
+    /// when it was checked, so that it is never read as describing a later moment.
+    /// </summary>
+    /// <param name="stateName">The state in words, such as "DNS Not Secured".</param>
+    /// <param name="checkedAt">When the observation behind the explanation was made.</param>
+    /// <param name="now">The current local time.</param>
+    /// <param name="formatProvider">How the person's PC writes dates and times.</param>
+    public static string DescribeExplanationLead(string stateName, DateTimeOffset checkedAt, DateTimeOffset now, IFormatProvider formatProvider)
+    {
+        DateTimeOffset checkedAtLocal = checkedAt.ToOffset(now.Offset);
+        return $"For {stateName}, as checked {DescribeDay(checkedAtLocal, now, formatProvider)} at {checkedAtLocal.ToString("t", formatProvider)}.";
+    }
+
     private static string DescribeDay(DateTimeOffset localTime, DateTimeOffset now, IFormatProvider formatProvider)
     {
         int daysAgo = (now.Date - localTime.Date).Days;

@@ -396,7 +396,7 @@ public sealed partial class MainWindow : Window
         FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
         FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        ShowExplanation(DnsExplainer.Explain(observation, evaluation));
+        ShowExplanation(DnsExplainer.Explain(observation, evaluation), observation.ObservedAtUtc);
 
         ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
         ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);
@@ -687,16 +687,43 @@ public sealed partial class MainWindow : Window
 
     private void ShowRecentChanges()
     {
-        List<string> changeDescriptions = monitoringState.RecentChanges
-            .Reverse()
-            .Take(MaximumChangesShown)
-            .Select(change => string.Create(CultureInfo.CurrentCulture, $"{change.ObservedAtUtc.ToLocalTime():g}: {DnsConfigurationChangeDescriber.DescribeChange(change)}"))
-            .ToList();
+        Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
 
-        RecentChangesText.Text = changeDescriptions.Count == 0
-            ? "No changes of DNS settings have been seen yet."
-            : string.Join(Environment.NewLine + Environment.NewLine, changeDescriptions);
-        ClearChangeHistoryButton.IsEnabled = changeDescriptions.Count > 0;
+        RecentChangesPanel.Children.Clear();
+        foreach (DnsConfigurationChangeEvent change in monitoringState.RecentChanges.Reverse().Take(MaximumChangesShown))
+        {
+            StackPanel changePanel = new() { Spacing = 2 };
+            changePanel.Children.Add(new TextBlock
+            {
+                Text = change.ObservedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
+                Style = captionStyle,
+                Foreground = secondaryTextBrush,
+                IsTextSelectionEnabled = true,
+            });
+            changePanel.Children.Add(new TextBlock
+            {
+                Text = DnsConfigurationChangeDescriber.DescribeWhatChanged(change),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            });
+            changePanel.Children.Add(new TextBlock
+            {
+                Text = DnsConfigurationChangeDescriber.DescribeAttributionInList(change.Attribution),
+                Style = captionStyle,
+                Foreground = secondaryTextBrush,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            });
+            RecentChangesPanel.Children.Add(changePanel);
+        }
+
+        if (RecentChangesPanel.Children.Count == 0)
+        {
+            RecentChangesPanel.Children.Add(new TextBlock { Text = "No changes of DNS settings have been seen yet.", TextWrapping = TextWrapping.Wrap });
+        }
+
+        ClearChangeHistoryButton.IsEnabled = monitoringState.RecentChanges.Count > 0;
     }
 
     private void OnClearChangeHistoryClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -895,8 +922,9 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ShowExplanation(DnsExplanation explanation)
+    private void ShowExplanation(DnsExplanation explanation, DateTimeOffset checkedAtUtc)
     {
+        ExplanationLeadText.Text = HomeDescriber.DescribeExplanationLead(explanation.StateName, checkedAtUtc, DateTimeOffset.Now, CultureInfo.CurrentCulture);
         ExplanationMeaningText.Text = explanation.WhatThisMeans;
         ExplanationProviderText.Text = explanation.WhoAnswersYourLookups;
         ExplanationReasonsText.Text = string.Join(Environment.NewLine, explanation.Reasons);

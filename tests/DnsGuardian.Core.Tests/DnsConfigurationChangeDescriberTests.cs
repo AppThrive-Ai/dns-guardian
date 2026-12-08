@@ -36,6 +36,22 @@ public sealed class DnsConfigurationChangeDescriberTests
     }
 
     [Fact]
+    public void AnEntryOfTheHistoryPage_SaysWhatChanged_AndSeparatelyWhatIsKnownOfWhoChangedIt()
+    {
+        DnsConfigurationChangeEvent change = CreateChange(Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.Unknown);
+
+        string whatChanged = DnsConfigurationChangeDescriber.DescribeWhatChanged(change);
+
+        Assert.StartsWith("Ethernet: DNS changed from ", whatChanged, StringComparison.Ordinal);
+        Assert.DoesNotContain("not known", whatChanged, StringComparison.Ordinal);
+        Assert.Equal($"{whatChanged} {DnsConfigurationChangeDescriber.DescribeAttribution(DnsChangeAttribution.Unknown)}", DnsConfigurationChangeDescriber.DescribeChange(change));
+
+        // The page explains once, under the list, why most origins are unknown.
+        Assert.Equal("What made this change is not known.", DnsConfigurationChangeDescriber.DescribeAttributionInList(DnsChangeAttribution.Unknown));
+        Assert.Equal("Changed by DNS Guardian, at your request.", DnsConfigurationChangeDescriber.DescribeAttributionInList(DnsChangeAttribution.DnsGuardian));
+    }
+
+    [Fact]
     public void AChange_IsDescribedWithTheServersBeforeAndAfter()
     {
         string description = DnsConfigurationChangeDescriber.DescribeChange(CreateChange(Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.Unknown));

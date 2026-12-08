@@ -15,12 +15,30 @@ public static class DnsConfigurationChangeDescriber
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        return $"{DescribeWhatChanged(change)} {DescribeAttribution(change.Attribution)}";
+    }
+
+    /// <summary>Describes the settings before and after, without saying who made the change.</summary>
+    public static string DescribeWhatChanged(DnsConfigurationChangeEvent change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
         string adapterName = change.NewConfiguration.AdapterDisplayName;
-        string whatChanged = change.PreviousConfiguration is null
+        return change.PreviousConfiguration is null
             ? $"{adapterName}: a connection DNS Guardian had not seen before is using {DescribeConfiguration(change.NewConfiguration)}."
             : $"{adapterName}: DNS changed from {DescribeConfiguration(change.PreviousConfiguration)} to {DescribeConfiguration(change.NewConfiguration)}.";
+    }
 
-        return $"{whatChanged} {DescribeAttribution(change.Attribution)}";
+    /// <summary>
+    /// Says what is known about who made a change, for one entry of the History page. The
+    /// page says once, under the list, why most origins are unknown, so an entry does not
+    /// repeat it.
+    /// </summary>
+    public static string DescribeAttributionInList(DnsChangeAttribution attribution)
+    {
+        return attribution == DnsChangeAttribution.Unknown
+            ? "What made this change is not known."
+            : DescribeAttribution(attribution);
     }
 
     /// <summary>Says what is known about who made a change.</summary>

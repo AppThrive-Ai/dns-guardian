@@ -212,7 +212,7 @@ public static class DnsExplainer
             && (findingKinds.Contains(ProtectionFindingKind.EncryptionNotConfigured)
                 || findingKinds.Contains(ProtectionFindingKind.EncryptionCouldNotBeConfirmed)))
         {
-            suggestions.Add("DNS Guardian can set this up for you: open Change DNS and choose Use Quad9. Windows asks for your approval, your current settings are saved first, and they are put back if the Internet stops working.");
+            suggestions.Add("DNS Guardian can set this up for you: choose Use Quad9 on Home. Windows asks for your approval, your current settings are saved first, and they are put back if the Internet stops working.");
             suggestions.Add("To do it yourself, or to use a different provider: open Windows Settings > Network & internet, choose your connection, edit DNS server assignment, enter a DNS provider that supports encryption (for example Quad9: 9.9.9.9 and 149.112.112.112), and set DNS over HTTPS to On with fallback to plaintext off.");
         }
 

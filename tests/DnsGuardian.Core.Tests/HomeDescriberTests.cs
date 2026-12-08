@@ -353,6 +353,14 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
+    public void TheExplanation_SaysWhichStateItIsFor_AndWhenThatWasChecked()
+    {
+        string lead = HomeDescriber.DescribeExplanationLead("DNS Not Secured", ObservationTime, ObservationTime.AddMinutes(5), System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+
+        Assert.Equal("For DNS Not Secured, as checked today at 14:31.", lead);
+    }
+
+    [Fact]
     public void NoTextOnHome_UsesAlarmWords()
     {
         HomeSummary[] summaries =

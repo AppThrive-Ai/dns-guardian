@@ -207,7 +207,8 @@ public sealed class DnsExplainerTests
         Assert.Contains(
             explanation.WhatYouCanDo,
             suggestion => suggestion.Contains("Windows Settings") && suggestion.Contains("DNS over HTTPS"));
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
+        // The button is on Home whenever this advice is given (docs/ux-brief.md, decision 13).
+        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("choose Use Quad9 on Home", StringComparison.Ordinal));
     }
 
     [Fact]
