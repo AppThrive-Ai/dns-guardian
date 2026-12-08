@@ -5,7 +5,7 @@ four tray icons (`build/New-StateIcons.ps1`). Everything else is still to be bui
 This work changes presentation and flow only. It adds no feature, no network contact, no
 telemetry, and no change to when DNS is modified.
 
-Mockups: https://claude.ai/artifact/B5KYjAEGRvyUGfvCYEaZBi
+Mockups: https://claude.ai/artifact/3E29whXiNMUUooFz8Npc1X
 
 ## 1. UX brief
 
@@ -102,7 +102,7 @@ Outside the window:
 |---|---|
 | Layout | B: the state mark above a large state title (`TitleLargeTextBlockStyle`) |
 | Evidence | B: a line from "This PC" to the provider; solid, dashed or dotted repeats the encryption setting, with an icon on the line |
-| State colors | A: Windows system status colors, aliased as `DnsGuardianState*Brush` |
+| State colors | Aliased as `DnsGuardianState*Brush`. `DNS Secured` is the brand teal (owner's decision, 2026-12-07); the other three are Windows system status colors, as in direction A |
 | State mark | A padlock with the letters DNS, drawn by us. Letters are left out below 32 px |
 
 | State | State mark | Icon on the line |
@@ -120,8 +120,9 @@ the Wi-Fi arcs at 16 px. The letters DNS with a slash were tried for No Internet
 not used: unreadable at 16 px, and they say "DNS is broken" rather than "not judged".
 
 The drawings are made by `build/New-StateIcons.ps1`, which writes the four `State*.ico`
-files at 16, 20, 24, 32 and 48 px and, with `-PreviewPath`, a sheet of every size on a
-light and a dark taskbar. Below 32 px the "!" badge sits lower right, keeping the
+files at 16, 20, 24, 32, 48, 64 and 256 px (256 is the largest an `.ico` can hold), a
+512 px PNG of each mark in `artwork/`, and, with `-PreviewPath`, a sheet of the small
+sizes on a light and a dark taskbar. The `artwork` folder is not part of the app package. Below 32 px the "!" badge sits lower right, keeping the
 shackle whole; from 32 px up it sits on the shackle's shoulder, keeping the letters
 whole.
 
@@ -130,6 +131,81 @@ in password fields it means "show", so the words beside it stay "not encrypted".
 icons are still to be checked on a real taskbar at 100% and 150% scaling. A five-second
 test with three to five people, naming what each 16 px icon means, would show which one
 still needs work.
+
+### Logo
+
+The logo is the state mark's closed lock with the letters DNS, in a brand teal rather
+than a state color, so the app icon belongs to the same family as the tray icons without
+claiming a state. `build/New-AppLogo.ps1` draws it and writes `AppIcon.ico` (16 to
+256 px), every package logo under its existing file name and size, and
+`artwork/Logo-512.png`.
+
+| Part | Color |
+|---|---|
+| Body | Teal, #0F9194 at the top to #0B7880 at the bottom (3.4:1 on a light taskbar, 3.1:1 on a dark one) |
+| Letters | White |
+| Shackle | Light teal #5FD3CF, which holds on a dark taskbar; #0B7880 in the light-taskbar image |
+
+Chosen by the owner on 2026-12-07, from five options drawn after a first draft in indigo
+was rejected: royal blue, sky with navy letters, royal with a steel shackle, a navy tile
+with a sky lock, and teal. Green, amber, red and grey were not available, because they
+are the state colors.
+
+The brand color is used only in the logo and Store artwork, never in the app's UI, where
+the system accent and the state colors stay. `DNS Secured` uses the same teal (see
+State colors), so the app icon looks like the Secured mark at all times, also when DNS is
+not secured: a cost the owner accepted. The logo keeps its lighter shackle and its
+gradient; the Secured mark is one flat color. Only the
+24 px (dark taskbar) and 48 px (light taskbar) taskbar images exist, as in the template;
+Windows scales them for other sizes.
+
+### Brand palette (approved by the owner, 2026-12-07)
+
+A small palette built on the logo's teal, for everything outside the app's own UI: the
+logo, Store listing artwork and screenshot frames, the README and any web page. The
+logo's three colors are steps 300, 500 and 600 of the scale.
+
+| Step | Hex | Use | Contrast |
+|---|---|---|---|
+| Teal 50 | #E8F7F6 | Tinted background | |
+| Teal 100 | #C5ECEA | Tinted background, borders on dark | |
+| Teal 200 | #95DFDB | Text and lines on Ink | 11.4 on Ink |
+| Teal 300 | #5FD3CF | Logo shackle; text and highlights on Ink | 9.7 on Ink |
+| Teal 400 | #2BB1B1 | Lines and large shapes on Ink | 6.6 on Ink |
+| Teal 500 | #0F9194 | Logo body, top; large shapes on either ground | 3.8 on white, 4.5 on Ink |
+| Teal 600 | #0B7880 | Logo body, bottom; text on light; fill under white text | 5.2 on white, 4.8 on Mist |
+| Teal 700 | #0A626B | Small text and links on light | 7.1 on white |
+| Teal 800 | #0B4C54 | Dark surface | |
+| Teal 900 | #0B363C | Dark surface | |
+
+| Neutral | Hex | Use | Contrast |
+|---|---|---|---|
+| Ink | #0B1D21 | Dark ground; text on light | 17.3 on white |
+| Deep | #10333A | Raised surface on Ink | |
+| Slate | #4A5D61 | Secondary text on light | 6.9 on white |
+| Mist | #EEF6F6 | Light ground; text on Ink | 15.8 on Ink |
+| White | #FFFFFF | Text on teal 600 and darker | 5.2 on teal 600 |
+
+Rules:
+
+- Teal text on a light ground is 600 or darker; on Ink it is 300 or lighter. White text
+  sits on 600 or darker. Teal 500 carries no small text on any ground.
+- Teal means `DNS Secured`, and nothing else. Amber, red and grey keep their meaning
+  wherever a state is shown. All four pass on both grounds: the light-theme set is at
+  least 4.7:1 on Mist, the dark-theme set at least 6.6:1 on Ink.
+- Inside the app, teal appears in the app icon and as the `DNS Secured` color. Actions
+  keep the Windows system accent, as the owner's brief requires. Reasons: a teal action
+  button would blur what teal means, and a fixed accent would override the color the
+  person chose in Windows.
+- Type for brand surfaces is Segoe UI Variable, as in the app.
+
+Ratios are computed from the hex values.
+
+Teal replaces green for `DNS Secured`: decided by the owner on 2026-12-07. Teal now has
+one meaning, "protected", and the near-clash between a teal logo and a green mark is
+gone. The costs, known when it was decided: the app icon looks like the Secured mark at
+all times; Secured is no longer a Windows system color; green is the more common signal
+for "fine".
 
 ### `DNS Not Secured` has more than one cause
 
@@ -164,13 +240,15 @@ Segoe UI Variable. See the mockups for the drawings.
 
 | Token | A light | A dark | B light | B dark | Contrast themes (both) |
 |---|---|---|---|---|---|
-| `DnsGuardianStateSecuredBrush` | `SystemFillColorSuccessBrush` #0F7B0F | #6CCB5F | #0E6B5C | #5FD4B8 | `SystemColorWindowTextColorBrush` |
+| `DnsGuardianStateSecuredBrush` | Brand teal 600 #0B7880 (first proposed: `SystemFillColorSuccessBrush` #0F7B0F) | Brand teal 400 #2BB1B1 (first proposed: #6CCB5F) | #0E6B5C | #5FD4B8 | `SystemColorWindowTextColorBrush` |
 | `DnsGuardianStatePartlySecuredBrush` | `SystemFillColorCautionBrush` #9D5D00 | #FCE100 | #8A5300 | #F2C14E | `SystemColorWindowTextColorBrush` |
 | `DnsGuardianStateNotSecuredBrush` | `SystemFillColorCriticalBrush` #C42B1C | #FF99A4 | #B4261A | #FF9E8F | `SystemColorWindowTextColorBrush` |
 | `DnsGuardianStateNoInternetBrush` | `TextFillColorSecondaryBrush` | same | #566070 | #A9B1BD | `SystemColorWindowTextColorBrush` |
 
-In direction A the four tokens are aliases of the system brushes. In a contrast theme the
-state is carried by the mark's shape and by the words. The B values are proposals and have
+In direction A the tokens are aliases of the system brushes, except
+`DnsGuardianStateSecuredBrush`, which holds the brand teal in the Light and Dark theme
+dictionaries. In a contrast theme the state is carried by the mark's shape and by the
+words. The B values are proposals and have
 not been measured in the running app.
 
 #### Contrast, WCAG 2.2 AA
@@ -181,7 +259,7 @@ measured in the running app.
 
 | State | Window, light (on #F3F3F3 and card #FBFBFB) | Window, dark (on #202020 and card #2B2B2B) | Tray icon (on light #F3F3F3 and dark #202020 taskbar) |
 |---|---|---|---|
-| DNS Secured | #0F7B0F: 4.90, 5.26 | #6CCB5F: 8.03, 6.98 | #148A14: 4.05, 3.63 |
+| DNS Secured | #0B7880: 4.72, 5.06 | #2BB1B1: 6.23, 5.41 | #0F9194: 3.44, 4.27 |
 | DNS Partly Secured | #9D5D00: 4.73, 5.07 | #FCE100: 12.34, 10.73 | #B87400: 3.42, 4.30 |
 | DNS Not Secured | #C42B1C: 5.10, 5.47 | #FF99A4: 8.03, 6.97 | #D13438: 4.44, 3.30 |
 | No Internet | #5C5C5C: 6.03, 6.46 | #CFCFCF: 10.46, 9.09 | #767676: 4.09, 3.59 |
@@ -189,7 +267,24 @@ measured in the running app.
 A tray icon is a fixed image and cannot follow the theme, so one set serves both
 taskbars, in mid tones. The lowest ratios are red on a dark taskbar and amber on a light
 one. To clear 4.5:1 there too, the app would need a light and a dark set and to choose by
-taskbar theme. Decided by the owner on 2026-12-07: one set for now. Contrast themes use the colors the person chose.
+taskbar theme. Decided by the owner on 2026-12-07: one set for now.
+
+#### Color blindness
+
+From a simulation of red-green color blindness (deuteranopia and protanopia), not a
+test with people:
+
+- On light backgrounds and in the tray, teal stays clearly apart from red and amber,
+  where green nearly merged with them. These are the three lock-shaped states.
+- Teal looks greyish to people with red-green color blindness, so `DNS Secured` and
+  `No Internet` are close in color in every theme. Their shapes are a closed lock and
+  Wi-Fi arcs.
+- In the dark theme, teal is closer to the pink of `DNS Not Secured` than green was,
+  most of all in protanopia. Their shapes are a closed solid lock and an open empty one.
+  Teal 400 was chosen over the lighter teal 300 for the dark theme because it is darker
+  than both the pink and the grey, which keeps some difference in lightness.
+
+This is why no state relies on color: each has its own shape and its own words. Contrast themes use the colors the person chose.
 
 ### Everything else, mapped to WinUI resources
 

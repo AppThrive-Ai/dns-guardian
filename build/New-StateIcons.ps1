@@ -23,7 +23,17 @@
     yet choose an icon by taskbar theme. They are mid tones: each keeps a contrast of at
     least 3:1 against both a light (#F3F3F3) and a dark (#202020) taskbar.
 
-    The generated .ico files are committed. Run this script only to change how they look.
+    DNS Secured is the brand teal (#0F9194, the logo's color), not green: the owner's
+    decision of 2026-12-07. To people with red-green color blindness teal looks close to
+    grey, the No Internet color, which is one more reason the shapes differ.
+
+    Each .ico holds 16, 20, 24, 32, 48, 64 and 256 pixels; 256 is the largest image the
+    .ico format can hold. A 512-pixel PNG of each mark is written to the artwork folder,
+    for the Store listing, documentation and anywhere else a large image is needed. The
+    artwork folder is not part of the app package.
+
+    The generated .ico and .png files are committed. Run this script only to change how
+    they look.
 
 .PARAMETER PreviewPath
     Also writes one PNG that shows every icon at every size on a light and on a dark
@@ -41,11 +51,13 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $assetsDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DnsGuardian.App\Assets'
-$iconSizes = 16, 20, 24, 32, 48
+$artworkDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'artwork'
+$iconSizes = 16, 20, 24, 32, 48, 64, 256
+$artworkSize = 512
 $smallestSizeWithLetters = 32
 
 $stateIcons = @(
-    [pscustomobject]@{ FileName = 'StateSecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 20, 138, 20); Shape = 'Lock'; Body = 'Solid'; IsShackleOpen = $false; Badge = $null }
+    [pscustomobject]@{ FileName = 'StateSecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 15, 145, 148); Shape = 'Lock'; Body = 'Solid'; IsShackleOpen = $false; Badge = $null }
     [pscustomobject]@{ FileName = 'StatePartlySecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 184, 116, 0); Shape = 'Lock'; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
     [pscustomobject]@{ FileName = 'StateNotSecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 209, 52, 56); Shape = 'Lock'; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
     [pscustomobject]@{ FileName = 'StateNoInternet.ico'; Color = [System.Drawing.Color]::FromArgb(255, 118, 118, 118); Shape = 'WifiWithCross'; Body = $null; IsShackleOpen = $false; Badge = 'Cross' }
@@ -432,8 +444,17 @@ function ConvertTo-IconImageBytes {
 function Write-IconFile {
     param([string] $FileName, [System.Drawing.Bitmap[]] $Bitmaps)
 
+    # A 256-pixel image is stored as PNG, which every Windows version since Vista reads,
+    # and which keeps it a few kilobytes instead of a quarter of a megabyte.
     $images = @(foreach ($bitmap in $Bitmaps) {
-            [pscustomobject]@{ Size = $bitmap.Width; Bytes = (ConvertTo-IconImageBytes -Bitmap $bitmap) }
+            if ($bitmap.Width -ge 256) {
+                $pngStream = [System.IO.MemoryStream]::new()
+                $bitmap.Save($pngStream, [System.Drawing.Imaging.ImageFormat]::Png)
+                [pscustomobject]@{ Size = $bitmap.Width; Bytes = $pngStream.ToArray() }
+            }
+            else {
+                [pscustomobject]@{ Size = $bitmap.Width; Bytes = (ConvertTo-IconImageBytes -Bitmap $bitmap) }
+            }
         })
 
     $stream = [System.IO.MemoryStream]::new()
@@ -444,8 +465,10 @@ function Write-IconFile {
 
     $imageOffset = 6 + (16 * $images.Count)
     foreach ($image in $images) {
-        $writer.Write([byte]$image.Size)
-        $writer.Write([byte]$image.Size)
+        # The directory stores the width and height in one byte each; 0 means 256.
+        $directorySize = if ($image.Size -ge 256) { 0 } else { $image.Size }
+        $writer.Write([byte]$directorySize)
+        $writer.Write([byte]$directorySize)
         $writer.Write([byte]0)
         $writer.Write([byte]0)
         $writer.Write([int16]1)
@@ -492,7 +515,7 @@ function Write-PreviewImage {
             $rowTop = 20 + ($stateIndex * $rowHeight)
             $left = $panelLeft + 20
 
-            foreach ($bitmap in $bitmaps) {
+            foreach ($bitmap in ($bitmaps | Where-Object { $_.Width -le 48 })) {
                 $graphics.DrawImage($bitmap, $left, $rowTop, $bitmap.Width, $bitmap.Height)
                 $left += $bitmap.Width + 12
             }
@@ -512,11 +535,24 @@ function Write-PreviewImage {
     Write-Host "Wrote $Path"
 }
 
+# Dot-sourced (as New-AppLogo.ps1 does), the script only defines its drawing functions.
+if ($MyInvocation.InvocationName -eq '.') {
+    return
+}
+
+[void][System.IO.Directory]::CreateDirectory($artworkDirectory)
+
 $bitmapsPerState = @(foreach ($stateIcon in $stateIcons) {
         $bitmaps = [System.Drawing.Bitmap[]]@(foreach ($iconSize in $iconSizes) {
                 New-StateBitmap -Size $iconSize -StateIcon $stateIcon
             })
         Write-IconFile -FileName $stateIcon.FileName -Bitmaps $bitmaps
+
+        $artworkBitmap = New-StateBitmap -Size $artworkSize -StateIcon $stateIcon
+        $artworkPath = Join-Path $artworkDirectory ([System.IO.Path]::GetFileNameWithoutExtension($stateIcon.FileName) + "-$artworkSize.png")
+        $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $artworkBitmap.Dispose()
+        Write-Host "Wrote $artworkPath"
         # The comma keeps each state's bitmaps together as one item of the outer list.
         , $bitmaps
     })
