@@ -75,7 +75,8 @@
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
-                            <TextBlock Text="{Binding}" TextDecorations="Underline" TextWrapping="Wrap" />
+                            <!-- The link itself carries the name; its text is not a second item for a screen reader. -->
+                            <TextBlock Text="{Binding}" TextDecorations="Underline" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>

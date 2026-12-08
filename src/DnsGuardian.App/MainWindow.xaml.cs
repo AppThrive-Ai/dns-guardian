@@ -155,9 +155,10 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new global::Windows.Graphics.SizeInt32((int)(InitialWindowWidth * displayScale), (int)(InitialWindowHeight * displayScale)));
         if (AppWindow.Presenter is OverlappedPresenter overlappedPresenter)
         {
-            // PreferredMinimum sizes are already in the units a person sees.
-            overlappedPresenter.PreferredMinimumWidth = MinimumWindowWidth;
-            overlappedPresenter.PreferredMinimumHeight = MinimumWindowHeight;
+            // These are pixels as well: on build 0.1.1077.0 at 125% the window could be
+            // made 360 pixels wide, which is 288 of the units a person sees.
+            overlappedPresenter.PreferredMinimumWidth = (int)(MinimumWindowWidth * displayScale);
+            overlappedPresenter.PreferredMinimumHeight = (int)(MinimumWindowHeight * displayScale);
         }
 
         // A screen reader reads each action's sentence with its button.
@@ -526,7 +527,16 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetHelpText(UseQuad9HomeButton, homeSummary.UseQuad9Note);
         AutomationProperties.SetHelpText(UseQuad9QuietHomeButton, homeSummary.UseQuad9Note);
 
+        // Until the first check Verify now is unavailable and cannot take the keyboard
+        // focus, which then falls on the first control of the page. Once the button is
+        // there, focus goes where Home always puts it.
+        bool isFirstTimeVerifyNowIsAvailable = !VerifyNowButton.IsEnabled;
         VerifyNowButton.IsEnabled = true;
+        if (isFirstTimeVerifyNowIsAvailable && currentPage == AppPage.Home && VerifyNowButton.XamlRoot is not null)
+        {
+            VerifyNowButton.Focus(FocusState.Programmatic);
+        }
+
         isUseAutomaticDnsOfferedOnHome = homeSummary.OffersUseAutomaticDns;
         ShowHomeButtonsThatDependOnWhatWasDone();
 
