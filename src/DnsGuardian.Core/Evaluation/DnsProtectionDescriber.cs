@@ -33,7 +33,7 @@ public static class DnsProtectionDescriber
             DnsProtectionState.DnsSecured =>
                 $"Your DNS lookups are set to be encrypted, and are provided by {DescribeProviders(evaluation)}.",
             DnsProtectionState.DnsPartlySecured =>
-                $"Potentially unsafe. Your DNS lookups are set to be encrypted, and are provided by {DescribeProviders(evaluation)}, but Windows is allowed to fall back to unencrypted DNS, which is not private.",
+                $"Not fully private. Your DNS lookups are set to be encrypted, and are provided by {DescribeProviders(evaluation)}, but Windows is allowed to fall back to unencrypted DNS, which is not private.",
             DnsProtectionState.DnsNotSecured =>
                 "Some or all of your DNS lookups are not set to be encrypted. The reasons are listed below.",
             _ => "Windows does not report normal Internet access, so DNS is not being checked right now.",

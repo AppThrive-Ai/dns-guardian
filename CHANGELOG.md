@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- The summary for `DNS Partly Secured` now opens with "Not fully private." instead of "Potentially unsafe." (owner decision 82).
 - Faster reaction to a DNS change (owner decision 81). The window and the tray icon now follow a change within a moment, and the notification comes after about one to four seconds; before, everything waited two to ten. A notification and a history entry are still made only once Windows has finished writing the change.
 
 ### Milestone 9 - release hardening (in progress)

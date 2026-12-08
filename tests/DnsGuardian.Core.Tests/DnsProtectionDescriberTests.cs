@@ -127,7 +127,7 @@ public sealed class DnsProtectionDescriberTests
     {
         string summary = DnsProtectionDescriber.DescribeSummary(CreatePartlySecuredEvaluation(providerNames: [Quad9Name]));
 
-        Assert.Contains("Potentially unsafe", summary);
+        Assert.Contains("Not fully private", summary);
         Assert.Contains("fall back to unencrypted DNS", summary);
     }
 

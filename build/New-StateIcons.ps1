@@ -3,21 +3,66 @@
     Draws the four notification-area state icons and writes them to the app's Assets folder.
 
 .DESCRIPTION
-    The icons are plain and functional: a colored disc with a symbol. The symbol is white,
-    except on the yellow disc, where white would be too faint and a dark symbol is used.
+    The state mark is a padlock (docs/ux-brief.md, section 3):
 
-        StateSecured.ico      green disc, check mark
-        StatePartlySecured.ico  yellow disc, dark hollow ring
-        StateNotSecured.ico   red disc, exclamation mark
-        StateNoInternet.ico   gray disc, horizontal bar
+        StateSecured.ico        closed lock, solid body
+        StatePartlySecured.ico  closed lock, solid body, in amber, with a "!" in a round badge
+        StateNotSecured.ico     open lock, empty body
+        StateNoInternet.ico     closed lock, solid body, in grey, with a cross in a round badge
 
-    Each state has its own symbol as well as its own color, so the state can be told apart
+    Each state has its own shape as well as its own color, so the state can be told apart
     without relying on color (PRD section 10). The tooltip always carries the state as text.
+    The badges follow Windows Security: "!" means it works but needs a look, a cross means
+    it does not work. No Internet was first drawn as Wi-Fi arcs; the owner replaced them
+    with a lock (2026-12-07), because a Wi-Fi symbol beside Windows' own network icon would
+    confuse. The lock is closed, not open, so that losing the connection does not look
+    like losing protection: the state means "not judged". It has the same solid shape as
+    DNS Secured, so its cross badge is what tells it apart by shape. To people with
+    red-green color blindness teal and grey look alike, so the badge must stay.
 
-    The generated .ico files are committed. Run this script only to change how they look.
+    From 32 pixels up the lock carries the letters DNS. Below that the letters would be an
+    unreadable smudge, so the small sizes, which are the ones the notification area uses at
+    100% and 125% scaling, are the lock alone.
+
+    There are two sets, because one set of mid tones looked muted on a dark taskbar
+    (owner's decision, 2026-12-07):
+
+        State<Name>.ico                bright colors, for a dark taskbar
+        State<Name>OnLightTaskbar.ico  darker colors, for a light taskbar
+
+    Each color keeps a contrast of at least 4.5:1 against its own taskbar (#202020 or
+    #F3F3F3). The app has to choose the set by the taskbar's theme; until it does, it
+    shows the dark-taskbar set everywhere.
+
+    DNS Secured is the brand teal (#0F9194, the logo's color), not green: the owner's
+    decision of 2026-12-07. To people with red-green color blindness teal looks close to
+    grey, the No Internet color, which is one more reason the shapes differ.
+
+    Each state has its own color (owner's decisions, 2026-12-07): teal for DNS Secured,
+    with any provider; amber for DNS Partly Secured; orange, not red, for DNS Not Secured,
+    because it is the ordinary state of a home network; grey for No Internet. Red is kept
+    for real errors. Teal is used for no other state.
+
+    Each mark fills its square to within one pixel on every side (owner's decision,
+    2026-12-07), so that it does not look small beside other notification-area icons.
+
+    Each .ico holds 16, 20, 24, 32, 48, 64 and 256 pixels; 256 is the largest image the
+    .ico format can hold. A 512-pixel PNG of each mark is written to the artwork folder,
+    for the Store listing, documentation and anywhere else a large image is needed. The
+    artwork folder is not part of the app package.
+
+    The generated .ico and .png files are committed. Run this script only to change how
+    they look.
+
+.PARAMETER PreviewPath
+    Also writes one PNG that shows every icon at every size on a light and on a dark
+    taskbar color, with the 16-pixel and 32-pixel images enlarged. For judging a change by
+    eye before the icons are committed.
 #>
 [CmdletBinding()]
-param()
+param(
+    [string] $PreviewPath
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -25,52 +70,338 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $assetsDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DnsGuardian.App\Assets'
-$iconSizes = 16, 20, 24, 32, 48
+$artworkDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'artwork'
+$iconSizes = 16, 20, 24, 32, 48, 64, 256
+$artworkSize = 512
+$smallestSizeWithLetters = 32
 
-function New-StateBitmap {
-    param([int] $Size, [System.Drawing.Color] $DiscColor, [string] $Symbol, [System.Drawing.Color] $SymbolColor)
+function New-StateIconList {
+    # The four state icons in one set of colors.
+    param([hashtable] $Colors, [string] $FileNameSuffix)
+
+    $teal = [System.Drawing.ColorTranslator]::FromHtml($Colors.Teal)
+    $amber = [System.Drawing.ColorTranslator]::FromHtml($Colors.Amber)
+    $orange = [System.Drawing.ColorTranslator]::FromHtml($Colors.Orange)
+    $grey = [System.Drawing.ColorTranslator]::FromHtml($Colors.Grey)
+
+    return @(
+        [pscustomobject]@{ FileName = "StateSecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = $null }
+        [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $amber; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
+        [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $orange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
+        [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross' }
+    )
+}
+
+# For a dark taskbar: bright. The owner chose these three colors on a real taskbar.
+$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; Orange = '#D77757'; Grey = '#C8C8C8' }
+# For a light taskbar: the same hues, darkened until they show on a light ground.
+$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; Orange = '#A8452F'; Grey = '#5C5C5C' }
+
+function New-TransparentBitmap {
+    param([int] $Size)
 
     $bitmap = [System.Drawing.Bitmap]::new($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $graphics.Clear([System.Drawing.Color]::Transparent)
+    $graphics.Dispose()
+    return $bitmap
+}
 
-    $discBrush = [System.Drawing.SolidBrush]::new($DiscColor)
-    $graphics.FillEllipse($discBrush, 0.5, 0.5, $Size - 1, $Size - 1)
+function New-SmoothGraphics {
+    param([System.Drawing.Bitmap] $Bitmap)
 
-    $symbolPen = [System.Drawing.Pen]::new($SymbolColor, [Math]::Max(1.6, $Size / 8.0))
-    $symbolPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $symbolPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $symbolPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $graphics = [System.Drawing.Graphics]::FromImage($Bitmap)
+    $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    # With this mode a whole-number coordinate is the edge between two pixels. A rectangle
+    # from 2 to 14 then fills pixels 2 to 13 exactly, with no blurred edge. At 16 pixels
+    # that is the difference between a crisp icon and a smudged one.
+    $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+    return $graphics
+}
 
-    switch ($Symbol) {
-        'Check' {
-            $points = [System.Drawing.PointF[]]@(
-                [System.Drawing.PointF]::new($Size * 0.27, $Size * 0.53),
-                [System.Drawing.PointF]::new($Size * 0.44, $Size * 0.69),
-                [System.Drawing.PointF]::new($Size * 0.74, $Size * 0.34))
-            $graphics.DrawLines($symbolPen, $points)
-        }
-        'Exclamation' {
-            $graphics.DrawLine($symbolPen, $Size * 0.5, $Size * 0.24, $Size * 0.5, $Size * 0.56)
-            $dotSize = [Math]::Max(1.8, $Size / 7.0)
-            $dotBrush = [System.Drawing.SolidBrush]::new($SymbolColor)
-            $graphics.FillEllipse($dotBrush, ($Size * 0.5) - ($dotSize / 2), ($Size * 0.76) - ($dotSize / 2), $dotSize, $dotSize)
-            $dotBrush.Dispose()
-        }
-        'Ring' {
-            $ringInset = $Size * 0.3
-            $graphics.DrawEllipse($symbolPen, $ringInset, $ringInset, $Size - (2 * $ringInset), $Size - (2 * $ringInset))
-        }
-        'Bar' {
-            $graphics.DrawLine($symbolPen, $Size * 0.28, $Size * 0.5, $Size * 0.72, $Size * 0.5)
+function Remove-PathFromBitmap {
+    # Makes the bitmap transparent where the path is, keeping smooth edges. GDI+ cannot
+    # erase with anti-aliasing, so the path is drawn into a separate mask and each pixel's
+    # opacity is reduced by the mask's.
+    param(
+        [System.Drawing.Bitmap] $Bitmap,
+        [System.Drawing.Drawing2D.GraphicsPath] $Path,
+        [System.Drawing.RectangleF] $OnlyInside = [System.Drawing.RectangleF]::Empty)
+
+    $size = $Bitmap.Width
+    $mask = New-TransparentBitmap -Size $size
+    $maskGraphics = New-SmoothGraphics -Bitmap $mask
+    if (-not $OnlyInside.IsEmpty) {
+        $maskGraphics.SetClip($OnlyInside)
+    }
+    $maskGraphics.FillPath([System.Drawing.Brushes]::Black, $Path)
+    $maskGraphics.Dispose()
+
+    for ($y = 0; $y -lt $size; $y++) {
+        for ($x = 0; $x -lt $size; $x++) {
+            $maskAlpha = $mask.GetPixel($x, $y).A
+            if ($maskAlpha -eq 0) {
+                continue
+            }
+            $pixel = $Bitmap.GetPixel($x, $y)
+            $remainingAlpha = [int][Math]::Round($pixel.A * (255 - $maskAlpha) / 255.0)
+            $Bitmap.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($remainingAlpha, $pixel.R, $pixel.G, $pixel.B))
         }
     }
 
-    $symbolPen.Dispose()
-    $discBrush.Dispose()
+    $mask.Dispose()
+}
+
+function Add-PathToBitmap {
+    param(
+        [System.Drawing.Bitmap] $Bitmap,
+        [System.Drawing.Drawing2D.GraphicsPath] $Path,
+        [System.Drawing.Color] $Color,
+        [System.Drawing.RectangleF] $OnlyInside = [System.Drawing.RectangleF]::Empty)
+
+    $graphics = New-SmoothGraphics -Bitmap $Bitmap
+    if (-not $OnlyInside.IsEmpty) {
+        $graphics.SetClip($OnlyInside)
+    }
+    $brush = [System.Drawing.SolidBrush]::new($Color)
+    $graphics.FillPath($brush, $Path)
+    $brush.Dispose()
     $graphics.Dispose()
+}
+
+function New-RoundedRectanglePath {
+    param([single] $Left, [single] $Top, [single] $Width, [single] $Height, [single] $CornerRadius)
+
+    $diameter = 2 * $CornerRadius
+    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $path.AddArc($Left, $Top, $diameter, $diameter, 180, 90)
+    $path.AddArc($Left + $Width - $diameter, $Top, $diameter, $diameter, 270, 90)
+    $path.AddArc($Left + $Width - $diameter, $Top + $Height - $diameter, $diameter, $diameter, 0, 90)
+    $path.AddArc($Left, $Top + $Height - $diameter, $diameter, $diameter, 90, 90)
+    $path.CloseFigure()
+    return $path
+}
+
+function Get-LockGeometry {
+    # Every measure is a whole number of pixels (or a half, for a centre line), so that the
+    # small sizes land on the pixel grid. The lock fills the square to within one pixel:
+    # one pixel is left free on the left, on the right and below. At 16 pixels: a body 14
+    # wide and 8 high, under a shackle 10 wide drawn with a 2-pixel line.
+    param([int] $Size)
+
+    $padding = 1
+    $strokeWidth = [int][Math]::Max(2, [Math]::Floor($Size / 8.0))
+    $bodyTop = [int][Math]::Round($Size * 0.44)
+    $shackleOuterWidth = 2 * [int][Math]::Round($Size * 0.3)
+    $shackleRadius = ($shackleOuterWidth - $strokeWidth) / 2.0
+
+    # One pixel is left free above the shackle too, unless the open shackle would then end
+    # too close to the body to read as open. In that case, at 16 pixels, the shackle goes
+    # up to the edge.
+    $smallestOpenGap = [Math]::Max(2.0, [Math]::Round($Size / 10.0))
+    $shackleArcCenterY = [Math]::Min($padding + ($strokeWidth / 2.0) + $shackleRadius, $bodyTop - $smallestOpenGap)
+
+    return [pscustomobject]@{
+        Size              = $Size
+        StrokeWidth       = $strokeWidth
+        BorderWidth       = [int][Math]::Max(2, [Math]::Floor($Size / 10.0))
+        BodyLeft          = $padding
+        BodyTop           = $bodyTop
+        BodyWidth         = $Size - (2 * $padding)
+        BodyHeight        = $Size - $padding - $bodyTop
+        BodyCornerRadius  = [Math]::Max(1.0, $Size * 0.07)
+        ShackleCenterX    = $Size / 2.0
+        ShackleArcCenterY = $shackleArcCenterY
+        ShackleRadius     = $shackleRadius
+    }
+}
+
+function New-LettersPath {
+    # The letters DNS as an outline, sized to fit inside the lock body with room around
+    # them. Drawn as a path, not as text, so they can be cut out of the solid body.
+    param([pscustomobject] $Geometry)
+
+    $padding = [Math]::Max(1.0, $Geometry.Size / 32.0)
+    $boxLeft = $Geometry.BodyLeft + $Geometry.BorderWidth + $padding
+    $boxTop = $Geometry.BodyTop + $Geometry.BorderWidth + $padding
+    $boxWidth = $Geometry.BodyWidth - (2 * ($Geometry.BorderWidth + $padding))
+    $boxHeight = $Geometry.BodyHeight - (2 * ($Geometry.BorderWidth + $padding))
+
+    $fontFamily = [System.Drawing.FontFamily]::new('Segoe UI')
+    $path = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $path.AddString(
+        'DNS',
+        $fontFamily,
+        [int][System.Drawing.FontStyle]::Bold,
+        [single]100,
+        [System.Drawing.PointF]::new(0, 0),
+        [System.Drawing.StringFormat]::GenericTypographic)
+    $fontFamily.Dispose()
+
+    $lettersBounds = $path.GetBounds()
+    $scale = [Math]::Min($boxWidth / $lettersBounds.Width, $boxHeight / $lettersBounds.Height)
+    $scaledWidth = $lettersBounds.Width * $scale
+    $scaledHeight = $lettersBounds.Height * $scale
+
+    # Matrix steps are applied last to first: move the letters to the origin, scale them,
+    # then centre them in the box.
+    $matrix = [System.Drawing.Drawing2D.Matrix]::new()
+    $matrix.Translate([single]($boxLeft + (($boxWidth - $scaledWidth) / 2)), [single]($boxTop + (($boxHeight - $scaledHeight) / 2)))
+    $matrix.Scale([single]$scale, [single]$scale)
+    $matrix.Translate([single](-$lettersBounds.X), [single](-$lettersBounds.Y))
+    $path.Transform($matrix)
+    $matrix.Dispose()
+    return $path
+}
+
+function New-LockBitmap {
+    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge)
+
+    $geometry = Get-LockGeometry -Size $Size
+    $bitmap = New-TransparentBitmap -Size $Size
+    $graphics = New-SmoothGraphics -Bitmap $bitmap
+
+    # The shackle. Closed, both legs run into the body. Open, it has no right leg and its
+    # arc stops well before coming level on the right, so the free end hangs high above the
+    # body. A half circle that merely stopped short of the body did not look open enough at
+    # 16 and 20 pixels (owner, 2026-12-07).
+    $shackleLeft = $geometry.ShackleCenterX - $geometry.ShackleRadius
+    $shackleRight = $geometry.ShackleCenterX + $geometry.ShackleRadius
+    $legBottom = $geometry.BodyTop + 1
+    $arcSweepDegrees = if ($IsShackleOpen) { 135 } else { 180 }
+
+    $shacklePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $shacklePath.AddLine([single]$shackleLeft, [single]$legBottom, [single]$shackleLeft, [single]$geometry.ShackleArcCenterY)
+    $shacklePath.AddArc(
+        [single]$shackleLeft,
+        [single]($geometry.ShackleArcCenterY - $geometry.ShackleRadius),
+        [single](2 * $geometry.ShackleRadius),
+        [single](2 * $geometry.ShackleRadius),
+        180,
+        $arcSweepDegrees)
+    if (-not $IsShackleOpen) {
+        $shacklePath.AddLine([single]$shackleRight, [single]$geometry.ShackleArcCenterY, [single]$shackleRight, [single]$legBottom)
+    }
+
+    $shacklePen = [System.Drawing.Pen]::new($Color, $geometry.StrokeWidth)
+    $shacklePen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $graphics.DrawPath($shacklePen, $shacklePath)
+    $shacklePen.Dispose()
+    $shacklePath.Dispose()
+
+    $bodyPath = New-RoundedRectanglePath -Left $geometry.BodyLeft -Top $geometry.BodyTop -Width $geometry.BodyWidth -Height $geometry.BodyHeight -CornerRadius $geometry.BodyCornerRadius
+    $bodyBrush = [System.Drawing.SolidBrush]::new($Color)
+    $graphics.FillPath($bodyBrush, $bodyPath)
+    $bodyBrush.Dispose()
+    $bodyPath.Dispose()
+    $graphics.Dispose()
+
+    # An empty body is the solid body with its inside cut out, leaving a border.
+    $insidePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $insidePath.AddRectangle([System.Drawing.RectangleF]::new(
+            $geometry.BodyLeft + $geometry.BorderWidth,
+            $geometry.BodyTop + $geometry.BorderWidth,
+            $geometry.BodyWidth - (2 * $geometry.BorderWidth),
+            $geometry.BodyHeight - (2 * $geometry.BorderWidth)))
+    if ($Body -eq 'Empty') {
+        Remove-PathFromBitmap -Bitmap $bitmap -Path $insidePath
+    }
+    $insidePath.Dispose()
+
+    if ($Size -ge $smallestSizeWithLetters) {
+        # On a solid body the letters are cut out; on an empty one they are drawn in the
+        # state color.
+        $lettersPath = New-LettersPath -Geometry $geometry
+        if ($Body -eq 'Empty') {
+            Add-PathToBitmap -Bitmap $bitmap -Path $lettersPath -Color $Color
+        }
+        else {
+            Remove-PathFromBitmap -Bitmap $bitmap -Path $lettersPath
+        }
+        $lettersPath.Dispose()
+    }
+
+    if ($Badge) {
+        # Lower right, the badge would cover the letters, so where there are letters it sits
+        # on the shackle's shoulder. Without letters, lower right keeps the shackle whole,
+        # which matters more at 16 pixels.
+        $badgeCorner = if ($Size -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
+        Add-BadgeToBitmap -Bitmap $bitmap -Color $Color -Symbol $Badge -Corner $badgeCorner
+    }
+
     return $bitmap
+}
+
+function Add-BadgeToBitmap {
+    # A round badge in a corner, as Windows Security puts a check, "!" or cross on its
+    # shield. A clear ring keeps it apart from the symbol beneath it, and its sign is cut
+    # out, so the taskbar shows through on any theme. Its radius is a whole number of
+    # pixels so its edge stays sharp.
+    param([System.Drawing.Bitmap] $Bitmap, [System.Drawing.Color] $Color, [string] $Symbol, [string] $Corner = 'BottomRight')
+
+    $size = $Bitmap.Width
+    $badgeRadius = [int][Math]::Round($size * 0.26)
+    $badgeCenterX = $size - $badgeRadius
+    $badgeCenterY = if ($Corner -eq 'TopRight') { $badgeRadius } else { $size - $badgeRadius }
+    $clearRingWidth = [Math]::Max(1.0, $size / 16.0)
+
+    $clearDiscRadius = $badgeRadius + $clearRingWidth
+    $clearDiscPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $clearDiscPath.AddEllipse([single]($badgeCenterX - $clearDiscRadius), [single]($badgeCenterY - $clearDiscRadius), [single](2 * $clearDiscRadius), [single](2 * $clearDiscRadius))
+    Remove-PathFromBitmap -Bitmap $Bitmap -Path $clearDiscPath
+    $clearDiscPath.Dispose()
+
+    $badgePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $badgePath.AddEllipse([single]($badgeCenterX - $badgeRadius), [single]($badgeCenterY - $badgeRadius), [single](2 * $badgeRadius), [single](2 * $badgeRadius))
+    Add-PathToBitmap -Bitmap $Bitmap -Path $badgePath -Color $Color
+    $badgePath.Dispose()
+
+    $signPen = [System.Drawing.Pen]::new([System.Drawing.Color]::Black, [single][Math]::Max(1.5, $size * 0.085))
+    $signPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $signPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $signPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+
+    switch ($Symbol) {
+        'Cross' {
+            $crossArmLength = $badgeRadius * 0.42
+            foreach ($direction in 1, -1) {
+                $crossLinePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+                $crossLinePath.AddLine(
+                    [single]($badgeCenterX - $crossArmLength),
+                    [single]($badgeCenterY - ($direction * $crossArmLength)),
+                    [single]($badgeCenterX + $crossArmLength),
+                    [single]($badgeCenterY + ($direction * $crossArmLength)))
+                $crossLinePath.Widen($signPen)
+                $signPath.AddPath($crossLinePath, $false)
+                $crossLinePath.Dispose()
+            }
+        }
+        'Exclamation' {
+            $barPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+            $barPath.AddLine(
+                [single]$badgeCenterX, [single]($badgeCenterY - ($badgeRadius * 0.52)),
+                [single]$badgeCenterX, [single]($badgeCenterY + ($badgeRadius * 0.08)))
+            $barPath.Widen($signPen)
+            $signPath.AddPath($barPath, $false)
+            $barPath.Dispose()
+
+            $dotRadius = $signPen.Width * 0.55
+            $dotCenterY = $badgeCenterY + ($badgeRadius * 0.5)
+            $signPath.AddEllipse([single]($badgeCenterX - $dotRadius), [single]($dotCenterY - $dotRadius), [single](2 * $dotRadius), [single](2 * $dotRadius))
+        }
+    }
+
+    # Winding fill, so where the two strokes of the cross overlap they stay cut out.
+    $signPath.FillMode = [System.Drawing.Drawing2D.FillMode]::Winding
+    Remove-PathFromBitmap -Bitmap $Bitmap -Path $signPath
+    $signPath.Dispose()
+    $signPen.Dispose()
+}
+
+function New-StateBitmap {
+    param([int] $Size, [pscustomobject] $StateIcon)
+
+    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge
 }
 
 function ConvertTo-IconImageBytes {
@@ -112,18 +443,21 @@ function ConvertTo-IconImageBytes {
     return $stream.ToArray()
 }
 
-function Write-StateIcon {
-    param(
-        [string] $FileName,
-        [System.Drawing.Color] $DiscColor,
-        [string] $Symbol,
-        [System.Drawing.Color] $SymbolColor = [System.Drawing.Color]::White)
+function Write-IconFile {
+    param([string] $FileName, [System.Drawing.Bitmap[]] $Bitmaps)
 
-    $images = foreach ($iconSize in $iconSizes) {
-        $bitmap = New-StateBitmap -Size $iconSize -DiscColor $DiscColor -Symbol $Symbol -SymbolColor $SymbolColor
-        [pscustomobject]@{ Size = $iconSize; Bytes = (ConvertTo-IconImageBytes -Bitmap $bitmap) }
-        $bitmap.Dispose()
-    }
+    # A 256-pixel image is stored as PNG, which every Windows version since Vista reads,
+    # and which keeps it a few kilobytes instead of a quarter of a megabyte.
+    $images = @(foreach ($bitmap in $Bitmaps) {
+            if ($bitmap.Width -ge 256) {
+                $pngStream = [System.IO.MemoryStream]::new()
+                $bitmap.Save($pngStream, [System.Drawing.Imaging.ImageFormat]::Png)
+                [pscustomobject]@{ Size = $bitmap.Width; Bytes = $pngStream.ToArray() }
+            }
+            else {
+                [pscustomobject]@{ Size = $bitmap.Width; Bytes = (ConvertTo-IconImageBytes -Bitmap $bitmap) }
+            }
+        })
 
     $stream = [System.IO.MemoryStream]::new()
     $writer = [System.IO.BinaryWriter]::new($stream)
@@ -133,8 +467,10 @@ function Write-StateIcon {
 
     $imageOffset = 6 + (16 * $images.Count)
     foreach ($image in $images) {
-        $writer.Write([byte]$image.Size)
-        $writer.Write([byte]$image.Size)
+        # The directory stores the width and height in one byte each; 0 means 256.
+        $directorySize = if ($image.Size -ge 256) { 0 } else { $image.Size }
+        $writer.Write([byte]$directorySize)
+        $writer.Write([byte]$directorySize)
         $writer.Write([byte]0)
         $writer.Write([byte]0)
         $writer.Write([int16]1)
@@ -154,7 +490,96 @@ function Write-StateIcon {
     Write-Host "Wrote $iconPath"
 }
 
-Write-StateIcon -FileName 'StateSecured.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 16, 124, 16)) -Symbol 'Check'
-Write-StateIcon -FileName 'StatePartlySecured.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 255, 185, 0)) -Symbol 'Ring' -SymbolColor ([System.Drawing.Color]::FromArgb(255, 32, 32, 32))
-Write-StateIcon -FileName 'StateNotSecured.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 196, 43, 28)) -Symbol 'Exclamation'
-Write-StateIcon -FileName 'StateNoInternet.ico' -DiscColor ([System.Drawing.Color]::FromArgb(255, 110, 110, 110)) -Symbol 'Bar'
+function Write-PreviewImage {
+    # One row per state: the light-taskbar set on a light panel and the dark-taskbar set on
+    # a dark panel. Every size at its real pixel size, then the 16-pixel image eight times
+    # enlarged and the 32-pixel image four times enlarged, without smoothing, so single
+    # pixels can be judged.
+    param([string] $Path, [object[]] $BitmapsPerState, [object[]] $BitmapsPerStateOnLightTaskbar)
+
+    $panelWidth = 520
+    $rowHeight = 152
+    $panelHeight = 20 + ($rowHeight * $BitmapsPerState.Count)
+    $taskbarColors = [System.Drawing.Color]::FromArgb(255, 243, 243, 243), [System.Drawing.Color]::FromArgb(255, 32, 32, 32)
+
+    $preview = [System.Drawing.Bitmap]::new($panelWidth * $taskbarColors.Count, $panelHeight, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $graphics = [System.Drawing.Graphics]::FromImage($preview)
+    $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+    $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+
+    for ($panelIndex = 0; $panelIndex -lt $taskbarColors.Count; $panelIndex++) {
+        $panelLeft = $panelIndex * $panelWidth
+        $panelBrush = [System.Drawing.SolidBrush]::new($taskbarColors[$panelIndex])
+        $graphics.FillRectangle($panelBrush, $panelLeft, 0, $panelWidth, $panelHeight)
+        $panelBrush.Dispose()
+
+        for ($stateIndex = 0; $stateIndex -lt $BitmapsPerState.Count; $stateIndex++) {
+            $bitmaps = if ($panelIndex -eq 0) { $BitmapsPerStateOnLightTaskbar[$stateIndex] } else { $BitmapsPerState[$stateIndex] }
+            $rowTop = 20 + ($stateIndex * $rowHeight)
+            $left = $panelLeft + 20
+
+            foreach ($bitmap in ($bitmaps | Where-Object { $_.Width -le 48 })) {
+                $graphics.DrawImage($bitmap, $left, $rowTop, $bitmap.Width, $bitmap.Height)
+                $left += $bitmap.Width + 12
+            }
+
+            $smallestBitmap = $bitmaps | Where-Object { $_.Width -eq 16 }
+            $graphics.DrawImage($smallestBitmap, $left, $rowTop, 128, 128)
+            $left += 128 + 16
+
+            $bitmapWithLetters = $bitmaps | Where-Object { $_.Width -eq 32 }
+            $graphics.DrawImage($bitmapWithLetters, $left, $rowTop, 128, 128)
+        }
+    }
+
+    $graphics.Dispose()
+    $preview.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $preview.Dispose()
+    Write-Host "Wrote $Path"
+}
+
+# Dot-sourced (as New-AppLogo.ps1 does), the script only defines its drawing functions.
+if ($MyInvocation.InvocationName -eq '.') {
+    return
+}
+
+[void][System.IO.Directory]::CreateDirectory($artworkDirectory)
+
+$bitmapsPerState = @(foreach ($stateIcon in $stateIcons) {
+        $bitmaps = [System.Drawing.Bitmap[]]@(foreach ($iconSize in $iconSizes) {
+                New-StateBitmap -Size $iconSize -StateIcon $stateIcon
+            })
+        Write-IconFile -FileName $stateIcon.FileName -Bitmaps $bitmaps
+
+        $artworkBitmap = New-StateBitmap -Size $artworkSize -StateIcon $stateIcon
+        $artworkPath = Join-Path $artworkDirectory ([System.IO.Path]::GetFileNameWithoutExtension($stateIcon.FileName) + "-$artworkSize.png")
+        $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $artworkBitmap.Dispose()
+        Write-Host "Wrote $artworkPath"
+        # The comma keeps each state's bitmaps together as one item of the outer list.
+        , $bitmaps
+    })
+
+$bitmapsPerStateOnLightTaskbar = @(foreach ($stateIcon in $stateIconsOnLightTaskbar) {
+        $bitmaps = [System.Drawing.Bitmap[]]@(foreach ($iconSize in $iconSizes) {
+                New-StateBitmap -Size $iconSize -StateIcon $stateIcon
+            })
+        Write-IconFile -FileName $stateIcon.FileName -Bitmaps $bitmaps
+
+        $artworkBitmap = New-StateBitmap -Size $artworkSize -StateIcon $stateIcon
+        $artworkPath = Join-Path $artworkDirectory ([System.IO.Path]::GetFileNameWithoutExtension($stateIcon.FileName) + "-$artworkSize.png")
+        $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $artworkBitmap.Dispose()
+        Write-Host "Wrote $artworkPath"
+        , $bitmaps
+    })
+
+if ($PreviewPath) {
+    Write-PreviewImage -Path $PreviewPath -BitmapsPerState $bitmapsPerState -BitmapsPerStateOnLightTaskbar $bitmapsPerStateOnLightTaskbar
+}
+
+foreach ($bitmaps in ($bitmapsPerState + $bitmapsPerStateOnLightTaskbar)) {
+    foreach ($bitmap in $bitmaps) {
+        $bitmap.Dispose()
+    }
+}
