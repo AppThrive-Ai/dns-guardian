@@ -9,7 +9,7 @@
         StatePartlySecured.ico  closed lock, solid body, in the Secured teal, with a "!"
                                 in an amber round badge
         StateNotSecured.ico     open lock, empty body
-        StateNoInternet.ico     closed lock, empty body, in grey, with a cross in a round badge
+        StateNoInternet.ico     closed lock, solid body, in grey, with a cross in a round badge
 
     Each state has its own shape as well as its own color, so the state can be told apart
     without relying on color (PRD section 10). The tooltip always carries the state as text.
@@ -17,8 +17,10 @@
     it does not work. No Internet was first drawn as Wi-Fi arcs; the owner replaced them
     with a lock (2026-12-07), because a Wi-Fi symbol beside Windows' own network icon would
     confuse. The lock is closed, not open, so that losing the connection does not look
-    like losing protection: the state means "not judged". Its closed shackle and its cross
-    badge tell it from DNS Not Secured by shape, not only by color.
+    like losing protection: the state means "not judged". It has the same solid shape as
+    DNS Secured and DNS Partly Secured, so its badge is what tells it apart: a grey cross,
+    against no badge and against an amber "!". The badge must not become amber or a "!":
+    to people with red-green color blindness teal and grey look alike.
 
     From 32 pixels up the lock carries the letters DNS. Below that the letters would be an
     unreadable smudge, so the small sizes, which are the ones the notification area uses at
@@ -89,7 +91,7 @@ function New-StateIconList {
         [pscustomobject]@{ FileName = "StateSecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = $null; BadgeColor = $teal }
         [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation'; BadgeColor = $amber }
         [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $burntOrange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null; BadgeColor = $burntOrange }
-        [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Empty'; IsShackleOpen = $false; Badge = 'Cross'; BadgeColor = $grey }
+        [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross'; BadgeColor = $grey }
     )
 }
 

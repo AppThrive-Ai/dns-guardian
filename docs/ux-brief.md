@@ -110,7 +110,7 @@ Outside the window:
 | DNS Secured | Closed lock, solid body | The same, without letters |
 | DNS Partly Secured | Closed lock, solid body, in the Secured teal, with a "!" in an amber round badge | The same, without letters |
 | DNS Not Secured | Open lock, empty body, in orange. The shackle is a hook with its free end high above the body | Eye: `View` glyph (U+E890) of Segoe Fluent Icons |
-| No Internet | Closed lock, empty body, in grey, with a cross in a round badge | The same, without letters |
+| No Internet | Closed lock, solid body, in grey, with a grey cross in a round badge | The same, without letters |
 
 Approved by the owner on 2026-12-07, after the first drawings. The badges follow Windows
 Security: "!" means it works but needs a look, a cross means it does not work. The "!"
@@ -134,9 +134,12 @@ Changed by the owner on 2026-12-07, after seeing the icons on the taskbar (dark,
   `DnsGuardianStatePartlySecuredBrush`. The evidence line for this state is dashed and
   drawn in the Secured brush; the amber is on the badge only.
 - **`No Internet` is a lock, not Wi-Fi arcs.** A Wi-Fi symbol beside Windows' own network
-  icon would confuse. It is a closed grey outline with a cross badge. Closed, so that
-  losing the connection does not look like losing protection: the state means "not
-  judged". The closed shackle and the badge tell it from `DNS Not Secured` by shape.
+  icon would confuse. It is a closed, solid grey lock with a grey cross badge. Closed, so
+  that losing the connection does not look like losing protection: the state means "not
+  judged". It has the same shape as the two teal locks, so the badge tells it apart: a
+  grey cross, against no badge (`DNS Secured`) and an amber "!" (`DNS Partly Secured`).
+  A yellow badge or a "!" was considered for it and not used, because teal and grey look
+  alike to people with red-green color blindness.
 - **The open lock looks open.** Its shackle is a hook: no right leg, and an arc that
   stops well before coming level. A half circle that stopped just short of the body left
   too small a gap at 16 and 20 px.
@@ -157,8 +160,9 @@ of the small sizes, each set on its own taskbar color. The `artwork` folder is n
 shackle whole; from 32 px up it sits on the shackle's shoulder, keeping the letters
 whole.
 
-Known risks: three of the four marks are now locks, so `DNS Secured` and `No Internet`
-rest on solid against outline and on the cross badge. The eye means "can be seen", and
+Known risks: all four marks are locks, and three are closed solid locks, so
+`DNS Secured`, `DNS Partly Secured` and `No Internet` rest on their badges as well as
+their colors. The eye means "can be seen", and
 in password fields it means "show", so the words beside it stay "not encrypted". The
 icons were checked by the owner on a real taskbar, which led to the changes above; the
 light-taskbar set has not been seen on a real light taskbar. A five-second test with three to five people, naming what each 16 px icon means, would show which one
@@ -312,8 +316,9 @@ test with people:
 - Orange stays clearly apart from grey in both themes.
 - Teal looks greyish to people with red-green color blindness, so `DNS Secured` and
   `No Internet` are close in color in both themes. This is the one weak pair, and both
-  are closed locks: they differ by a solid against an outlined body and by the cross
-  badge.
+  are closed solid locks: they differ by the grey cross badge. `DNS Partly Secured` and
+  `No Internet` differ by the badge too, amber "!" against grey cross, and amber against
+  grey stays clear.
 - Orange and amber are close in the light theme. They are never compared: amber appears
   only as the badge on a teal lock.
 
@@ -390,8 +395,8 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
    with a lock, rejected both, and chose a padlock with the letters DNS in it.
    Family as it stands after the owner's check on a real taskbar on 2026-12-07
    (section 3): closed teal lock for Secured, the same lock with an amber "!" badge for
-   Partly Secured, open orange lock for Not Secured, closed grey outlined lock with a
-   cross badge for No Internet. The letters are left out below 32 px, so the 16 px tray
+   Partly Secured, open orange lock for Not Secured, closed grey lock with a grey cross
+   badge for No Internet. The letters are left out below 32 px, so the 16 px tray
    icon is the lock alone. The evidence line carries the same icons, except an eye ("not
    private") for Not Secured: the Fluent `View` glyph (U+E890), shown with a `FontIcon`,
    so it needs no asset and no license notice. The locks are drawn by us.
