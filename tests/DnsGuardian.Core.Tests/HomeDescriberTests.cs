@@ -360,10 +360,10 @@ public sealed class HomeDescriberTests
         Assert.Equal("Today 14:31", HomeDescriber.DescribeWhenInList(ObservationTime, ObservationTime.AddMinutes(5), british));
         Assert.Equal("Yesterday 14:31", HomeDescriber.DescribeWhenInList(ObservationTime.AddDays(-1), ObservationTime, british));
         Assert.Equal(
-            ObservationTime.AddDays(-3).ToString("M", british) + " 14:31",
+            ObservationTime.AddDays(-3).ToString("M", british) + ", 14:31",
             HomeDescriber.DescribeWhenInList(ObservationTime.AddDays(-3), ObservationTime, british));
         Assert.Equal(
-            ObservationTime.AddYears(-1).ToString("d", british) + " 14:31",
+            ObservationTime.AddYears(-1).ToString("d", british) + ", 14:31",
             HomeDescriber.DescribeWhenInList(ObservationTime.AddYears(-1), ObservationTime, british));
     }
 

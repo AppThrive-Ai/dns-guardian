@@ -574,8 +574,8 @@ section holds.
       confirmed", with the same sentence as "The change was made, but could not be
       confirmed". The title is engineering's adaptation; the owner can change it.
     - History: each entry is in a card, and its time is written in the style of Home's
-      last line: "Today 10:30 PM", "Yesterday 10:30 PM", then the date (with the year
-      when it is not this year). The first letter is a capital because the words start
+      last line: "Today 10:30 PM", "Yesterday 10:30 PM", then the date with a comma, as
+      in "December 6, 9:01 PM" (with the year when it is not this year). The first letter is a capital because the words start
       a line.
     - Settings, `Start with Windows`: the line under the switch no longer starts with
       "On." or "Off."; the switch says it.
