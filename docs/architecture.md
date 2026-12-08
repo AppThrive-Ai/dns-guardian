@@ -202,9 +202,9 @@ Wording rules it keeps:
 - A PC under an organization's policy is pointed to its IT administrator.
 - It never suggests DNS Guardian changes anything by itself.
 
-In the window, the `Explain my DNS` button opens the explanation under the status. It is
-rewritten after every check, so it never describes an older state than the one shown.
-Technical details are in an expander.
+In the window, the `Explain my DNS` link on Home opens the explanation as its own page. It
+is rewritten after every check, and its first line says which state it is for and when
+that was checked. Technical details are in an expander.
 
 ## Provider profiles (Milestone 4)
 
@@ -339,7 +339,7 @@ In `DnsGuardian.App`:
   shown, saves the state when it changed, refreshes `Recent DNS changes`, and raises
   `NotificationRequested`.
 - `NotificationAreaIcon.ShowNotification` shows the notification through the tray icon
-  (`Shell_NotifyIcon`). Selecting it raises the same event as `Open DNS Guardian` in the tray
+  (`Shell_NotifyIcon`). Selecting it raises the same event as the first item of the tray
   menu. It can do nothing else.
 - The window subscribes to the Windows App SDK `PowerManager.SystemSuspendStatusChanged`
   event and asks for an observation when the PC wakes.
@@ -475,8 +475,10 @@ One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, g
 
 ### What the user sees
 
-- `Organization or VPN` on the main page: one or two sentences, and the signs found.
-- `Signs of an organization` under `Diagnostics`: each raw signal and the assessment.
+- A card on Home, only when signs were found: what was found in one line, what it may
+  mean, and a link to the Details page. `Use Quad9` is then an ordinary button.
+- `Organization or VPN` and `Signs of an organization` on the Details page: the sentences,
+  the signs found, each raw signal and the assessment.
 - Before a provider is set when the assessment is `Likely` or `Possible`: a dialog titled
   `Change DNS to <name> on this PC?` with the risk, what was found, and how to go back.
   `Cancel` (the default) changes nothing. `Change anyway` continues to the
@@ -492,3 +494,46 @@ One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, g
 - A VPN that directs DNS without an adapter of its own and without name-resolution rules
   is not found.
 - Not tested on a real domain-joined, Entra-joined or Intune-enrolled PC.
+
+## The window (redesign after Milestone 9)
+
+The design is in `docs/ux-brief.md`; its section 6 holds every decision and wording added
+while it was built. It changed presentation and flow only: when and how DNS is changed is
+as the sections above describe.
+
+One window, `MainWindow`, with Home and five pages (`Explain my DNS`, `Change DNS`,
+`History`, `Settings`, `Details`). There is no navigation pane: a page is reached by a link
+on Home and left with Back or Alt+Left. Only one is visible at a time. The tray icon and a
+notification always open Home, except while a change runs.
+
+Where the words come from. Text that depends on what was observed is composed in
+`DnsGuardian.Core`, so that it is unit-tested, and the window only places it:
+
+| Shown | Composed by |
+|---|---|
+| Home: state, provider line, why sentence, evidence rows, the notes, which actions are offered, the last line | `HomeDescriber` (`Home/HomeSummary.cs`) |
+| The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
+| The result card and the progress card of a DNS change | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
+| The Explain my DNS page | `DnsExplainer`, `HomeDescriber.DescribeExplanationLead` |
+| History entries | `DnsConfigurationChangeDescriber` |
+| Tray tooltip and the first item of the tray menu | `DnsProtectionDescriber.DescribeForTooltip`, `DescribeStateLine` |
+| Notifications | `ProtectionNotificationPolicy` |
+
+Rules the window keeps:
+
+- **Focus never lands on a button that changes DNS.** Home takes focus on `Verify now`, a
+  page on Back.
+- **`Use Quad9` is on Home only when it would change the state**, and is the accent action
+  only when no sign of an organization or a VPN was found.
+- **A change shows its progress on `Change DNS` and its result on Home**, next to the
+  state Windows reports afterwards. No result is drawn as a success.
+- **The state is always in words.** The mark, its color, and the style of the evidence
+  line repeat it. The marks are images written by `build/New-StateIcons.ps1`, painted in a
+  theme brush; in a contrast theme they take the text color.
+- **Links are underlined**, because their color follows the Windows accent color.
+- **Rows of buttons and links wrap** (`Layout/WrappingRowPanel`), and an evidence row
+  drops its line when the line no longer fits, so nothing is cut off with large text.
+
+`preferences.json` gained two values that only decide what is shown:
+`HasPreviousSettingsToRestore` (whether Home shows `Restore previous settings`) and
+`HasSeenIntroduction`. The elevated helper reads neither.

@@ -1,6 +1,6 @@
 # Owner Acceptance Testing
 
-This document is for the first installable handoff and later release candidates.
+This document is for the first installable handoff and later release candidates. The window was redesigned after Milestone 9: for the current window use the last section, "Redesign build", which also says where the things named in the older sections are now.
 
 ## Required handoff information
 
@@ -537,3 +537,57 @@ p. Only on a PC where an earlier build was used to add a provider of your own: i
 Not tested by hand before this round: everything above. Tested only by reading the running window through Windows' accessibility interface: that build 0.1.1031.0 starts and shows the state.
 
 Not built in this milestone, and why: visual polish beyond the plain layout; `Support this project` (needs the owner's link); testing with Windows Administrator Protection and a standard user account (needs a second account and a person at the prompts).
+
+## Redesign build (after Milestone 9)
+
+The window was redesigned (owner decision 83, `docs/ux-brief.md`). This section is the
+checklist for the window as it is now. The sections above describe the window as it was
+when each milestone was accepted; what they check about DNS still holds, but the places
+have new names:
+
+| Before | Now |
+|---|---|
+| The status bar at the top | Home: the mark, the state, the provider line and the why sentence |
+| `Why this status`, `Internet connection`, `Active connection`, IPv4, IPv6, `VPN or virtual network`, `Organization or VPN` on the first screen | Home's evidence rows; the full text is on the Details page |
+| The `Explain my DNS` button and section | The `Explain my DNS` link on Home and its page |
+| The `Change DNS` section, `Use Quad9 (recommended)` | The Change DNS page, `Use Quad9`; also `Use Quad9` on Home when it would change the state |
+| The result text under `Change DNS` | The card on Home after a change |
+| `Recent DNS changes` | The History page |
+| `Settings`, `Diagnostics` sections | The Settings and Details pages |
+| Tray menu `Open DNS Guardian` | The first item of the tray menu, which is the state in words |
+| Tooltip and title "DNS Guardian - ..." | Tooltip "DNS Guardian: DNS Secured by Quad9"; the window title is unchanged |
+
+Steps a to j change nothing on the PC, except that d asks you to change DNS in Windows
+Settings yourself. Steps k to p show a Windows prompt. Use a test PC or the acceptance
+virtual machine.
+
+First run and Home
+
+a. Install on a PC where DNS Guardian was never run, with Windows on automatic DNS, and start it. Expected: the window is about 460 by 640. At the top a card reads "DNS Guardian checks how Windows is set up to look up website names. It changes nothing unless you ask." Under it: the orange open lock, `DNS Not Secured`, "Lookups go to your router", one sentence of why, one row "This PC ... Your router" with "<connection>, not encrypted" and the router's address, the note "These are the settings Windows holds, not proof of how each lookup travels.", the accent button `Use Quad9` with a sentence under it, then `Verify now` and the link `Explain my DNS` in one row, the line "Checked today at <time>. No changes seen yet.", and the links `Change DNS`, `History`, `Settings`, `Details`. Every link is underlined. Keyboard focus is on `Verify now`.
+b. Close the introduction with its X. Exit DNS Guardian from the tray menu and start it again. Expected: the introduction does not return.
+c. Make the window as narrow and as short as it goes. Expected: it stops at about 360 by 480, the page scrolls, the row of buttons and the row of links wrap, and nothing is cut off sideways.
+d. In Windows Settings set the connection's DNS by hand and choose `Verify now` after each: (1) `9.9.9.9` and `149.112.112.112` with DNS over HTTPS on and fallback off. Expected: teal closed lock, `DNS Secured`, "by Quad9", a solid line with a small lock in the row, no `Use Quad9`. (2) The same with fallback to plaintext on. Expected: amber lock with "!", `DNS Partly Secured`, "by Quad9", the why sentence starts "Not fully private.", a dashed line, `Use Quad9` with "Sets Quad9 again with encryption required, which turns the unencrypted fallback off." (3) `8.8.8.8` with DNS over HTTPS off. Expected: `DNS Not Secured`, "Lookups go to Google Public DNS", a dotted line with an eye, and under the buttons "To keep Google Public DNS, turn on encryption in Windows Settings: ...". (4) `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on and fallback off. Expected: `DNS Secured`, "by Cloudflare", and under the buttons "Cloudflare was not set by DNS Guardian, which sets only Quad9." Set DNS back to automatic.
+e. Disconnect the network (or connect to a network that needs a sign-in). Expected: grey lock with a cross, `No Internet`, "DNS is not judged without a connection", the row's right-hand label "Not reached". `Use automatic DNS` is on Home only if DNS servers are set by hand on the connection. Reconnect.
+
+Pages, keyboard, screen reader, themes
+
+f. Open each of `Explain my DNS`, `Change DNS`, `History`, `Settings`, `Details` and return with the Back button, and once with Alt+Left. Expected: each page has its title and Back first; returning puts focus on `Verify now`; opening a page changes nothing. `Explain my DNS` starts with "For <state>, as checked today at <time>." History shows one entry per change (time, what changed, who) and, under the list, the sentence on unknown origins.
+g. Without the mouse, press Tab through Home and through each page. Expected: the order is the reading order; on Home, `Use Quad9` when shown, `Verify now`, the quiet action when shown, `Explain my DNS`, then the page links; the focus rectangle is always visible. Alt+V chooses `Verify now`; Alt+U `Use Quad9` when shown (cancel the Windows prompt).
+h. Start Narrator (Ctrl+Win+Enter). Expected: on Home the state is a heading and is spoken when it changes, not on every check; an evidence row is read as one sentence, for example "This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112."; `Use Quad9` is read with the sentence under it; on Change DNS each button is read with its card's sentence; the close button of the introduction is "Close this introduction"; the Back button is "Back to Home".
+i. Look at Home and one page in Windows light mode, dark mode, and a contrast theme (Settings, Accessibility, Contrast themes), at display scale 100% and 150%. Expected: the mark is sharp at both scales; in a contrast theme the mark and lines take the text color and everything stays readable. With Accessibility, Text size at 200%: text wraps, buttons wrap, and when the line of an evidence row no longer fits it is left out and the row is text only. Set everything back.
+j. Tray. Rest the pointer on the icon. Expected: "DNS Guardian: <state>", with "by Quad9" when Quad9 is set. Right-click. Expected: the first item is the state in words, in bold, and opens the window; then `Verify now`; then `Exit`. `Verify now` here updates "Checked today at <time>" on Home and opens nothing. With Windows in light mode the icon is the darker set. Under Settings choose `Show a test notification`. Expected: a notification with the state's lock as its image and the button `Open DNS Guardian`.
+
+Changes (Windows prompt)
+
+k. With Windows on automatic DNS, choose `Use Quad9` on Home and answer No at the Windows prompt. Expected: while the prompt is open the window is on Change DNS with a card "Waiting for your approval" and the four actions unavailable; afterwards the window is on Home with a card "Nothing was changed", "You declined the Windows prompt." The card closes with its X.
+l. Choose `Use Quad9` again and answer Yes. Expected: no dialog from DNS Guardian before the Windows prompt. After approval the card on Change DNS reads "Quad9 is set on <connection>. Watching your connection". After about ten seconds the window is on Home: `DNS Secured`, "by Quad9", and a card "Quad9 is set on <connection>", "Windows still reports Internet access. Your previous settings are saved." The card has no green check. `Restore previous settings` is now on Home, and the last line ends "made by DNS Guardian." No notification appears.
+m. Choose `Use Quad9` once more (from Change DNS). Expected: "Nothing was changed", "Your Wi-Fi and Ethernet connections were already set to Quad9."
+n. Choose `Restore previous settings` on Home and approve. Expected: a card "Your previous settings were put back", the state from before step l, and `Restore previous settings` is no longer on Home (it stays on Change DNS).
+o. On Change DNS choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, `Cancel` as the default; `Cancel` changes nothing and shows no card. Then choose `Use automatic DNS`, confirm and approve. Expected: a dialog first; afterwards a card "DNS now comes from the network" or, if it was already so, "Nothing was changed".
+p. Only on a PC with a VPN connected, a work account, or joined to an organization: open Home. Expected: a card "A VPN, a work account or DNS rules were found" (or "An organization appears to run this PC") with the link "See what was found", which opens Details; `Use Quad9`, when offered, is an ordinary button after `Verify now`, and choosing it asks for confirmation before the Windows prompt.
+
+Upgrade
+
+q. Install this build over a build from before the redesign on a PC where `Use Quad9` was used and is still in effect. Expected: the introduction is shown once; `Restore previous settings` is on Home; nothing in Windows changed.
+
+Not tested by hand before this round is listed in the handoff for the build.

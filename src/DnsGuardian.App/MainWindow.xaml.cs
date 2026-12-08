@@ -578,8 +578,11 @@ public sealed partial class MainWindow : Window
         rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         Style labelStyle = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
-        AddToEvidenceRow(rowGrid, new TextBlock { Text = "This PC", Style = labelStyle, VerticalAlignment = VerticalAlignment.Center }, column: 0);
-        AddToEvidenceRow(rowGrid, CreateEvidenceLine(lineStyle), column: 1);
+        TextBlock thisPcLabel = new() { Text = "This PC", Style = labelStyle, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Shapes.Line lineBeforeIcon = CreateEvidenceLine(lineStyle);
+        Microsoft.UI.Xaml.Shapes.Line lineAfterIcon = CreateEvidenceLine(lineStyle);
+        AddToEvidenceRow(rowGrid, thisPcLabel, column: 0);
+        AddToEvidenceRow(rowGrid, lineBeforeIcon, column: 1);
 
         // DNS Not Secured, and settings that could not be confirmed, show an eye: lookups
         // can be seen. The other kinds show their lock, without letters at this size.
@@ -591,15 +594,35 @@ public sealed partial class MainWindow : Window
         lineIcon.Height = lineIconSize;
         AddToEvidenceRow(rowGrid, lineIcon, column: 2);
 
-        AddToEvidenceRow(rowGrid, CreateEvidenceLine(lineStyle), column: 3);
-        AddToEvidenceRow(rowGrid, new TextBlock
+        AddToEvidenceRow(rowGrid, lineAfterIcon, column: 3);
+        TextBlock providerLabel = new()
         {
             Text = evidenceRow.ProviderLabel,
             Style = labelStyle,
             VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 160,
-        }, column: 4);
+        };
+        AddToEvidenceRow(rowGrid, providerLabel, column: 4);
+
+        // With large text or a narrow window the line no longer fits between its two
+        // labels. It is then left out and the row is text only: the sentence below
+        // already says everything the line does (docs/ux-brief.md, "200% text"). Whether
+        // it fits depends only on the labels and the row's width, never on the line
+        // itself, so showing and hiding it cannot flip back and forth.
+        void ShowLineOnlyWhenItFits()
+        {
+            double widthNeededWithLine = thisPcLabel.ActualWidth + providerLabel.ActualWidth + lineIconSize
+                + (2 * ShortestEvidenceLine) + (4 * rowGrid.ColumnSpacing);
+            Visibility lineVisibility = rowGrid.ActualWidth >= widthNeededWithLine ? Visibility.Visible : Visibility.Collapsed;
+            lineBeforeIcon.Visibility = lineVisibility;
+            lineIcon.Visibility = lineVisibility;
+            lineAfterIcon.Visibility = lineVisibility;
+        }
+
+        rowGrid.SizeChanged += (_, _) => ShowLineOnlyWhenItFits();
+        thisPcLabel.SizeChanged += (_, _) => ShowLineOnlyWhenItFits();
+        providerLabel.SizeChanged += (_, _) => ShowLineOnlyWhenItFits();
 
         // This one sentence is what a screen reader reads for the whole row.
         TextBlock settingText = new() { Text = evidenceRow.SettingSentence, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
@@ -623,6 +646,9 @@ public sealed partial class MainWindow : Window
 
         return rowGrid;
     }
+
+    // A line shorter than this on either side of its icon no longer reads as a line.
+    private const double ShortestEvidenceLine = 24;
 
     private static Microsoft.UI.Xaml.Shapes.Line CreateEvidenceLine(Style lineStyle)
     {

@@ -105,7 +105,7 @@ DNS suffixes, or name-resolution rules.
 Only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
-shown under `Organization or VPN` and, in raw form, under `Diagnostics`.
+shown as a card on Home when signs were found and, in full, on the Details page.
 
 ## Privacy review (Milestone 9)
 
