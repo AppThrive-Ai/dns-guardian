@@ -6,8 +6,7 @@
     The state mark is a padlock (docs/ux-brief.md, section 3):
 
         StateSecured.ico        closed lock, solid body
-        StatePartlySecured.ico  closed lock, solid body, in the Secured teal, with a "!"
-                                in an amber round badge
+        StatePartlySecured.ico  closed lock, solid body, in amber, with a "!" in a round badge
         StateNotSecured.ico     open lock, empty body
         StateNoInternet.ico     closed lock, solid body, in grey, with a cross in a round badge
 
@@ -18,9 +17,8 @@
     with a lock (2026-12-07), because a Wi-Fi symbol beside Windows' own network icon would
     confuse. The lock is closed, not open, so that losing the connection does not look
     like losing protection: the state means "not judged". It has the same solid shape as
-    DNS Secured and DNS Partly Secured, so its badge is what tells it apart: a grey cross,
-    against no badge and against an amber "!". The badge must not become amber or a "!":
-    to people with red-green color blindness teal and grey look alike.
+    DNS Secured, so its cross badge is what tells it apart by shape. To people with
+    red-green color blindness teal and grey look alike, so the badge must stay.
 
     From 32 pixels up the lock carries the letters DNS. Below that the letters would be an
     unreadable smudge, so the small sizes, which are the ones the notification area uses at
@@ -40,10 +38,10 @@
     decision of 2026-12-07. To people with red-green color blindness teal looks close to
     grey, the No Internet color, which is one more reason the shapes differ.
 
-    DNS Not Secured is amber, not red (owner's decision, 2026-12-07): it is the ordinary
-    state of a home network, and red is kept for real errors. DNS Partly Secured is the
-    teal lock with a badge in the same amber: secured, with a caveat. The two amber marks
-    differ in shape: an open outlined lock, and a badge on a closed teal lock.
+    Each state has its own color (owner's decisions, 2026-12-07): teal for DNS Secured,
+    with any provider; amber for DNS Partly Secured; orange, not red, for DNS Not Secured,
+    because it is the ordinary state of a home network; grey for No Internet. Red is kept
+    for real errors. Teal is used for no other state.
 
     Each mark fills its square to within one pixel on every side (owner's decision,
     2026-12-07), so that it does not look small beside other notification-area icons.
@@ -78,27 +76,26 @@ $artworkSize = 512
 $smallestSizeWithLetters = 32
 
 function New-StateIconList {
-    # The four state icons in one set of colors. BadgeColor is the color of the round
-    # badge; the rest of the mark is drawn in Color.
+    # The four state icons in one set of colors.
     param([hashtable] $Colors, [string] $FileNameSuffix)
 
     $teal = [System.Drawing.ColorTranslator]::FromHtml($Colors.Teal)
     $amber = [System.Drawing.ColorTranslator]::FromHtml($Colors.Amber)
-    $notSecured = [System.Drawing.ColorTranslator]::FromHtml($Colors.NotSecured)
+    $orange = [System.Drawing.ColorTranslator]::FromHtml($Colors.Orange)
     $grey = [System.Drawing.ColorTranslator]::FromHtml($Colors.Grey)
 
     return @(
-        [pscustomobject]@{ FileName = "StateSecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = $null; BadgeColor = $teal }
-        [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation'; BadgeColor = $amber }
-        [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $notSecured; Body = 'Empty'; IsShackleOpen = $true; Badge = $null; BadgeColor = $notSecured }
-        [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross'; BadgeColor = $grey }
+        [pscustomobject]@{ FileName = "StateSecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = $null }
+        [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $amber; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
+        [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $orange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
+        [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross' }
     )
 }
 
-# For a dark taskbar: bright. The owner chose this teal and this amber on a real taskbar.
-$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; NotSecured = '#FFC107'; Grey = '#C8C8C8' }
+# For a dark taskbar: bright. The owner chose these three colors on a real taskbar.
+$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; Orange = '#D77757'; Grey = '#C8C8C8' }
 # For a light taskbar: the same hues, darkened until they show on a light ground.
-$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; NotSecured = '#9D5D00'; Grey = '#5C5C5C' }
+$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; Orange = '#A8452F'; Grey = '#5C5C5C' }
 
 function New-TransparentBitmap {
     param([int] $Size)
@@ -258,7 +255,7 @@ function New-LettersPath {
 }
 
 function New-LockBitmap {
-    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge, [System.Drawing.Color] $BadgeColor = [System.Drawing.Color]::Empty)
+    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge)
 
     $geometry = Get-LockGeometry -Size $Size
     $bitmap = New-TransparentBitmap -Size $Size
@@ -329,8 +326,7 @@ function New-LockBitmap {
         # on the shackle's shoulder. Without letters, lower right keeps the shackle whole,
         # which matters more at 16 pixels.
         $badgeCorner = if ($Size -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
-        $colorOfBadge = if ($BadgeColor.IsEmpty) { $Color } else { $BadgeColor }
-        Add-BadgeToBitmap -Bitmap $bitmap -Color $colorOfBadge -Symbol $Badge -Corner $badgeCorner
+        Add-BadgeToBitmap -Bitmap $bitmap -Color $Color -Symbol $Badge -Corner $badgeCorner
     }
 
     return $bitmap
@@ -405,7 +401,7 @@ function Add-BadgeToBitmap {
 function New-StateBitmap {
     param([int] $Size, [pscustomobject] $StateIcon)
 
-    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge -BadgeColor $StateIcon.BadgeColor
+    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge
 }
 
 function ConvertTo-IconImageBytes {
