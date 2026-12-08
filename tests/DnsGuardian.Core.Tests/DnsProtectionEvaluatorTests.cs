@@ -1430,7 +1430,7 @@ public sealed class DnsProtectionEvaluatorTests
             evaluation,
             expectedProviderNames: [Quad9Name, CloudflareName],
             expectedUnrecognizedServerAddresses: [UnrecognizedProviderAddress]);
-        Assert.Equal("DNS Guardian - DNS Secured", DnsProtectionDescriber.DescribeForTooltip(evaluation));
+        Assert.Equal("DNS Guardian: DNS Secured", DnsProtectionDescriber.DescribeForTooltip(evaluation));
     }
 
     [Fact]

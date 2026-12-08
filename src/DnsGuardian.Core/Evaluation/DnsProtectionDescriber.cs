@@ -105,8 +105,12 @@ public static class DnsProtectionDescriber
         };
     }
 
-    /// <summary>A short status line for the tray icon's tooltip.</summary>
-    public static string DescribeForTooltip(DnsProtectionEvaluation evaluation)
+    /// <summary>
+    /// The state in one short line, with the provider when one recognized provider
+    /// encrypts: "DNS Secured by Quad9", or just "DNS Not Secured". The first item of the
+    /// tray menu.
+    /// </summary>
+    public static string DescribeStateLine(DnsProtectionEvaluation evaluation)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
 
@@ -115,8 +119,14 @@ public static class DnsProtectionDescriber
         bool isOneRecognizedProvider = evaluation.ProviderNames.Count == 1 && evaluation.UnrecognizedServerAddresses.Count == 0;
 
         return isEncrypted && isOneRecognizedProvider
-            ? $"DNS Guardian - {stateText} by {evaluation.ProviderNames[0]}"
-            : $"DNS Guardian - {stateText}";
+            ? $"{stateText} by {evaluation.ProviderNames[0]}"
+            : stateText;
+    }
+
+    /// <summary>The tray icon's tooltip: the app's name and the state line.</summary>
+    public static string DescribeForTooltip(DnsProtectionEvaluation evaluation)
+    {
+        return $"DNS Guardian: {DescribeStateLine(evaluation)}";
     }
 
     /// <summary>Every reason the state is not Secured, one per line. Empty when it is Secured.</summary>

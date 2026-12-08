@@ -73,21 +73,24 @@ public static class ProtectionNotificationPolicy
         string stateName = DnsProtectionDescriber.DescribeState(evaluation.State);
         string providers = DnsProtectionDescriber.DescribeProviders(evaluation);
 
+        // The title is the state's name, exactly as the window shows it. The body is the
+        // cause, when a connection was seen to change other than by DNS Guardian, and one
+        // fact (docs/ux-brief.md, "Notifications"). It asks nothing of the reader.
+        string cause = namesOfAdaptersChangedByOthers.Count == 0
+            ? string.Empty
+            : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
+
         if (evaluation.State < lastStateWithInternet)
         {
-            string cause = namesOfAdaptersChangedByOthers.Count == 0
-                ? string.Empty
-                : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
-
             return evaluation.State == DnsProtectionState.DnsNotSecured
                 ? new ProtectionNotification(
                     ProtectionNotificationKind.DnsNoLongerSecured,
                     stateName,
-                    $"{cause}DNS was {(lastStateWithInternet == DnsProtectionState.DnsSecured ? "secured" : "partly secured")} before and is not secured now. Select this message to open DNS Guardian and see why.")
+                    $"{cause}DNS was {(lastStateWithInternet == DnsProtectionState.DnsSecured ? "secured" : "partly secured")} before.")
                 : new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionReduced,
                     stateName,
-                    $"{cause}Windows is now allowed to fall back to unencrypted DNS. Select this message to open DNS Guardian and see why.");
+                    $"{cause}Windows may now fall back to unencrypted DNS.");
         }
 
         if (evaluation.State > lastStateWithInternet)
@@ -96,11 +99,11 @@ public static class ProtectionNotificationPolicy
                 ? new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionImproved,
                     stateName,
-                    $"DNS is now secured. It is provided by {providers}.")
+                    $"{cause}DNS is provided by {providers}.")
                 : new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionImproved,
                     stateName,
-                    $"DNS lookups are now set to be encrypted, and are provided by {providers}, but Windows is allowed to fall back to unencrypted DNS.");
+                    $"{cause}DNS is provided by {providers}, but Windows may fall back to unencrypted DNS.");
         }
 
         // Same state. While DNS is not secured there is nothing more to say. While it is
@@ -118,7 +121,7 @@ public static class ProtectionNotificationPolicy
             return new ProtectionNotification(
                 ProtectionNotificationKind.DnsProviderChanged,
                 "DNS provider changed",
-                $"DNS is now provided by {providers}.{before} Select this message to open DNS Guardian.");
+                $"{cause}DNS is now provided by {providers}.{before}");
         }
 
         return null;

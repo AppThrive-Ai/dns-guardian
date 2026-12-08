@@ -56,7 +56,12 @@ internal sealed class WindowsAppNotifier
     /// </summary>
     /// <param name="title">A few words that state what happened.</param>
     /// <param name="message">One or two sentences.</param>
-    internal bool TryShow(string title, string message)
+    /// <param name="stateIconName">
+    /// The state mark to show beside the text, such as "StateSecured", so that the state
+    /// is not carried by words alone; null for none. The image comes from the app's own
+    /// package, drawn for a light or a dark notification like the tray icon.
+    /// </param>
+    internal bool TryShow(string title, string message, string? stateIconName)
     {
         if (!isRegistered)
         {
@@ -65,12 +70,20 @@ internal sealed class WindowsAppNotifier
 
         try
         {
-            AppNotification notification = new AppNotificationBuilder()
+            AppNotificationBuilder notificationBuilder = new AppNotificationBuilder()
                 .AddText(title)
                 .AddText(message)
-                .AddButton(new AppNotificationButton("Open DNS Guardian").AddArgument("action", "open"))
-                .BuildNotification();
-            AppNotificationManager.Default.Show(notification);
+                .AddButton(new AppNotificationButton("Open DNS Guardian").AddArgument("action", "open"));
+
+            if (stateIconName is not null)
+            {
+                // Notifications are drawn by Windows in its own light or dark mode, the
+                // same one the taskbar follows.
+                string themeSuffix = Tray.TaskbarTheme.IsLight() ? Tray.TaskbarTheme.LightTaskbarFileNameSuffix : string.Empty;
+                notificationBuilder.SetAppLogoOverride(new Uri($"ms-appx:///Assets/{stateIconName}{themeSuffix}Notification.png"));
+            }
+
+            AppNotificationManager.Default.Show(notificationBuilder.BuildNotification());
             return true;
         }
         catch (Exception showException) when (showException is COMException or InvalidOperationException or ArgumentException)

@@ -88,6 +88,7 @@ public sealed partial class MainWindow : Window
     private bool isExiting;
     private bool isShowingStartupTaskState;
     private DnsObservation? lastObservationShown;
+    private string currentStateIconName = GetStateIconName(DnsProtectionState.NoInternet);
 
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
     public MainWindow()
@@ -322,8 +323,31 @@ public sealed partial class MainWindow : Window
 
     private void OnVerifyNowClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        // "Verify now" re-reads Windows immediately. It changes nothing.
-        observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        VerifyNow();
+    }
+
+    /// <summary>
+    /// Reads Windows again at once, as "Verify now" in the window and in the tray menu
+    /// ask for. It changes nothing.
+    /// </summary>
+    public void VerifyNow()
+    {
+        if (!isExiting)
+        {
+            observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        }
+    }
+
+    /// <summary>The name the files of a state's mark begin with, such as "StateSecured".</summary>
+    internal static string GetStateIconName(DnsProtectionState state)
+    {
+        return state switch
+        {
+            DnsProtectionState.DnsSecured => "StateSecured",
+            DnsProtectionState.DnsPartlySecured => "StatePartlySecured",
+            DnsProtectionState.DnsNotSecured => "StateNotSecured",
+            _ => "StateNoInternet",
+        };
     }
 
     /// <summary>
@@ -452,16 +476,10 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowHome(HomeSummary homeSummary, OrganizationHomeCard? organizationCard)
     {
-        string stateName = homeSummary.State switch
-        {
-            DnsProtectionState.DnsSecured => "Secured",
-            DnsProtectionState.DnsPartlySecured => "PartlySecured",
-            DnsProtectionState.DnsNotSecured => "NotSecured",
-            _ => "NoInternet",
-        };
+        currentStateIconName = GetStateIconName(homeSummary.State ?? DnsProtectionState.NoInternet);
 
-        StateMarkIcon.UriSource = new Uri($"ms-appx:///Assets/State{stateName}Mark.png");
-        StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        StateMarkIcon.UriSource = new Uri($"ms-appx:///Assets/{currentStateIconName}Mark.png");
+        StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
         StateMarkIcon.Visibility = Visibility.Visible;
 
         StateTitleText.Text = homeSummary.StateTitle;
@@ -681,7 +699,7 @@ public sealed partial class MainWindow : Window
         if (monitoringStep.Notification is not null && appPreferences.ShowNotifications)
         {
             bool isWarning = monitoringStep.Notification.Kind != ProtectionNotificationKind.ProtectionImproved;
-            NotificationRequested?.Invoke(this, new UserNotification(monitoringStep.Notification.Title, monitoringStep.Notification.Message, isWarning));
+            NotificationRequested?.Invoke(this, new UserNotification(monitoringStep.Notification.Title, monitoringStep.Notification.Message, isWarning, GetStateIconName(evaluation.State)));
         }
     }
 
@@ -759,7 +777,8 @@ public sealed partial class MainWindow : Window
         NotificationRequested?.Invoke(this, new UserNotification(
             "DNS Guardian test notification",
             "This is what a notification from DNS Guardian looks like. Select it to open DNS Guardian.",
-            IsWarning: false));
+            IsWarning: false,
+            currentStateIconName));
     }
 
     /// <summary>
@@ -1383,4 +1402,5 @@ public sealed partial class MainWindow : Window
 /// <param name="Title">A few words.</param>
 /// <param name="Message">One or two sentences.</param>
 /// <param name="IsWarning">True when the notification reports reduced protection or a change the user did not make.</param>
-public sealed record UserNotification(string Title, string Message, bool IsWarning);
+/// <param name="StateIconName">The state the notification is about, as the name of its mark, such as "StateSecured".</param>
+public sealed record UserNotification(string Title, string Message, bool IsWarning, string StateIconName);

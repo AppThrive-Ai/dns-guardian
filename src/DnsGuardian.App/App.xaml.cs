@@ -35,6 +35,7 @@ public partial class App : Application
 
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
+        notificationAreaIcon.VerifyRequested += (_, _) => mainWindow.VerifyNow();
 
         // Exit is offered in the notification-area menu and in the window, and is the same
         // either way. The window may ask whether to go back to automatic DNS first, when
@@ -55,13 +56,8 @@ public partial class App : Application
         mainWindow.EvaluationShown += (_, evaluation) =>
         {
             notificationAreaIcon.SetTooltipText(DnsProtectionDescriber.DescribeForTooltip(evaluation));
-            notificationAreaIcon.SetIcon(evaluation.State switch
-            {
-                DnsProtectionState.DnsSecured => "StateSecured",
-                DnsProtectionState.DnsPartlySecured => "StatePartlySecured",
-                DnsProtectionState.DnsNotSecured => "StateNotSecured",
-                _ => "StateNoInternet",
-            });
+            notificationAreaIcon.SetStateLine(DnsProtectionDescriber.DescribeStateLine(evaluation));
+            notificationAreaIcon.SetIcon(MainWindow.GetStateIconName(evaluation.State));
         };
 
         // A notification only informs, and selecting it only opens the window. It is shown
@@ -70,7 +66,7 @@ public partial class App : Application
         // when Windows does not take the first kind.
         mainWindow.NotificationRequested += (_, notification) =>
         {
-            if (!appNotifier.TryShow(notification.Title, notification.Message))
+            if (!appNotifier.TryShow(notification.Title, notification.Message, notification.StateIconName))
             {
                 notificationAreaIcon.ShowNotification(notification.Title, notification.Message, notification.IsWarning);
             }

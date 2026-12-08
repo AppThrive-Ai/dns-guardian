@@ -35,6 +35,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const uint IconCallbackMessage = PInvoke.WM_APP + 1;
     private const nuint WindowSubclassIdentifier = 1;
     private const nuint OpenMenuCommand = 1;
+    private const nuint VerifyNowMenuCommand = 3;
     private const nuint ExitMenuCommand = 2;
     private const int MaximumTooltipLength = 127;
     private const int MaximumNotificationTitleLength = 63;
@@ -52,6 +53,9 @@ internal sealed class NotificationAreaIcon : IDisposable
     private System.Drawing.Point pendingLeftClickPosition;
     private bool ignoreNextLeftButtonUp;
     private string tooltipText;
+
+    // The first item of the menu: the state in words. Until the first check it says so.
+    private string stateLine = "Checking";
     private bool isDisposed;
 
     /// <summary>Adds the icon to the notification area. Must be called on the UI thread.</summary>
@@ -86,6 +90,15 @@ internal sealed class NotificationAreaIcon : IDisposable
 
     /// <summary>The user asked to exit DNS Guardian completely.</summary>
     internal event EventHandler? ExitRequested;
+
+    /// <summary>The user asked for a fresh check. A check reads Windows and changes nothing.</summary>
+    internal event EventHandler? VerifyRequested;
+
+    /// <summary>Sets the state in words, shown as the first item of the menu.</summary>
+    internal void SetStateLine(string newStateLine)
+    {
+        stateLine = newStateLine;
+    }
 
     /// <summary>Changes the tooltip, which carries the current status as text.</summary>
     internal void SetTooltipText(string newTooltipText)
@@ -301,9 +314,13 @@ internal sealed class NotificationAreaIcon : IDisposable
     private void ShowContextMenu(System.Drawing.Point menuPosition)
     {
         using DestroyMenuSafeHandle menuHandle = PInvoke.CreatePopupMenu_SafeHandle();
-        // The ampersands give the items access keys; Open is shown as the default because
-        // it is what a double-click on the icon does.
-        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, OpenMenuCommand, "&Open DNS Guardian");
+        // The first item is the state in words, so the menu answers the question the icon
+        // raises. Selecting it opens the window; it is shown as the default because that
+        // is also what a click on the icon does. Nothing in this menu can change DNS.
+        // An ampersand gives an item an access key, so one inside a provider's name is
+        // doubled to be shown as itself.
+        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, OpenMenuCommand, stateLine.Replace("&", "&&", StringComparison.Ordinal));
+        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, VerifyNowMenuCommand, "&Verify now");
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_SEPARATOR, 0, null);
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ExitMenuCommand, "E&xit");
         PInvoke.SetMenuDefaultItem(menuHandle, (uint)OpenMenuCommand, 0);
@@ -325,6 +342,10 @@ internal sealed class NotificationAreaIcon : IDisposable
         if ((nuint)selectedCommand.Value == OpenMenuCommand)
         {
             OpenRequested?.Invoke(this, EventArgs.Empty);
+        }
+        else if ((nuint)selectedCommand.Value == VerifyNowMenuCommand)
+        {
+            VerifyRequested?.Invoke(this, EventArgs.Empty);
         }
         else if ((nuint)selectedCommand.Value == ExitMenuCommand)
         {
