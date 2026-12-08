@@ -6,26 +6,45 @@
     The state mark is a padlock (docs/ux-brief.md, section 3):
 
         StateSecured.ico        closed lock, solid body
-        StatePartlySecured.ico  closed lock, solid body, with a "!" in a round badge
+        StatePartlySecured.ico  closed lock, solid body, in the Secured teal, with a "!"
+                                in an amber round badge
         StateNotSecured.ico     open lock, empty body
-        StateNoInternet.ico     Wi-Fi arcs with a cross in a round badge
+        StateNoInternet.ico     closed lock, empty body, in grey, with a cross in a round badge
 
     Each state has its own shape as well as its own color, so the state can be told apart
     without relying on color (PRD section 10). The tooltip always carries the state as text.
     The badges follow Windows Security: "!" means it works but needs a look, a cross means
-    it does not work.
+    it does not work. No Internet was first drawn as Wi-Fi arcs; the owner replaced them
+    with a lock (2026-12-07), because a Wi-Fi symbol beside Windows' own network icon would
+    confuse. The lock is closed, not open, so that losing the connection does not look
+    like losing protection: the state means "not judged". Its closed shackle and its cross
+    badge tell it from DNS Not Secured by shape, not only by color.
 
     From 32 pixels up the lock carries the letters DNS. Below that the letters would be an
     unreadable smudge, so the small sizes, which are the ones the notification area uses at
     100% and 125% scaling, are the lock alone.
 
-    One set of colors serves both the light and the dark taskbar, because the app does not
-    yet choose an icon by taskbar theme. They are mid tones: each keeps a contrast of at
-    least 3:1 against both a light (#F3F3F3) and a dark (#202020) taskbar.
+    There are two sets, because one set of mid tones looked muted on a dark taskbar
+    (owner's decision, 2026-12-07):
+
+        State<Name>.ico                bright colors, for a dark taskbar
+        State<Name>OnLightTaskbar.ico  darker colors, for a light taskbar
+
+    Each color keeps a contrast of at least 4.5:1 against its own taskbar (#202020 or
+    #F3F3F3). The app has to choose the set by the taskbar's theme; until it does, it
+    shows the dark-taskbar set everywhere.
 
     DNS Secured is the brand teal (#0F9194, the logo's color), not green: the owner's
     decision of 2026-12-07. To people with red-green color blindness teal looks close to
     grey, the No Internet color, which is one more reason the shapes differ.
+
+    DNS Not Secured is burnt orange, not red (owner's decision, 2026-12-07): it is the
+    ordinary state of a home network, and red is kept for real errors. DNS Partly Secured
+    is the teal lock with an amber badge: secured, with a caveat. This way orange and
+    amber, which are hard to tell apart, never have to be told apart.
+
+    Each mark fills its square to within one pixel on every side (owner's decision,
+    2026-12-07), so that it does not look small beside other notification-area icons.
 
     Each .ico holds 16, 20, 24, 32, 48, 64 and 256 pixels; 256 is the largest image the
     .ico format can hold. A 512-pixel PNG of each mark is written to the artwork folder,
@@ -56,12 +75,28 @@ $iconSizes = 16, 20, 24, 32, 48, 64, 256
 $artworkSize = 512
 $smallestSizeWithLetters = 32
 
-$stateIcons = @(
-    [pscustomobject]@{ FileName = 'StateSecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 15, 145, 148); Shape = 'Lock'; Body = 'Solid'; IsShackleOpen = $false; Badge = $null }
-    [pscustomobject]@{ FileName = 'StatePartlySecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 184, 116, 0); Shape = 'Lock'; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
-    [pscustomobject]@{ FileName = 'StateNotSecured.ico'; Color = [System.Drawing.Color]::FromArgb(255, 209, 52, 56); Shape = 'Lock'; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
-    [pscustomobject]@{ FileName = 'StateNoInternet.ico'; Color = [System.Drawing.Color]::FromArgb(255, 118, 118, 118); Shape = 'WifiWithCross'; Body = $null; IsShackleOpen = $false; Badge = 'Cross' }
-)
+function New-StateIconList {
+    # The four state icons in one set of colors. BadgeColor is the color of the round
+    # badge; the rest of the mark is drawn in Color.
+    param([hashtable] $Colors, [string] $FileNameSuffix)
+
+    $teal = [System.Drawing.ColorTranslator]::FromHtml($Colors.Teal)
+    $amber = [System.Drawing.ColorTranslator]::FromHtml($Colors.Amber)
+    $burntOrange = [System.Drawing.ColorTranslator]::FromHtml($Colors.BurntOrange)
+    $grey = [System.Drawing.ColorTranslator]::FromHtml($Colors.Grey)
+
+    return @(
+        [pscustomobject]@{ FileName = "StateSecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = $null; BadgeColor = $teal }
+        [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $teal; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation'; BadgeColor = $amber }
+        [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $burntOrange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null; BadgeColor = $burntOrange }
+        [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Empty'; IsShackleOpen = $false; Badge = 'Cross'; BadgeColor = $grey }
+    )
+}
+
+# For a dark taskbar: bright. The owner chose this teal and this orange on a real taskbar.
+$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#35C9C5'; Amber = '#FFC83D'; BurntOrange = '#D97757'; Grey = '#C8C8C8' }
+# For a light taskbar: the same hues, darkened until they show on a light ground.
+$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; BurntOrange = '#A9512E'; Grey = '#5C5C5C' }
 
 function New-TransparentBitmap {
     param([int] $Size)
@@ -150,28 +185,34 @@ function New-RoundedRectanglePath {
 
 function Get-LockGeometry {
     # Every measure is a whole number of pixels (or a half, for a centre line), so that the
-    # small sizes land on the pixel grid. At 16 pixels: a body 12 wide and 8 high, under a
-    # shackle 8 wide drawn with a 2-pixel line.
+    # small sizes land on the pixel grid. The lock fills the square to within one pixel:
+    # one pixel is left free on the left, on the right and below. At 16 pixels: a body 14
+    # wide and 8 high, under a shackle 10 wide drawn with a 2-pixel line.
     param([int] $Size)
 
-    $margin = [int][Math]::Max(1, [Math]::Floor($Size / 24.0))
+    $padding = 1
     $strokeWidth = [int][Math]::Max(2, [Math]::Floor($Size / 8.0))
-    $bodyLeft = [int][Math]::Floor($Size * 0.125)
     $bodyTop = [int][Math]::Round($Size * 0.44)
-    $shackleOuterWidth = 2 * [int][Math]::Round($Size * 0.25)
+    $shackleOuterWidth = 2 * [int][Math]::Round($Size * 0.3)
     $shackleRadius = ($shackleOuterWidth - $strokeWidth) / 2.0
+
+    # One pixel is left free above the shackle too, unless the open shackle would then end
+    # too close to the body to read as open. In that case, at 16 pixels, the shackle goes
+    # up to the edge.
+    $smallestOpenGap = [Math]::Max(2.0, [Math]::Round($Size / 10.0))
+    $shackleArcCenterY = [Math]::Min($padding + ($strokeWidth / 2.0) + $shackleRadius, $bodyTop - $smallestOpenGap)
 
     return [pscustomobject]@{
         Size              = $Size
         StrokeWidth       = $strokeWidth
         BorderWidth       = [int][Math]::Max(2, [Math]::Floor($Size / 10.0))
-        BodyLeft          = $bodyLeft
+        BodyLeft          = $padding
         BodyTop           = $bodyTop
-        BodyWidth         = $Size - (2 * $bodyLeft)
-        BodyHeight        = $Size - $margin - $bodyTop
+        BodyWidth         = $Size - (2 * $padding)
+        BodyHeight        = $Size - $padding - $bodyTop
         BodyCornerRadius  = [Math]::Max(1.0, $Size * 0.07)
         ShackleCenterX    = $Size / 2.0
-        ShackleArcCenterY = $margin + ($strokeWidth / 2.0) + $shackleRadius
+        ShackleArcCenterY = $shackleArcCenterY
         ShackleRadius     = $shackleRadius
     }
 }
@@ -215,18 +256,20 @@ function New-LettersPath {
 }
 
 function New-LockBitmap {
-    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge)
+    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge, [System.Drawing.Color] $BadgeColor = [System.Drawing.Color]::Empty)
 
     $geometry = Get-LockGeometry -Size $Size
     $bitmap = New-TransparentBitmap -Size $Size
     $graphics = New-SmoothGraphics -Bitmap $bitmap
 
-    # The shackle. Closed, both legs run into the body. Open, the right leg stops where the
-    # arc ends, which leaves a clear gap above the body.
+    # The shackle. Closed, both legs run into the body. Open, it has no right leg and its
+    # arc stops well before coming level on the right, so the free end hangs high above the
+    # body. A half circle that merely stopped short of the body did not look open enough at
+    # 16 and 20 pixels (owner, 2026-12-07).
     $shackleLeft = $geometry.ShackleCenterX - $geometry.ShackleRadius
     $shackleRight = $geometry.ShackleCenterX + $geometry.ShackleRadius
     $legBottom = $geometry.BodyTop + 1
-    $rightLegBottom = if ($IsShackleOpen) { $geometry.ShackleArcCenterY } else { $legBottom }
+    $arcSweepDegrees = if ($IsShackleOpen) { 135 } else { 180 }
 
     $shacklePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
     $shacklePath.AddLine([single]$shackleLeft, [single]$legBottom, [single]$shackleLeft, [single]$geometry.ShackleArcCenterY)
@@ -236,8 +279,10 @@ function New-LockBitmap {
         [single](2 * $geometry.ShackleRadius),
         [single](2 * $geometry.ShackleRadius),
         180,
-        180)
-    $shacklePath.AddLine([single]$shackleRight, [single]$geometry.ShackleArcCenterY, [single]$shackleRight, [single]$rightLegBottom)
+        $arcSweepDegrees)
+    if (-not $IsShackleOpen) {
+        $shacklePath.AddLine([single]$shackleRight, [single]$geometry.ShackleArcCenterY, [single]$shackleRight, [single]$legBottom)
+    }
 
     $shacklePen = [System.Drawing.Pen]::new($Color, $geometry.StrokeWidth)
     $shacklePen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
@@ -282,7 +327,8 @@ function New-LockBitmap {
         # on the shackle's shoulder. Without letters, lower right keeps the shackle whole,
         # which matters more at 16 pixels.
         $badgeCorner = if ($Size -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
-        Add-BadgeToBitmap -Bitmap $bitmap -Color $Color -Symbol $Badge -Corner $badgeCorner
+        $colorOfBadge = if ($BadgeColor.IsEmpty) { $Color } else { $BadgeColor }
+        Add-BadgeToBitmap -Bitmap $bitmap -Color $colorOfBadge -Symbol $Badge -Corner $badgeCorner
     }
 
     return $bitmap
@@ -354,52 +400,10 @@ function Add-BadgeToBitmap {
     $signPen.Dispose()
 }
 
-function New-WifiWithCrossBitmap {
-    param([int] $Size, [System.Drawing.Color] $Color)
-
-    $bitmap = New-TransparentBitmap -Size $Size
-    $graphics = New-SmoothGraphics -Bitmap $bitmap
-
-    $strokeWidth = [Math]::Max(2.0, $Size * 0.1)
-    $centerX = $Size / 2.0
-    # Three arcs do not fit under 24 pixels: with a 2-pixel line they run together. The
-    # small sizes have two.
-    $radiusShares = if ($Size -lt 24) { 0.5, 1.0 } else { (1.0 / 3.0), (2.0 / 3.0), 1.0 }
-    $sine45 = [Math]::Sin([Math]::PI / 4)
-
-    # The widest arc is as large as the icon's width allows for a quarter-circle fan.
-    $outerRadius = (($Size / 2.0) - 0.5) / $sine45 - ($strokeWidth / 2.0)
-    $dotRadius = $strokeWidth * 0.75
-    $symbolHeight = $outerRadius + ($strokeWidth / 2.0) + $dotRadius
-    $fanCenterY = (($Size - $symbolHeight) / 2.0) + $outerRadius + ($strokeWidth / 2.0)
-
-    $arcPen = [System.Drawing.Pen]::new($Color, [single]$strokeWidth)
-    foreach ($radiusShare in $radiusShares) {
-        $radius = $outerRadius * $radiusShare
-        # Angles are clockwise from the right, so 225 to 315 is the quarter facing up.
-        $graphics.DrawArc($arcPen, [single]($centerX - $radius), [single]($fanCenterY - $radius), [single](2 * $radius), [single](2 * $radius), 225, 90)
-    }
-
-    $dotBrush = [System.Drawing.SolidBrush]::new($Color)
-    $graphics.FillEllipse($dotBrush, [single]($centerX - $dotRadius), [single]($fanCenterY - $dotRadius), [single](2 * $dotRadius), [single](2 * $dotRadius))
-    $dotBrush.Dispose()
-    $graphics.Dispose()
-
-    $arcPen.Dispose()
-
-    Add-BadgeToBitmap -Bitmap $bitmap -Color $Color -Symbol 'Cross'
-
-    return $bitmap
-}
-
 function New-StateBitmap {
     param([int] $Size, [pscustomobject] $StateIcon)
 
-    if ($StateIcon.Shape -eq 'WifiWithCross') {
-        return New-WifiWithCrossBitmap -Size $Size -Color $StateIcon.Color
-    }
-
-    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge
+    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge -BadgeColor $StateIcon.BadgeColor
 }
 
 function ConvertTo-IconImageBytes {
@@ -489,10 +493,11 @@ function Write-IconFile {
 }
 
 function Write-PreviewImage {
-    # One row per state, on a light panel and on a dark panel: every size at its real
-    # pixel size, then the 16-pixel image eight times enlarged and the 32-pixel image four
-    # times enlarged, without smoothing, so single pixels can be judged.
-    param([string] $Path, [object[]] $BitmapsPerState)
+    # One row per state: the light-taskbar set on a light panel and the dark-taskbar set on
+    # a dark panel. Every size at its real pixel size, then the 16-pixel image eight times
+    # enlarged and the 32-pixel image four times enlarged, without smoothing, so single
+    # pixels can be judged.
+    param([string] $Path, [object[]] $BitmapsPerState, [object[]] $BitmapsPerStateOnLightTaskbar)
 
     $panelWidth = 520
     $rowHeight = 152
@@ -511,7 +516,7 @@ function Write-PreviewImage {
         $panelBrush.Dispose()
 
         for ($stateIndex = 0; $stateIndex -lt $BitmapsPerState.Count; $stateIndex++) {
-            $bitmaps = $BitmapsPerState[$stateIndex]
+            $bitmaps = if ($panelIndex -eq 0) { $BitmapsPerStateOnLightTaskbar[$stateIndex] } else { $BitmapsPerState[$stateIndex] }
             $rowTop = 20 + ($stateIndex * $rowHeight)
             $left = $panelLeft + 20
 
@@ -557,11 +562,25 @@ $bitmapsPerState = @(foreach ($stateIcon in $stateIcons) {
         , $bitmaps
     })
 
+$bitmapsPerStateOnLightTaskbar = @(foreach ($stateIcon in $stateIconsOnLightTaskbar) {
+        $bitmaps = [System.Drawing.Bitmap[]]@(foreach ($iconSize in $iconSizes) {
+                New-StateBitmap -Size $iconSize -StateIcon $stateIcon
+            })
+        Write-IconFile -FileName $stateIcon.FileName -Bitmaps $bitmaps
+
+        $artworkBitmap = New-StateBitmap -Size $artworkSize -StateIcon $stateIcon
+        $artworkPath = Join-Path $artworkDirectory ([System.IO.Path]::GetFileNameWithoutExtension($stateIcon.FileName) + "-$artworkSize.png")
+        $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $artworkBitmap.Dispose()
+        Write-Host "Wrote $artworkPath"
+        , $bitmaps
+    })
+
 if ($PreviewPath) {
-    Write-PreviewImage -Path $PreviewPath -BitmapsPerState $bitmapsPerState
+    Write-PreviewImage -Path $PreviewPath -BitmapsPerState $bitmapsPerState -BitmapsPerStateOnLightTaskbar $bitmapsPerStateOnLightTaskbar
 }
 
-foreach ($bitmaps in $bitmapsPerState) {
+foreach ($bitmaps in ($bitmapsPerState + $bitmapsPerStateOnLightTaskbar)) {
     foreach ($bitmap in $bitmaps) {
         $bitmap.Dispose()
     }
