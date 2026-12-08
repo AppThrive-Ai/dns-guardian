@@ -34,11 +34,16 @@
 
     Two more PNGs of each mark go to the Assets folder, for the app itself:
 
-        State<Name>Mark.png          the mark in white, 176 pixels. The window shows it with
-                                     a BitmapIcon, which uses only the image's transparency
-                                     and paints it in the state's brush, so the color follows
-                                     the light, dark and contrast themes. The cut-outs around
-                                     a badge and the letters stay transparent.
+        State<Name>Mark.png          the mark in white, 144 pixels, shown at 36 on Home: with
+                                     letters, the "!" badge on the shackle's shoulder. The
+                                     window shows it with a BitmapIcon, which uses only the
+                                     image's transparency and paints it in the state's brush,
+                                     so the color follows the light, dark and contrast
+                                     themes. The cut-outs stay transparent.
+        State<Name>LineIcon.png      the same in white, 96 pixels, shown at 24 on the line
+                                     from "This PC" to the provider: no letters, the "!"
+                                     badge lower right. Not written for DNS Not Secured,
+                                     whose line icon is the eye glyph of Segoe Fluent Icons.
         State<Name>Notification.png  the mark in its tray color, 256 pixels, shown as the
                                      image of a notification. Windows scales it down.
 
@@ -64,7 +69,11 @@ $assetsDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DnsGuardian
 $artworkDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'artwork'
 $iconSizes = 16, 20, 24, 32, 48, 64, 256
 $artworkSize = 512
-$windowMarkSize = 176
+# Four times the size each is shown at, so that it stays sharp up to a 400% display.
+$windowMarkSize = 144
+$windowMarkLogicalSize = 36
+$lineIconSize = 96
+$lineIconLogicalSize = 24
 $notificationImageSize = 256
 $smallestSizeWithLetters = 32
 
@@ -227,7 +236,11 @@ function New-LettersPath {
 }
 
 function New-LockBitmap {
-    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge)
+    # LogicalSize is the size the mark is shown at, in the units a person sees. It decides
+    # whether the lock carries letters and where a badge sits. It differs from Size, the
+    # pixel size of the image, when the image is drawn larger for sharp display scales:
+    # a 24-unit icon on a 200% display is 48 pixels and must still have no letters.
+    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge, [int] $LogicalSize = $Size)
 
     $geometry = Get-LockGeometry -Size $Size
     $bitmap = New-TransparentBitmap -Size $Size
@@ -276,7 +289,7 @@ function New-LockBitmap {
     }
     $insidePath.Dispose()
 
-    if ($Size -ge $smallestSizeWithLetters) {
+    if ($LogicalSize -ge $smallestSizeWithLetters) {
         # On a solid body the letters are cut out; on an empty one they are drawn in the
         # state color.
         $lettersPath = New-LettersPath -Geometry $geometry
@@ -293,7 +306,7 @@ function New-LockBitmap {
         # Lower right, the badge would cover the letters, so where there are letters it sits
         # on the shackle's shoulder. Without letters, lower right keeps the shackle whole,
         # which matters more at 16 pixels.
-        $badgeCorner = if ($Size -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
+        $badgeCorner = if ($LogicalSize -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
         Add-BadgeToBitmap -Bitmap $bitmap -Color $Color -Symbol $Badge -Corner $badgeCorner
     }
 
@@ -405,13 +418,13 @@ function New-WifiWithCrossBitmap {
 }
 
 function New-StateBitmap {
-    param([int] $Size, [pscustomobject] $StateIcon)
+    param([int] $Size, [pscustomobject] $StateIcon, [int] $LogicalSize = $Size)
 
     if ($StateIcon.Shape -eq 'WifiWithCross') {
         return New-WifiWithCrossBitmap -Size $Size -Color $StateIcon.Color
     }
 
-    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge
+    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge -LogicalSize $LogicalSize
 }
 
 function ConvertTo-IconImageBytes {
@@ -571,11 +584,19 @@ $bitmapsPerState = @(foreach ($stateIcon in $stateIcons) {
         # Only the transparency of this image is used: the window paints it in a brush.
         $whiteStateIcon = $stateIcon.PSObject.Copy()
         $whiteStateIcon.Color = [System.Drawing.Color]::White
-        $windowMarkBitmap = New-StateBitmap -Size $windowMarkSize -StateIcon $whiteStateIcon
+        $windowMarkBitmap = New-StateBitmap -Size $windowMarkSize -StateIcon $whiteStateIcon -LogicalSize $windowMarkLogicalSize
         $windowMarkPath = Join-Path $assetsDirectory "${stateName}Mark.png"
         $windowMarkBitmap.Save($windowMarkPath, [System.Drawing.Imaging.ImageFormat]::Png)
         $windowMarkBitmap.Dispose()
         Write-Host "Wrote $windowMarkPath"
+
+        if ($stateName -ne 'StateNotSecured') {
+            $lineIconBitmap = New-StateBitmap -Size $lineIconSize -StateIcon $whiteStateIcon -LogicalSize $lineIconLogicalSize
+            $lineIconPath = Join-Path $assetsDirectory "${stateName}LineIcon.png"
+            $lineIconBitmap.Save($lineIconPath, [System.Drawing.Imaging.ImageFormat]::Png)
+            $lineIconBitmap.Dispose()
+            Write-Host "Wrote $lineIconPath"
+        }
 
         $notificationBitmap = New-StateBitmap -Size $notificationImageSize -StateIcon $stateIcon
         $notificationImagePath = Join-Path $assetsDirectory "${stateName}Notification.png"

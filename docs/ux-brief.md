@@ -425,13 +425,19 @@ section holds.
    action. `Verify now` is unavailable while the check runs. Page links work.
 7. **Introduction card:** shown once, also to people upgrading. Needs one stored value.
 8. **State mark sources.** `build/New-StateIcons.ps1` stays the single source. For the
-   window it writes each mark as a white 176 px PNG, shown with a `BitmapIcon`, which
+   window it writes each mark as a white 144 px PNG, shown at 36 with a `BitmapIcon`, which
    paints the image's shape in the state brush, so the color follows the theme. This
    replaces the XAML geometry first agreed: the cut-outs around the badges are made by
    erasing pixels, which a geometry cannot express without a shape-subtraction library,
    and the image carries the letters and cut-outs exactly as the tray icon does. To be
-   judged for sharpness on the built app; geometry remains the fallback. For
-   notifications it writes each mark in its tray color at 256 px.
+   judged for sharpness on the built app at 100% and 150%. If it looks soft, the
+   fallback is one file per display scale (scale-100, 125, 150, 200, 400) at exact pixel
+   size, after checking that `BitmapIcon` picks the scale-qualified file; geometry is not
+   a fallback. The Home mark is 36 (44 belonged to the layout not chosen). The line icon
+   is its own image, 24, without letters and with the "!" badge lower right, for Secured,
+   Partly Secured and No Internet; Not Secured uses the eye glyph. Letters and badge
+   position follow the size a mark is shown at, never the pixel size of the file. For
+   notifications the script writes each mark in its tray color at 256 px.
 9. **Home texts are composed in `DnsGuardian.Core`,** so that they are unit-tested.
 10. **No pass with a design skill.** Screenshots of the built app in light, dark and
     contrast themes go to the owner after Home and after the pages.
