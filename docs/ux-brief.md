@@ -102,15 +102,15 @@ Outside the window:
 |---|---|
 | Layout | B: the state mark above a large state title (`TitleLargeTextBlockStyle`) |
 | Evidence | B: a line from "This PC" to the provider; solid, dashed or dotted repeats the encryption setting, with an icon on the line |
-| State colors | Aliased as `DnsGuardianState*Brush`. `DNS Secured` is the brand teal (owner's decision, 2026-12-07); the other three are Windows system status colors, as in direction A |
-| State mark | A padlock with the letters DNS, drawn by us. Letters are left out below 32 px |
+| State colors | Aliased as `DnsGuardianState*Brush`. Owner's decisions of 2026-12-07: one color per state. Teal for `DNS Secured`, with any provider; amber for `DNS Partly Secured`; orange, not red, for `DNS Not Secured`; grey for `No Internet`. Red is kept for real errors. The tray icons come in two sets, one for a dark and one for a light taskbar |
+| State mark | A padlock with the letters DNS, drawn by us. Letters are left out below 32 px. Each mark fills its square to within one pixel on every side |
 
 | State | State mark | Icon on the line |
 |---|---|---|
 | DNS Secured | Closed lock, solid body | The same, without letters |
-| DNS Partly Secured | Closed lock, solid body, with a "!" in a round badge | The same, without letters |
-| DNS Not Secured | Open lock, empty body | Eye: `View` glyph (U+E890) of Segoe Fluent Icons |
-| No Internet | Wi-Fi arcs with a cross in a round badge | The same |
+| DNS Partly Secured | Closed lock, solid body, in amber, with a "!" in a round badge | The same, without letters |
+| DNS Not Secured | Open lock, empty body, in orange. The shackle is a hook with its free end high above the body | Eye: `View` glyph (U+E890) of Segoe Fluent Icons |
+| No Internet | Closed lock, solid body, in grey, with a grey cross in a round badge | The same, without letters |
 
 Approved by the owner on 2026-12-07, after the first drawings. The badges follow Windows
 Security: "!" means it works but needs a look, a cross means it does not work. The "!"
@@ -119,17 +119,53 @@ pair to tell from the solid lock at 16 px. The cross replaces a slash, which wip
 the Wi-Fi arcs at 16 px. The letters DNS with a slash were tried for No Internet and
 not used: unreadable at 16 px, and they say "DNS is broken" rather than "not judged".
 
-The drawings are made by `build/New-StateIcons.ps1`, which writes the four `State*.ico`
-files at 16, 20, 24, 32, 48, 64 and 256 px (256 is the largest an `.ico` can hold), a
-512 px PNG of each mark in `artwork/`, and, with `-PreviewPath`, a sheet of the small
-sizes on a light and a dark taskbar. The `artwork` folder is not part of the app package. Below 32 px the "!" badge sits lower right, keeping the
+Changed by the owner on 2026-12-07, after seeing the icons on the taskbar (dark, at
+125% scaling):
+
+- **One color per state, and no red.** Teal for `DNS Secured`, amber for `DNS Partly
+  Secured`, orange for `DNS Not Secured`, grey for `No Internet`. Red shouted at
+  `DNS Not Secured`, the ordinary state of a home network; it is now kept for real
+  errors, such as a rollback that could not be confirmed. The owner chose the three
+  colors on the taskbar from the status line of a terminal: teal #00CCCC, amber #FFC107,
+  orange #D77757, on a dark ground. On a light ground they are darkened: #0B7880, the
+  Windows caution color #9D5D00, and #A8452F.
+- **Teal is for `DNS Secured` only,** with any provider whose settings are fully
+  secured, not for Quad9 alone: a second color for other providers would rank them, and
+  the app compares no providers. `DNS Partly Secured` was for a while a teal lock with
+  an amber badge; the owner preferred a solid amber lock, so that teal means one thing.
+  It keeps its "!" badge: without it, it would differ from `DNS Secured` by color alone.
+- **`No Internet` is a lock, not Wi-Fi arcs.** A Wi-Fi symbol beside Windows' own network
+  icon would confuse. It is a closed, solid grey lock with a grey cross badge. Closed, so
+  that losing the connection does not look like losing protection: the state means "not
+  judged". It has the same shape as the `DNS Secured` lock, so its cross badge tells it
+  apart. A yellow badge or a "!" was considered for it and not used: it would then match
+  `DNS Partly Secured`.
+- **The open lock looks open.** Its shackle is a hook: no right leg, and an arc that
+  stops well before coming level. A half circle that stopped just short of the body left
+  too small a gap at 16 and 20 px.
+- **The marks fill the square.** The lock had two to four pixels free on each side and
+  looked small beside other notification-area icons. It now leaves one pixel free on the
+  left, on the right and below, and none or one above. The lock became wider, not only
+  larger, and the logo with it.
+- **Two sets of tray icons.** One set of mid tones for both taskbars looked muted on a
+  dark taskbar. There is now a bright set for a dark taskbar (`State<Name>.ico`) and a
+  darker set for a light one (`State<Name>OnLightTaskbar.ico`). The app has to choose by
+  the taskbar's theme and switch when it changes; until that is built it shows the
+  dark-taskbar set everywhere.
+
+The drawings are made by `build/New-StateIcons.ps1`, which writes the eight `State*.ico`
+files (four states, two sets) at 16, 20, 24, 32, 48, 64 and 256 px (256 is the largest an
+`.ico` can hold), a 512 px PNG of each in `artwork/`, and, with `-PreviewPath`, a sheet
+of the small sizes, each set on its own taskbar color. The `artwork` folder is not part of the app package. Below 32 px the "!" badge sits lower right, keeping the
 shackle whole; from 32 px up it sits on the shackle's shoulder, keeping the letters
 whole.
 
-Known risks: the Wi-Fi arcs are shown on Ethernet too. The eye means "can be seen", and
+Known risks: all four marks are locks, and three are closed solid locks, so
+`DNS Secured`, `DNS Partly Secured` and `No Internet` rest on their badges as well as
+their colors. The eye means "can be seen", and
 in password fields it means "show", so the words beside it stay "not encrypted". The
-icons are still to be checked on a real taskbar at 100% and 150% scaling. A five-second
-test with three to five people, naming what each 16 px icon means, would show which one
+icons were checked by the owner on a real taskbar, which led to the changes above; the
+light-taskbar set has not been seen on a real light taskbar. A five-second test with three to five people, naming what each 16 px icon means, would show which one
 still needs work.
 
 ### Logo
@@ -190,9 +226,9 @@ Rules:
 
 - Teal text on a light ground is 600 or darker; on Ink it is 300 or lighter. White text
   sits on 600 or darker. Teal 500 carries no small text on any ground.
-- Teal means `DNS Secured`, and nothing else. Amber, red and grey keep their meaning
-  wherever a state is shown. All four pass on both grounds: the light-theme set is at
-  least 4.7:1 on Mist, the dark-theme set at least 6.6:1 on Ink.
+- Teal means `DNS Secured`, and nothing else. Amber, orange and grey keep their meaning
+  wherever a state is shown. All pass on both grounds: the light-theme set is at least 4.7:1 on Mist, the
+  dark-theme set at least 6.6:1 on Ink.
 - Inside the app, teal appears in the app icon and as the `DNS Secured` color. Actions
   keep the Windows system accent, as the owner's brief requires. Reasons: a teal action
   button would blur what teal means, and a fixed accent would override the color the
@@ -240,9 +276,9 @@ Segoe UI Variable. See the mockups for the drawings.
 
 | Token | A light | A dark | B light | B dark | Contrast themes (both) |
 |---|---|---|---|---|---|
-| `DnsGuardianStateSecuredBrush` | Brand teal 600 #0B7880 (first proposed: `SystemFillColorSuccessBrush` #0F7B0F) | Brand teal 400 #2BB1B1 (first proposed: #6CCB5F) | #0E6B5C | #5FD4B8 | `SystemColorWindowTextColorBrush` |
-| `DnsGuardianStatePartlySecuredBrush` | `SystemFillColorCautionBrush` #9D5D00 | #FCE100 | #8A5300 | #F2C14E | `SystemColorWindowTextColorBrush` |
-| `DnsGuardianStateNotSecuredBrush` | `SystemFillColorCriticalBrush` #C42B1C | #FF99A4 | #B4261A | #FF9E8F | `SystemColorWindowTextColorBrush` |
+| `DnsGuardianStateSecuredBrush` | Brand teal 600 #0B7880 (first proposed: `SystemFillColorSuccessBrush` #0F7B0F) | Teal #00CCCC, the owner's pick on a dark taskbar; brighter and more cyan than the palette's teal 400 (first proposed: #6CCB5F) | #0E6B5C | #5FD4B8 | `SystemColorWindowTextColorBrush` |
+| `DnsGuardianStatePartlySecuredBrush` | `SystemFillColorCautionBrush` #9D5D00 | Amber #FFC107, the owner's pick on a dark taskbar (the system brush would be #FCE100) | #8A5300 | #F2C14E | `SystemColorWindowTextColorBrush` |
+| `DnsGuardianStateNotSecuredBrush` | Orange #A8452F (first proposed: `SystemFillColorCriticalBrush` #C42B1C) | Orange #D77757, the owner's pick on a dark taskbar (first proposed: #FF99A4) | #B4261A | #FF9E8F | `SystemColorWindowTextColorBrush` |
 | `DnsGuardianStateNoInternetBrush` | `TextFillColorSecondaryBrush` | same | #566070 | #A9B1BD | `SystemColorWindowTextColorBrush` |
 
 In direction A the tokens are aliases of the system brushes, except
@@ -257,32 +293,31 @@ State words need 4.5:1 against what is behind them; marks and tray icons are gra
 and need 3:1. Every chosen color passes. Ratios are computed from the hex values, not
 measured in the running app.
 
-| State | Window, light (on #F3F3F3 and card #FBFBFB) | Window, dark (on #202020 and card #2B2B2B) | Tray icon (on light #F3F3F3 and dark #202020 taskbar) |
-|---|---|---|---|
-| DNS Secured | #0B7880: 4.72, 5.06 | #2BB1B1: 6.23, 5.41 | #0F9194: 3.44, 4.27 |
-| DNS Partly Secured | #9D5D00: 4.73, 5.07 | #FCE100: 12.34, 10.73 | #B87400: 3.42, 4.30 |
-| DNS Not Secured | #C42B1C: 5.10, 5.47 | #FF99A4: 8.03, 6.97 | #D13438: 4.44, 3.30 |
-| No Internet | #5C5C5C: 6.03, 6.46 | #CFCFCF: 10.46, 9.09 | #767676: 4.09, 3.59 |
+| State | Light: window and light-taskbar icon (on #F3F3F3 and card #FBFBFB) | Dark: window and dark-taskbar icon (on #202020 and card #2B2B2B) |
+|---|---|---|
+| DNS Secured | #0B7880: 4.72, 5.06 | #00CCCC: 8.15, 7.09 |
+| DNS Partly Secured | #9D5D00: 4.73, 5.07 | #FFC107: 10.00, 8.69 |
+| DNS Not Secured | #A8452F: 5.32, 5.70 | #D77757: 5.17, 4.49 |
+| No Internet | #5C5C5C: 6.03, 6.46 | Window #CFCFCF: 10.46, 9.09. Tray #C8C8C8: 9.74, 8.46 |
 
-A tray icon is a fixed image and cannot follow the theme, so one set serves both
-taskbars, in mid tones. The lowest ratios are red on a dark taskbar and amber on a light
-one. To clear 4.5:1 there too, the app would need a light and a dark set and to choose by
-taskbar theme. Decided by the owner on 2026-12-07: one set for now.
+The window and the tray use the same colors in each theme, except the grey, where the
+window keeps a Windows system brush that differs slightly from the fixed tray color. A tray icon is a fixed image and cannot follow the theme, so there
+are two sets and the app chooses by the taskbar's theme (see the state mark, above).
+Every color is at least 4.5:1 on its own window and taskbar. The orange is 4.49:1 on a
+dark card: enough for a mark, which needs 3:1, and not to be used for small text there.
 
 #### Color blindness
 
 From a simulation of red-green color blindness (deuteranopia and protanopia), not a
 test with people:
 
-- On light backgrounds and in the tray, teal stays clearly apart from red and amber,
-  where green nearly merged with them. These are the three lock-shaped states.
+- Teal stays clearly apart from amber and from orange in both themes, and both stay
+  apart from grey.
+- Amber and orange are clearly apart in the dark theme and closer in the light theme.
+  Their marks differ in shape: a solid closed lock with a badge, and an open outline.
 - Teal looks greyish to people with red-green color blindness, so `DNS Secured` and
-  `No Internet` are close in color in every theme. Their shapes are a closed lock and
-  Wi-Fi arcs.
-- In the dark theme, teal is closer to the pink of `DNS Not Secured` than green was,
-  most of all in protanopia. Their shapes are a closed solid lock and an open empty one.
-  Teal 400 was chosen over the lighter teal 300 for the dark theme because it is darker
-  than both the pink and the grey, which keeps some difference in lightness.
+  `No Internet` are close in color in both themes. This is the one weak pair, and both
+  are closed solid locks: they differ by the grey cross badge.
 
 This is why no state relies on color: each has its own shape and its own words. Contrast themes use the colors the person chose.
 
@@ -355,13 +390,13 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
 1. **The state mark.** The owner chose B's layout and line with A's system colors on
    2026-12-07. In place of the Link mark the owner then considered a shield and a globe
    with a lock, rejected both, and chose a padlock with the letters DNS in it.
-   Family, approved 2026-12-07 after the first drawings (section 3): closed lock for
-   Secured, closed lock with a "!" badge for Partly Secured, open lock for Not Secured,
-   Wi-Fi arcs with a cross badge for No Internet. The letters are left out below 32 px,
-   so the 16 px tray icon is the lock alone. The evidence line carries the same icons,
-   except an eye ("not private") for Not Secured: the Fluent `View` glyph (U+E890),
-   shown with a `FontIcon`, so it needs no asset and no license notice. The locks and
-   the Wi-Fi arcs are drawn by us. Still to do: check them on a real taskbar.
+   Family as it stands after the owner's check on a real taskbar on 2026-12-07
+   (section 3): closed teal lock for Secured, closed amber lock with a "!" badge for
+   Partly Secured, open orange lock for Not Secured, closed grey lock with a grey cross
+   badge for No Internet. The letters are left out below 32 px, so the 16 px tray
+   icon is the lock alone. The evidence line carries the same icons, except an eye ("not
+   private") for Not Secured: the Fluent `View` glyph (U+E890), shown with a `FontIcon`,
+   so it needs no asset and no license notice. The locks are drawn by us.
 2. **`DNS Partly Secured` gets `Use Quad9` as the accent action.** Confirmed by the owner
    on 2026-12-07.
 3. **No confirmation dialog between `Use Quad9` on Home and the Windows prompt.** The
