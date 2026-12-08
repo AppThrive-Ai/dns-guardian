@@ -4,6 +4,7 @@ using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
+using DnsGuardian.Core.Home;
 using DnsGuardian.Core.ManagedEnvironment;
 using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
@@ -47,6 +48,8 @@ public sealed partial class MainWindow : Window
 
     private string lastAnnouncedState = string.Empty;
     private AppPage currentPage = AppPage.Home;
+    private DateTimeOffset? lastObservationShownAtUtc;
+    private bool isUseAutomaticDnsOfferedOnHome;
 
     // In the units a person sees (docs/ux-brief.md, section 3).
     private const int InitialWindowWidth = 460;
@@ -335,47 +338,6 @@ public sealed partial class MainWindow : Window
 
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
 
-        StateInfoBar.Title = DnsProtectionDescriber.DescribeState(evaluation.State);
-        // A provider the status names but DNS Guardian does not set gets a sentence saying
-        // so: otherwise "DNS Secured, provided by X" reads as if DNS Guardian looked after X.
-        string providersDnsGuardianDoesNotSet = DnsProtectionDescriber.DescribeProvidersDnsGuardianDoesNotSet(
-            evaluation,
-            DnsProfile.BuiltIn.Select(profile => profile.DisplayName));
-        // When DNS is not secured, the status also says who answers, as far as the settings
-        // show it. That is usually the router, behind which the provider cannot be seen.
-        string whoAnswersWhenNotSecured = evaluation.State == DnsProtectionState.DnsNotSecured
-            ? DnsExplainer.ExplainWhoAnswers(observation, evaluation)
-            : string.Empty;
-        StateInfoBar.Message = string.Join(
-            " ",
-            new[] { DnsProtectionDescriber.DescribeSummary(evaluation), providersDnsGuardianDoesNotSet, whoAnswersWhenNotSecured }.Where(part => part.Length > 0));
-        StateInfoBar.Severity = evaluation.State switch
-        {
-            DnsProtectionState.DnsSecured => InfoBarSeverity.Success,
-            DnsProtectionState.DnsPartlySecured => InfoBarSeverity.Warning,
-            DnsProtectionState.DnsNotSecured => InfoBarSeverity.Error,
-            _ => InfoBarSeverity.Informational,
-        };
-
-        // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
-        // screen reader hears it when the window opens.
-        // Set in all three places that hold a title. Setting only the window's title did
-        // not last: in build 0.1.1033.0 it showed for a tenth of a second and then went
-        // back to the text of the title bar the app draws.
-        string windowTitle = $"DNS Guardian - {StateInfoBar.Title}";
-        AppTitleBar.Title = windowTitle;
-        Title = windowTitle;
-        AppWindow.Title = windowTitle;
-
-        // The bar is always open, so nothing tells a screen reader when its text changes.
-        // Said once per change, never on a repeat of the same state.
-        string stateAnnouncement = $"{StateInfoBar.Title}. {StateInfoBar.Message}";
-        if (stateAnnouncement != lastAnnouncedState)
-        {
-            lastAnnouncedState = stateAnnouncement;
-            AnnounceToScreenReader(StateInfoBar, stateAnnouncement, "DnsGuardianProtectionState");
-        }
-
         FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
         FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
@@ -401,7 +363,14 @@ public sealed partial class MainWindow : Window
         ManagedEnvironmentDiagnosticsText.Text = string.Create(
             CultureInfo.InvariantCulture,
             $"Domain: {managedEnvironmentSignals.DomainJoinState}. Microsoft Entra ID: {managedEnvironmentSignals.EntraJoinState}. Device management: {(managedEnvironmentSignals.IsEnrolledInDeviceManagement is null ? "Unknown" : managedEnvironmentSignals.IsEnrolledInDeviceManagement.Value ? "Enrolled" : "NotEnrolled")}. Name-resolution rules set by policy: {managedEnvironmentSignals.PolicyNameResolutionRuleCount}; set on this PC: {managedEnvironmentSignals.LocalNameResolutionRuleCount}. DNS servers or suffixes set by policy: {(managedEnvironmentSignals.HasPolicyDnsClientSettings ? "yes" : "no")}. Assessment: {organizationAssessment.Likelihood}.");
-        LastCheckedText.Text = string.Create(CultureInfo.CurrentCulture, $"Last checked: {observation.ObservedAtUtc.ToLocalTime():T}");
+
+        HomeSummary homeSummary = HomeDescriber.Describe(
+            observation,
+            evaluation,
+            isOrganizationLikely: organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely);
+        ShowHome(homeSummary, hasSignsOfOrganizationOrVpn: organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication);
+        lastObservationShownAtUtc = observation.ObservedAtUtc;
+        ShowLastLine();
 
         AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
         ChangeNotificationText.Text = string.Create(
@@ -415,7 +384,195 @@ public sealed partial class MainWindow : Window
         if (!isEarlyObservation)
         {
             WatchForChanges(observation, evaluation);
+
+            // The latest change may be the one just recorded.
+            ShowLastLine();
         }
+    }
+
+    /// <summary>
+    /// Shows Home's words and marks for one observation. Reads nothing and changes nothing
+    /// in Windows.
+    /// </summary>
+    private void ShowHome(HomeSummary homeSummary, bool hasSignsOfOrganizationOrVpn)
+    {
+        string stateName = homeSummary.State switch
+        {
+            DnsProtectionState.DnsSecured => "Secured",
+            DnsProtectionState.DnsPartlySecured => "PartlySecured",
+            DnsProtectionState.DnsNotSecured => "NotSecured",
+            _ => "NoInternet",
+        };
+
+        StateMarkIcon.UriSource = new Uri($"ms-appx:///Assets/State{stateName}Mark.png");
+        StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        StateMarkIcon.Visibility = Visibility.Visible;
+
+        StateTitleText.Text = homeSummary.StateTitle;
+        ProviderLineText.Text = homeSummary.ProviderLine;
+        WhySentenceText.Text = homeSummary.WhySentence;
+        WhySentenceText.Visibility = homeSummary.WhySentence.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
+        // screen reader hears it when the window opens.
+        // Set in all three places that hold a title. Setting only the window's title did
+        // not last: in build 0.1.1033.0 it showed for a tenth of a second and then went
+        // back to the text of the title bar the app draws.
+        string windowTitle = $"DNS Guardian - {homeSummary.StateTitle}";
+        AppTitleBar.Title = windowTitle;
+        Title = windowTitle;
+        AppWindow.Title = windowTitle;
+
+        // Nothing tells a screen reader when the words on Home change. Said once per
+        // change, never on a repeat of the same state.
+        string stateAnnouncement = $"{homeSummary.StateTitle}, {homeSummary.ProviderLine}. {homeSummary.WhySentence}";
+        if (stateAnnouncement != lastAnnouncedState)
+        {
+            lastAnnouncedState = stateAnnouncement;
+            AnnounceToScreenReader(StateTitleText, stateAnnouncement, "DnsGuardianProtectionState");
+        }
+
+        EvidenceRowsPanel.Children.Clear();
+        foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
+        {
+            EvidenceRowsPanel.Children.Add(CreateEvidenceRow(evidenceRow));
+        }
+
+        // With signs of an organization or a VPN the change is confirmed first, so the
+        // button is not the one the eye is led to.
+        UseQuad9HomeArea.Visibility = homeSummary.OffersUseQuad9 ? Visibility.Visible : Visibility.Collapsed;
+        UseQuad9HomeButton.Style = (Style)Application.Current.Resources[hasSignsOfOrganizationOrVpn ? "DefaultButtonStyle" : "AccentButtonStyle"];
+        UseQuad9NoteText.Text = homeSummary.UseQuad9Note;
+        AutomationProperties.SetHelpText(UseQuad9HomeButton, homeSummary.UseQuad9Note);
+
+        VerifyNowButton.IsEnabled = true;
+        isUseAutomaticDnsOfferedOnHome = homeSummary.OffersUseAutomaticDns;
+        ShowHomeButtonsThatDependOnWhatWasDone();
+
+        SecondaryLineText.Text = homeSummary.SecondaryLine;
+        SecondaryLineText.Visibility = homeSummary.SecondaryLine.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SeeWhatWasFoundLink.Visibility = homeSummary.LinksToDetails ? Visibility.Visible : Visibility.Collapsed;
+        SecondaryArea.Visibility = homeSummary.SecondaryLine.Length > 0 || homeSummary.LinksToDetails ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// "Restore previous settings" is on Home only when DNS Guardian's own record says it
+    /// changed settings and has not restored since. "Use automatic DNS" is on Home only
+    /// when Home's words offer it. Both are always on the Change DNS page.
+    /// </summary>
+    private void ShowHomeButtonsThatDependOnWhatWasDone()
+    {
+        RestoreHomeButton.Visibility = appPreferences.HasPreviousSettingsToRestore ? Visibility.Visible : Visibility.Collapsed;
+        UseAutomaticDnsHomeButton.Visibility = isUseAutomaticDnsOfferedOnHome ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Draws one evidence row: "This PC", a line with an icon on it, and who answers.
+    /// The line's style and the icon repeat the encryption setting, so the row does not
+    /// rely on color. A screen reader gets the whole row as one sentence.
+    /// </summary>
+    private static Grid CreateEvidenceRow(HomeEvidenceRow evidenceRow)
+    {
+        string stateName = evidenceRow.LineKind switch
+        {
+            EvidenceLineKind.EncryptionRequired => "Secured",
+            EvidenceLineKind.FallbackAllowed => "PartlySecured",
+            EvidenceLineKind.NotReached => "NoInternet",
+            _ => "NotSecured",
+        };
+        Style iconStyle = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        Style lineStyle = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}LineStyle"];
+        double lineIconSize = (double)Application.Current.Resources["DnsGuardianLineIconSize"];
+
+        Grid rowGrid = new() { ColumnSpacing = 8, RowSpacing = 2 };
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 16 });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 16 });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        Style labelStyle = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+        AddToEvidenceRow(rowGrid, new TextBlock { Text = "This PC", Style = labelStyle, VerticalAlignment = VerticalAlignment.Center }, column: 0);
+        AddToEvidenceRow(rowGrid, CreateEvidenceLine(lineStyle), column: 1);
+
+        // DNS Not Secured, and settings that could not be confirmed, show an eye: lookups
+        // can be seen. The other kinds show their lock, without letters at this size.
+        IconElement lineIcon = stateName == "NotSecured"
+            ? new FontIcon { Glyph = "\uE890", FontSize = 16 }
+            : new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true };
+        lineIcon.Style = iconStyle;
+        lineIcon.Width = lineIconSize;
+        lineIcon.Height = lineIconSize;
+        AddToEvidenceRow(rowGrid, lineIcon, column: 2);
+
+        AddToEvidenceRow(rowGrid, CreateEvidenceLine(lineStyle), column: 3);
+        AddToEvidenceRow(rowGrid, new TextBlock
+        {
+            Text = evidenceRow.ProviderLabel,
+            Style = labelStyle,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 160,
+        }, column: 4);
+
+        // This one sentence is what a screen reader reads for the whole row.
+        TextBlock settingText = new() { Text = evidenceRow.SettingSentence, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        AutomationProperties.SetName(settingText, evidenceRow.SpokenSentence);
+        Grid.SetRow(settingText, 1);
+        Grid.SetColumnSpan(settingText, 5);
+        rowGrid.Children.Add(settingText);
+
+        TextBlock addressText = new()
+        {
+            Text = evidenceRow.AddressLine,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+        };
+        AutomationProperties.SetAccessibilityView(addressText, AccessibilityView.Raw);
+        Grid.SetRow(addressText, 2);
+        Grid.SetColumnSpan(addressText, 5);
+        rowGrid.Children.Add(addressText);
+
+        return rowGrid;
+    }
+
+    private static Microsoft.UI.Xaml.Shapes.Line CreateEvidenceLine(Style lineStyle)
+    {
+        return new Microsoft.UI.Xaml.Shapes.Line
+        {
+            X1 = 0,
+            X2 = 1,
+            Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill,
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = lineStyle,
+        };
+    }
+
+    /// <summary>Adds a part of the drawn line; a screen reader skips it, because the sentence below says it all.</summary>
+    private static void AddToEvidenceRow(Grid rowGrid, FrameworkElement element, int column)
+    {
+        AutomationProperties.SetAccessibilityView(element, AccessibilityView.Raw);
+        Grid.SetColumn(element, column);
+        rowGrid.Children.Add(element);
+    }
+
+    private void ShowLastLine()
+    {
+        if (lastObservationShownAtUtc is null)
+        {
+            return;
+        }
+
+        LastLineText.Text = HomeDescriber.DescribeLastLine(
+            lastObservationShownAtUtc.Value,
+            monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null,
+            DateTimeOffset.Now,
+            CultureInfo.CurrentCulture);
     }
 
     /// <summary>
@@ -765,7 +922,13 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        SavePreferences(appPreferences with { LastAppliedProfileId = profile.ProfileId });
+        // "Already set" changed nothing, so it saved no new previous settings either.
+        SavePreferences(appPreferences with
+        {
+            LastAppliedProfileId = profile.ProfileId,
+            HasPreviousSettingsToRestore = appPreferences.HasPreviousSettingsToRestore || changeResult.Outcome == DnsChangeOutcome.Completed,
+        });
+        ShowHomeButtonsThatDependOnWhatWasDone();
 
         // Configured is not the same as verified (PRD section 21): Windows is read again and
         // the result is only reported as it stands there.
@@ -845,10 +1008,8 @@ public sealed partial class MainWindow : Window
         DnsObservation observationAfterRestore = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
         DnsProfile? profileNowInEffect = DnsProfile.BuiltIn
             .FirstOrDefault(profile => DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterRestore, profile) is null);
-        if (appPreferences.LastAppliedProfileId != profileNowInEffect?.ProfileId)
-        {
-            SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId });
-        }
+        SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId, HasPreviousSettingsToRestore = false });
+        ShowHomeButtonsThatDependOnWhatWasDone();
     }
 
     /// <summary>
@@ -857,9 +1018,12 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ForgetLastAppliedProfileAfter(DnsChangeResult? changeResult)
     {
-        if (changeResult?.Outcome == DnsChangeOutcome.Completed && appPreferences.LastAppliedProfileId is not null)
+        // Going to automatic DNS is itself a change DNS Guardian made, with the settings
+        // from before it saved, so there is something to restore afterwards.
+        if (changeResult?.Outcome == DnsChangeOutcome.Completed)
         {
-            SavePreferences(appPreferences with { LastAppliedProfileId = null });
+            SavePreferences(appPreferences with { LastAppliedProfileId = null, HasPreviousSettingsToRestore = true });
+            ShowHomeButtonsThatDependOnWhatWasDone();
         }
     }
 
@@ -959,6 +1123,9 @@ public sealed partial class MainWindow : Window
     {
         isDnsChangeRunning = !isEnabled;
         UseQuad9Button.IsEnabled = isEnabled;
+        UseQuad9HomeButton.IsEnabled = isEnabled;
+        RestoreHomeButton.IsEnabled = isEnabled;
+        UseAutomaticDnsHomeButton.IsEnabled = isEnabled;
         UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;

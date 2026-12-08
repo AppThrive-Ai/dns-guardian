@@ -247,6 +247,19 @@ public sealed class HomeDescriberTests
         Assert.Equal("Work VPN, not encrypted. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
         Assert.Equal(EvidenceLineKind.NotEncrypted, summary.EvidenceRows[1].LineKind);
         Assert.Equal("10.8.0.1", summary.EvidenceRows[1].AddressLine);
+        Assert.Equal("Its own DNS", summary.EvidenceRows[1].ProviderLabel);
+        Assert.Equal("Work VPN uses its own DNS, not encrypted. Not managed by DNS Guardian. 10.8.0.1.", summary.EvidenceRows[1].SpokenSentence);
+    }
+
+    [Fact]
+    public void AnAdapterDnsGuardianDoesNotManage_ThatUsesARecognizedProvider_IsLabelledWithThatProvider()
+    {
+        HomeSummary summary = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", GoogleIpv4));
+
+        Assert.Equal("Google Public DNS", summary.EvidenceRows[1].ProviderLabel);
+        Assert.StartsWith("Work VPN uses Google Public DNS, not encrypted.", summary.EvidenceRows[1].SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]

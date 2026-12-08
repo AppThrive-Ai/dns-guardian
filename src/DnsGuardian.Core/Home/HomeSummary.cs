@@ -547,12 +547,24 @@ public static class HomeDescriber
                 !candidate.Assessment.IsManagementCandidate && candidate.Configuration.AdapterDisplayName == adapterName);
             List<ObservedDnsServer> servers = adapter is null ? [] : GetDnsServersIpv4First(adapter).ToList();
 
-            rows.Add(CreateRow(
+            // A provider DNS Guardian recognizes is named, as on any other row. Anything
+            // else on such an adapter is chosen by whoever provides the connection, and a
+            // private address there is not the person's router.
+            List<string> providerNames = FindProviderNames(servers, evaluation);
+            string settingSentence = $"{adapterName}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence}";
+            string addressLine = servers.Count == 0
+                ? "No DNS server reported"
+                : JoinWithAnd(servers.Select(server => server.ServerAddress.ToString()).ToList());
+
+            // Spoken with the adapter first: "This PC to its own DNS" would sound like the
+            // PC's own DNS.
+            rows.Add(new HomeEvidenceRow(
                 adapterName,
-                "Its own DNS",
-                $"{adapterName}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence}",
-                servers.Count == 0 ? "No DNS server reported" : JoinWithAnd(servers.Select(server => server.ServerAddress.ToString()).ToList()),
-                lineKind.Value));
+                providerNames.Count > 0 ? JoinWithAnd(providerNames) : "Its own DNS",
+                settingSentence,
+                addressLine,
+                lineKind.Value,
+                $"{adapterName} uses {(providerNames.Count > 0 ? JoinWithAnd(providerNames) : "its own DNS")}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence} {addressLine}."));
         }
 
         return rows;

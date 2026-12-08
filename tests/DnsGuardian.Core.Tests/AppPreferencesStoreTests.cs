@@ -108,4 +108,15 @@ public sealed class AppPreferencesStoreTests : IDisposable
 
         Assert.False(store.TrySave(AppPreferences.Default));
     }
+
+    [Fact]
+    public void WhetherThereArePreviousSettingsToRestore_IsFalseForANewInstallation_AndIsKept()
+    {
+        Assert.False(AppPreferences.Default.HasPreviousSettingsToRestore);
+
+        AppPreferencesStore store = new(FilePath);
+        Assert.True(store.TrySave(AppPreferences.Default with { HasPreviousSettingsToRestore = true }));
+
+        Assert.True(new AppPreferencesStore(FilePath).Load().HasPreviousSettingsToRestore);
+    }
 }

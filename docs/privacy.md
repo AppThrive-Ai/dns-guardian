@@ -53,10 +53,12 @@ second stays until an administrator deletes the folder.
 
 ## Preferences
 
-DNS Guardian keeps three choices in `preferences.json` in its own data folder inside your
+DNS Guardian keeps four values in `preferences.json` in its own data folder inside your
 user profile: whether to keep your DNS settings when the app is closed, the identifier
-of the provider you last set through the app, and whether to show notifications
-(`ShowNotifications`). Nothing else. It never leaves the PC and is
+of the provider you last set through the app, whether to show notifications
+(`ShowNotifications`), and whether DNS Guardian changed your DNS settings and has not
+restored the previous ones since (`HasPreviousSettingsToRestore`: yes or no, used only to
+decide whether Home shows `Restore previous settings`). Nothing else. It never leaves the PC and is
 removed when DNS Guardian is uninstalled.
 
 ## DNS change history
@@ -112,7 +114,7 @@ not what is intended.
 
 | File | Where | Written by | What is in it | Leaves the PC | What removes it |
 |---|---|---|---|---|---|
-| `preferences.json` | The app's own data folder in your user profile | The app | Three choices: keep DNS settings when the app is closed, the identifier of the provider last set through the app, show notifications | Never | Uninstalling DNS Guardian |
+| `preferences.json` | The app's own data folder in your user profile | The app | Four values: keep DNS settings when the app is closed, the identifier of the provider last set through the app, show notifications, and whether DNS Guardian changed DNS settings and has not restored since | Never | Uninstalling DNS Guardian |
 | `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
 | `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
 
@@ -120,7 +122,9 @@ Each file is written to a temporary file beside it first and then moved into pla
 temporary file with the same content can exist for a moment in the same folder.
 
 Nothing else is written. There is no log file, no crash dump of the app's own making, no
-entry in the Windows event log, and no registry value written by DNS Guardian's code. The
+entry in the Windows event log, and no registry value written by DNS Guardian's code. One
+registry value is read: whether Windows is in light or dark mode, so that the
+notification-area icon is drawn in colors that show on the taskbar. The
 `Start with Windows` choice is kept by Windows as the state of the package's startup task,
 and the Windows settings DNS Guardian changes on request are DNS settings, through the
 documented Windows API.

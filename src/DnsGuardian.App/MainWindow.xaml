@@ -45,84 +45,80 @@
 
                 <StackPanel x:Name="HomePage" Spacing="16">
 
-                <InfoBar
-                    x:Name="StateInfoBar"
-                    IsOpen="True"
-                    IsClosable="False"
-                    Severity="Informational"
-                    Title="Checking"
-                    AutomationProperties.LiveSetting="Polite" />
-
                 <!--
-                    Directly under the state, so that it is on screen when the app opens
-                    (issue 11: it used to sit below the fold).
+                    Home has the same layout in every state (docs/ux-brief.md). The state is
+                    always given in words; the mark and its color are an addition to the
+                    words, never a replacement. The mark is hidden from screen readers
+                    because the title beside it already says the state.
                 -->
+                <StackPanel Spacing="4">
+                    <Grid Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" HorizontalAlignment="Left">
+                        <BitmapIcon x:Name="StateMarkIcon" ShowAsMonochrome="True" Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                    </Grid>
+                    <TextBlock
+                        x:Name="StateTitleText"
+                        Text="Checking"
+                        Style="{StaticResource DnsGuardianStateTitleTextBlockStyle}"
+                        TextWrapping="Wrap"
+                        AutomationProperties.HeadingLevel="Level1"
+                        AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="ProviderLineText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                </StackPanel>
+
                 <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
                     <InfoBar.ActionButton>
                         <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
                     </InfoBar.ActionButton>
                 </InfoBar>
 
-                <StackPanel x:Name="FindingsPanel" Spacing="4" Visibility="Collapsed">
-                    <TextBlock Text="Why this status" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
+                <TextBlock x:Name="WhySentenceText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+
+                <!-- One row per active connection, filled in code from HomeDescriber. -->
+                <StackPanel x:Name="EvidenceRowsPanel" Spacing="12" />
 
                 <TextBlock
-                    Text="DNS Guardian checks, and changes DNS settings only when you choose an action under Change DNS."
+                    Text="These are the settings Windows holds, not proof of how each lookup travels."
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
 
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Internet connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="ConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Active connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="ActiveConnectionText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="DNS servers and encryption settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Text="IPv4" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                    <TextBlock x:Name="Ipv4DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock Text="IPv6" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,4,0,0" />
-                    <TextBlock x:Name="Ipv6DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock
-                        Text="These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap"
-                        Margin="0,4,0,0" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="VPN or virtual network" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Organization or VPN" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="OrganizationSummaryText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock x:Name="OrganizationFindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+                <!--
+                    The one accent action, shown only when it would change the state. The
+                    sentence under it is also its help text, so a screen reader reads it
+                    with the button. Windows asks for approval before anything changes.
+                -->
+                <StackPanel x:Name="UseQuad9HomeArea" Spacing="4" Visibility="Collapsed">
+                    <Button x:Name="UseQuad9HomeButton" Content="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" Style="{StaticResource AccentButtonStyle}" />
+                    <TextBlock x:Name="UseQuad9NoteText" TextWrapping="Wrap" />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" AccessKey="V" />
-                        <HyperlinkButton x:Name="ExplainMyDnsLink" Content="Explain my DNS" Click="OnPageLinkClicked" Tag="Explain" />
+                        <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" AccessKey="V" IsEnabled="False" />
+                        <Button x:Name="RestoreHomeButton" Content="Restore previous settings" AccessKey="R" Click="OnRestorePreviousSettingsClicked" Visibility="Collapsed" />
                     </StackPanel>
+                    <Button x:Name="UseAutomaticDnsHomeButton" Content="Use automatic DNS" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed" />
+                    <HyperlinkButton x:Name="ExplainMyDnsLink" Content="Explain my DNS" Click="OnPageLinkClicked" Tag="Explain" Padding="0" />
                 </StackPanel>
 
+                <StackPanel x:Name="SecondaryArea" Spacing="4" Visibility="Collapsed">
+                    <TextBlock x:Name="SecondaryLineText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <HyperlinkButton x:Name="SeeWhatWasFoundLink" Content="See what was found" Click="OnPageLinkClicked" Tag="Details" Padding="0" Visibility="Collapsed" />
+                </StackPanel>
+
+                <TextBlock
+                    x:Name="LastLineText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="True"
+                    TextWrapping="Wrap" />
+
                 <!-- The pages behind Home. Opening a page changes nothing in Windows. -->
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <HyperlinkButton Content="Change DNS" Click="OnPageLinkClicked" Tag="ChangeDns" />
-                    <HyperlinkButton Content="History" Click="OnPageLinkClicked" Tag="History" />
-                    <HyperlinkButton Content="Settings" Click="OnPageLinkClicked" Tag="Settings" />
-                    <HyperlinkButton Content="Details" Click="OnPageLinkClicked" Tag="Details" />
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <HyperlinkButton Content="Change DNS" Click="OnPageLinkClicked" Tag="ChangeDns" Padding="0" />
+                    <HyperlinkButton Content="History" Click="OnPageLinkClicked" Tag="History" Padding="0" />
+                    <HyperlinkButton Content="Settings" Click="OnPageLinkClicked" Tag="Settings" Padding="0" />
+                    <HyperlinkButton Content="Details" Click="OnPageLinkClicked" Tag="Details" Padding="0" />
                 </StackPanel>
 
                 </StackPanel>
@@ -246,6 +242,51 @@
                 </StackPanel>
 
                 <StackPanel x:Name="DetailsPage" Spacing="12" Visibility="Collapsed">
+                    <!--
+                        What the first screen used to spell out section by section. Home now
+                        shows it as evidence rows; the full text stays here.
+                    -->
+                <StackPanel x:Name="FindingsPanel" Spacing="4" Visibility="Collapsed">
+                    <TextBlock Text="Why this status" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Internet connection" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="ConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Active connection" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="ActiveConnectionText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="DNS servers and encryption settings" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock Text="IPv4" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="Ipv4DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock Text="IPv6" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,4,0,0" />
+                    <TextBlock x:Name="Ipv6DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock
+                        Text="These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        Margin="0,4,0,0" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="VPN or virtual network" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Organization or VPN" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="OrganizationSummaryText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock x:Name="OrganizationFindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+                </StackPanel>
+
+
                         <StackPanel Spacing="4">
                             <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock TextWrapping="Wrap" Text="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." />

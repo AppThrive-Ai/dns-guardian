@@ -33,6 +33,18 @@ public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? Las
     /// file written before this setting existed is still read.
     /// </remarks>
     public bool ShowNotifications { get; init; } = true;
+
+    /// <summary>
+    /// True when DNS Guardian last changed DNS settings through "Use Quad9" or "Use
+    /// automatic DNS" and has not restored the previous settings since. Home shows
+    /// "Restore previous settings" only then.
+    /// </summary>
+    /// <remarks>
+    /// The app cannot look for the saved settings themselves: they are in a folder only
+    /// administrators can read. This is the app's own record of what it did, and decides
+    /// only whether a button is shown. The elevated helper never reads it.
+    /// </remarks>
+    public bool HasPreviousSettingsToRestore { get; init; }
 }
 
 /// <summary>Keeps <see cref="AppPreferences"/> in one small file in the app's own data folder.</summary>

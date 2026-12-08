@@ -50,6 +50,46 @@
             <x:Double x:Key="DnsGuardianLineIconSize">24</x:Double>
 
             <Style x:Key="DnsGuardianStateTitleTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}" />
+
+            <!--
+                A state mark or line icon is an image painted in its state's brush, and the
+                line from "This PC" to the provider repeats the encryption setting by its
+                style as well as its color: solid, dashed or dotted. Styles, so that the
+                brush follows the theme without any code.
+            -->
+            <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStatePartlySecuredIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateNotSecuredIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateNoInternetIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateSecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+            </Style>
+            <Style x:Key="DnsGuardianStatePartlySecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeDashArray" Value="4,3" />
+            </Style>
+            <Style x:Key="DnsGuardianStateNotSecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeDashArray" Value="0.5,3" />
+                <Setter Property="StrokeDashCap" Value="Round" />
+            </Style>
+            <Style x:Key="DnsGuardianStateNoInternetLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeDashArray" Value="0.5,3" />
+                <Setter Property="StrokeDashCap" Value="Round" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
