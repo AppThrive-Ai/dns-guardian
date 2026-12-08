@@ -161,6 +161,8 @@ public sealed partial class MainWindow : Window
             overlappedPresenter.PreferredMinimumHeight = (int)(MinimumWindowHeight * displayScale);
         }
 
+        VerifyNowButton.Loaded += (_, _) => FocusVerifyNowWhenHomeIsShown();
+
         // A screen reader reads each action's sentence with its button.
         AutomationProperties.GetDescribedBy(UseQuad9Button).Add(UseQuad9SentenceText);
         AutomationProperties.GetDescribedBy(UseQuad9WithoutMalwareBlockingButton).Add(UseQuad9WithoutMalwareBlockingSentenceText);
@@ -336,6 +338,19 @@ public sealed partial class MainWindow : Window
         if (!isExiting)
         {
             observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        }
+    }
+
+    /// <summary>
+    /// Puts the keyboard focus on Verify now when Home is the page shown. At start the
+    /// button may not be loaded yet, or not yet available; this is called again when it is
+    /// (on build 0.1.1078.0 focus was left on the first link of the page instead).
+    /// </summary>
+    private void FocusVerifyNowWhenHomeIsShown()
+    {
+        if (currentPage == AppPage.Home && VerifyNowButton.IsLoaded && VerifyNowButton.IsEnabled)
+        {
+            VerifyNowButton.Focus(FocusState.Programmatic);
         }
     }
 
@@ -532,9 +547,9 @@ public sealed partial class MainWindow : Window
         // there, focus goes where Home always puts it.
         bool isFirstTimeVerifyNowIsAvailable = !VerifyNowButton.IsEnabled;
         VerifyNowButton.IsEnabled = true;
-        if (isFirstTimeVerifyNowIsAvailable && currentPage == AppPage.Home && VerifyNowButton.XamlRoot is not null)
+        if (isFirstTimeVerifyNowIsAvailable)
         {
-            VerifyNowButton.Focus(FocusState.Programmatic);
+            FocusVerifyNowWhenHomeIsShown();
         }
 
         isUseAutomaticDnsOfferedOnHome = homeSummary.OffersUseAutomaticDns;
