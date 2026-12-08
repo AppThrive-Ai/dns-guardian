@@ -134,6 +134,13 @@ public sealed partial class MainWindow : Window
         monitoringState = monitoringStateStore.Load();
         ShowRecentChanges();
 
+        // A preferences file from before the record of previous settings existed: the
+        // record starts from the app's own history, once.
+        if (appPreferences.HasPreviousSettingsToRestore is null)
+        {
+            SavePreferences(appPreferences.WithRestoreRecordStarted(monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null));
+        }
+
         // Settings may have changed while the PC slept, and the network usually reconnects
         // on waking. Waking leads to a fresh read once things settle, and to nothing else.
         PowerManager.SystemSuspendStatusChanged += OnSystemSuspendStatusChanged;
@@ -462,7 +469,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowHomeButtonsThatDependOnWhatWasDone()
     {
-        RestoreHomeButton.Visibility = appPreferences.HasPreviousSettingsToRestore ? Visibility.Visible : Visibility.Collapsed;
+        RestoreHomeButton.Visibility = appPreferences.HasPreviousSettingsToRestore == true ? Visibility.Visible : Visibility.Collapsed;
         UseAutomaticDnsHomeButton.Visibility = isUseAutomaticDnsOfferedOnHome ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -926,7 +933,7 @@ public sealed partial class MainWindow : Window
         SavePreferences(appPreferences with
         {
             LastAppliedProfileId = profile.ProfileId,
-            HasPreviousSettingsToRestore = appPreferences.HasPreviousSettingsToRestore || changeResult.Outcome == DnsChangeOutcome.Completed,
+            HasPreviousSettingsToRestore = appPreferences.HasPreviousSettingsToRestore == true || changeResult.Outcome == DnsChangeOutcome.Completed,
         });
         ShowHomeButtonsThatDependOnWhatWasDone();
 

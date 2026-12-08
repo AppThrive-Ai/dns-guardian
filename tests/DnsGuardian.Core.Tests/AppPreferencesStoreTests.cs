@@ -1,3 +1,6 @@
+using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.Monitoring;
+using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Preferences;
 using Xunit;
 
@@ -118,5 +121,55 @@ public sealed class AppPreferencesStoreTests : IDisposable
         Assert.True(store.TrySave(AppPreferences.Default with { HasPreviousSettingsToRestore = true }));
 
         Assert.True(new AppPreferencesStore(FilePath).Load().HasPreviousSettingsToRestore);
+    }
+
+    [Fact]
+    public void AFileWrittenBeforeTheRecordExisted_HasNoRecordYet()
+    {
+        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": true, "LastAppliedProfileId": "quad9-secure" }""");
+
+        Assert.Null(new AppPreferencesStore(FilePath).Load().HasPreviousSettingsToRestore);
+    }
+
+    [Theory]
+    [InlineData(DnsChangeAttribution.DnsGuardian, true)]
+    [InlineData(DnsChangeAttribution.Unknown, false)]
+    [InlineData(DnsChangeAttribution.NetworkContext, false)]
+    public void ARecordThatWasNeverStarted_StartsFromWhoMadeTheMostRecentChange(DnsChangeAttribution attribution, bool expectedRecord)
+    {
+        AppPreferences preferencesWithoutRecord = AppPreferences.Default with { HasPreviousSettingsToRestore = null };
+
+        Assert.Equal(expectedRecord, preferencesWithoutRecord.WithRestoreRecordStarted(CreateChange(attribution)).HasPreviousSettingsToRestore);
+    }
+
+    [Fact]
+    public void ARecordThatWasNeverStarted_StartsAsNo_WhenTheHistoryIsEmpty()
+    {
+        AppPreferences preferencesWithoutRecord = AppPreferences.Default with { HasPreviousSettingsToRestore = null };
+
+        Assert.False(preferencesWithoutRecord.WithRestoreRecordStarted(mostRecentChange: null).HasPreviousSettingsToRestore);
+    }
+
+    [Fact]
+    public void ARecordThatExists_IsNotChangedByTheHistory()
+    {
+        // After a restore the record says "no", although the restore itself is a change
+        // made by DNS Guardian: the history must not turn it back to "yes".
+        AppPreferences preferencesAfterRestore = AppPreferences.Default with { HasPreviousSettingsToRestore = false };
+
+        Assert.False(preferencesAfterRestore.WithRestoreRecordStarted(CreateChange(DnsChangeAttribution.DnsGuardian)).HasPreviousSettingsToRestore);
+    }
+
+    private static DnsConfigurationChangeEvent CreateChange(DnsChangeAttribution attribution)
+    {
+        RecordedAdapterDnsConfiguration configuration = new(
+            MonitoringTestData.EthernetAdapterId,
+            "Ethernet",
+            [new RecordedDnsServer("192.168.1.1", DnsServerEncryptionConfiguration.NotConfigured, null)],
+            [],
+            DnsServerSource.AutomaticFromNetwork,
+            DnsServerSource.Unknown);
+
+        return new DnsConfigurationChangeEvent(MonitoringTestData.StartTime, null, configuration, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
     }
 }

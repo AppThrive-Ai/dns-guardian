@@ -57,6 +57,21 @@
                 style as well as its color: solid, dashed or dotted. Styles, so that the
                 brush follows the theme without any code.
             -->
+            <!--
+                Every link is underlined. A link's color follows the accent color the
+                person chose in Windows, which can be close to the color of plain text, so
+                color alone must not be what marks a link.
+            -->
+            <Style TargetType="HyperlinkButton" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextDecorations="Underline" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">
                 <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
             </Style>

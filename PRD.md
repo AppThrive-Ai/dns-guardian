@@ -201,18 +201,17 @@ Top-level visual states:
 
 Color is never the sole accessibility signal. Always provide text.
 
-Opening the app shows:
+Opening the app shows, on Home:
 
-- Overall state
-- Resolver
-- Encryption
-- IPv4 status
-- IPv6 status
-- Active connection
-- Unexpected resolver status
-- VPN indication
-- Corporate/managed DNS indication
+- The state
+- Who answers lookups
+- Why, in one sentence
+- One evidence row per connection: its encryption setting and its DNS server addresses
 - Last evaluation time
+
+The full lists are on the Details page: Internet connection, active connection, IPv4 and IPv6 DNS servers, VPN or virtual network, and signs of an organization.
+
+(Revised 2026-12-08 by the owner; before, opening the app showed all of these as separate items: overall state, resolver, encryption, IPv4 status, IPv6 status, active connection, unexpected resolver status, VPN indication, corporate/managed DNS indication, last evaluation time.)
 
 Primary actions:
 

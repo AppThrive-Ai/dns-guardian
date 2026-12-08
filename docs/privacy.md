@@ -58,7 +58,8 @@ user profile: whether to keep your DNS settings when the app is closed, the iden
 of the provider you last set through the app, whether to show notifications
 (`ShowNotifications`), and whether DNS Guardian changed your DNS settings and has not
 restored the previous ones since (`HasPreviousSettingsToRestore`: yes or no, used only to
-decide whether Home shows `Restore previous settings`). Nothing else. It never leaves the PC and is
+decide whether Home shows `Restore previous settings`; after an upgrade from a build that did
+not keep it, it starts from the app's own change history). Nothing else. It never leaves the PC and is
 removed when DNS Guardian is uninstalled.
 
 ## DNS change history

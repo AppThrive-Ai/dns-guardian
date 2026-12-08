@@ -531,6 +531,14 @@ section holds.
     #FFC107 dark; Not Secured #A8452F light, #D77757 dark; No Internet the secondary text
     color. The Partly Secured evidence line is dashed, in the Partly Secured brush. The
     tray set and the notification image follow the taskbar's and the notification's theme.
+20. **Links are underlined** (owner, 2026-12-08), on Home and on every page. Link color
+    follows the Windows accent color, which can be close to the color of plain text.
+21. **One action row on Home** (owner, 2026-12-08): `Verify now`, the quiet action when
+    shown, then `Explain my DNS`, wrapping to a second row in a narrow window. The page
+    links wrap the same way.
+22. **The record of previous settings after an upgrade** (owner, 2026-12-08) starts from
+    the app's own history: "yes" when the most recent change was made by DNS Guardian,
+    otherwise "no".
 
 ### Wording from the mock-ups
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DnsGuardian.Core.Monitoring;
 
 namespace DnsGuardian.Core.Preferences;
 
@@ -22,7 +23,8 @@ namespace DnsGuardian.Core.Preferences;
 public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? LastAppliedProfileId)
 {
     /// <summary>The preferences of a new installation.</summary>
-    public static AppPreferences Default { get; } = new(KeepDnsSettingsBetweenRuns: true, LastAppliedProfileId: null);
+    /// <remarks>A new installation has changed nothing, so its record of previous settings starts as "no".</remarks>
+    public static AppPreferences Default { get; } = new(KeepDnsSettingsBetweenRuns: true, LastAppliedProfileId: null) { HasPreviousSettingsToRestore = false };
 
     /// <summary>
     /// True (the default): a notification is shown when DNS protection materially changes.
@@ -43,8 +45,23 @@ public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? Las
     /// The app cannot look for the saved settings themselves: they are in a folder only
     /// administrators can read. This is the app's own record of what it did, and decides
     /// only whether a button is shown. The elevated helper never reads it.
+    /// Null means the record was never started: the file was written before this
+    /// setting existed. <see cref="WithRestoreRecordStarted"/> starts it.
     /// </remarks>
-    public bool HasPreviousSettingsToRestore { get; init; }
+    public bool? HasPreviousSettingsToRestore { get; init; }
+
+    /// <summary>
+    /// Starts the record of previous settings when there is none yet, from the app's own
+    /// history: "yes" when the most recent change in the history was made by DNS
+    /// Guardian, otherwise "no". A record that exists is never changed here.
+    /// </summary>
+    /// <param name="mostRecentChange">The most recent change in the history, or null when the history is empty.</param>
+    public AppPreferences WithRestoreRecordStarted(DnsConfigurationChangeEvent? mostRecentChange)
+    {
+        return HasPreviousSettingsToRestore is not null
+            ? this
+            : this with { HasPreviousSettingsToRestore = mostRecentChange?.Attribution == DnsChangeAttribution.DnsGuardian };
+    }
 }
 
 /// <summary>Keeps <see cref="AppPreferences"/> in one small file in the app's own data folder.</summary>
