@@ -160,16 +160,33 @@ public sealed class OrganizationManagementAssessorTests
     [Fact]
     public void TheCardOnHome_IsShownOnlyWhenSignsWereFound_AndSaysAppearsAndMay()
     {
-        OrganizationHomeCard? cardWhenLikely = OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(
-            PersonalPc with { DomainJoinState = DomainJoinState.Joined }, ObserveEthernetOnly()));
-        OrganizationHomeCard? cardWhenPossible = OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(
-            PersonalPc, MonitoringTestData.ObserveOnline(MonitoringTestData.EthernetWithNetworkDns(), CreateVpnAdapter())));
+        OrganizationHomeCard? cardWhenLikely = OrganizationManagementDescriber.DescribeHomeCard(
+            OrganizationManagementAssessor.Assess(PersonalPc with { DomainJoinState = DomainJoinState.Joined }, ObserveEthernetOnly()),
+            homeOffersUseQuad9: true);
+        OrganizationHomeCard? cardWhenPossible = OrganizationManagementDescriber.DescribeHomeCard(
+            OrganizationManagementAssessor.Assess(PersonalPc, MonitoringTestData.ObserveOnline(MonitoringTestData.EthernetWithNetworkDns(), CreateVpnAdapter())),
+            homeOffersUseQuad9: true);
 
-        Assert.Null(OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(PersonalPc, ObserveEthernetOnly())));
+        Assert.Null(OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(PersonalPc, ObserveEthernetOnly()), homeOffersUseQuad9: true));
         Assert.Equal("An organization appears to run this PC", cardWhenLikely?.Title);
         Assert.Equal("It may need this PC's DNS left as it is. Ask your IT administrator before changing it.", cardWhenLikely?.Message);
         Assert.Equal("A VPN, a work account or DNS rules were found", cardWhenPossible?.Title);
         Assert.Equal("They may depend on the current DNS settings. DNS Guardian asks you to confirm before changing DNS.", cardWhenPossible?.Message);
+    }
+
+    [Fact]
+    public void WhenHomeDoesNotOfferUseQuad9_TheWeakerSignsShowNoCard_AndAnOrganizationStillDoes()
+    {
+        OrganizationManagementAssessment possible = OrganizationManagementAssessor.Assess(
+            PersonalPc, MonitoringTestData.ObserveOnline(MonitoringTestData.EthernetWithNetworkDns(), CreateVpnAdapter()));
+        OrganizationManagementAssessment likely = OrganizationManagementAssessor.Assess(
+            PersonalPc with { DomainJoinState = DomainJoinState.Joined }, ObserveEthernetOnly());
+
+        Assert.Equal(OrganizationManagementLikelihood.Possible, possible.Likelihood);
+        Assert.Null(OrganizationManagementDescriber.DescribeHomeCard(possible, homeOffersUseQuad9: false));
+        Assert.Equal(
+            "An organization appears to run this PC",
+            OrganizationManagementDescriber.DescribeHomeCard(likely, homeOffersUseQuad9: false)?.Title);
     }
 
     [Fact]

@@ -44,8 +44,10 @@ public static class DnsChangeResultDescriber
     /// The result of setting a provider, checked against what Windows reports afterwards
     /// (PRD section 21: configured is not the same as verified). A change the helper
     /// reported as made is named with the connections Windows shows it on, or, when
-    /// Windows does not show it, reported as made but not confirmed. Any other result is
-    /// returned as it is.
+    /// Windows does not show it, reported as made but not confirmed. A helper's answer
+    /// that the provider was set already is checked in the same way: the card states how
+    /// the settings stand, so it rests on what Windows reports to this app and not on the
+    /// helper's word alone. Any other result is returned as it is.
     /// </summary>
     /// <param name="changeResult">The result the coordinator returned.</param>
     /// <param name="profile">The profile that was applied.</param>
@@ -56,12 +58,24 @@ public static class DnsChangeResultDescriber
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(observationAfterChange);
 
-        if (changeResult.Outcome != DnsChangeOutcome.Completed)
+        if (changeResult.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
         {
             return changeResult;
         }
 
         string? verificationProblem = DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterChange, profile);
+        if (changeResult.Outcome == DnsChangeOutcome.NoChangeNeeded)
+        {
+            return verificationProblem is null
+                ? changeResult
+                : changeResult with
+                {
+                    Severity = DnsChangeResultSeverity.Warning,
+                    Title = $"Nothing was changed, but {profile.DisplayName} could not be confirmed",
+                    Message = verificationProblem,
+                };
+        }
+
         return verificationProblem is null
             ? changeResult with { Title = $"{profile.DisplayName} is set on {DescribeConnections(observationAfterChange)}" }
             : changeResult with

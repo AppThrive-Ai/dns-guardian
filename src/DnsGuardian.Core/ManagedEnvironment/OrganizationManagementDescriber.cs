@@ -29,10 +29,19 @@ public static class OrganizationManagementDescriber
     }
 
     /// <summary>
-    /// The card for Home, or null when no sign was found (docs/ux-brief.md, section 6,
-    /// decision 4). The card links to the Details page, where every sign is listed.
+    /// The card for Home, or null when Home shows none (docs/ux-brief.md, section 6,
+    /// decisions 4 and 24). The card links to the Details page, where every sign is listed.
     /// </summary>
-    public static OrganizationHomeCard? DescribeHomeCard(OrganizationManagementAssessment assessment)
+    /// <remarks>
+    /// The stronger signs, of an organization running the PC, are shown in every state.
+    /// The weaker ones (a VPN, a work account, DNS rules) are common on personal PCs, so
+    /// they are shown only when Home offers the change they are about. This decides what
+    /// Home shows and nothing else: the Details page lists the signs either way, and the
+    /// confirmation before a change does not depend on this card.
+    /// </remarks>
+    /// <param name="assessment">What the signs found on this PC amount to.</param>
+    /// <param name="homeOffersUseQuad9">Whether Home offers <c>Use Quad9</c> now.</param>
+    public static OrganizationHomeCard? DescribeHomeCard(OrganizationManagementAssessment assessment, bool homeOffersUseQuad9)
     {
         ArgumentNullException.ThrowIfNull(assessment);
 
@@ -41,7 +50,7 @@ public static class OrganizationManagementDescriber
             OrganizationManagementLikelihood.Likely => new OrganizationHomeCard(
                 "An organization appears to run this PC",
                 "It may need this PC's DNS left as it is. Ask your IT administrator before changing it."),
-            OrganizationManagementLikelihood.Possible => new OrganizationHomeCard(
+            OrganizationManagementLikelihood.Possible when homeOffersUseQuad9 => new OrganizationHomeCard(
                 "A VPN, a work account or DNS rules were found",
                 "They may depend on the current DNS settings. DNS Guardian asks you to confirm before changing DNS."),
             _ => null,

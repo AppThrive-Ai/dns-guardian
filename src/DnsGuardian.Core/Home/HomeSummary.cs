@@ -683,6 +683,25 @@ public static class HomeDescriber
         return $"For {stateName}, as checked {DescribeDay(checkedAtLocal, now, formatProvider)} at {checkedAtLocal.ToString("t", formatProvider)}.";
     }
 
+    /// <summary>
+    /// When an entry of the History page was seen, in the style of Home's last line:
+    /// "Today 10:30 PM", "Yesterday 10:30 PM", then the date. The first letter is a
+    /// capital because the words stand at the start of a line. A date in another year
+    /// is written in full, because the list can hold entries older than a year.
+    /// </summary>
+    /// <param name="seenAt">When the change was seen.</param>
+    /// <param name="now">The current local time.</param>
+    /// <param name="formatProvider">How the person's PC writes dates and times.</param>
+    public static string DescribeWhenInList(DateTimeOffset seenAt, DateTimeOffset now, IFormatProvider formatProvider)
+    {
+        DateTimeOffset seenAtLocal = seenAt.ToOffset(now.Offset);
+        string day = seenAtLocal.Year == now.Year || (now.Date - seenAtLocal.Date).Days <= 1
+            ? DescribeDay(seenAtLocal, now, formatProvider)
+            : seenAtLocal.ToString("d", formatProvider);
+
+        return $"{char.ToUpper(day[0], System.Globalization.CultureInfo.InvariantCulture)}{day[1..]} {seenAtLocal.ToString("t", formatProvider)}";
+    }
+
     private static string DescribeDay(DateTimeOffset localTime, DateTimeOffset now, IFormatProvider formatProvider)
     {
         int daysAgo = (now.Date - localTime.Date).Days;

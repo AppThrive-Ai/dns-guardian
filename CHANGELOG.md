@@ -6,6 +6,7 @@
 
 - New design, in progress on `ux/implementation` (owner decision 83): one window with Home and five pages; Home shows the state, who answers, why, and one row per connection. A short introduction is shown once. The result of a DNS change is shown on Home as a card, and the Change DNS page says where a running change stands. A card on Home says when signs of an organization or a VPN were found.
 - Links are underlined, so they can be told from plain text with any Windows accent color. `Explain my DNS` sits beside `Verify now`. After an upgrade, Home shows `Restore previous settings` when the most recent change in the history was made by DNS Guardian (owner decision 86).
+- The card about a VPN, a work account or DNS rules is on Home only when Home offers `Use Quad9`; the card about an organization running the PC is always shown. "Already set to Quad9" is checked against what Windows reports again. History entries are cards, dated "Today", "Yesterday", then the date (owner decision 87).
 - The summary for `DNS Partly Secured` now opens with "Not fully private." instead of "Potentially unsafe." (owner decision 82).
 - Faster reaction to a DNS change (owner decision 81). The window and the tray icon now follow a change within a moment, and the notification comes after about one to four seconds; before, everything waited two to ten. A notification and a history entry are still made only once Windows has finished writing the change.
 

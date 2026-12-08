@@ -475,8 +475,11 @@ One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, g
 
 ### What the user sees
 
-- A card on Home, only when signs were found: what was found in one line, what it may
-  mean, and a link to the Details page. `Use Quad9` is then an ordinary button.
+- A card on Home: what was found in one line, what it may mean, and a link to the
+  Details page. `Use Quad9` is then an ordinary button. Signs that an organization runs
+  the PC show the card in every state; a VPN, a work account or DNS rules show it only
+  when Home offers `Use Quad9` (owner decision 87). The confirmation before a change
+  does not depend on the card.
 - `Organization or VPN` and `Signs of an organization` on the Details page: the sentences,
   the signs found, each raw signal and the assessment.
 - Before a provider is set when the assessment is `Likely` or `Possible`: a dialog titled

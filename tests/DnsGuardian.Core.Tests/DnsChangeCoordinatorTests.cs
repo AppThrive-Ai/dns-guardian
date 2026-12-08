@@ -745,6 +745,34 @@ public sealed class DnsChangeCoordinatorTests
     }
 
     [Fact]
+    public void WhenTheProviderWasAlreadySet_AndWindowsShowsIt_TheResultIsKeptAsItIs()
+    {
+        DnsChangeResult alreadySet = new(DnsChangeOutcome.NoChangeNeeded, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "Your Wi-Fi and Ethernet connections were already set to Quad9.", null);
+
+        Assert.Same(
+            alreadySet,
+            DnsChangeResultDescriber.DescribeProfileAfterChange(alreadySet, DnsProfile.Quad9Secure, CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+    }
+
+    [Fact]
+    public void WhenTheProviderWasAlreadySet_ButWindowsDoesNotShowIt_TheResultIsAWarningThatSaysSo()
+    {
+        DnsChangeResult alreadySet = new(DnsChangeOutcome.NoChangeNeeded, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "Your Wi-Fi and Ethernet connections were already set to Quad9.", null);
+        NetworkAdapterDnsConfiguration adapterStillOnRouter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [RouterAddress]);
+
+        DnsChangeResult result = DnsChangeResultDescriber.DescribeProfileAfterChange(alreadySet, DnsProfile.Quad9Secure, CreateObservation(adapterStillOnRouter));
+
+        Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
+        Assert.Equal("Nothing was changed, but Quad9 could not be confirmed", result.Title);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state above is what Windows reports now.", result.Message);
+        Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
+    }
+
+    [Fact]
     public void AResultThatChangedNothing_IsNotCheckedAgainstWindows()
     {
         DnsChangeResult declined = new(DnsChangeOutcome.ElevationDeclined, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "You declined the Windows prompt.", null);

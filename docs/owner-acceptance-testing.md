@@ -115,10 +115,11 @@ values so you can put them back after step 3.
    menu with `Open DNS Guardian` and `Exit`. Double-click opens the window. Closing the
    window leaves the icon in the tray. `Exit` removes it.
 8. **Start with Windows.** Open `Settings` in the window and turn the `Start with Windows`
-   switch on. The line under it should read "On. DNS Guardian will start in the notification
-   area when you sign in." Sign out of Windows and sign in again. DNS Guardian should be in
-   the tray with no window open. Turn the switch off again if not wanted; the line should
-   then read "Off."
+   switch on. The line under it should read "DNS Guardian will start in the notification
+   area when you sign in." (Builds before the redesign start the line with "On." or
+   "Off.") Sign out of Windows and sign in again. DNS Guardian should be in the tray with
+   no window open. Turn the switch off again if not wanted; the line should then read
+   "DNS Guardian starts only when you open it."
    Then disable DNS Guardian in Task Manager > Startup apps and click back on the DNS
    Guardian window. The switch should turn off and go grey, and the text under it (also
    shown when you rest the mouse on the switch) should explain that it can only be turned
@@ -571,7 +572,7 @@ e. Disconnect the network (or connect to a network that needs a sign-in). Expect
 
 Pages, keyboard, screen reader, themes
 
-f. Open each of `Explain my DNS`, `Change DNS`, `History`, `Settings`, `Details` and return with the Back button, and once with Alt+Left. Expected: each page has its title and Back first; returning puts focus on `Verify now`; opening a page changes nothing. `Explain my DNS` starts with "For <state>, as checked today at <time>." History shows one entry per change (time, what changed, who) and, under the list, the sentence on unknown origins.
+f. Open each of `Explain my DNS`, `Change DNS`, `History`, `Settings`, `Details` and return with the Back button, and once with Alt+Left. Expected: each page has its title and Back first; returning puts focus on `Verify now`; opening a page changes nothing. `Explain my DNS` starts with "For <state>, as checked today at <time>." History shows one card per change (when, what changed, who) and, under the list, the sentence on unknown origins; the time reads "Today <time>", "Yesterday <time>", then the date. On Settings, the line under `Start with Windows` does not start with "On." or "Off.".
 g. Without the mouse, press Tab through Home and through each page. Expected: the order is the reading order; on Home, `Use Quad9` when shown, `Verify now`, the quiet action when shown, `Explain my DNS`, then the page links; the focus rectangle is always visible. Alt+V chooses `Verify now`; Alt+U `Use Quad9` when shown (cancel the Windows prompt).
 h. Start Narrator (Ctrl+Win+Enter). Expected: on Home the state is a heading and is spoken when it changes, not on every check; an evidence row is read as one sentence, for example "This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112."; `Use Quad9` is read with the sentence under it; on Change DNS each button is read with its card's sentence; the close button of the introduction is "Close this introduction"; the Back button is "Back to Home".
 i. Look at Home and one page in Windows light mode, dark mode, and a contrast theme (Settings, Accessibility, Contrast themes), at display scale 100% and 150%. Expected: the mark is sharp at both scales; in a contrast theme the mark and lines take the text color and everything stays readable. With Accessibility, Text size at 200%: text wraps, buttons wrap, and when the line of an evidence row no longer fits it is left out and the row is text only. Set everything back.
@@ -581,10 +582,10 @@ Changes (Windows prompt)
 
 k. With Windows on automatic DNS, choose `Use Quad9` on Home and answer No at the Windows prompt. Expected: while the prompt is open the window is on Change DNS with a card "Waiting for your approval" and the four actions unavailable; afterwards the window is on Home with a card "Nothing was changed", "You declined the Windows prompt." The card closes with its X.
 l. Choose `Use Quad9` again and answer Yes. Expected: no dialog from DNS Guardian before the Windows prompt. After approval the card on Change DNS reads "Quad9 is set on <connection>. Watching your connection". After about ten seconds the window is on Home: `DNS Secured`, "by Quad9", and a card "Quad9 is set on <connection>", "Windows still reports Internet access. Your previous settings are saved." The card has no green check. `Restore previous settings` is now on Home, and the last line ends "made by DNS Guardian." No notification appears.
-m. Choose `Use Quad9` once more (from Change DNS). Expected: "Nothing was changed", "Your Wi-Fi and Ethernet connections were already set to Quad9."
+m. Choose `Use Quad9` once more (from Change DNS). Expected: "Nothing was changed", "Your Wi-Fi and Ethernet connections were already set to Quad9." (If Windows did not report Quad9 with encryption at that moment, the card would be a warning, "Nothing was changed, but Quad9 could not be confirmed"; this is not expected here.)
 n. Choose `Restore previous settings` on Home and approve. Expected: a card "Your previous settings were put back", the state from before step l, and `Restore previous settings` is no longer on Home (it stays on Change DNS).
 o. On Change DNS choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, `Cancel` as the default; `Cancel` changes nothing and shows no card. Then choose `Use automatic DNS`, confirm and approve. Expected: a dialog first; afterwards a card "DNS now comes from the network" or, if it was already so, "Nothing was changed".
-p. Only on a PC with a VPN connected, a work account, or joined to an organization: open Home. Expected: a card "A VPN, a work account or DNS rules were found" (or "An organization appears to run this PC") with the link "See what was found", which opens Details; `Use Quad9`, when offered, is an ordinary button after `Verify now`, and choosing it asks for confirmation before the Windows prompt.
+p. Only on a PC with a VPN connected, a work account, or joined to an organization. With a VPN or a work account: open Home while it offers `Use Quad9` (Windows on automatic DNS). Expected: a card "A VPN, a work account or DNS rules were found" with the link "See what was found", which opens Details; `Use Quad9` is an ordinary button after `Verify now`, and choosing it asks for confirmation before the Windows prompt. With `DNS Secured` the card is not on Home; Details still lists what was found. On a PC joined to an organization: the card "An organization appears to run this PC" is on Home in every state.
 
 Upgrade
 

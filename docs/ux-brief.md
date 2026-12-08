@@ -561,6 +561,24 @@ section holds.
       still its help text for a screen reader. The card's link replaces the second "See
       what was found".
     - A setting that could not be saved is said on the Settings page.
+24. **After the design review of the page screenshots** (owner, 2026-12-08):
+    - The organization or VPN card on Home. "An organization appears to run this PC"
+      is shown in every state. "A VPN, a work account or DNS rules were found" is shown
+      only when Home offers `Use Quad9`: these signs are common on personal PCs, and
+      the card is about a change. Details lists the signs in both cases, and the
+      confirmation before a change is unchanged.
+    - Item 23 is agreed. One thing built in step 5 was not in it and is reversed: when
+      the helper answers that Quad9 was set already, the result is checked against what
+      Windows reports, as it was before the redesign. When Windows does not report the
+      profile with encryption: a warning, "Nothing was changed, but Quad9 could not be
+      confirmed", with the same sentence as "The change was made, but could not be
+      confirmed". The title is engineering's adaptation; the owner can change it.
+    - History: each entry is in a card, and its time is written in the style of Home's
+      last line: "Today 10:30 PM", "Yesterday 10:30 PM", then the date (with the year
+      when it is not this year). The first letter is a capital because the words start
+      a line.
+    - Settings, `Start with Windows`: the line under the switch no longer starts with
+      "On." or "Off."; the switch says it.
 
 ### Wording from the mock-ups
 

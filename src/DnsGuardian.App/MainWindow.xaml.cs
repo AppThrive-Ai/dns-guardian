@@ -258,6 +258,12 @@ public sealed partial class MainWindow : Window
             _ => string.Empty,
         };
 
+        // "Today" and "Yesterday" in the list are counted from the moment it is drawn.
+        if (page == AppPage.History)
+        {
+            ShowRecentChanges();
+        }
+
         currentPage = page;
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
@@ -463,7 +469,7 @@ public sealed partial class MainWindow : Window
             observation,
             evaluation,
             isOrganizationLikely: organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely);
-        ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment));
+        ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment, homeSummary.OffersUseQuad9));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;
         ShowLastLine();
@@ -758,6 +764,8 @@ public sealed partial class MainWindow : Window
     {
         Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
         Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
+        Style cardStyle = (Style)Application.Current.Resources["DnsGuardianCardStyle"];
+        DateTimeOffset now = DateTimeOffset.Now;
 
         RecentChangesPanel.Children.Clear();
         foreach (DnsConfigurationChangeEvent change in monitoringState.RecentChanges.Reverse().Take(MaximumChangesShown))
@@ -765,7 +773,7 @@ public sealed partial class MainWindow : Window
             StackPanel changePanel = new() { Spacing = 2 };
             changePanel.Children.Add(new TextBlock
             {
-                Text = change.ObservedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture),
+                Text = HomeDescriber.DescribeWhenInList(change.ObservedAtUtc, now, CultureInfo.CurrentCulture),
                 Style = captionStyle,
                 Foreground = secondaryTextBrush,
                 IsTextSelectionEnabled = true,
@@ -784,7 +792,7 @@ public sealed partial class MainWindow : Window
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             });
-            RecentChangesPanel.Children.Add(changePanel);
+            RecentChangesPanel.Children.Add(new Border { Style = cardStyle, Child = changePanel });
         }
 
         if (RecentChangesPanel.Children.Count == 0)
@@ -1417,14 +1425,15 @@ public sealed partial class MainWindow : Window
         string stateDescription = startupTask?.State switch
         {
             null => "Not available: start with Windows needs an installed copy of DNS Guardian.",
-            StartupTaskState.Enabled => "On. DNS Guardian will start in the notification area when you sign in.",
-            StartupTaskState.Disabled => "Off. DNS Guardian starts only when you open it.",
+            // The switch itself says On or Off, so these lines do not repeat it.
+            StartupTaskState.Enabled => "DNS Guardian will start in the notification area when you sign in.",
+            StartupTaskState.Disabled => "DNS Guardian starts only when you open it.",
 
             // Windows does not let an app undo a choice made in Task Manager or Windows
             // Settings, so the switch is disabled and the user is told where to go.
-            StartupTaskState.DisabledByUser => "Off. This was turned off in Task Manager or Windows Settings. Windows only lets it be turned back on there: open Task Manager > Startup apps, or Settings > Apps > Startup, and enable DNS Guardian.",
-            StartupTaskState.DisabledByPolicy => "Off. Your organization does not allow apps to start with Windows.",
-            StartupTaskState.EnabledByPolicy => "On. Your organization requires this, so it cannot be turned off here.",
+            StartupTaskState.DisabledByUser => "This was turned off in Task Manager or Windows Settings. Windows only lets it be turned back on there: open Task Manager > Startup apps, or Settings > Apps > Startup, and enable DNS Guardian.",
+            StartupTaskState.DisabledByPolicy => "Your organization does not allow apps to start with Windows.",
+            StartupTaskState.EnabledByPolicy => "Your organization requires this, so it cannot be turned off here.",
             _ => $"Windows reports: {startupTask.State}.",
         };
 

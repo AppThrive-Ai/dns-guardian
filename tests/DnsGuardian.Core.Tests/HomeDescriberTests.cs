@@ -353,6 +353,21 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
+    public void AnEntryOfTheHistoryList_IsDatedLikeHomesLastLine()
+    {
+        System.Globalization.CultureInfo british = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+
+        Assert.Equal("Today 14:31", HomeDescriber.DescribeWhenInList(ObservationTime, ObservationTime.AddMinutes(5), british));
+        Assert.Equal("Yesterday 14:31", HomeDescriber.DescribeWhenInList(ObservationTime.AddDays(-1), ObservationTime, british));
+        Assert.Equal(
+            ObservationTime.AddDays(-3).ToString("M", british) + " 14:31",
+            HomeDescriber.DescribeWhenInList(ObservationTime.AddDays(-3), ObservationTime, british));
+        Assert.Equal(
+            ObservationTime.AddYears(-1).ToString("d", british) + " 14:31",
+            HomeDescriber.DescribeWhenInList(ObservationTime.AddYears(-1), ObservationTime, british));
+    }
+
+    [Fact]
     public void TheExplanation_SaysWhichStateItIsFor_AndWhenThatWasChecked()
     {
         string lead = HomeDescriber.DescribeExplanationLead("DNS Not Secured", ObservationTime, ObservationTime.AddMinutes(5), System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
