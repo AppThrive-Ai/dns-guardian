@@ -539,6 +539,28 @@ section holds.
 22. **The record of previous settings after an upgrade** (owner, 2026-12-08) starts from
     the app's own history: "yes" when the most recent change was made by DNS Guardian,
     otherwise "no".
+23. **Built in step 5 and 6, where the mock-ups and the table left a gap** (engineering;
+    the owner can change any of it):
+    - The introduction is recorded as shown the first time the window opens with it. It
+      stays until it is closed or the app ends, and does not return.
+    - While a change runs, the window is on Change DNS with the progress card first on
+      the page. When the change ends, the window goes to Home, focus goes to `Verify
+      now`, and the result card is under the provider line. The card stays until it is
+      closed or the next change starts.
+    - Progress after `Use automatic DNS`: "DNS now comes from the network. Watching your
+      connection", with the same sentence. `Restore previous settings` is not watched,
+      so it shows only "Waiting for your approval".
+    - A change undone after `Use automatic DNS`: "Windows stopped reporting Internet
+      access after the change, so your previous settings were put back."
+    - "The change was made, but could not be confirmed" when Windows reports no active
+      Wi-Fi or Ethernet connection afterwards: "Windows reports no active Wi-Fi or
+      Ethernet connection to check. The state above is what Windows reports now."
+    - Choosing Cancel in a confirmation shows no card: nothing was asked of Windows.
+    - With the organization or VPN card, `Use Quad9` is an ordinary button after
+      `Verify now`, without the sentence under it, as in the mock-up; the sentence is
+      still its help text for a screen reader. The card's link replaces the second "See
+      what was found".
+    - A setting that could not be saved is said on the Settings page.
 
 ### Wording from the mock-ups
 

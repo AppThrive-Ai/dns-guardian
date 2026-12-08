@@ -58,11 +58,53 @@ public enum DnsChangeOutcome
     OutcomeUnknown = 7,
 }
 
+/// <summary>How serious the result of a DNS change is, which decides how its card is drawn.</summary>
+/// <remarks>
+/// There is no "success" level on purpose (docs/ux-brief.md, "Result card"): a green check
+/// under a `DNS Not Secured` mark would mislead, and the state on Home already says how
+/// things stand.
+/// </remarks>
+public enum DnsChangeResultSeverity
+{
+    /// <summary>What was asked was done, or everything was left untouched by the person's choice.</summary>
+    Informational = 0,
+
+    /// <summary>Something went wrong, but how the settings stand is known.</summary>
+    Warning = 1,
+
+    /// <summary>How the settings stand is not known.</summary>
+    Error = 2,
+}
+
 /// <summary>The result of one DNS change, in words for the user.</summary>
 /// <param name="Outcome">How it ended.</param>
-/// <param name="Message">A plain-language account for the user.</param>
+/// <param name="Severity">How serious it is.</param>
+/// <param name="Title">What happened to the settings; "Nothing was changed" whenever they are untouched.</param>
+/// <param name="Message">A plain-language account for the user. May be empty.</param>
 /// <param name="TechnicalDetail">The helper's own diagnostic text, or null when there is none.</param>
-public sealed record DnsChangeResult(DnsChangeOutcome Outcome, string Message, string? TechnicalDetail);
+public sealed record DnsChangeResult(DnsChangeOutcome Outcome, DnsChangeResultSeverity Severity, string Title, string Message, string? TechnicalDetail)
+{
+    /// <summary>The title of every result that left the settings untouched.</summary>
+    public const string NothingWasChangedTitle = "Nothing was changed";
+
+    /// <summary>The result when what happened is not known. The app then shows what Windows reports.</summary>
+    /// <param name="technicalDetail">Diagnostic text, or null when there is none.</param>
+    public static DnsChangeResult CreateOutcomeUnknown(string? technicalDetail)
+    {
+        return new DnsChangeResult(
+            DnsChangeOutcome.OutcomeUnknown,
+            DnsChangeResultSeverity.Error,
+            "DNS Guardian could not confirm what happened",
+            "The state above is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.",
+            technicalDetail);
+    }
+
+    /// <summary>The result when the person chose not to go on. Nothing was asked of Windows.</summary>
+    public static DnsChangeResult CreateNothingWasChanged(string message)
+    {
+        return new DnsChangeResult(DnsChangeOutcome.NotStarted, DnsChangeResultSeverity.Informational, NothingWasChangedTitle, message, null);
+    }
+}
 
 /// <summary>
 /// Carries out a DNS change the user explicitly asked for, as one transaction
@@ -108,9 +150,6 @@ public sealed class DnsChangeCoordinator
     /// </summary>
     public static readonly TimeSpan LatestDecisionTime = TimeSpan.FromSeconds(36);
 
-    private const string UnknownOutcomeAdvice =
-        "The status shown is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.";
-
     private readonly IElevatedHelperClient elevatedHelperClient;
     private readonly IWindowsConnectivityMonitor windowsConnectivityMonitor;
     private readonly Func<TimeSpan, Task> waitAsync;
@@ -144,7 +183,12 @@ public sealed class DnsChangeCoordinator
     /// DNS Guardian.
     /// SIDE EFFECT: shows a Windows elevation prompt and, when approved, changes DNS settings.
     /// </summary>
-    public async Task<DnsChangeResult> ApplyProfileAsync(DnsProfile profile)
+    /// <param name="profile">The profile to set.</param>
+    /// <param name="reportChangeAppliedAndWatched">
+    /// Called, on any thread, once the helper has applied the change and the watch of the
+    /// connection begins, so that the app can say so. It decides nothing.
+    /// </param>
+    public async Task<DnsChangeResult> ApplyProfileAsync(DnsProfile profile, Action? reportChangeAppliedAndWatched = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
@@ -152,10 +196,7 @@ public sealed class DnsChangeCoordinator
         // refuse never causes an elevation prompt.
         if (ElevatedHelperRequestValidator.FindApprovedProfile(profile.ProfileId) is null)
         {
-            return new DnsChangeResult(
-                DnsChangeOutcome.NotStarted,
-                $"{profile.DisplayName} is not a provider DNS Guardian sets, so nothing was changed.",
-                null);
+            return DnsChangeResult.CreateNothingWasChanged($"{profile.DisplayName} is not a provider DNS Guardian sets.");
         }
 
         ElevatedHelperRequest request = CreateRequest(ElevatedHelperOperation.ApplyApprovedDnsProfile, profile.ProfileId);
@@ -165,10 +206,8 @@ public sealed class DnsChangeCoordinator
         // compare against afterwards.
         if (!windowsConnectivityMonitor.ReadCurrentConnectivityState().HasNormalInternetAccess)
         {
-            return new DnsChangeResult(
-                DnsChangeOutcome.NotStarted,
-                "Windows does not report normal Internet access right now, so nothing was changed. If this network needs you to sign in (as in a hotel or café), sign in first and then try again.",
-                null);
+            return DnsChangeResult.CreateNothingWasChanged(
+                "Windows does not report normal Internet access right now. If this network needs you to sign in, sign in first and then try again.");
         }
 
         // Windows can go on reporting Internet access for minutes while no DNS server
@@ -177,6 +216,7 @@ public sealed class DnsChangeCoordinator
         bool serversDidNotAnswer = false;
         async Task<ElevatedHelperOperation> DecideAfterWatchingConnectivityAndLookingUpAsync()
         {
+            reportChangeAppliedAndWatched?.Invoke();
             (ElevatedHelperOperation decision, TimeSpan watchedTime) = await WatchConnectivityAsync().ConfigureAwait(false);
             if (decision != ElevatedHelperOperation.KeepAppliedChange
                 || dnsAnswerCheck is null
@@ -203,16 +243,18 @@ public sealed class DnsChangeCoordinator
         {
             return new DnsChangeResult(
                 DnsChangeOutcome.RolledBack,
-                $"The servers of {profile.DisplayName} did not answer a test lookup, so DNS Guardian put your previous settings back. Check the provider's addresses, or try again later.",
+                DnsChangeResultSeverity.Warning,
+                ChangeWasUndoneTitle,
+                $"{profile.DisplayName} did not answer a test lookup, so your previous settings were put back. Try again later.",
                 launchResult.Response.Detail);
         }
 
         return DescribeResult(
             launchResult,
-            completedMessage: dnsAnswerCheck is null
-                ? $"{profile.DisplayName} is now set on your Wi-Fi and Ethernet connections, and Windows still reports Internet access."
-                : $"{profile.DisplayName} is now set on your Wi-Fi and Ethernet connections. Windows still reports Internet access, and a test lookup was answered.",
-            noChangeNeededMessage: $"Your Wi-Fi and Ethernet connections were already set to {profile.DisplayName}. Nothing was changed.");
+            completedTitle: $"{profile.DisplayName} is set on {DnsChangeResultDescriber.AllManagedConnections}",
+            completedMessage: "Windows still reports Internet access. Your previous settings are saved.",
+            noChangeNeededMessage: $"Your Wi-Fi and Ethernet connections were already set to {profile.DisplayName}.",
+            rolledBackMessage: $"Windows stopped reporting Internet access after {profile.DisplayName} was set, so your previous settings were put back.");
     }
 
     /// <summary>
@@ -224,12 +266,20 @@ public sealed class DnsChangeCoordinator
     /// way out when a network's sign-in page cannot be reached. In that case there is no
     /// working connection to lose, so the change is kept without watching.
     /// </remarks>
-    public async Task<DnsChangeResult> UseAutomaticDnsAsync()
+    /// <param name="reportChangeAppliedAndWatched">
+    /// Called, on any thread, once the helper has applied the change and the watch of the
+    /// connection begins. Not called when there was no Internet access to watch.
+    /// </param>
+    public async Task<DnsChangeResult> UseAutomaticDnsAsync(Action? reportChangeAppliedAndWatched = null)
     {
         bool hadInternetAccessBeforeChange = windowsConnectivityMonitor.ReadCurrentConnectivityState().HasNormalInternetAccess;
 
         Func<Task<ElevatedHelperOperation>> decideWhetherToKeepAsync = hadInternetAccessBeforeChange
-            ? DecideAfterWatchingConnectivityAsync
+            ? () =>
+            {
+                reportChangeAppliedAndWatched?.Invoke();
+                return DecideAfterWatchingConnectivityAsync();
+            }
             : () => Task.FromResult(ElevatedHelperOperation.KeepAppliedChange);
 
         ElevatedHelperRequest request = CreateRequest(ElevatedHelperOperation.UseAutomaticDns, profileId: null);
@@ -237,8 +287,10 @@ public sealed class DnsChangeCoordinator
 
         return DescribeResult(
             launchResult,
-            completedMessage: "Your Wi-Fi and Ethernet connections now take their DNS servers from the network. Lookups are not encrypted unless the network provides that.",
-            noChangeNeededMessage: "Your Wi-Fi and Ethernet connections already take their DNS servers from the network. Nothing was changed.");
+            completedTitle: "DNS now comes from the network",
+            completedMessage: "Your Wi-Fi and Ethernet connections take their DNS servers from the network. Lookups are not encrypted unless the network provides that.",
+            noChangeNeededMessage: "Your connections already take their DNS servers from the network.",
+            rolledBackMessage: "Windows stopped reporting Internet access after the change, so your previous settings were put back.");
     }
 
     /// <summary>
@@ -252,8 +304,10 @@ public sealed class DnsChangeCoordinator
 
         return DescribeResult(
             launchResult,
-            completedMessage: "Your previous DNS settings were put back.",
-            noChangeNeededMessage: "There are no previous settings to put back. Nothing was changed.");
+            completedTitle: "Your previous settings were put back",
+            completedMessage: DnsChangeResultDescriber.StateAboveIsWhatWindowsReports,
+            noChangeNeededMessage: "There are no previous settings to put back.",
+            rolledBackMessage: "Windows stopped reporting Internet access after the change, so the settings from before it were put back.");
     }
 
     /// <summary>
@@ -271,7 +325,7 @@ public sealed class DnsChangeCoordinator
         List<ObservedNetworkAdapter> managementCandidates = observation.ManagementCandidates.ToList();
         if (managementCandidates.Count == 0)
         {
-            return "DNS Guardian could not check the result: Windows reports no active Wi-Fi or Ethernet connection.";
+            return $"Windows reports no active Wi-Fi or Ethernet connection to check. {DnsChangeResultDescriber.StateAboveIsWhatWindowsReports}";
         }
 
         foreach (ObservedNetworkAdapter adapter in managementCandidates)
@@ -290,7 +344,7 @@ public sealed class DnsChangeCoordinator
 
             if (!usesOnlyProfileServers || !isEveryServerEncrypted)
             {
-                return $"The change was made, but Windows does not report {profile.DisplayName} with encryption on \"{adapter.Configuration.AdapterDisplayName}\". The status shown is what Windows reports now.";
+                return $"Windows does not report {profile.DisplayName} with encryption on {adapter.Configuration.AdapterDisplayName}. {DnsChangeResultDescriber.StateAboveIsWhatWindowsReports}";
             }
         }
 
@@ -336,7 +390,14 @@ public sealed class DnsChangeCoordinator
             profileId);
     }
 
-    private static DnsChangeResult DescribeResult(ElevatedHelperLaunchResult launchResult, string completedMessage, string noChangeNeededMessage)
+    private const string ChangeWasUndoneTitle = "The change was undone";
+
+    private static DnsChangeResult DescribeResult(
+        ElevatedHelperLaunchResult launchResult,
+        string completedTitle,
+        string completedMessage,
+        string noChangeNeededMessage,
+        string rolledBackMessage)
     {
         switch (launchResult.Status)
         {
@@ -344,30 +405,31 @@ public sealed class DnsChangeCoordinator
                 break;
 
             case ElevatedHelperLaunchStatus.ElevationDeclinedByUser:
-                return new DnsChangeResult(DnsChangeOutcome.ElevationDeclined, "You did not approve the Windows prompt, so nothing was changed.", null);
+                return new DnsChangeResult(DnsChangeOutcome.ElevationDeclined, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "You declined the Windows prompt.", null);
 
             case ElevatedHelperLaunchStatus.HelperExecutableMissing or ElevatedHelperLaunchStatus.HelperFailedToStart:
-                return new DnsChangeResult(DnsChangeOutcome.Failed, "The part of DNS Guardian that changes settings could not be started, so nothing was changed.", launchResult.Detail);
+                return new DnsChangeResult(DnsChangeOutcome.Failed, DnsChangeResultSeverity.Warning, DnsChangeResult.NothingWasChangedTitle, "The part of DNS Guardian that changes settings could not be started.", launchResult.Detail);
 
             default:
-                return new DnsChangeResult(DnsChangeOutcome.OutcomeUnknown, "DNS Guardian could not confirm what happened. " + UnknownOutcomeAdvice, launchResult.Detail);
+                return DnsChangeResult.CreateOutcomeUnknown(launchResult.Detail);
         }
 
         ElevatedHelperResponse response = launchResult.Response;
         return response.Outcome switch
         {
-            ElevatedHelperOutcome.Succeeded => new DnsChangeResult(DnsChangeOutcome.Completed, completedMessage, response.Detail),
+            ElevatedHelperOutcome.Succeeded => new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, completedTitle, completedMessage, response.Detail),
 
-            ElevatedHelperOutcome.NoChangeNeeded => new DnsChangeResult(DnsChangeOutcome.NoChangeNeeded, noChangeNeededMessage, response.Detail),
+            ElevatedHelperOutcome.NoChangeNeeded => new DnsChangeResult(DnsChangeOutcome.NoChangeNeeded, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, noChangeNeededMessage, response.Detail),
 
-            ElevatedHelperOutcome.RolledBack => new DnsChangeResult(
-                DnsChangeOutcome.RolledBack,
-                "After the change Windows stopped reporting Internet access, so DNS Guardian put your previous settings back.",
-                response.Detail),
+            ElevatedHelperOutcome.RolledBack => new DnsChangeResult(DnsChangeOutcome.RolledBack, DnsChangeResultSeverity.Warning, ChangeWasUndoneTitle, rolledBackMessage, response.Detail),
 
+            // The recovery instructions are never shortened: this is the one result after
+            // which the Internet may not work and the app cannot say how the settings stand.
             ElevatedHelperOutcome.RollbackFailed => new DnsChangeResult(
                 DnsChangeOutcome.RollbackFailed,
-                "DNS Guardian tried to put your previous settings back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic.",
+                DnsChangeResultSeverity.Error,
+                "Your previous settings may not be back",
+                "DNS Guardian tried to put them back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic.",
                 response.Detail),
 
             ElevatedHelperOutcome.Failed
@@ -375,11 +437,13 @@ public sealed class DnsChangeCoordinator
                 or ElevatedHelperOutcome.RejectedNotElevated
                 or ElevatedHelperOutcome.RejectedUnsafeHelper => new DnsChangeResult(
                     DnsChangeOutcome.Failed,
-                    "The change could not be made. The status shown is what Windows reports now.",
+                    DnsChangeResultSeverity.Warning,
+                    "The change could not be made",
+                    DnsChangeResultDescriber.StateAboveIsWhatWindowsReports,
                     response.Detail),
 
             // An answer that should not be the last one, such as "awaiting decision".
-            _ => new DnsChangeResult(DnsChangeOutcome.OutcomeUnknown, "DNS Guardian could not confirm what happened. " + UnknownOutcomeAdvice, response.Detail),
+            _ => DnsChangeResult.CreateOutcomeUnknown(response.Detail),
         };
     }
 }

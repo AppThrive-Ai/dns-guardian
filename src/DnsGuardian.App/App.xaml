@@ -57,6 +57,15 @@
                 style as well as its color: solid, dashed or dotted. Styles, so that the
                 brush follows the theme without any code.
             -->
+            <!-- A card: a block that belongs together, set off from the page by a quiet surface. -->
+            <Style x:Key="DnsGuardianCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="{StaticResource DnsGuardianCardPadding}" />
+            </Style>
+
             <!--
                 Every link is underlined. A link's color follows the accent color the
                 person chose in Windows, which can be close to the color of plain text, so

@@ -118,7 +118,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.ApplyProfileAsync(otherProfile);
 
         Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
-        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
         Assert.Empty(helperClient.ReceivedRequests);
     }
 
@@ -137,7 +137,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
         Assert.Empty(helperClient.ReceivedRequests);
         Assert.Empty(requestedWaits);
-        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, SecondsWaited);
         AssertEveryWaitWasOneObservationInterval();
         Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
-        Assert.Contains("Quad9", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Quad9", result.Title, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
         AssertEveryWaitWasOneObservationInterval();
         Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
-        Assert.Contains("previous settings back", result.Message, StringComparison.Ordinal);
+        Assert.Contains("previous settings were put back", result.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -437,7 +437,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
 
         Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
-        Assert.Contains("Nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
     }
 
     // ---- From what the helper did to what the user is told ---------------------------
@@ -497,7 +497,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
 
         Assert.Equal(DnsChangeOutcome.ElevationDeclined, result.Outcome);
-        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
         Assert.Empty(requestedWaits);
     }
 
@@ -612,7 +612,7 @@ public sealed class DnsChangeCoordinatorTests
                 DnsChangeResult result = await runAsync(CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
 
                 Assert.True(result.Outcome != DnsChangeOutcome.Completed, $"'{operationName}', {description}: reported as Completed.");
-                Assert.True(result.Message != successResult.Message, $"'{operationName}', {description}: the success message was shown.");
+                Assert.True(result.Title != successResult.Title, $"'{operationName}', {description}: the success title was shown.");
             }
         }
     }
@@ -626,7 +626,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
 
         Assert.Equal(DnsChangeOutcome.OutcomeUnknown, result.Outcome);
-        Assert.Contains("could not confirm", result.Message, StringComparison.Ordinal);
+        Assert.Contains("could not confirm", result.Title, StringComparison.Ordinal);
         Assert.Contains("Restore previous settings", result.Message, StringComparison.Ordinal);
         Assert.Contains("Use automatic DNS", result.Message, StringComparison.Ordinal);
     }
@@ -636,6 +636,129 @@ public sealed class DnsChangeCoordinatorTests
     {
         Assert.Throws<ArgumentNullException>(() => new DnsChangeCoordinator(null!, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
         Assert.Throws<ArgumentNullException>(() => new DnsChangeCoordinator(ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.Succeeded), null!));
+    }
+
+    // ---- The result card: titles, severities, and what Windows reports afterwards ------
+
+    [Fact]
+    public async Task AChangeThatIsKept_IsInformational_NeverShownAsASuccessMark()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
+        Assert.Equal("Quad9 is set on your Wi-Fi and Ethernet connections", result.Title);
+        Assert.Equal("Windows still reports Internet access. Your previous settings are saved.", result.Message);
+    }
+
+    [Fact]
+    public async Task AChangeThatIsUndone_IsAWarning_AndNamesTheProvider()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+
+        DnsChangeResult result = await CreateCoordinator(helperClient, monitor).ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
+        Assert.Equal("The change was undone", result.Title);
+        Assert.Equal("Windows stopped reporting Internet access after Quad9 was set, so your previous settings were put back.", result.Message);
+    }
+
+    [Fact]
+    public async Task OnlyAResultThatLeavesTheSettingsUnknown_IsAnError()
+    {
+        ScriptedElevatedHelperClient rollBackNotConfirmed = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(
+            outcomeAfterRollBack: ElevatedHelperOutcome.RollbackFailed);
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+
+        DnsChangeResult rollBackResult = await CreateCoordinator(rollBackNotConfirmed, monitor).ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeResultSeverity.Error, rollBackResult.Severity);
+        Assert.Equal("Your previous settings may not be back", rollBackResult.Title);
+        Assert.Equal(DnsChangeResultSeverity.Error, DnsChangeResult.CreateOutcomeUnknown(null).Severity);
+        Assert.Equal("DNS Guardian could not confirm what happened", DnsChangeResult.CreateOutcomeUnknown(null).Title);
+    }
+
+    [Fact]
+    public async Task TheAppIsTold_WhenTheChangeIsAppliedAndTheWatchBegins()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+        int timesToldForProfile = 0;
+        int timesToldForAutomaticDns = 0;
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure, () => timesToldForProfile++);
+        await coordinator.UseAutomaticDnsAsync(() => timesToldForAutomaticDns++);
+
+        Assert.Equal(1, timesToldForProfile);
+        Assert.Equal(1, timesToldForAutomaticDns);
+    }
+
+    [Fact]
+    public async Task TheAppIsNotToldOfAWatch_WhenNothingWasApplied()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus.ElevationDeclinedByUser);
+        int timesTold = 0;
+
+        DnsChangeResult result = await CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess))
+            .ApplyProfileAsync(DnsProfile.Quad9Secure, () => timesTold++);
+
+        Assert.Equal(0, timesTold);
+        Assert.Equal("You declined the Windows prompt.", result.Message);
+    }
+
+    [Fact]
+    public void AfterAChangeWindowsShows_TheResultNamesTheConnections()
+    {
+        DnsChangeResult resultFromCoordinator = new(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set on your Wi-Fi and Ethernet connections", "Kept.", null);
+        DnsObservation observation = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Ethernet", TestAdapters.HardwareEthernet));
+
+        DnsChangeResult result = DnsChangeResultDescriber.DescribeProfileAfterChange(resultFromCoordinator, DnsProfile.Quad9Secure, observation);
+
+        Assert.Equal("Quad9 is set on Wi-Fi and Ethernet", result.Title);
+        Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
+        Assert.Equal("Kept.", result.Message);
+    }
+
+    [Fact]
+    public void AfterAChangeWindowsDoesNotShow_TheResultIsAWarningThatSaysSo()
+    {
+        DnsChangeResult resultFromCoordinator = new(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set on your Wi-Fi and Ethernet connections", "Kept.", null);
+        NetworkAdapterDnsConfiguration adapterStillOnRouter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [RouterAddress]);
+
+        DnsChangeResult result = DnsChangeResultDescriber.DescribeProfileAfterChange(resultFromCoordinator, DnsProfile.Quad9Secure, CreateObservation(adapterStillOnRouter));
+
+        Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
+        Assert.Equal("The change was made, but could not be confirmed", result.Title);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state above is what Windows reports now.", result.Message);
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+    }
+
+    [Fact]
+    public void AResultThatChangedNothing_IsNotCheckedAgainstWindows()
+    {
+        DnsChangeResult declined = new(DnsChangeOutcome.ElevationDeclined, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "You declined the Windows prompt.", null);
+
+        Assert.Same(declined, DnsChangeResultDescriber.DescribeProfileAfterChange(declined, DnsProfile.Quad9Secure, CreateObservation()));
+    }
+
+    [Fact]
+    public void WithoutAConnectionToName_TheWordsFallBackToAllManagedConnections()
+    {
+        Assert.Equal("your Wi-Fi and Ethernet connections", DnsChangeResultDescriber.DescribeConnections(CreateObservation()));
+        Assert.Equal(
+            "Quad9 is set on Wi-Fi. Watching your connection",
+            DnsChangeResultDescriber.DescribeWatchingAfter(DnsProfile.Quad9Secure, CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))).Title);
     }
 
     // ---- FindProfileVerificationProblem ----------------------------------------------
@@ -678,7 +801,7 @@ public sealed class DnsChangeCoordinatorTests
         string? problem = DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure);
 
         Assert.NotNull(problem);
-        Assert.Contains("\"Office Ethernet\"", problem, StringComparison.Ordinal);
+        Assert.Contains("on Office Ethernet.", problem, StringComparison.Ordinal);
         Assert.DoesNotContain("Home Wi-Fi", problem, StringComparison.Ordinal);
         Assert.Contains("Quad9", problem, StringComparison.Ordinal);
     }
@@ -707,7 +830,7 @@ public sealed class DnsChangeCoordinatorTests
         string? problem = DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure);
 
         Assert.NotNull(problem);
-        Assert.Contains("\"Wi-Fi\"", problem, StringComparison.Ordinal);
+        Assert.Contains("on Wi-Fi.", problem, StringComparison.Ordinal);
         Assert.Contains("encryption", problem, StringComparison.Ordinal);
     }
 
@@ -766,9 +889,9 @@ public sealed class DnsChangeCoordinatorTests
         string? problemWithNoAdapters = DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(), DnsProfile.Quad9Secure);
 
         Assert.NotNull(problemWithDisconnectedAdapter);
-        Assert.Contains("could not check", problemWithDisconnectedAdapter, StringComparison.Ordinal);
+        Assert.Contains("no active Wi-Fi or Ethernet connection", problemWithDisconnectedAdapter, StringComparison.Ordinal);
         Assert.NotNull(problemWithNoAdapters);
-        Assert.Contains("could not check", problemWithNoAdapters, StringComparison.Ordinal);
+        Assert.Contains("no active Wi-Fi or Ethernet connection", problemWithNoAdapters, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -869,7 +992,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
         Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
-        Assert.Contains("a test lookup was answered", result.Message, StringComparison.Ordinal);
+        Assert.Contains("is set on", result.Title, StringComparison.Ordinal);
 
         (string hostName, TimeSpan timeLimit) = Assert.Single(answerCheck.Lookups);
         Assert.Equal("dns.quad9.net", hostName);
@@ -888,7 +1011,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
         Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
         Assert.Contains("did not answer a test lookup", result.Message, StringComparison.Ordinal);
-        Assert.Contains("previous settings back", result.Message, StringComparison.Ordinal);
+        Assert.Contains("previous settings were put back", result.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("stopped reporting Internet access", result.Message, StringComparison.Ordinal);
     }
 

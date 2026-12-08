@@ -47,6 +47,23 @@
                 <StackPanel x:Name="HomePage" Spacing="16">
 
                 <!--
+                    Shown once, on the first run and to someone who upgrades. There is no
+                    welcome wizard: the first run is the ordinary Home.
+                -->
+                <Border x:Name="IntroductionCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="DNS Guardian checks how Windows is set up to look up website names. It changes nothing unless you ask." />
+                        <Button Grid.Column="1" Click="OnCloseIntroductionClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this introduction" ToolTipService.ToolTip="Close this introduction" Background="Transparent" BorderThickness="0" Padding="8">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!--
                     Home has the same layout in every state (docs/ux-brief.md). The state is
                     always given in words; the mark and its color are an addition to the
                     words, never a replacement. The mark is hidden from screen readers
@@ -65,6 +82,16 @@
                         AutomationProperties.LiveSetting="Polite" />
                     <TextBlock x:Name="ProviderLineText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
+
+                <!--
+                    What the last DNS change came to. It stays until it is closed or the
+                    next change starts. An InfoBar is read to a screen reader when it
+                    opens. No result is drawn as a success: the state above says how
+                    things stand.
+                -->
+                <InfoBar x:Name="ChangeResultInfoBar" IsOpen="False" Visibility="{x:Bind ChangeResultInfoBar.IsOpen, Mode=OneWay}" IsClosable="True">
+                    <TextBlock x:Name="ChangeResultDetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+                </InfoBar>
 
                 <!--
                     A closed InfoBar still counts as an item of the panel and would add a
@@ -88,6 +115,19 @@
                     TextWrapping="Wrap" />
 
                 <!--
+                    Shown only when signs of an organization or a VPN were found. Use
+                    Quad9 is then an ordinary button in the row below, not the accent
+                    action, and the change is confirmed first.
+                -->
+                <Border x:Name="OrganizationCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="OrganizationCardTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock x:Name="OrganizationCardMessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <HyperlinkButton Content="See what was found" Click="OnPageLinkClicked" Tag="Details" Padding="0" />
+                    </StackPanel>
+                </Border>
+
+                <!--
                     The one accent action, shown only when it would change the state. The
                     sentence under it is also its help text, so a screen reader reads it
                     with the button. Windows asks for approval before anything changes.
@@ -100,6 +140,7 @@
                 <!-- One row, continued on a second when the window is too narrow. -->
                 <layout:WrappingRowPanel HorizontalSpacing="12" VerticalSpacing="8">
                     <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" AccessKey="V" IsEnabled="False" />
+                    <Button x:Name="UseQuad9QuietHomeButton" Content="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" Visibility="Collapsed" />
                     <Button x:Name="RestoreHomeButton" Content="Restore previous settings" AccessKey="R" Click="OnRestorePreviousSettingsClicked" Visibility="Collapsed" />
                     <Button x:Name="UseAutomaticDnsHomeButton" Content="Use automatic DNS" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed" />
                     <HyperlinkButton x:Name="ExplainMyDnsLink" Content="Explain my DNS" Click="OnPageLinkClicked" Tag="Explain" Padding="0" />
@@ -160,36 +201,60 @@
                 </StackPanel>
 
                 <!--
-                    Providers are data only. Nothing here changes DNS: a provider is used to
-                    name who answers lookups. Switching to one arrives with the safe-change
-                    path, which needs administrator approval.
+                    The only page whose buttons change DNS. Each one leads to a Windows
+                    approval prompt first; none changes anything by being shown. While a
+                    change runs, the four actions stay in place, unavailable, and the card
+                    at the top says where the change stands. Its result is shown on Home.
                 -->
                 <StackPanel x:Name="ChangeDnsPage" Spacing="12" Visibility="Collapsed">
+                        <Border x:Name="ChangeProgressCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ProgressRing x:Name="ChangeProgressRing" IsActive="False" Width="20" Height="20" VerticalAlignment="Top" Margin="0,2,0,0" AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock x:Name="ChangeProgressTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="ChangeProgressMessageText" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
                         <TextBlock TextWrapping="Wrap"
-                                   Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
+                                   Text="Windows asks for your approval before any change. DNS Guardian changes your active Wi-Fi and Ethernet connections only, and saves your current settings first." />
 
-                        <StackPanel Spacing="4">
-                            <Button x:Name="UseQuad9Button" Content="Use Quad9 (recommended)" Click="OnUseQuad9Clicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required. Quad9 blocks websites known to spread malware or steal passwords, and does not keep a record of your IP address." />
-                        </StackPanel>
+                        <Border Style="{StaticResource DnsGuardianCardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Quad9, recommended" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="UseQuad9SentenceText" TextWrapping="Wrap" Text="Encryption required. Quad9 blocks websites known to spread malware or steal passwords, and states it does not keep a record of your IP address." />
+                                <Button x:Name="UseQuad9Button" Content="Use Quad9" Click="OnUseQuad9Clicked" />
+                            </StackPanel>
+                        </Border>
 
-                        <StackPanel Spacing="4">
-                            <Button x:Name="UseQuad9WithoutMalwareBlockingButton" Content="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" />
-                            <TextBlock TextWrapping="Wrap" Text="The same provider, with the same encryption and the same privacy, but no website is blocked: you lose the protection against sites known to spread malware or steal passwords. Choose this only when Quad9's blocking stops a website you are sure is safe. Quad9 itself describes this service as for experts only." />
-                        </StackPanel>
+                        <Border Style="{StaticResource DnsGuardianCardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Quad9 without malware blocking" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="UseQuad9WithoutMalwareBlockingSentenceText" TextWrapping="Wrap" Text="The same encryption and privacy, but no website is blocked. Choose this only when Quad9 blocks a website you are sure is safe." />
+                                <Button x:Name="UseQuad9WithoutMalwareBlockingButton" Content="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" />
+                            </StackPanel>
+                        </Border>
 
-                        <StackPanel Spacing="4">
-                            <Button x:Name="RestorePreviousSettingsButton" Content="Restore previous settings" Click="OnRestorePreviousSettingsClicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Puts back the settings your connections had before DNS Guardian last changed them." />
-                        </StackPanel>
+                        <Border Style="{StaticResource DnsGuardianCardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Previous settings" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="RestorePreviousSettingsSentenceText" TextWrapping="Wrap" Text="Puts back the settings your connections had before DNS Guardian last changed them." />
+                                <Button x:Name="RestorePreviousSettingsButton" Content="Restore previous settings" Click="OnRestorePreviousSettingsClicked" />
+                            </StackPanel>
+                        </Border>
 
-                        <StackPanel Spacing="4">
-                            <Button x:Name="UseAutomaticDnsButton" Content="Use automatic DNS" Click="OnUseAutomaticDnsClicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Takes DNS servers from the network you are connected to. Lookups are then usually not encrypted. Use this if a network's sign-in page will not open." />
-                        </StackPanel>
-
-                        <TextBlock x:Name="DnsChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-                        <TextBlock x:Name="DnsChangeDetailText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <Border Style="{StaticResource DnsGuardianCardStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Automatic DNS" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="Takes DNS servers from the network you are connected to. Lookups are then usually not encrypted. Use this if a network's sign-in page will not open." />
+                                <Button x:Name="UseAutomaticDnsButton" Content="Use automatic DNS" Click="OnUseAutomaticDnsClicked" />
+                            </StackPanel>
+                        </Border>
 
                 <Expander Header="Why DNS Guardian sets only Quad9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
@@ -210,6 +275,7 @@
                 </StackPanel>
 
                 <StackPanel x:Name="SettingsPage" Spacing="8" Visibility="Collapsed">
+                        <InfoBar x:Name="PreferencesProblemInfoBar" IsOpen="False" Visibility="{x:Bind PreferencesProblemInfoBar.IsOpen, Mode=OneWay}" Severity="Warning" IsClosable="False" Message="Your choice could not be saved, so it lasts only until DNS Guardian is closed." />
                         <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
                         <TextBlock TextWrapping="Wrap" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes who provides your secured DNS. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />

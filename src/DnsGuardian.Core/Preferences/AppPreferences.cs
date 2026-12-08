@@ -51,6 +51,12 @@ public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? Las
     public bool? HasPreviousSettingsToRestore { get; init; }
 
     /// <summary>
+    /// True once the introduction card on Home has been shown. It is shown once, also to
+    /// someone who upgrades from a build that had no such card.
+    /// </summary>
+    public bool HasSeenIntroduction { get; init; }
+
+    /// <summary>
     /// Starts the record of previous settings when there is none yet, from the app's own
     /// history: "yes" when the most recent change in the history was made by DNS
     /// Guardian, otherwise "no". A record that exists is never changed here.

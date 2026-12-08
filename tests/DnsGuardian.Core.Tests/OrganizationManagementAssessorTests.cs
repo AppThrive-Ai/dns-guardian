@@ -158,6 +158,21 @@ public sealed class OrganizationManagementAssessorTests
     }
 
     [Fact]
+    public void TheCardOnHome_IsShownOnlyWhenSignsWereFound_AndSaysAppearsAndMay()
+    {
+        OrganizationHomeCard? cardWhenLikely = OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(
+            PersonalPc with { DomainJoinState = DomainJoinState.Joined }, ObserveEthernetOnly()));
+        OrganizationHomeCard? cardWhenPossible = OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(
+            PersonalPc, MonitoringTestData.ObserveOnline(MonitoringTestData.EthernetWithNetworkDns(), CreateVpnAdapter())));
+
+        Assert.Null(OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(PersonalPc, ObserveEthernetOnly())));
+        Assert.Equal("An organization appears to run this PC", cardWhenLikely?.Title);
+        Assert.Equal("It may need this PC's DNS left as it is. Ask your IT administrator before changing it.", cardWhenLikely?.Message);
+        Assert.Equal("A VPN, a work account or DNS rules were found", cardWhenPossible?.Title);
+        Assert.Equal("They may depend on the current DNS settings. DNS Guardian asks you to confirm before changing DNS.", cardWhenPossible?.Message);
+    }
+
+    [Fact]
     public void TheWording_SaysAnOrganizationMayManageDns_NeverThatItDoes()
     {
         OrganizationManagementAssessment assessment = OrganizationManagementAssessor.Assess(

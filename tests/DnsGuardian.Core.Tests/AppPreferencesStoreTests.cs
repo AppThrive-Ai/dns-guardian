@@ -124,6 +124,20 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheIntroduction_IsNotYetSeen_OnANewInstallationOrAfterAnUpgrade_AndBeingSeenIsKept()
+    {
+        Assert.False(AppPreferences.Default.HasSeenIntroduction);
+
+        // A file from a build that had no introduction: the person upgrading sees it once.
+        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": true, "LastAppliedProfileId": null }""");
+        AppPreferencesStore store = new(FilePath);
+        Assert.False(store.Load().HasSeenIntroduction);
+
+        Assert.True(store.TrySave(store.Load() with { HasSeenIntroduction = true }));
+        Assert.True(new AppPreferencesStore(FilePath).Load().HasSeenIntroduction);
+    }
+
+    [Fact]
     public void AFileWrittenBeforeTheRecordExisted_HasNoRecordYet()
     {
         File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": true, "LastAppliedProfileId": "quad9-secure" }""");

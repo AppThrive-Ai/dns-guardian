@@ -1,5 +1,10 @@
 namespace DnsGuardian.Core.ManagedEnvironment;
 
+/// <summary>The card Home shows when signs of an organization or a VPN were found.</summary>
+/// <param name="Title">What was found, in one line.</param>
+/// <param name="Message">What it may mean for changing DNS.</param>
+public sealed record OrganizationHomeCard(string Title, string Message);
+
 /// <summary>Turns an <see cref="OrganizationManagementAssessment"/> into plain-language text.</summary>
 /// <remarks>
 /// Wording rules: the text says what was found and what could go wrong. It never says that
@@ -20,6 +25,26 @@ public static class OrganizationManagementDescriber
             OrganizationManagementLikelihood.Possible =>
                 "A VPN, a work account or DNS rules were found on this PC. They may depend on the current DNS settings. DNS Guardian will ask you to confirm before changing DNS.",
             _ => "No sign was found that an organization or a VPN manages DNS on this PC.",
+        };
+    }
+
+    /// <summary>
+    /// The card for Home, or null when no sign was found (docs/ux-brief.md, section 6,
+    /// decision 4). The card links to the Details page, where every sign is listed.
+    /// </summary>
+    public static OrganizationHomeCard? DescribeHomeCard(OrganizationManagementAssessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+
+        return assessment.Likelihood switch
+        {
+            OrganizationManagementLikelihood.Likely => new OrganizationHomeCard(
+                "An organization appears to run this PC",
+                "It may need this PC's DNS left as it is. Ask your IT administrator before changing it."),
+            OrganizationManagementLikelihood.Possible => new OrganizationHomeCard(
+                "A VPN, a work account or DNS rules were found",
+                "They may depend on the current DNS settings. DNS Guardian asks you to confirm before changing DNS."),
+            _ => null,
         };
     }
 
