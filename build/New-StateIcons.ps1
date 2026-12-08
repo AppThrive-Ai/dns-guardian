@@ -32,6 +32,16 @@
     for the Store listing, documentation and anywhere else a large image is needed. The
     artwork folder is not part of the app package.
 
+    Two more PNGs of each mark go to the Assets folder, for the app itself:
+
+        State<Name>Mark.png          the mark in white, 176 pixels. The window shows it with
+                                     a BitmapIcon, which uses only the image's transparency
+                                     and paints it in the state's brush, so the color follows
+                                     the light, dark and contrast themes. The cut-outs around
+                                     a badge and the letters stay transparent.
+        State<Name>Notification.png  the mark in its tray color, 256 pixels, shown as the
+                                     image of a notification. Windows scales it down.
+
     The generated .ico and .png files are committed. Run this script only to change how
     they look.
 
@@ -54,6 +64,8 @@ $assetsDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DnsGuardian
 $artworkDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'artwork'
 $iconSizes = 16, 20, 24, 32, 48, 64, 256
 $artworkSize = 512
+$windowMarkSize = 176
+$notificationImageSize = 256
 $smallestSizeWithLetters = 32
 
 $stateIcons = @(
@@ -553,6 +565,23 @@ $bitmapsPerState = @(foreach ($stateIcon in $stateIcons) {
         $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
         $artworkBitmap.Dispose()
         Write-Host "Wrote $artworkPath"
+
+        $stateName = [System.IO.Path]::GetFileNameWithoutExtension($stateIcon.FileName)
+
+        # Only the transparency of this image is used: the window paints it in a brush.
+        $whiteStateIcon = $stateIcon.PSObject.Copy()
+        $whiteStateIcon.Color = [System.Drawing.Color]::White
+        $windowMarkBitmap = New-StateBitmap -Size $windowMarkSize -StateIcon $whiteStateIcon
+        $windowMarkPath = Join-Path $assetsDirectory "${stateName}Mark.png"
+        $windowMarkBitmap.Save($windowMarkPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $windowMarkBitmap.Dispose()
+        Write-Host "Wrote $windowMarkPath"
+
+        $notificationBitmap = New-StateBitmap -Size $notificationImageSize -StateIcon $stateIcon
+        $notificationImagePath = Join-Path $assetsDirectory "${stateName}Notification.png"
+        $notificationBitmap.Save($notificationImagePath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $notificationBitmap.Dispose()
+        Write-Host "Wrote $notificationImagePath"
         # The comma keeps each state's bitmaps together as one item of the outer list.
         , $bitmaps
     })

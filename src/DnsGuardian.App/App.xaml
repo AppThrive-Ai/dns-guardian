@@ -8,6 +8,45 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                State colors (docs/ux-brief.md, section 3). A state color is used on the
+                state mark and the evidence line only: never as a filled banner, on a
+                button, or on text. DNS Secured is the brand teal; the other three are
+                Windows' own status colors. In a contrast theme all four are the text
+                color the person chose, and the mark's shape and the words carry the state.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="#0B7880" />
+                    <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemFillColorCautionBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNotSecuredBrush" ResourceKey="SystemFillColorCriticalBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="#2BB1B1" />
+                    <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemFillColorCautionBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNotSecuredBrush" ResourceKey="SystemFillColorCriticalBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="DnsGuardianStateSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNotSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Layout steps: 4, 8, 12, 16, 24 (docs/ux-brief.md, section 3). -->
+            <Thickness x:Key="DnsGuardianPagePadding">24</Thickness>
+            <Thickness x:Key="DnsGuardianCardPadding">16,12</Thickness>
+            <x:Double x:Key="DnsGuardianBlockSpacing">16</x:Double>
+            <x:Double x:Key="DnsGuardianButtonSpacing">8</x:Double>
+            <x:Double x:Key="DnsGuardianPageLinkSpacing">8</x:Double>
+            <x:Double x:Key="DnsGuardianLabelSpacing">4</x:Double>
+            <x:Double x:Key="DnsGuardianStateMarkSize">44</x:Double>
+
+            <Style x:Key="DnsGuardianStateTitleTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

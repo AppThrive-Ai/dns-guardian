@@ -424,9 +424,14 @@ section holds.
    Windows holds." No state mark, with its space kept. No evidence rows, no accent
    action. `Verify now` is unavailable while the check runs. Page links work.
 7. **Introduction card:** shown once, also to people upgrading. Needs one stored value.
-8. **State mark sources.** `build/New-StateIcons.ps1` stays the single source and also
-   writes XAML geometry, including the letters DNS as outlines, with the cut-outs of the
-   No Internet mark and the "!" badge left transparent, and PNGs for notifications.
+8. **State mark sources.** `build/New-StateIcons.ps1` stays the single source. For the
+   window it writes each mark as a white 176 px PNG, shown with a `BitmapIcon`, which
+   paints the image's shape in the state brush, so the color follows the theme. This
+   replaces the XAML geometry first agreed: the cut-outs around the badges are made by
+   erasing pixels, which a geometry cannot express without a shape-subtraction library,
+   and the image carries the letters and cut-outs exactly as the tray icon does. To be
+   judged for sharpness on the built app; geometry remains the fallback. For
+   notifications it writes each mark in its tray color at 256 px.
 9. **Home texts are composed in `DnsGuardian.Core`,** so that they are unit-tested.
 10. **No pass with a design skill.** Screenshots of the built app in light, dark and
     contrast themes go to the owner after Home and after the pages.
@@ -497,37 +502,42 @@ notifications", "Build", "Administrator helper check", each with today's text.
 Tray: tooltip "DNS Guardian: DNS Secured by Quad9"; menu "DNS Secured by Quad9" (default,
 opens the window), `Verify now`, separator, `Exit`.
 
-### Result card (final table, for the owner's approval)
+### Result card (final table)
 
 The title says what happened to the settings, and is "Nothing was changed" whenever they
 are untouched. Recovery instructions are never shortened. "<connections>" is the names of
 the connections that were changed when DNS Guardian can read them after the change (for
 example "Wi-Fi"), otherwise "your Wi-Fi and Ethernet connections". Rows marked + were
-added from the code; the others are the design session's drafts, unchanged.
+added from the code; the others are the design session's drafts. Confirmed by the owner
+on 2026-12-07 with these severities: no row uses Success, because a green check under a
+`DNS Not Secured` mark would mislead and green must not return as a second "good" color.
+Informational for results that did what was asked or left everything untouched by the
+person's choice; Warning where something went wrong but the settings are known; Error
+for the two rows named.
 
 | Outcome in the code | Severity | Title | Text |
 |---|---|---|---|
-| Completed, a Quad9 profile | Success | <profile> is set on <connections> | Windows still reports Internet access. Your previous settings are saved. |
+| Completed, a Quad9 profile | Informational | <profile> is set on <connections> | Windows still reports Internet access. Your previous settings are saved. |
 | RolledBack, Internet lost | Warning | The change was undone | Windows stopped reporting Internet access after <profile> was set, so your previous settings were put back. |
 | RolledBack, no answer | Warning | The change was undone | <profile> did not answer a test lookup, so your previous settings were put back. Try again later. |
 | ElevationDeclined | Informational | Nothing was changed | You declined the Windows prompt. |
 | NoChangeNeeded, a Quad9 profile | Informational | Nothing was changed | Your Wi-Fi and Ethernet connections were already set to <profile>. |
 | NotStarted, no Internet | Informational | Nothing was changed | Windows does not report normal Internet access right now. If this network needs you to sign in, sign in first and then try again. |
 | + NotStarted, not a profile DNS Guardian sets (cannot be reached from the window) | Informational | Nothing was changed | <name> is not a provider DNS Guardian sets. |
-| Failed, helper not started | Informational | Nothing was changed | The part of DNS Guardian that changes settings could not be started. |
+| Failed, helper not started | Warning | Nothing was changed | The part of DNS Guardian that changes settings could not be started. |
 | + Failed, helper refused or reported failure | Warning | The change could not be made | The state above is what Windows reports now. |
 | Completed, but not confirmed | Warning | The change was made, but could not be confirmed | Windows does not report <profile> with encryption on <connection>. The state above is what Windows reports now. |
 | RollbackFailed | Error | Your previous settings may not be back | DNS Guardian tried to put them back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic. |
 | OutcomeUnknown | Error | DNS Guardian could not confirm what happened | The state above is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS. |
-| Completed, restore | Success | Your previous settings were put back | The state above is what Windows reports now. |
+| Completed, restore | Informational | Your previous settings were put back | The state above is what Windows reports now. |
 | NoChangeNeeded, restore | Informational | Nothing was changed | There are no previous settings to put back. |
-| Completed, automatic | Success | DNS now comes from the network | Your Wi-Fi and Ethernet connections take their DNS servers from the network. Lookups are not encrypted unless the network provides that. |
+| Completed, automatic | Informational | DNS now comes from the network | Your Wi-Fi and Ethernet connections take their DNS servers from the network. Lookups are not encrypted unless the network provides that. |
 | NoChangeNeeded, automatic | Informational | Nothing was changed | Your connections already take their DNS servers from the network. |
 
 The "(as in a hotel or café)" of today's no-Internet message is dropped, as drafted. The
 technical detail the helper returns stays available under the card, labelled as such.
 
-### Notifications (final table, for the owner's approval)
+### Notifications (final table, confirmed by the owner on 2026-12-07)
 
 The title is the state name exactly, or "DNS provider changed". The body is the cause,
 "The DNS settings of <connections> changed. ", when DNS Guardian saw a connection change
