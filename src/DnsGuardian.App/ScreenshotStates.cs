@@ -70,6 +70,51 @@ internal static class ScreenshotStates
         };
     }
 
+    /// <summary>True when the file names anything, so that the window marks itself "Simulated".</summary>
+    internal static bool IsActive(string folderPath)
+    {
+        return ReadWords(folderPath).Any(word => word.Length > 0 && word != "Real");
+    }
+
+    /// <summary>The theme the file's third word asks for: "Light" or "Dark". Otherwise the one Windows is set to.</summary>
+    internal static Microsoft.UI.Xaml.ElementTheme FindTheme(string folderPath)
+    {
+        string[] words = ReadWords(folderPath);
+        return (words.Length > 2 ? words[2] : string.Empty) switch
+        {
+            "Light" => Microsoft.UI.Xaml.ElementTheme.Light,
+            "Dark" => Microsoft.UI.Xaml.ElementTheme.Dark,
+            _ => Microsoft.UI.Xaml.ElementTheme.Default,
+        };
+    }
+
+    /// <summary>True when the file's fourth word is "ResultCard": Home then shows the card of a change that set Quad9.</summary>
+    internal static bool ShowsSampleResultCard(string folderPath)
+    {
+        string[] words = ReadWords(folderPath);
+        return words.Length > 3 && words[3] == "ResultCard";
+    }
+
+    /// <summary>The file's text, or nothing when there is no file. The window reads again when it changes.</summary>
+    internal static string ReadFile(string folderPath)
+    {
+        string filePath = Path.Combine(folderPath, "screenshot-state.txt");
+        try
+        {
+            return File.Exists(filePath) ? File.ReadAllText(filePath) : string.Empty;
+        }
+        catch (IOException)
+        {
+            // Being written at this moment. Read again at the next tick.
+            return string.Empty;
+        }
+    }
+
+    private static string[] ReadWords(string folderPath)
+    {
+        return ReadFile(folderPath).Split(';').Select(word => word.Trim()).ToArray();
+    }
+
     /// <summary>
     /// Returns the signs of an organization rewritten when the file's second word, after
     /// a semicolon, asks for it: "NoOrganization" for a PC with no sign at all, or
@@ -123,18 +168,20 @@ internal static class ScreenshotStates
     /// <summary>Adds a virtual adapter with an unencrypted DNS server of its own.</summary>
     private static DnsObservation WithVirtualAdapter(DnsObservation observation)
     {
+        // Described as Windows describes a VPN's adapter: Ethernet in kind, without
+        // hardware behind it.
         NetworkAdapterDnsConfiguration virtualAdapter = new(
             Guid.Parse("99999999-9999-9999-9999-999999999999"),
             "Work VPN",
             "WireGuard Tunnel",
-            "Tunnel",
+            "Ethernet",
             IsOperational: true,
             new[] { IPAddress.Parse("10.8.0.1") },
             Array.Empty<IPAddress>(),
             DnsServerSource.ManuallyConfigured,
             DnsServerSource.Unknown,
             Array.Empty<DnsOverHttpsServerSetting>(),
-            HardwareFacts: null);
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Ethernet, IsHardwareInterface: false, HasPhysicalConnector: false, UsesBluetoothMedium: false));
 
         return observation with
         {

@@ -183,6 +183,45 @@ $packageFileName = "DnsGuardian_${packageVersion}_${Platform}.msix"
 $packagePath = Join-Path $OutputDirectory $packageFileName
 Copy-Item $builtPackage.FullName $packagePath
 
+# --- 2b: a package that can show simulated states is never one to hand out ------------------
+# src/DnsGuardian.App/ScreenshotStates.cs is compiled in only on a developer's own PC, to take
+# screenshots of states that PC is not in. This looks at what was actually built, whatever
+# the reason it got there: CI fails on it, and a local build must carry a version below
+# every CI build (which start at 1001), so that a CI package always installs over it.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$packageArchive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
+try {
+    $appAssemblyEntry = $packageArchive.Entries | Where-Object { $_.FullName -eq 'DnsGuardian.App.dll' } | Select-Object -First 1
+    if (-not $appAssemblyEntry) {
+        throw 'DnsGuardian.App.dll was not found in the package, so it could not be checked for the screenshot states.'
+    }
+    $assemblyStream = $appAssemblyEntry.Open()
+    $assemblyBytes = New-Object System.IO.MemoryStream
+    $assemblyStream.CopyTo($assemblyBytes)
+    $assemblyStream.Dispose()
+    $containsScreenshotStates = [System.Text.Encoding]::ASCII.GetString($assemblyBytes.ToArray()).Contains('ScreenshotStates')
+}
+finally {
+    $packageArchive.Dispose()
+}
+
+$isBuiltByCi = $env:GITHUB_ACTIONS -eq 'true' -or $env:CI -eq 'true'
+if ($containsScreenshotStates -and $isBuiltByCi) {
+    Remove-Item $packagePath
+    throw 'This package contains ScreenshotStates, which can show states the PC is not in. CI must never build such a package.'
+}
+if ($isBuiltByCi -and $env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
+    Remove-Item $packagePath
+    throw 'DNSGUARDIAN_SCREENSHOT_STATES is set in CI. It is for a developer''s own local build only.'
+}
+if ($containsScreenshotStates -and $BuildNumber -ge 1000) {
+    Remove-Item $packagePath
+    throw "A local build with ScreenshotStates must have a build number below 1000 (this one: $BuildNumber), so that every CI package installs over it."
+}
+if ($containsScreenshotStates) {
+    Write-Warning 'This package contains ScreenshotStates and can show simulated states. It is for taking screenshots on this PC only. Do not give it to anyone.'
+}
+
 # The Windows App Runtime the app depends on. Windows installs it from the Store
 # automatically for Store apps; a sideloaded test package brings its own copy.
 $runtimeDependency = Join-Path $builtPackage.Directory.FullName "Dependencies\$Platform\Microsoft.WindowsAppRuntime.2.msix"

@@ -846,25 +846,22 @@ public static class HomeDescriber
     }
 
     /// <summary>
-    /// When an entry of the History page was seen, in the style of Home's last line:
-    /// "Today 10:30 PM", "Yesterday 10:30 PM", then the date with a comma after it, as
-    /// in "December 6, 9:01 PM". The first letter is a capital because the words stand
-    /// at the start of a line. A date in another year is written in full, because the
-    /// list can hold entries older than a year.
+    /// The heading over the changes of one day on the History page: "Today",
+    /// "Yesterday", then the date. A date in another year is written in full, because
+    /// the list can hold entries older than a year.
     /// </summary>
-    /// <param name="seenAt">When the change was seen.</param>
+    /// <param name="seenAt">When a change of that day was seen.</param>
     /// <param name="now">The current local time.</param>
     /// <param name="formatProvider">How the person's PC writes dates and times.</param>
-    public static string DescribeWhenInList(DateTimeOffset seenAt, DateTimeOffset now, IFormatProvider formatProvider)
+    public static string DescribeDayHeading(DateTimeOffset seenAt, DateTimeOffset now, IFormatProvider formatProvider)
     {
         DateTimeOffset seenAtLocal = seenAt.ToOffset(now.Offset);
         bool isTodayOrYesterday = (now.Date - seenAtLocal.Date).Days is 0 or 1;
         string day = isTodayOrYesterday || seenAtLocal.Year == now.Year
             ? DescribeDay(seenAtLocal, now, formatProvider)
             : seenAtLocal.ToString("d", formatProvider);
-        string separator = isTodayOrYesterday ? " " : ", ";
 
-        return $"{char.ToUpper(day[0], System.Globalization.CultureInfo.InvariantCulture)}{day[1..]}{separator}{seenAtLocal.ToString("t", formatProvider)}";
+        return char.ToUpperInvariant(day[0]) + day[1..];
     }
 
     private static string DescribeDay(DateTimeOffset localTime, DateTimeOffset now, IFormatProvider formatProvider)

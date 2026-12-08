@@ -103,6 +103,11 @@
     <Content Include="$(DnsGuardianNativeHelperPath)" Link="DnsGuardian.ElevatedHelper.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- First guard of two (the second is in build/New-TestPackage.ps1): CI refuses to compile the screenshot states in. -->
+  <Target Name="RefuseScreenshotStatesInCi" BeforeTargets="CoreCompile" Condition="'$(DNSGUARDIAN_SCREENSHOT_STATES)' == 'true' and ('$(GITHUB_ACTIONS)' == 'true' or '$(CI)' == 'true')">
+    <Error Text="DNSGUARDIAN_SCREENSHOT_STATES is set in a CI build. A package that can show simulated states must never be built by CI." />
+  </Target>
+
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">
     <HasPackageAndPublishMenu>true</HasPackageAndPublishMenu>
   </PropertyGroup>

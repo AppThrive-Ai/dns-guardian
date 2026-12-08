@@ -1,4 +1,5 @@
 using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using Xunit;
@@ -46,30 +47,98 @@ public sealed class DnsConfigurationChangeDescriberTests
         Assert.DoesNotContain("not known", whatChanged, StringComparison.Ordinal);
         Assert.Equal($"{whatChanged} {DnsConfigurationChangeDescriber.DescribeAttribution(DnsChangeAttribution.Unknown)}", DnsConfigurationChangeDescriber.DescribeChange(change));
 
-        // The page explains once, under the list, why most origins are unknown.
-        Assert.Equal("What made this change is not known.", DnsConfigurationChangeDescriber.DescribeAttributionInList(DnsChangeAttribution.Unknown));
-        Assert.Equal("Changed by DNS Guardian, at your request.", DnsConfigurationChangeDescriber.DescribeAttributionInList(DnsChangeAttribution.DnsGuardian));
     }
 
     [Fact]
-    public void AnEntryOfTheHistoryPage_GivesTheSettingsBeforeAndAfterSeparately()
+    public void ARowOfTheHistoryPage_SaysWhoAnsweredBeforeAndAfter_AndKeepsTheAddressesBehindIt()
     {
-        DnsChangeListEntry entry = DnsConfigurationChangeDescriber.DescribeForList(CreateChange(NetworkConfiguration, Quad9Configuration, DnsChangeAttribution.DnsGuardian));
+        DnsChangeListRow row = DescribeRow(CreateChange(NetworkConfiguration, Quad9Configuration, DnsChangeAttribution.DnsGuardian));
 
-        Assert.Equal("Ethernet", entry.ConnectionName);
-        Assert.Equal("192.168.1.1 (no encryption configured), provided by the network", entry.SettingsBefore);
-        Assert.StartsWith("9.9.9.9 (", entry.SettingsAfter, StringComparison.Ordinal);
-        Assert.Contains("2620:fe::fe", entry.SettingsAfter, StringComparison.Ordinal);
-        Assert.EndsWith(", set manually on this PC", entry.SettingsAfter, StringComparison.Ordinal);
+        Assert.Equal("Your router", row.AnsweredBefore);
+        Assert.Equal("Quad9", row.AnswersAfter);
+        Assert.Equal("Ethernet · by DNS Guardian, at your request", row.ConnectionAndOrigin);
+        Assert.Equal(RecordedEncryptionLevel.EncryptionRequired, row.LevelAfter);
+        Assert.Equal("192.168.1.1", row.AddressesBefore);
+        Assert.Equal("No encryption · provided by the network", row.SettingsBefore);
+        Assert.Equal("9.9.9.9 and 2620:fe::fe", row.AddressesAfter);
+        Assert.Equal("DNS over HTTPS required · set on this PC", row.SettingsAfter);
+        Assert.Equal(
+            "Your router to Quad9, Ethernet, by DNS Guardian, at your request. From 192.168.1.1, No encryption, provided by the network. To 9.9.9.9 and 2620:fe::fe, DNS over HTTPS required, set on this PC.",
+            row.SpokenSentence);
     }
 
     [Fact]
-    public void AnEntryForAConnectionNotSeenBefore_SaysSoInPlaceOfEarlierSettings()
+    public void ARowForAConnectionNotSeenBefore_SaysFirstSeen_AndHasNothingBefore()
     {
-        DnsChangeListEntry entry = DnsConfigurationChangeDescriber.DescribeForList(CreateChange(null, NetworkConfiguration, DnsChangeAttribution.NetworkContext));
+        DnsChangeListRow row = DescribeRow(CreateChange(null, NetworkConfiguration, DnsChangeAttribution.Unknown));
 
-        Assert.Equal("a connection DNS Guardian had not seen before", entry.SettingsBefore);
-        Assert.Equal("192.168.1.1 (no encryption configured), provided by the network", entry.SettingsAfter);
+        Assert.Equal("First seen", row.AnsweredBefore);
+        Assert.Equal("Your router", row.AnswersAfter);
+        Assert.Equal("Ethernet · origin unknown", row.ConnectionAndOrigin);
+        Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
+        Assert.Null(row.AddressesBefore);
+        Assert.Null(row.SettingsBefore);
+        Assert.Equal("First seen to Your router, Ethernet, origin unknown. To 192.168.1.1, No encryption, provided by the network.", row.SpokenSentence);
+    }
+
+    [Fact]
+    public void ARow_NeverCallsAPrivateAddressARouter_OnAPcAnOrganizationLikelyRuns()
+    {
+        DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(
+            CreateChange(Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.NetworkContext),
+            DnsProvider.BuiltIn,
+            isOrganizationLikely: true);
+
+        Assert.Equal("A server on your network", row.AnswersAfter);
+        Assert.Equal("Ethernet · from the network", row.ConnectionAndOrigin);
+    }
+
+    [Fact]
+    public void ARow_ForServersThatDiffer_ShowsTheWeakestLevel_AndNamesEachSetting()
+    {
+        RecordedAdapterDnsConfiguration mixed = Quad9Configuration with
+        {
+            Ipv4Servers =
+            [
+                new RecordedDnsServer("9.9.9.9", DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback, "https://dns.quad9.net/dns-query"),
+                new RecordedDnsServer("203.0.113.5", DnsServerEncryptionConfiguration.NotConfigured, null),
+            ],
+            Ipv6Servers = [],
+        };
+
+        DnsChangeListRow row = DescribeRow(CreateChange(NetworkConfiguration, mixed, DnsChangeAttribution.Unknown));
+
+        Assert.Equal("Quad9 and a server that is not recognized", row.AnswersAfter);
+        Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
+        Assert.Equal("Servers differ: no encryption, DNS over HTTPS, fallback allowed · set on this PC", row.SettingsAfter);
+    }
+
+    [Fact]
+    public void ARow_ForAChangeToNoServers_SaysSo()
+    {
+        RecordedAdapterDnsConfiguration withoutServers = NetworkConfiguration with { Ipv4Servers = [] };
+
+        DnsChangeListRow row = DescribeRow(CreateChange(NetworkConfiguration, withoutServers, DnsChangeAttribution.Unknown));
+
+        Assert.Equal("No DNS servers", row.AnswersAfter);
+        Assert.Equal("No DNS servers", row.AddressesAfter);
+        Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
+    }
+
+    [Fact]
+    public void ARow_WithAnAddressThatDoesNotParse_IsNotRecognized_AndDoesNotThrow()
+    {
+        RecordedAdapterDnsConfiguration damaged = NetworkConfiguration with
+        {
+            Ipv4Servers = [new RecordedDnsServer("not an address", DnsServerEncryptionConfiguration.NotConfigured, null)],
+        };
+
+        Assert.Equal("Not recognized", DescribeRow(CreateChange(null, damaged, DnsChangeAttribution.Unknown)).AnswersAfter);
+    }
+
+    private static DnsChangeListRow DescribeRow(DnsConfigurationChangeEvent change)
+    {
+        return DnsConfigurationChangeDescriber.DescribeForList(change, DnsProvider.BuiltIn, isOrganizationLikely: false);
     }
 
     [Fact]

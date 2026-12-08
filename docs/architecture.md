@@ -527,7 +527,7 @@ Where the words come from. Text that depends on what was observed is composed in
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
 | The result card and the progress card of a DNS change | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
 | The Explain my DNS page | `DnsExplainer`, `HomeDescriber.DescribeExplanationLead` |
-| History entries | `DnsConfigurationChangeDescriber` |
+| History rows and the day headings | `DnsConfigurationChangeDescriber.DescribeForList`, `HomeDescriber.DescribeDayHeading` |
 | Tray tooltip and the first item of the tray menu | `DnsProtectionDescriber.DescribeForTooltip`, `DescribeStateLine` |
 | Notifications | `ProtectionNotificationPolicy` |
 
@@ -546,6 +546,10 @@ Rules the window keeps:
   repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.
 - **Links are underlined**, because their color follows the Windows accent color.
+- **Home's line does not move.** It sits at one distance from the top that depends on
+  the window's height only, not on the state or on whether a card is shown
+  (`MainWindow.PlaceHomeColumn`).
+- **A focus rectangle is drawn only when the keyboard is in use** (`MainWindow.MoveFocusTo`).
 - **Home scrolls when it does not fit**, with large text or a small window; its card and
   footer stay in place. A caption under an end icon wraps before it would run under
   the mark.
@@ -563,5 +567,16 @@ compiled only when the build is run with the environment variable
 `DNSGUARDIAN_SCREENSHOT_STATES=true`. CI never sets it, so no package given to anyone
 contains it. In such a build, a file `screenshot-state.txt` in the app's data folder names
 the state; the observation is rewritten before it is shown, and is then never compared,
-recorded or notified about. The Technical details page of such a build carries a warning
-in its Build line. Nothing in it reads or changes Windows.
+recorded or notified about. Nothing in it reads or changes Windows.
+
+Three guards (owner decision 90):
+
+- While anything is simulated, the title bar says "Simulated" where it otherwise says
+  "Preview", and the Technical details page of such a build carries a warning in its Build
+  line.
+- CI refuses it twice: the app project fails to compile when the variable is set in CI,
+  and `build/New-TestPackage.ps1` looks inside the package it built and fails when
+  `ScreenshotStates` is in it, however it got there.
+- Outside CI, `build/New-TestPackage.ps1` refuses a package that contains it unless the
+  build number is below 1000. CI builds start at 1001, so a CI package always installs
+  over a screenshot build.

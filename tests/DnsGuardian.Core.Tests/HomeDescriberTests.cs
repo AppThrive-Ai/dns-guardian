@@ -504,18 +504,18 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
-    public void AnEntryOfTheHistoryList_IsDatedLikeHomesLastLine()
+    public void TheChangesOfADayOnTheHistoryPage_AreHeadedTodayYesterdayOrTheDate()
     {
         System.Globalization.CultureInfo british = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
 
-        Assert.Equal("Today 14:31", HomeDescriber.DescribeWhenInList(ObservationTime, ObservationTime.AddMinutes(5), british));
-        Assert.Equal("Yesterday 14:31", HomeDescriber.DescribeWhenInList(ObservationTime.AddDays(-1), ObservationTime, british));
+        Assert.Equal("Today", HomeDescriber.DescribeDayHeading(ObservationTime, ObservationTime.AddMinutes(5), british));
+        Assert.Equal("Yesterday", HomeDescriber.DescribeDayHeading(ObservationTime.AddDays(-1), ObservationTime, british));
         Assert.Equal(
-            ObservationTime.AddDays(-3).ToString("M", british) + ", 14:31",
-            HomeDescriber.DescribeWhenInList(ObservationTime.AddDays(-3), ObservationTime, british));
+            ObservationTime.AddDays(-3).ToString("M", british),
+            HomeDescriber.DescribeDayHeading(ObservationTime.AddDays(-3), ObservationTime, british));
         Assert.Equal(
-            ObservationTime.AddYears(-1).ToString("d", british) + ", 14:31",
-            HomeDescriber.DescribeWhenInList(ObservationTime.AddYears(-1), ObservationTime, british));
+            ObservationTime.AddYears(-1).ToString("d", british),
+            HomeDescriber.DescribeDayHeading(ObservationTime.AddYears(-1), ObservationTime, british));
     }
 
     [Fact]

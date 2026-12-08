@@ -662,6 +662,48 @@ section holds.
       result that is a warning or an error keeps its sign, and one that needs no
       attention is a plain card as drawn; Back from a page opened on Details returns
       to Details.
+    All of item 27 was accepted by the owner on 2026-12-08, with the known limit of the
+    card order (on a PC an organization runs, the introduction never shows).
+28. **After the review of the first screenshots of decision 26** (owner, 2026-12-08):
+    - Home's line does not move between states or when a card shows. It sits at one
+      distance from the top, which depends on the window's height only: where a column
+      of the usual height would sit if centred between the title bar and the footer.
+      The rest of the column flows down from it.
+    - No focus rectangle at start or after navigation unless the keyboard is in use.
+    - `Details` in the footer is in regular weight.
+    - The state title drops from 40 to 32 when the window is too narrow for one line
+      at 40. The title-bar text ends with an ellipsis before the window buttons.
+    - The screenshot switch (`ScreenshotStates.cs`) stays in the repository with
+      guards: the window's title bar says "Simulated" while anything is simulated; CI
+      fails if the code is in a package build; a local build that contains it must
+      have a build number below 1000, under every CI build.
+29. **History, one line per change** (owner, 2026-12-08; mock-up
+    `artifacts/concepts/d-history.png`). Only how the stored history is shown changes.
+    - Entries are grouped by day under "Today", "Yesterday", then the date.
+    - A row: an icon for the resulting setting (the Secured line icon when encrypted
+      with no fallback, the Partly Secured icon for fallback, the eye otherwise), then
+      "<from> → <to>" with the "to" label in semibold, using Home's labels (Quad9,
+      Cloudflare, Your router, A server on your network, Not recognized). A connection
+      seen for the first time: "First seen → <label>". Second line, 12: "<connection> ·
+      by DNS Guardian, at your request", "· from the network" or "· origin unknown".
+      The time is at the right.
+    - The row opens to show "From" and "To": the addresses on one line, then the
+      encryption setting and how it was set ("provided by the network", "set on this
+      PC"). The DNS over HTTPS address is not shown here.
+    - A screen reader reads a row as one sentence with the full detail, open or not.
+    - Introduction: "Changes to DNS settings seen on this PC. Settings only, never your
+      lookups or the websites you visit." `Clear this list` stays.
+    - Explain my DNS gains a last section before the closing note, "When settings
+      change": "DNS Guardian notices changes of DNS settings on this PC, including
+      changes made while it was not running. It reports a change; it never undoes one
+      by itself."
+    - Engineering, where the request was silent: servers with differing settings read
+      "Servers differ: no encryption, DNS over HTTPS, fallback allowed", weakest first,
+      and the icon is the weakest; no servers reads "No DNS servers"; a provider and a
+      router together read "Quad9 and your router". The sentence under the list about
+      why most origins are unknown ("Windows does not tell apps which program changes
+      DNS settings...") is no longer on the page, as in the mock-up; it is shown
+      nowhere now.
 
 ### Wording from the mock-ups
 

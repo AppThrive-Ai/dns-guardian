@@ -1,16 +1,65 @@
+using System.Net;
 using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.Evaluation;
+using DnsGuardian.Core.Explanation;
 using DnsGuardian.Core.Observation;
 
 namespace DnsGuardian.Core.Monitoring;
 
+/// <summary>How the settings a change led to are set up, for the icon of a History row.</summary>
+public enum RecordedEncryptionLevel
+{
+    /// <summary>Every DNS server requires encryption.</summary>
+    EncryptionRequired = 0,
+
+    /// <summary>Encrypted, but at least one server allows a fallback to unencrypted DNS.</summary>
+    FallbackAllowed = 1,
+
+    /// <summary>At least one server is not set up to be encrypted, or there is no server.</summary>
+    NotEncrypted = 2,
+}
+
 /// <summary>
-/// One entry of the History page in parts, so the page can show the settings before and
-/// after on lines of their own (owner decision 88).
+/// One row of the History page (owner decision 90): who answered before and after in a
+/// few words, and behind it the addresses and settings.
 /// </summary>
-/// <param name="ConnectionName">The connection whose settings changed, as Windows names it.</param>
-/// <param name="SettingsBefore">The words after "From:".</param>
-/// <param name="SettingsAfter">The words after "To:".</param>
-public sealed record DnsChangeListEntry(string ConnectionName, string SettingsBefore, string SettingsAfter);
+/// <param name="AnsweredBefore">Who answered lookups before, such as "Your router"; "First seen" for a connection not seen before.</param>
+/// <param name="AnswersAfter">Who answers lookups after the change, such as "Quad9".</param>
+/// <param name="ConnectionAndOrigin">The connection and what is known of who made the change, such as "Wi-Fi · origin unknown".</param>
+/// <param name="LevelAfter">How the settings after the change are set up.</param>
+/// <param name="AddressesBefore">The DNS server addresses before, or null for a connection not seen before.</param>
+/// <param name="SettingsBefore">Encryption and source before, such as "No encryption · provided by the network", or null.</param>
+/// <param name="AddressesAfter">The DNS server addresses after.</param>
+/// <param name="SettingsAfter">Encryption and source after.</param>
+public sealed record DnsChangeListRow(
+    string AnsweredBefore,
+    string AnswersAfter,
+    string ConnectionAndOrigin,
+    RecordedEncryptionLevel LevelAfter,
+    string? AddressesBefore,
+    string? SettingsBefore,
+    string AddressesAfter,
+    string SettingsAfter)
+{
+    /// <summary>
+    /// The row with its full detail, for a screen reader, which reads the same whether
+    /// the row is open or not.
+    /// </summary>
+    public string SpokenSentence
+    {
+        get
+        {
+            string summary = $"{AnsweredBefore} to {AnswersAfter}, {SayWithCommas(ConnectionAndOrigin)}.";
+            string before = AddressesBefore is null ? string.Empty : $" From {AddressesBefore}, {SayWithCommas(SettingsBefore ?? string.Empty)}.";
+            return $"{summary}{before} To {AddressesAfter}, {SayWithCommas(SettingsAfter)}.";
+        }
+    }
+
+    private static string SayWithCommas(string text)
+    {
+        return text.Replace(" · ", ", ", StringComparison.Ordinal);
+    }
+}
 
 /// <summary>Turns an entry of the change history into plain-language text.</summary>
 /// <remarks>
@@ -39,31 +88,40 @@ public static class DnsConfigurationChangeDescriber
     }
 
     /// <summary>
-    /// The settings before and after a change, each on its own, for the History page. The
-    /// settings are worded as in <see cref="DescribeWhatChanged"/>.
+    /// One row of the History page. Who answered is said as on Home: a provider DNS
+    /// Guardian knows by name, the router or a server on the network, or not recognized.
+    /// The row never says a program made the change.
     /// </summary>
-    public static DnsChangeListEntry DescribeForList(DnsConfigurationChangeEvent change)
+    /// <param name="change">The recorded change.</param>
+    /// <param name="recognizedProviders">The providers DNS Guardian knows by name.</param>
+    /// <param name="isOrganizationLikely">
+    /// True when an organization likely runs this PC. A DNS server at a private address is
+    /// then called "a server on your network", not "your router".
+    /// </param>
+    public static DnsChangeListRow DescribeForList(
+        DnsConfigurationChangeEvent change,
+        IReadOnlyList<DnsProvider> recognizedProviders,
+        bool isOrganizationLikely)
     {
         ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(recognizedProviders);
 
-        return new DnsChangeListEntry(
-            change.NewConfiguration.AdapterDisplayName,
-            change.PreviousConfiguration is null
-                ? "a connection DNS Guardian had not seen before"
-                : DescribeConfiguration(change.PreviousConfiguration),
-            DescribeConfiguration(change.NewConfiguration));
-    }
+        string origin = change.Attribution switch
+        {
+            DnsChangeAttribution.DnsGuardian => "by DNS Guardian, at your request",
+            DnsChangeAttribution.NetworkContext => "from the network",
+            _ => "origin unknown",
+        };
 
-    /// <summary>
-    /// Says what is known about who made a change, for one entry of the History page. The
-    /// page says once, under the list, why most origins are unknown, so an entry does not
-    /// repeat it.
-    /// </summary>
-    public static string DescribeAttributionInList(DnsChangeAttribution attribution)
-    {
-        return attribution == DnsChangeAttribution.Unknown
-            ? "What made this change is not known."
-            : DescribeAttribution(attribution);
+        return new DnsChangeListRow(
+            change.PreviousConfiguration is null ? "First seen" : DescribeWhoAnswers(change.PreviousConfiguration, recognizedProviders, isOrganizationLikely),
+            DescribeWhoAnswers(change.NewConfiguration, recognizedProviders, isOrganizationLikely),
+            $"{change.NewConfiguration.AdapterDisplayName} · {origin}",
+            DescribeLevel(change.NewConfiguration),
+            change.PreviousConfiguration is null ? null : DescribeAddresses(change.PreviousConfiguration),
+            change.PreviousConfiguration is null ? null : DescribeSettings(change.PreviousConfiguration),
+            DescribeAddresses(change.NewConfiguration),
+            DescribeSettings(change.NewConfiguration));
     }
 
     /// <summary>Says what is known about who made a change.</summary>
@@ -78,6 +136,148 @@ public static class DnsConfigurationChangeDescriber
             _ =>
                 "What made this change is not known. Windows does not tell apps which program changes DNS settings.",
         };
+    }
+
+    private static List<RecordedDnsServer> GetServers(RecordedAdapterDnsConfiguration configuration)
+    {
+        return [.. configuration.Ipv4Servers, .. configuration.Ipv6Servers];
+    }
+
+    private static string DescribeWhoAnswers(
+        RecordedAdapterDnsConfiguration configuration,
+        IReadOnlyList<DnsProvider> recognizedProviders,
+        bool isOrganizationLikely)
+    {
+        List<RecordedDnsServer> servers = GetServers(configuration);
+        if (servers.Count == 0)
+        {
+            return "No DNS servers";
+        }
+
+        List<string> labels = [];
+        bool isAnyServerOnTheLocalNetwork = false;
+        bool isAnyServerNotRecognized = false;
+        foreach (RecordedDnsServer server in servers)
+        {
+            // The history file can be edited by any program running as the user, so an
+            // address that does not parse is simply not recognized.
+            bool isAddress = IPAddress.TryParse(server.ServerAddress, out IPAddress? serverAddress);
+            string? providerName = isAddress
+                ? recognizedProviders.FirstOrDefault(provider => provider.ServerAddresses.Contains(serverAddress!))?.ProviderName
+                : null;
+
+            if (providerName is not null)
+            {
+                if (!labels.Contains(providerName, StringComparer.Ordinal))
+                {
+                    labels.Add(providerName);
+                }
+            }
+            else if (isAddress && DnsExplainer.IsLocalNetworkAddress(serverAddress!))
+            {
+                isAnyServerOnTheLocalNetwork = true;
+            }
+            else
+            {
+                isAnyServerNotRecognized = true;
+            }
+        }
+
+        if (isAnyServerOnTheLocalNetwork)
+        {
+            labels.Add(isOrganizationLikely ? "a server on your network" : "your router");
+        }
+
+        if (isAnyServerNotRecognized)
+        {
+            labels.Add(labels.Count == 0 ? "Not recognized" : "a server that is not recognized");
+        }
+
+        string joined = labels.Count <= 2
+            ? string.Join(" and ", labels)
+            : string.Join(", ", labels.Take(labels.Count - 1)) + " and " + labels[^1];
+        return char.ToUpperInvariant(joined[0]) + joined[1..];
+    }
+
+    private static RecordedEncryptionLevel DescribeLevel(RecordedAdapterDnsConfiguration configuration)
+    {
+        List<RecordedDnsServer> servers = GetServers(configuration);
+        if (servers.Count == 0 || servers.Any(server => server.EncryptionConfiguration is not (DnsServerEncryptionConfiguration.DnsOverHttpsRequired or DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback)))
+        {
+            return RecordedEncryptionLevel.NotEncrypted;
+        }
+
+        return servers.Any(server => server.EncryptionConfiguration == DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback)
+            ? RecordedEncryptionLevel.FallbackAllowed
+            : RecordedEncryptionLevel.EncryptionRequired;
+    }
+
+    private static string DescribeAddresses(RecordedAdapterDnsConfiguration configuration)
+    {
+        List<string> addresses = GetServers(configuration).Select(server => server.ServerAddress).ToList();
+        return addresses.Count switch
+        {
+            0 => "No DNS servers",
+            <= 2 => string.Join(" and ", addresses),
+            _ => string.Join(", ", addresses.Take(addresses.Count - 1)) + " and " + addresses[^1],
+        };
+    }
+
+    /// <summary>
+    /// The encryption setting and where the servers come from. When the servers differ,
+    /// each setting is named, weakest first, so that the weakest is not hidden.
+    /// </summary>
+    private static string DescribeSettings(RecordedAdapterDnsConfiguration configuration)
+    {
+        List<RecordedDnsServer> servers = GetServers(configuration);
+        if (servers.Count == 0)
+        {
+            return "Nothing to encrypt";
+        }
+
+        List<string> encryptionSettings = servers
+            .Select(server => server.EncryptionConfiguration)
+            .Distinct()
+            .OrderBy(encryption => encryption switch
+            {
+                DnsServerEncryptionConfiguration.DnsOverHttpsRequired => 2,
+                DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback => 1,
+                _ => 0,
+            })
+            .Select(encryption => encryption switch
+            {
+                DnsServerEncryptionConfiguration.DnsOverHttpsRequired => "DNS over HTTPS required",
+                DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback => "DNS over HTTPS, fallback allowed",
+                DnsServerEncryptionConfiguration.NotConfigured => "No encryption",
+                _ => "Encryption not confirmed",
+            })
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        string encryptionText = encryptionSettings.Count == 1
+            ? encryptionSettings[0]
+            : "Servers differ: " + string.Join(", ", encryptionSettings).ToLowerInvariant().Replace("dns over https", "DNS over HTTPS", StringComparison.Ordinal);
+
+        List<DnsServerSource> sources = [];
+        if (configuration.Ipv4Servers.Count > 0)
+        {
+            sources.Add(configuration.Ipv4DnsServerSource);
+        }
+
+        if (configuration.Ipv6Servers.Count > 0)
+        {
+            sources.Add(configuration.Ipv6DnsServerSource);
+        }
+
+        // The source is given only when it is the same for every server listed.
+        string source = sources.Distinct().ToList() switch
+        {
+            [DnsServerSource.ManuallyConfigured] => " · set on this PC",
+            [DnsServerSource.AutomaticFromNetwork] => " · provided by the network",
+            _ => string.Empty,
+        };
+
+        return encryptionText + source;
     }
 
     private static string DescribeConfiguration(RecordedAdapterDnsConfiguration configuration)

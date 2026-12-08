@@ -56,6 +56,16 @@ public sealed partial class MainWindow : Window
     // The two cards of Home's one card slot that are not InfoBars.
     private OrganizationHomeCard? organizationCardForHome;
     private bool isIntroductionOpen;
+    private bool isOrganizationLikely;
+
+    // A focus rectangle is for someone using the keyboard. Focus the app itself moves
+    // shows one only when the last thing the person used was the keyboard.
+    private bool wasLastInputFromKeyboard;
+
+#if DNSGUARDIAN_SCREENSHOT_STATES
+    // Held here so that it lives as long as the window: a timer nothing refers to stops.
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? screenshotStateTimer;
+#endif
 
     // In the units a person sees (docs/ux-brief.md, section 3).
     private const int InitialWindowWidth = 460;
@@ -164,8 +174,15 @@ public sealed partial class MainWindow : Window
         ThisPcCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
         DestinationCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
         HomeLineGrid.SizeChanged += (_, _) => PlaceHomeLineCaptions();
-        PageScrollViewer.SizeChanged += (_, _) => CentreHomeInItsSpace();
-        HomePage.SizeChanged += (_, _) => CentreHomeInItsSpace();
+        PageScrollViewer.SizeChanged += (_, _) => PlaceHomeColumn();
+        HomeCardSlot.SizeChanged += (_, _) => PlaceHomeColumn();
+        HomePage.SizeChanged += (_, _) => FitStateTitleOnOneLine();
+        AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
+        AppTitleBar.Loaded += (_, _) => TrimTitleBarText();
+
+        // Handled events too: a button marks its own key and pointer events as handled.
+        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) => wasLastInputFromKeyboard = true), handledEventsToo: true);
+        Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => wasLastInputFromKeyboard = false), handledEventsToo: true);
 
         // A screen reader reads each action's sentence with its button.
         AutomationProperties.GetDescribedBy(UseQuad9Button).Add(UseQuad9SentenceText);
@@ -174,6 +191,25 @@ public sealed partial class MainWindow : Window
         AutomationProperties.GetDescribedBy(UseAutomaticDnsButton).Add(UseAutomaticDnsSentenceText);
 
         ShowPage(AppPage.Home);
+
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        // A developer's local build only: when the file that names the state to show
+        // changes, Windows is read again, so that a capture needs no click or key that
+        // would leave a focus rectangle in the picture.
+        string screenshotStateBefore = ScreenshotStates.ReadFile(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+        screenshotStateTimer = DispatcherQueue.CreateTimer();
+        screenshotStateTimer.Interval = TimeSpan.FromMilliseconds(300);
+        screenshotStateTimer.Tick += (_, _) =>
+        {
+            string screenshotStateNow = ScreenshotStates.ReadFile(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+            if (screenshotStateNow != screenshotStateBefore)
+            {
+                screenshotStateBefore = screenshotStateNow;
+                VerifyNow();
+            }
+        };
+        screenshotStateTimer.Start();
+#endif
 
         BuildInformationText.Text = DescribeBuild();
         _ = RefreshStartupTaskStateAsync();
@@ -294,12 +330,26 @@ public sealed partial class MainWindow : Window
 
         currentPage = page;
         ShowOneHomeCard();
+        PlaceHomeColumn();
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
-        Control controlToFocus = page == AppPage.Home ? VerifyNowButton : BackButton;
-        if (controlToFocus.XamlRoot is not null)
+        MoveFocusTo(page == AppPage.Home ? VerifyNowButton : BackButton);
+    }
+
+    /// <summary>
+    /// Moves the keyboard focus to a control. The focus rectangle is drawn only when the
+    /// person last used the keyboard; otherwise the control has the focus without it.
+    /// </summary>
+    /// <remarks>
+    /// Windows draws the rectangle for focus set "programmatically" whenever it takes
+    /// the last input to have been the keyboard, which it does at start, before any
+    /// input at all. So the kind of focus is chosen here.
+    /// </remarks>
+    private void MoveFocusTo(Control control)
+    {
+        if (control.XamlRoot is not null)
         {
-            controlToFocus.Focus(FocusState.Programmatic);
+            control.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
         }
     }
 
@@ -370,7 +420,7 @@ public sealed partial class MainWindow : Window
     {
         isIntroductionOpen = false;
         ShowOneHomeCard();
-        VerifyNowButton.Focus(FocusState.Programmatic);
+        MoveFocusTo(VerifyNowButton);
     }
 
     private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
@@ -433,7 +483,7 @@ public sealed partial class MainWindow : Window
     {
         if (currentPage == AppPage.Home && VerifyNowButton.IsLoaded && VerifyNowButton.IsEnabled)
         {
-            VerifyNowButton.Focus(FocusState.Programmatic);
+            MoveFocusTo(VerifyNowButton);
         }
     }
 
@@ -522,8 +572,17 @@ public sealed partial class MainWindow : Window
 #if DNSGUARDIAN_SCREENSHOT_STATES
         // A developer's local build only (ScreenshotStates.cs). A rewritten observation
         // is shown like an early one: never compared, recorded or notified about.
-        observation = ScreenshotStates.Replace(observation, global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+        string screenshotFolderPath = global::Windows.Storage.ApplicationData.Current.LocalFolder.Path;
+        observation = ScreenshotStates.Replace(observation, screenshotFolderPath);
         isEarlyObservation = true;
+
+        // Anything simulated is marked in the title bar, so that it can never be taken
+        // for the PC's real state.
+        AppTitleBar.Subtitle = ScreenshotStates.IsActive(screenshotFolderPath) ? "Simulated" : "Preview";
+        if (Content is FrameworkElement windowContent)
+        {
+            windowContent.RequestedTheme = ScreenshotStates.FindTheme(screenshotFolderPath);
+        }
 #endif
 
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
@@ -558,10 +617,8 @@ public sealed partial class MainWindow : Window
             CultureInfo.InvariantCulture,
             $"Domain: {managedEnvironmentSignals.DomainJoinState}. Microsoft Entra ID: {managedEnvironmentSignals.EntraJoinState}. Device management: {(managedEnvironmentSignals.IsEnrolledInDeviceManagement is null ? "Unknown" : managedEnvironmentSignals.IsEnrolledInDeviceManagement.Value ? "Enrolled" : "NotEnrolled")}. Name-resolution rules set by policy: {managedEnvironmentSignals.PolicyNameResolutionRuleCount}; set on this PC: {managedEnvironmentSignals.LocalNameResolutionRuleCount}. DNS servers or suffixes set by policy: {(managedEnvironmentSignals.HasPolicyDnsClientSettings ? "yes" : "no")}. Assessment: {organizationAssessment.Likelihood}.");
 
-        HomeSummary homeSummary = HomeDescriber.Describe(
-            observation,
-            evaluation,
-            isOrganizationLikely: organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely);
+        isOrganizationLikely = organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely;
+        HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely);
         ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment, homeSummary.OffersUseQuad9));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;
@@ -573,6 +630,21 @@ public sealed partial class MainWindow : Window
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
 
         ShowReapplyOffer(observation);
+
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        if (ScreenshotStates.ShowsSampleResultCard(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path))
+        {
+            ShowDnsChangeResult(DnsChangeResultDescriber.DescribeProfileAfterChange(
+                new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows still reports Internet access. Your previous settings are saved.", null),
+                DnsProfile.Quad9Secure,
+                lastObservationShown ?? observation));
+        }
+        else
+        {
+            ChangeResultInfoBar.IsOpen = false;
+            ShowOneHomeCard();
+        }
+#endif
 
         EvaluationShown?.Invoke(this, evaluation);
 
@@ -597,6 +669,7 @@ public sealed partial class MainWindow : Window
         StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
 
         StateTitleText.Text = homeSummary.StateTitle;
+        FitStateTitleOnOneLine();
         StateSentenceText.Text = homeSummary.StateSentence;
         ShowHomeLine(homeSummary.Line);
 
@@ -609,6 +682,7 @@ public sealed partial class MainWindow : Window
         AppTitleBar.Title = windowTitle;
         Title = windowTitle;
         AppWindow.Title = windowTitle;
+        DispatcherQueue.TryEnqueue(TrimTitleBarText);
 
         // Nothing tells a screen reader when the words on Home change. Said once per
         // change, never on a repeat of the same state.
@@ -699,22 +773,105 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts Home's column in the middle of the space above the card and the footer.
-    /// When the column is taller than that space, with large text or a small window, it
-    /// starts at the top and the page scrolls.
+    /// Puts Home's line at one distance from the top, whatever the state and whether or
+    /// not a card is shown, so that the mark does not move when the state changes. The
+    /// rest of the column flows down from it.
     /// </summary>
     /// <remarks>
-    /// Done with a margin, not with vertical alignment: content that is centred in a
-    /// scrolling area and taller than it is cut off at the top, out of reach of
-    /// scrolling (seen on a local build of 2026-12-08 at the minimum window size).
+    /// The distance is where a column of the usual height (the line, the title on one
+    /// line, the sentence on one line, and Use Quad9 with its note) would sit if it were
+    /// centred in the space between the title bar and the footer. It depends on the
+    /// window's height only. In a short window it is nothing, and the page scrolls.
+    /// It is a margin, not vertical centring: content that is centred in a scrolling
+    /// area and taller than it is cut off at the top, out of reach of scrolling (seen
+    /// on a local build of 2026-12-08 at the minimum window size).
     /// </remarks>
-    private void CentreHomeInItsSpace()
+    private void PlaceHomeColumn()
     {
-        double spaceForHome = PageScrollViewer.ActualHeight - PageScrollViewer.Padding.Top - PageScrollViewer.Padding.Bottom;
-        double marginAbove = Math.Max(0, Math.Floor((spaceForHome - HomePage.ActualHeight) / 2));
+        const double UsualColumnHeight = 300;
+        double heightOfCardSlot = HomeCardSlot.Visibility == Visibility.Visible
+            ? HomeCardSlot.ActualHeight + HomeCardSlot.Margin.Top + HomeCardSlot.Margin.Bottom
+            : 0;
+        double spaceAboveFooter = PageScrollViewer.ActualHeight + heightOfCardSlot
+            - PageScrollViewer.Padding.Top - PageScrollViewer.Padding.Bottom;
+        double marginAbove = Math.Max(0, Math.Floor((spaceAboveFooter - UsualColumnHeight) / 2));
         if (HomePage.Margin.Top != marginAbove)
         {
             HomePage.Margin = new Thickness(0, marginAbove, 0, 0);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the state title on one line in a narrow window by drawing it at 32 instead
+    /// of 40. When even that does not fit, with large text, it wraps.
+    /// </summary>
+    private void FitStateTitleOnOneLine()
+    {
+        const double UsualFontSize = 40;
+        const double UsualLineHeight = 52;
+        const double NarrowFontSize = 32;
+        const double NarrowLineHeight = 40;
+
+        if (HomePage.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        // Measured apart from the title itself, so that changing the title's size
+        // cannot change the answer and flip it back and forth.
+        TextBlock titleAtUsualSize = new()
+        {
+            Text = StateTitleText.Text,
+            Style = StateTitleText.Style,
+            FontSize = UsualFontSize,
+        };
+        titleAtUsualSize.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+
+        bool fitsAtUsualSize = titleAtUsualSize.DesiredSize.Width <= HomePage.ActualWidth;
+        StateTitleText.FontSize = fitsAtUsualSize ? UsualFontSize : NarrowFontSize;
+        StateTitleText.LineHeight = fitsAtUsualSize ? UsualLineHeight : NarrowLineHeight;
+    }
+
+    /// <summary>
+    /// Ends the title-bar text with an ellipsis before it would reach the window
+    /// buttons. The title bar control does not trim its text itself: at the minimum
+    /// width "DNS Guardian - DNS Not Secured" ran under the buttons (local build of
+    /// 2026-12-08).
+    /// </summary>
+    private void TrimTitleBarText()
+    {
+        List<TextBlock> textBlocks = [];
+        CollectTextBlocks(AppTitleBar, textBlocks);
+        TextBlock? titleTextBlock = textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Title);
+        TextBlock? subtitleTextBlock = textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Subtitle);
+        if (titleTextBlock is null || AppTitleBar.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        // Windows gives the width of its buttons in pixels.
+        double displayScale = Content.XamlRoot?.RasterizationScale ?? 1;
+        double widthOfWindowButtons = AppWindow.TitleBar.RightInset / displayScale;
+        double leftEdgeOfTitle = titleTextBlock.TransformToVisual(AppTitleBar).TransformPoint(default).X;
+        double widthOfSubtitle = subtitleTextBlock is null ? 0 : subtitleTextBlock.ActualWidth + 12;
+        const double GapBeforeWindowButtons = 4;
+
+        titleTextBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+        titleTextBlock.MaxWidth = Math.Max(40, AppTitleBar.ActualWidth - widthOfWindowButtons - leftEdgeOfTitle - widthOfSubtitle - GapBeforeWindowButtons);
+    }
+
+    private static void CollectTextBlocks(DependencyObject parent, List<TextBlock> textBlocks)
+    {
+        int childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
+        for (int childIndex = 0; childIndex < childCount; childIndex++)
+        {
+            DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, childIndex);
+            if (child is TextBlock textBlock)
+            {
+                textBlocks.Add(textBlock);
+            }
+
+            CollectTextBlocks(child, textBlocks);
         }
     }
 
@@ -918,61 +1075,156 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Fills the History page: a heading per day and one row per change, newest first.
+    /// Only how the stored history is shown; nothing is stored differently.
+    /// </summary>
     private void ShowRecentChanges()
     {
-        Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
-        Style cardStyle = (Style)Application.Current.Resources["DnsGuardianCardStyle"];
         DateTimeOffset now = DateTimeOffset.Now;
+        string? dayOfRowsAbove = null;
 
         RecentChangesPanel.Children.Clear();
         foreach (DnsConfigurationChangeEvent change in monitoringState.RecentChanges.Reverse().Take(MaximumChangesShown))
         {
-            StackPanel changePanel = new() { Spacing = 2 };
-            changePanel.Children.Add(new TextBlock
+            string day = HomeDescriber.DescribeDayHeading(change.ObservedAtUtc, now, CultureInfo.CurrentCulture);
+            if (day != dayOfRowsAbove)
             {
-                Text = HomeDescriber.DescribeWhenInList(change.ObservedAtUtc, now, CultureInfo.CurrentCulture),
-                Style = captionStyle,
-                Foreground = secondaryTextBrush,
-                IsTextSelectionEnabled = true,
-            });
-            DnsChangeListEntry entry = DnsConfigurationChangeDescriber.DescribeForList(change);
-            changePanel.Children.Add(new TextBlock
-            {
-                Text = entry.ConnectionName,
-                Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            });
-            changePanel.Children.Add(new TextBlock
-            {
-                Text = $"From: {entry.SettingsBefore}",
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            });
-            changePanel.Children.Add(new TextBlock
-            {
-                Text = $"To: {entry.SettingsAfter}",
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            });
-            changePanel.Children.Add(new TextBlock
-            {
-                Text = DnsConfigurationChangeDescriber.DescribeAttributionInList(change.Attribution),
-                Style = captionStyle,
-                Foreground = secondaryTextBrush,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            });
-            RecentChangesPanel.Children.Add(new Border { Style = cardStyle, Child = changePanel });
+                TextBlock dayHeading = new()
+                {
+                    Text = day,
+                    Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+                    Margin = new Thickness(2, dayOfRowsAbove is null ? 0 : 8, 0, 0),
+                };
+                AutomationProperties.SetHeadingLevel(dayHeading, AutomationHeadingLevel.Level2);
+                RecentChangesPanel.Children.Add(dayHeading);
+                dayOfRowsAbove = day;
+            }
+
+            string time = change.ObservedAtUtc.ToOffset(now.Offset).ToString("t", CultureInfo.CurrentCulture);
+            RecentChangesPanel.Children.Add(CreateChangeRow(
+                DnsConfigurationChangeDescriber.DescribeForList(change, DnsProvider.BuiltIn, isOrganizationLikely),
+                day,
+                time));
         }
 
         if (RecentChangesPanel.Children.Count == 0)
         {
             RecentChangesPanel.Children.Add(new TextBlock { Text = "No changes of DNS settings have been seen yet.", TextWrapping = TextWrapping.Wrap });
         }
+    }
 
-        ClearChangeHistoryButton.IsEnabled = monitoringState.RecentChanges.Count > 0;
+    /// <summary>
+    /// Draws one change: an icon for the setting it led to, who answered before and
+    /// after, the connection and what is known of who made the change, and the time.
+    /// The row opens to show the addresses and settings. A screen reader reads the
+    /// whole of it as one sentence, whether the row is open or not.
+    /// </summary>
+    private static Expander CreateChangeRow(DnsChangeListRow row, string day, string time)
+    {
+        Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
+        Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+
+        string stateName = row.LevelAfter switch
+        {
+            RecordedEncryptionLevel.EncryptionRequired => "Secured",
+            RecordedEncryptionLevel.FallbackAllowed => "PartlySecured",
+            _ => "NotSecured",
+        };
+
+        // The eye says that lookups can be seen; the two locks are the line icons.
+        IconElement resultIcon = stateName == "NotSecured"
+            ? new FontIcon { Glyph = "\uE890", FontSize = 18 }
+            : new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true };
+        resultIcon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        resultIcon.Width = 22;
+        resultIcon.Height = 22;
+        resultIcon.VerticalAlignment = VerticalAlignment.Center;
+
+        TextBlock whoAnswersText = new() { TextWrapping = TextWrapping.Wrap };
+        whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"{row.AnsweredBefore} \u2192 " });
+        whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = row.AnswersAfter, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+
+        TextBlock connectionAndOriginText = new()
+        {
+            Text = row.ConnectionAndOrigin,
+            Style = captionStyle,
+            Foreground = secondaryTextBrush,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        StackPanel wordsPanel = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        wordsPanel.Children.Add(whoAnswersText);
+        wordsPanel.Children.Add(connectionAndOriginText);
+
+        TextBlock timeText = new()
+        {
+            Text = time,
+            Style = captionStyle,
+            Foreground = secondaryTextBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        Grid headerGrid = new() { ColumnSpacing = 12, Padding = new Thickness(0, 8, 0, 8) };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(wordsPanel, 1);
+        Grid.SetColumn(timeText, 2);
+        headerGrid.Children.Add(resultIcon);
+        headerGrid.Children.Add(wordsPanel);
+        headerGrid.Children.Add(timeText);
+
+        Grid detailGrid = new() { ColumnSpacing = 12, RowSpacing = 8 };
+        detailGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 40 });
+        detailGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        int detailRow = 0;
+        if (row.AddressesBefore is not null)
+        {
+            AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.SettingsBefore ?? string.Empty, captionStyle, secondaryTextBrush);
+        }
+
+        AddChangeDetail(detailGrid, detailRow, "To", row.AddressesAfter, row.SettingsAfter, captionStyle, secondaryTextBrush);
+
+        Expander changeExpander = new()
+        {
+            Header = headerGrid,
+            Content = detailGrid,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+
+        // One sentence with everything, in place of the parts.
+        AutomationProperties.SetName(changeExpander, $"{day} {time}. {row.SpokenSentence}");
+        foreach (UIElement part in (UIElement[])[resultIcon, whoAnswersText, connectionAndOriginText, timeText])
+        {
+            AutomationProperties.SetAccessibilityView(part, AccessibilityView.Raw);
+        }
+
+        return changeExpander;
+    }
+
+    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, string settings, Style captionStyle, Microsoft.UI.Xaml.Media.Brush secondaryTextBrush)
+    {
+        detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        TextBlock labelText = new() { Text = label, Foreground = secondaryTextBrush };
+        Grid.SetRow(labelText, rowIndex);
+
+        StackPanel valuePanel = new() { Spacing = 2 };
+        valuePanel.Children.Add(new TextBlock { Text = addresses, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        valuePanel.Children.Add(new TextBlock { Text = settings, Style = captionStyle, Foreground = secondaryTextBrush, TextWrapping = TextWrapping.Wrap });
+        Grid.SetRow(valuePanel, rowIndex);
+        Grid.SetColumn(valuePanel, 1);
+
+        // The row's own name already says all of this to a screen reader.
+        AutomationProperties.SetAccessibilityView(labelText, AccessibilityView.Raw);
+        foreach (UIElement valueText in valuePanel.Children)
+        {
+            AutomationProperties.SetAccessibilityView(valueText, AccessibilityView.Raw);
+        }
+
+        detailGrid.Children.Add(labelText);
+        detailGrid.Children.Add(valuePanel);
     }
 
     private void OnClearChangeHistoryClicked(object sender, RoutedEventArgs routedEventArguments)

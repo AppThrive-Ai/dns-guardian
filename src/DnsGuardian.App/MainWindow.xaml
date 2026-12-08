@@ -209,6 +209,11 @@
                     <Expander Header="Technical details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                         <TextBlock x:Name="ExplanationTechnicalDetailsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     </Expander>
+                    <!-- The same in every state: what DNS Guardian does when settings change, and what it never does. -->
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="When settings change" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself." />
+                    </StackPanel>
                     <TextBlock
                         Text="This explanation is written on this PC from your current settings. Nothing about your DNS is sent anywhere."
                         Style="{StaticResource CaptionTextBlockStyle}"
@@ -309,14 +314,9 @@
                     encryption settings and time. It never holds lookups or websites.
                 -->
                 <StackPanel x:Name="HistoryPage" Spacing="12" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="Changes of DNS settings seen on this PC, newest first, including changes made while DNS Guardian was not running. DNS Guardian reports a change; it never undoes one by itself. This list holds settings only, never your lookups or the websites you visit, and stays on this PC." />
-                        <!-- One entry per change, filled in code: when, what changed, and what is known about who changed it. -->
-                        <StackPanel x:Name="RecentChangesPanel" Spacing="12" />
-                        <TextBlock
-                            Text="Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin."
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap" />
+                        <TextBlock TextWrapping="Wrap" Text="Changes to DNS settings seen on this PC. Settings only, never your lookups or the websites you visit." />
+                        <!-- A heading per day and one row per change, filled in code. A row opens to show the addresses and settings before and after. -->
+                        <StackPanel x:Name="RecentChangesPanel" Spacing="6" />
                         <Button x:Name="ClearChangeHistoryButton" Content="Clear this list" Click="OnClearChangeHistoryClicked" />
                 </StackPanel>
 
@@ -500,7 +500,7 @@
                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
                 </Button>
                 <TextBlock x:Name="CheckedText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,0,0" />
-                <Button x:Name="DetailsButton" Grid.Column="2" Content="Details" Click="OnPageLinkClicked" Tag="Details" Style="{StaticResource DnsGuardianQuietButtonStyle}" FontWeight="SemiBold" />
+                <Button x:Name="DetailsButton" Grid.Column="2" Content="Details" Click="OnPageLinkClicked" Tag="Details" Style="{StaticResource DnsGuardianQuietButtonStyle}" />
                 <Button x:Name="MoreButton" Grid.Column="3" AutomationProperties.Name="More" ToolTipService.ToolTip="More" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
