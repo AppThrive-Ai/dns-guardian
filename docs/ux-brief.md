@@ -394,3 +394,155 @@ secured by another provider; History as its own page; Diagnostics renamed Detail
 identity, AppThrive as publisher only; the four tray icons are redrawn; notification has
 only `Open DNS Guardian`; the "secured again" notification stays; Store screenshots are
 before and after, led by `DNS Not Secured`.
+
+## 6. Decisions and wording added before implementation (2026-12-07)
+
+Answers from the design session, approved by the owner, to the questions raised when the
+brief was checked against the code. Where this section and an earlier one differ, this
+section holds.
+
+### Decisions
+
+1. **`DNS Partly Secured`, why sentence:** "Not fully private. Lookups are set up to be
+   encrypted, but Windows may fall back to unencrypted DNS."
+2. **"<name> was not set by DNS Guardian, which sets only Quad9."** stays. On Home it is
+   shown only for `DNS Secured` by another provider, as the secondary line under the
+   buttons. It is not the why sentence. It stays in `Explain my DNS`. It is not shown for
+   `DNS Partly Secured`, where the note under `Use Quad9` already names the provider.
+3. **Confirmations:** none before `Use Quad9`. The confirmation before `Use Quad9 without
+   malware blocking` (decision 68) and the organization or VPN confirmation stay.
+4. **Organization or VPN card.** Likely: "An organization appears to run this PC" / "It
+   may need this PC's DNS left as it is. Ask your IT administrator before changing it."
+   Possible: "A VPN, a work account or DNS rules were found" / "They may depend on the
+   current DNS settings. DNS Guardian asks you to confirm before changing DNS." Link in
+   both: "See what was found". `Use Quad9` is not in accent in either case.
+5. **Evidence rows.** One row per active connection. The right-hand label is the
+   provider; several are joined with "and". The address line lists every address Windows
+   holds, IPv4 first, wrapping. When one connection has servers with different settings,
+   the weakest setting decides the line style and icon, and the sentence names each.
+6. **Before the first read.** Title "Checking", provider line "Reading the DNS settings
+   Windows holds." No state mark, with its space kept. No evidence rows, no accent
+   action. `Verify now` is unavailable while the check runs. Page links work.
+7. **Introduction card:** shown once, also to people upgrading. Needs one stored value.
+8. **State mark sources.** `build/New-StateIcons.ps1` stays the single source and also
+   writes XAML geometry, including the letters DNS as outlines, with the cut-outs of the
+   No Internet mark and the "!" badge left transparent, and PNGs for notifications.
+9. **Home texts are composed in `DnsGuardian.Core`,** so that they are unit-tested.
+10. **No pass with a design skill.** Screenshots of the built app in light, dark and
+    contrast themes go to the owner after Home and after the pages.
+11. **Keyboard order and Narrator names are checked as each screen lands.**
+12. **No Store release from `main`** until the implementation branch has merged.
+
+### Wording from the mock-ups
+
+The mock-up sources are not in the repository. These are their texts.
+
+Home, fixed: "These are the settings Windows holds, not proof of how each lookup
+travels." Buttons: `Use Quad9`, `Verify now`, `Restore previous settings`, `Use automatic
+DNS`, `Explain my DNS`. Page links: `Change DNS`, `History`, `Settings`, `Details`.
+
+| State | Provider line | Why | Evidence sentence | Under the accent action | Secondary line | Quiet action |
+|---|---|---|---|---|---|---|
+| DNS Secured | by Quad9 | Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback. | Wi-Fi, encryption required | none | none (another provider: decision 2) | `Restore previous settings`, with a snapshot |
+| DNS Partly Secured | by Cloudflare | decision 1 | Wi-Fi, encryption preferred, fallback allowed | Replaces Cloudflare with Quad9, with encryption required. Windows asks for your approval first. | To keep Cloudflare, turn off fallback in Windows Settings: Network & internet, Wi-Fi, DNS server assignment. | |
+| DNS Not Secured | see section 3, four causes | see section 3 | Wi-Fi, not encrypted (not read: "Wi-Fi, settings not reported") | Sets Quad9 with encryption required. Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working. ("Replaces <provider> with Quad9, ..." or "Replaces it with Quad9, ..." by cause) | Known provider: To keep Google Public DNS, turn on encryption in Windows Settings: Network & internet, Wi-Fi, DNS server assignment. | |
+| No Internet | DNS is not judged without a connection | Windows does not report normal Internet access. This network may require you to sign in. | Wi-Fi, limited access, as Windows reports it. Right-hand label "Not reached". Address line "Quad9 is set: 9.9.9.9 ..." | none | If the sign-in page will not open, Use automatic DNS takes DNS servers from this network. Windows asks for your approval first. | `Use automatic DNS` |
+
+Right-hand labels: the provider's name, "Your router", "A server on your network", "Not
+recognized", "Not confirmed", "Not reached". Not-read address line: "No DNS server
+reported".
+
+Last line: "Checked today at 14:31." followed by "No changes seen yet." or "Last change:
+today 14:02, Wi-Fi, made by DNS Guardian." (or "origin unknown").
+
+Introduction card: "DNS Guardian checks how Windows is set up to look up website names.
+It changes nothing unless you ask." Close button named "Close this introduction".
+
+Change DNS page. Lead: "Windows asks for your approval before any change. DNS Guardian
+changes your active Wi-Fi and Ethernet connections only, and saves your current settings
+first."
+
+| Card title | Sentence | Button |
+|---|---|---|
+| Quad9, recommended | Encryption required. Quad9 blocks websites known to spread malware or steal passwords, and states it does not keep a record of your IP address. | `Use Quad9` |
+| Quad9 without malware blocking | The same encryption and privacy, but no website is blocked. Choose this only when Quad9 blocks a website you are sure is safe. | `Use Quad9 without malware blocking` |
+| Previous settings | Puts back the settings your connections had before DNS Guardian last changed them. | `Restore previous settings` |
+| Automatic DNS | Takes DNS servers from the network you are connected to. Lookups are then usually not encrypted. Use this if a network's sign-in page will not open. | `Use automatic DNS` |
+
+Then the expander "Why DNS Guardian sets only Quad9". The four actions stay on the page,
+unavailable, until a change has finished.
+
+Progress: "Waiting for your approval" / "Windows is asking whether DNS Guardian may
+change DNS settings. Nothing changes until you choose Yes." Then "Quad9 is set on Wi-Fi.
+Watching your connection" / "If Windows stops reporting Internet access, your previous
+settings are put back. This takes up to 30 seconds."
+
+Explain my DNS: headings "What this means", "Who answers your lookups", "Why", "What you
+can do", expander "Technical details", and the closing note "This explanation is written
+on this PC from your current settings. Nothing about your DNS is sent anywhere." The
+advice now reads "choose Use Quad9 on Home".
+
+History: the existing lead without its sentence on unknown origins, which moves under the
+list: "Windows does not tell apps which program changes DNS settings, so most changes
+DNS Guardian did not make are of unknown origin." Then `Clear this list`.
+
+Settings: headings "Notifications", "Start with Windows", "When DNS Guardian is closed",
+"Exit", each with today's text. Exit: "Closing the window keeps DNS Guardian running in
+the notification area. Exit ends it; your DNS settings stay as they are unless you chose
+otherwise above."
+
+Details: headings "All network adapters", "Signs of an organization", "Change
+notifications", "Build", "Administrator helper check", each with today's text.
+
+Tray: tooltip "DNS Guardian: DNS Secured by Quad9"; menu "DNS Secured by Quad9" (default,
+opens the window), `Verify now`, separator, `Exit`.
+
+### Result card (final table, for the owner's approval)
+
+The title says what happened to the settings, and is "Nothing was changed" whenever they
+are untouched. Recovery instructions are never shortened. "<connections>" is the names of
+the connections that were changed when DNS Guardian can read them after the change (for
+example "Wi-Fi"), otherwise "your Wi-Fi and Ethernet connections". Rows marked + were
+added from the code; the others are the design session's drafts, unchanged.
+
+| Outcome in the code | Severity | Title | Text |
+|---|---|---|---|
+| Completed, a Quad9 profile | Success | <profile> is set on <connections> | Windows still reports Internet access. Your previous settings are saved. |
+| RolledBack, Internet lost | Warning | The change was undone | Windows stopped reporting Internet access after <profile> was set, so your previous settings were put back. |
+| RolledBack, no answer | Warning | The change was undone | <profile> did not answer a test lookup, so your previous settings were put back. Try again later. |
+| ElevationDeclined | Informational | Nothing was changed | You declined the Windows prompt. |
+| NoChangeNeeded, a Quad9 profile | Informational | Nothing was changed | Your Wi-Fi and Ethernet connections were already set to <profile>. |
+| NotStarted, no Internet | Informational | Nothing was changed | Windows does not report normal Internet access right now. If this network needs you to sign in, sign in first and then try again. |
+| + NotStarted, not a profile DNS Guardian sets (cannot be reached from the window) | Informational | Nothing was changed | <name> is not a provider DNS Guardian sets. |
+| Failed, helper not started | Informational | Nothing was changed | The part of DNS Guardian that changes settings could not be started. |
+| + Failed, helper refused or reported failure | Warning | The change could not be made | The state above is what Windows reports now. |
+| Completed, but not confirmed | Warning | The change was made, but could not be confirmed | Windows does not report <profile> with encryption on <connection>. The state above is what Windows reports now. |
+| RollbackFailed | Error | Your previous settings may not be back | DNS Guardian tried to put them back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic. |
+| OutcomeUnknown | Error | DNS Guardian could not confirm what happened | The state above is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS. |
+| Completed, restore | Success | Your previous settings were put back | The state above is what Windows reports now. |
+| NoChangeNeeded, restore | Informational | Nothing was changed | There are no previous settings to put back. |
+| Completed, automatic | Success | DNS now comes from the network | Your Wi-Fi and Ethernet connections take their DNS servers from the network. Lookups are not encrypted unless the network provides that. |
+| NoChangeNeeded, automatic | Informational | Nothing was changed | Your connections already take their DNS servers from the network. |
+
+The "(as in a hotel or café)" of today's no-Internet message is dropped, as drafted. The
+technical detail the helper returns stays available under the card, labelled as such.
+
+### Notifications (final table, for the owner's approval)
+
+The title is the state name exactly, or "DNS provider changed". The body is the cause,
+"The DNS settings of <connections> changed. ", when DNS Guardian saw a connection change
+other than by its own action, followed by one fact. One button, `Open DNS Guardian`.
+When they are shown does not change. Change from today: the cause sentence now also
+leads the three lower rows when a connection is named; today only the first three have it.
+
+| From | To | Title | Fact |
+|---|---|---|---|
+| DNS Secured | DNS Not Secured | DNS Not Secured | DNS was secured before. |
+| DNS Partly Secured | DNS Not Secured | DNS Not Secured | DNS was partly secured before. |
+| DNS Secured | DNS Partly Secured | DNS Partly Secured | Windows may now fall back to unencrypted DNS. |
+| DNS Not Secured | DNS Partly Secured | DNS Partly Secured | DNS is provided by <providers>, but Windows may fall back to unencrypted DNS. |
+| DNS Not Secured or DNS Partly Secured | DNS Secured | DNS Secured | DNS is provided by <providers>. |
+| Same state, other provider, servers changed | | DNS provider changed | DNS is now provided by <providers>. Before, it was <provider>. (second sentence only when known) |
+
+No notification: first evaluation, No Internet, a change DNS Guardian made itself, an
+unchanged state with the same provider.
