@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
+using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
 
@@ -30,7 +31,10 @@ public enum EvidenceLineKind
     NotReached = 4,
 }
 
-/// <summary>One row of evidence on Home: one active connection of the user.</summary>
+/// <summary>
+/// One row of evidence on Home: one active connection of the user, or another adapter that
+/// is a cause of the state.
+/// </summary>
 /// <param name="ConnectionName">The connection's name in Windows, for example "Wi-Fi".</param>
 /// <param name="ProviderLabel">The right-hand end of the line: a provider's name, "Your router", "Not recognized", and so on.</param>
 /// <param name="SettingSentence">The connection and its encryption setting, for example "Wi-Fi, encryption required".</param>
@@ -55,6 +59,10 @@ public sealed record HomeEvidenceRow(
 /// <param name="UseQuad9Note">The sentence under <c>Use Quad9</c>. Empty when the button is not shown.</param>
 /// <param name="OffersUseAutomaticDns">True when Home shows <c>Use automatic DNS</c>: without Internet access, when DNS servers are set by hand.</param>
 /// <param name="SecondaryLine">A further sentence under the buttons, or empty.</param>
+/// <param name="LinksToDetails">
+/// True when Home shows "See what was found", leading to Details: the cause lies where
+/// <c>Use Quad9</c> would not help, such as a policy, a VPN or another connection.
+/// </param>
 public sealed record HomeSummary(
     DnsProtectionState? State,
     string StateTitle,
@@ -64,7 +72,8 @@ public sealed record HomeSummary(
     bool OffersUseQuad9,
     string UseQuad9Note,
     bool OffersUseAutomaticDns,
-    string SecondaryLine)
+    string SecondaryLine,
+    bool LinksToDetails = false)
 {
     /// <summary>
     /// What Home shows before Windows has been read once. No state is claimed and no
@@ -97,6 +106,11 @@ public static class HomeDescriber
 
     private const string ApprovalSentence = " Windows asks for your approval first.";
 
+    private const string OtherConnectionAlsoHasItsOwnDns =
+        "A VPN or other connection also uses its own DNS. Setting Quad9 does not change that.";
+
+    private const string NotManagedSentence = "Not managed by DNS Guardian.";
+
     private const string ApprovalAndSafetySentence =
         " Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working.";
 
@@ -113,15 +127,18 @@ public static class HomeDescriber
         ArgumentNullException.ThrowIfNull(evaluation);
 
         List<ObservedNetworkAdapter> connections = observation.ManagementCandidates.ToList();
+        bool isEncryptionTurnedOffByPolicy = HasFinding(evaluation, ProtectionFindingKind.SystemPolicyProhibitsDnsOverHttps);
+
         List<HomeEvidenceRow> evidenceRows = connections
-            .Select(connection => DescribeConnection(connection, evaluation, isOrganizationLikely))
+            .Select(connection => DescribeConnection(connection, evaluation, isOrganizationLikely, isEncryptionTurnedOffByPolicy))
             .ToList();
+        evidenceRows.AddRange(DescribeOtherAdaptersThatAreACause(observation, evaluation));
 
         return evaluation.State switch
         {
             DnsProtectionState.DnsSecured => DescribeSecured(evaluation, evidenceRows),
             DnsProtectionState.DnsPartlySecured => DescribePartlySecured(evaluation, connections, evidenceRows),
-            DnsProtectionState.DnsNotSecured => DescribeNotSecured(evaluation, connections, evidenceRows, isOrganizationLikely),
+            DnsProtectionState.DnsNotSecured => DescribeNotSecured(evaluation, connections, evidenceRows, isOrganizationLikely, isEncryptionTurnedOffByPolicy),
             _ => DescribeNoInternet(evaluation, connections, evidenceRows),
         };
     }
@@ -148,42 +165,132 @@ public static class HomeDescriber
         List<ObservedNetworkAdapter> connections,
         List<HomeEvidenceRow> evidenceRows)
     {
-        List<string> otherProviders = FindProvidersOtherThanQuad9(evaluation);
+        string stateTitle = DnsProtectionDescriber.DescribeState(evaluation.State);
+
+        // Fallback only on an adapter DNS Guardian does not manage: setting Quad9 on Wi-Fi
+        // or Ethernet would leave the state as it is, so it is not offered here.
+        if (!HasFinding(evaluation, ProtectionFindingKind.PlaintextFallbackAllowed))
+        {
+            ProtectionFinding? findingOnAnotherConnection = FindFirst(evaluation, ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback);
+            return new HomeSummary(
+                evaluation.State,
+                stateTitle,
+                "Another connection may fall back to unencrypted DNS",
+                findingOnAnotherConnection is null
+                    ? "Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS."
+                    : DnsProtectionDescriber.DescribeFinding(findingOnAnotherConnection),
+                evidenceRows,
+                OffersUseQuad9: false,
+                UseQuad9Note: string.Empty,
+                OffersUseAutomaticDns: false,
+                SecondaryLine: string.Empty,
+                LinksToDetails: true);
+        }
+
+        List<string> otherProviders = evaluation.ProviderNames.Where(providerName => !IsSetByDnsGuardian(providerName)).ToList();
         string? connectionWithFallback = evidenceRows
             .FirstOrDefault(row => row.LineKind == EvidenceLineKind.FallbackAllowed)?.ConnectionName
             ?? connections.FirstOrDefault()?.Configuration.AdapterDisplayName;
 
-        string secondaryLine = otherProviders.Count > 0 && connectionWithFallback is not null
-            ? $"To keep {JoinWithAnd(otherProviders)}, turn off fallback in Windows Settings: Network & internet, {connectionWithFallback}, DNS server assignment."
-            : string.Empty;
+        string useQuad9Note;
+        if (otherProviders.Count > 0)
+        {
+            useQuad9Note = $"Replaces {JoinWithAnd(otherProviders)} with Quad9, with encryption required.";
+        }
+        else if (evaluation.ProviderNames.Count == 0)
+        {
+            useQuad9Note = "Replaces it with Quad9, with encryption required.";
+        }
+        else
+        {
+            useQuad9Note = "Sets Quad9 again with encryption required, which turns the unencrypted fallback off.";
+        }
 
         return new HomeSummary(
             evaluation.State,
-            DnsProtectionDescriber.DescribeState(evaluation.State),
+            stateTitle,
             $"by {DnsProtectionDescriber.DescribeProviders(evaluation)}",
             "Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
             evidenceRows,
             OffersUseQuad9: true,
-            UseQuad9Note: DescribeWhatUseQuad9Replaces(evaluation, otherProviders) + ApprovalSentence,
+            UseQuad9Note: useQuad9Note + ApprovalSentence,
             OffersUseAutomaticDns: false,
-            secondaryLine);
+            SecondaryLine: otherProviders.Count > 0 && connectionWithFallback is not null
+                ? $"To keep {JoinWithAnd(otherProviders)}, turn off fallback in Windows Settings: Network & internet, {connectionWithFallback}, DNS server assignment."
+                : string.Empty);
     }
 
+    /// <remarks>
+    /// The cause that leads, in this order (owner decision, 2026-12-07): a Windows policy
+    /// that turns encryption off; a problem on the user's own Wi-Fi or Ethernet; a VPN or
+    /// virtual adapter; another connection; then what could not be confirmed.
+    /// <c>Use Quad9</c> is offered only when it would change the state: when the cause is
+    /// on the user's own connection and no policy overrides the setting.
+    /// </remarks>
     private static HomeSummary DescribeNotSecured(
         DnsProtectionEvaluation evaluation,
         List<ObservedNetworkAdapter> connections,
         List<HomeEvidenceRow> evidenceRows,
-        bool isOrganizationLikely)
+        bool isOrganizationLikely,
+        bool isEncryptionTurnedOffByPolicy)
     {
-        // The cause is read from the servers of the user's own connections that are not set
-        // up to be encrypted. A private address there comes first: it is the common case,
-        // and the one the user can do least about without changing provider.
+        string stateTitle = DnsProtectionDescriber.DescribeState(evaluation.State);
+
+        if (isEncryptionTurnedOffByPolicy)
+        {
+            return DescribeCauseUseQuad9WouldNotFix(
+                evaluation,
+                evidenceRows,
+                "A Windows policy turns DNS encryption off",
+                FindFirst(evaluation, ProtectionFindingKind.SystemPolicyProhibitsDnsOverHttps));
+        }
+
+        bool doesAnotherAdapterUseItsOwnDns =
+            HasFinding(evaluation, ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns)
+            || HasFinding(evaluation, ProtectionFindingKind.OtherConnectionUsesUnencryptedDns);
+
+        HashSet<string> namesOfOwnConnections = connections
+            .Select(connection => connection.Configuration.AdapterDisplayName)
+            .ToHashSet(StringComparer.Ordinal);
         List<IPAddress> unencryptedServers = connections
             .SelectMany(GetDnsServersIpv4First)
             .Where(server => server.EncryptionConfiguration == DnsServerEncryptionConfiguration.NotConfigured)
             .Select(server => server.ServerAddress)
             .Distinct()
             .ToList();
+
+        // A problem on the user's own connection that is not an unencrypted server: its
+        // settings were not reported, or its encryption could not be confirmed.
+        ProtectionFinding? findingOnOwnConnectionThatCouldNotBeConfirmed = evaluation.Findings.FirstOrDefault(finding =>
+            finding.Kind is ProtectionFindingKind.NoDnsServersFound
+                or ProtectionFindingKind.DnsSettingsUnreadable
+                or ProtectionFindingKind.EncryptionCouldNotBeConfirmed
+            && finding.AdapterDisplayName is not null
+            && namesOfOwnConnections.Contains(finding.AdapterDisplayName));
+
+        if (unencryptedServers.Count == 0 && findingOnOwnConnectionThatCouldNotBeConfirmed is null)
+        {
+            ProtectionFinding? vpnFinding = FindFirst(evaluation, ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns);
+            if (vpnFinding is not null)
+            {
+                return DescribeCauseUseQuad9WouldNotFix(evaluation, evidenceRows, "A VPN or virtual network uses its own DNS", vpnFinding);
+            }
+
+            ProtectionFinding? otherConnectionFinding = FindFirst(evaluation, ProtectionFindingKind.OtherConnectionUsesUnencryptedDns);
+            if (otherConnectionFinding is not null)
+            {
+                return DescribeCauseUseQuad9WouldNotFix(evaluation, evidenceRows, "Another connection uses its own DNS", otherConnectionFinding);
+            }
+
+            ProtectionFinding? noConnectionFinding = FindFirst(evaluation, ProtectionFindingKind.NoConnectionToEvaluate);
+            return noConnectionFinding is not null
+                ? DescribeCauseUseQuad9WouldNotFix(evaluation, evidenceRows, "No Wi-Fi or Ethernet connection was found to check", noConnectionFinding)
+                : DescribeCauseUseQuad9WouldNotFix(
+                    evaluation,
+                    evidenceRows,
+                    "DNS Guardian could not confirm how lookups are set up",
+                    evaluation.Findings.Count > 0 ? evaluation.Findings[0] : null);
+        }
 
         List<IPAddress> localNetworkServers = unencryptedServers.Where(DnsExplainer.IsLocalNetworkAddress).ToList();
         List<string> unencryptedProviders = unencryptedServers
@@ -198,7 +305,7 @@ public static class HomeDescriber
         string providerLine;
         string whySentence;
         string whatUseQuad9Does;
-        string secondaryLine = string.Empty;
+        List<string> secondarySentences = [];
 
         if (localNetworkServers.Count > 0)
         {
@@ -210,7 +317,7 @@ public static class HomeDescriber
             else
             {
                 providerLine = "Lookups go to your router";
-                whySentence = "Your router usually passes lookups to your internet provider without encryption. This is how most home networks are set up.";
+                whySentence = "Your router usually passes lookups to your Internet provider without encryption. This is how most home networks are set up.";
             }
 
             whatUseQuad9Does = "Sets Quad9 with encryption required.";
@@ -228,7 +335,7 @@ public static class HomeDescriber
                 : "Sets Quad9 with encryption required.";
             if (otherProviders.Count > 0 && firstConnection is not null)
             {
-                secondaryLine = $"To keep {JoinWithAnd(otherProviders)}, turn on encryption in Windows Settings: Network & internet, {firstConnection}, DNS server assignment.";
+                secondarySentences.Add($"To keep {JoinWithAnd(otherProviders)}, turn on encryption in Windows Settings: Network & internet, {firstConnection}, DNS server assignment.");
             }
         }
         else if (unrecognizedServers.Count > 0)
@@ -241,26 +348,47 @@ public static class HomeDescriber
         }
         else
         {
-            // No server of the user's own connections is plainly unencrypted: a setting could
-            // not be read or confirmed, or the cause lies with another adapter or a policy.
-            // The first finding says which, in the words Explain my DNS uses.
             providerLine = "DNS Guardian could not confirm how lookups are set up";
-            whySentence = evaluation.Findings.Count > 0
-                ? DnsProtectionDescriber.DescribeFinding(evaluation.Findings[0])
-                : "Some DNS lookups are not set up to be encrypted, or that could not be confirmed.";
+            whySentence = DnsProtectionDescriber.DescribeFinding(findingOnOwnConnectionThatCouldNotBeConfirmed!);
             whatUseQuad9Does = "Sets Quad9 with encryption required.";
+        }
+
+        if (doesAnotherAdapterUseItsOwnDns)
+        {
+            secondarySentences.Add(OtherConnectionAlsoHasItsOwnDns);
         }
 
         return new HomeSummary(
             evaluation.State,
-            DnsProtectionDescriber.DescribeState(evaluation.State),
+            stateTitle,
             providerLine,
             whySentence,
             evidenceRows,
             OffersUseQuad9: true,
             UseQuad9Note: whatUseQuad9Does + ApprovalAndSafetySentence,
             OffersUseAutomaticDns: false,
-            secondaryLine);
+            SecondaryLine: string.Join(" ", secondarySentences));
+    }
+
+    private static HomeSummary DescribeCauseUseQuad9WouldNotFix(
+        DnsProtectionEvaluation evaluation,
+        List<HomeEvidenceRow> evidenceRows,
+        string providerLine,
+        ProtectionFinding? finding)
+    {
+        return new HomeSummary(
+            evaluation.State,
+            DnsProtectionDescriber.DescribeState(evaluation.State),
+            providerLine,
+            finding is null
+                ? "Some DNS lookups are not set up to be encrypted, or that could not be confirmed."
+                : DnsProtectionDescriber.DescribeFinding(finding),
+            evidenceRows,
+            OffersUseQuad9: false,
+            UseQuad9Note: string.Empty,
+            OffersUseAutomaticDns: false,
+            SecondaryLine: string.Empty,
+            LinksToDetails: true);
     }
 
     private static HomeSummary DescribeNoInternet(
@@ -282,7 +410,7 @@ public static class HomeDescriber
             "DNS is not judged without a connection",
             isLimited
                 ? "Windows does not report normal Internet access. This network may require you to sign in."
-                : "Windows does not report Internet access.",
+                : DnsProtectionDescriber.DescribeFinding(new ProtectionFinding(ProtectionFindingKind.WindowsReportsNoInternet)),
             evidenceRows,
             OffersUseQuad9: false,
             UseQuad9Note: string.Empty,
@@ -295,7 +423,8 @@ public static class HomeDescriber
     private static HomeEvidenceRow DescribeConnection(
         ObservedNetworkAdapter connection,
         DnsProtectionEvaluation evaluation,
-        bool isOrganizationLikely)
+        bool isOrganizationLikely,
+        bool isEncryptionTurnedOffByPolicy)
     {
         string connectionName = connection.Configuration.AdapterDisplayName;
         List<ObservedDnsServer> servers = GetDnsServersIpv4First(connection).ToList();
@@ -344,27 +473,89 @@ public static class HomeDescriber
         // lookups to travel unencrypted.
         EvidenceLineKind weakestKind = serverKinds.Max(serverKind => serverKind.Kind);
         bool allServersAlike = serverKinds.All(serverKind => serverKind.Kind == weakestKind);
+
+        // A policy that turns DNS over HTTPS off overrides every encryption setting, so no
+        // row may claim encryption. Servers with no setting are simply not encrypted.
+        if (isEncryptionTurnedOffByPolicy)
+        {
+            bool isAnyEncryptionSet = serverKinds.Any(serverKind => serverKind.Kind != EvidenceLineKind.NotEncrypted);
+            return CreateRow(
+                connectionName,
+                DescribeProviderLabel(servers, evaluation, isOrganizationLikely),
+                isAnyEncryptionSet ? $"{connectionName}, encryption set, turned off by a Windows policy" : $"{connectionName}, not encrypted",
+                addresses,
+                EvidenceLineKind.NotEncrypted);
+        }
+
         // When the servers differ, the sentence names each, so the weakest is not hidden.
         string settingSentence = allServersAlike
             ? $"{connectionName}, {DescribeSetting(weakestKind)}"
             : $"{connectionName}: " + string.Join("; ", serverKinds.Select(serverKind => $"{serverKind.Server.ServerAddress} {DescribeSetting(serverKind.Kind)}"));
 
+        return CreateRow(connectionName, DescribeProviderLabel(servers, evaluation, isOrganizationLikely), settingSentence, addresses, weakestKind);
+    }
+
+    /// <summary>
+    /// The right-hand end of the line: providers by name, then what the other servers are.
+    /// Only the first part starts with a capital, as in "Quad9 and your router".
+    /// </summary>
+    private static string DescribeProviderLabel(List<ObservedDnsServer> servers, DnsProtectionEvaluation evaluation, bool isOrganizationLikely)
+    {
         List<string> labels = FindProviderNames(servers, evaluation);
         List<IPAddress> serversWithoutProvider = servers
             .Select(server => server.ServerAddress)
             .Where(serverAddress => FindProviderName(serverAddress, evaluation) is null)
             .ToList();
+
         if (serversWithoutProvider.Any(DnsExplainer.IsLocalNetworkAddress))
         {
-            labels.Add(isOrganizationLikely ? "A server on your network" : "Your router");
+            string localLabel = isOrganizationLikely ? "a server on your network" : "your router";
+            labels.Add(labels.Count == 0 ? char.ToUpperInvariant(localLabel[0]) + localLabel[1..] : localLabel);
         }
 
         if (serversWithoutProvider.Any(serverAddress => !DnsExplainer.IsLocalNetworkAddress(serverAddress)))
         {
-            labels.Add("Not recognized");
+            labels.Add(labels.Count == 0 ? "Not recognized" : "a server that is not recognized");
         }
 
-        return CreateRow(connectionName, JoinWithAnd(labels), settingSentence, addresses, weakestKind);
+        return JoinWithAnd(labels);
+    }
+
+    /// <summary>
+    /// One row for each adapter DNS Guardian does not manage that is a cause of the state,
+    /// so that Home never shows only encrypted connections under a state that is not secured.
+    /// </summary>
+    private static List<HomeEvidenceRow> DescribeOtherAdaptersThatAreACause(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    {
+        List<HomeEvidenceRow> rows = [];
+        foreach (ProtectionFinding finding in evaluation.Findings)
+        {
+            EvidenceLineKind? lineKind = finding.Kind switch
+            {
+                ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns or ProtectionFindingKind.OtherConnectionUsesUnencryptedDns
+                    => EvidenceLineKind.NotEncrypted,
+                ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback => EvidenceLineKind.FallbackAllowed,
+                _ => null,
+            };
+            string? adapterName = finding.AdapterDisplayName;
+            if (lineKind is null || adapterName is null || rows.Any(row => row.ConnectionName == adapterName))
+            {
+                continue;
+            }
+
+            ObservedNetworkAdapter? adapter = observation.Adapters.FirstOrDefault(candidate =>
+                !candidate.Assessment.IsManagementCandidate && candidate.Configuration.AdapterDisplayName == adapterName);
+            List<ObservedDnsServer> servers = adapter is null ? [] : GetDnsServersIpv4First(adapter).ToList();
+
+            rows.Add(CreateRow(
+                adapterName,
+                "Its own DNS",
+                $"{adapterName}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence}",
+                servers.Count == 0 ? "No DNS server reported" : JoinWithAnd(servers.Select(server => server.ServerAddress.ToString()).ToList()),
+                lineKind.Value));
+        }
+
+        return rows;
     }
 
     private static HomeEvidenceRow CreateRow(string connectionName, string providerLabel, string settingSentence, string addressLine, EvidenceLineKind lineKind)
@@ -375,7 +566,7 @@ public static class HomeDescriber
             settingSentence,
             addressLine,
             lineKind,
-            $"This PC to {providerLabel}, {settingSentence}. {addressLine}.");
+            $"This PC to {providerLabel}, {settingSentence.TrimEnd('.')}. {addressLine}.");
     }
 
     private static string DescribeSetting(EvidenceLineKind lineKind)
@@ -389,21 +580,14 @@ public static class HomeDescriber
         };
     }
 
-    private static string DescribeWhatUseQuad9Replaces(DnsProtectionEvaluation evaluation, List<string> otherProviders)
+    private static bool HasFinding(DnsProtectionEvaluation evaluation, ProtectionFindingKind kind)
     {
-        if (otherProviders.Count > 0)
-        {
-            return $"Replaces {JoinWithAnd(otherProviders)} with Quad9, with encryption required.";
-        }
-
-        return evaluation.ProviderNames.Count == 0
-            ? "Replaces it with Quad9, with encryption required."
-            : "Sets Quad9 with encryption required.";
+        return evaluation.Findings.Any(finding => finding.Kind == kind);
     }
 
-    private static List<string> FindProvidersOtherThanQuad9(DnsProtectionEvaluation evaluation)
+    private static ProtectionFinding? FindFirst(DnsProtectionEvaluation evaluation, ProtectionFindingKind kind)
     {
-        return evaluation.ProviderNames.Where(providerName => !IsSetByDnsGuardian(providerName)).ToList();
+        return evaluation.Findings.FirstOrDefault(finding => finding.Kind == kind);
     }
 
     private static bool IsSetByDnsGuardian(string providerName)
@@ -440,6 +624,48 @@ public static class HomeDescriber
         return providerName is not null && (evaluation is null || evaluation.ProviderNames.Contains(providerName))
             ? providerName
             : null;
+    }
+
+    /// <summary>
+    /// Home's last line: when DNS was last checked and the latest change DNS Guardian saw.
+    /// </summary>
+    /// <param name="checkedAt">When the observation shown was made.</param>
+    /// <param name="latestChange">The newest entry of the change history, or null when it is empty.</param>
+    /// <param name="now">The current time, in the time zone the times are to be shown in.</param>
+    /// <param name="formatProvider">The culture whose time and date formats are used.</param>
+    public static string DescribeLastLine(
+        DateTimeOffset checkedAt,
+        DnsConfigurationChangeEvent? latestChange,
+        DateTimeOffset now,
+        IFormatProvider formatProvider)
+    {
+        DateTimeOffset checkedAtLocal = checkedAt.ToOffset(now.Offset);
+        string checkedSentence = $"Checked {DescribeDay(checkedAtLocal, now, formatProvider)} at {checkedAtLocal.ToString("t", formatProvider)}.";
+        if (latestChange is null)
+        {
+            return $"{checkedSentence} No changes seen yet.";
+        }
+
+        DateTimeOffset changedAtLocal = latestChange.ObservedAtUtc.ToOffset(now.Offset);
+        string origin = latestChange.Attribution switch
+        {
+            DnsChangeAttribution.DnsGuardian => "made by DNS Guardian",
+            DnsChangeAttribution.NetworkContext => "from the network",
+            _ => "origin unknown",
+        };
+
+        return $"{checkedSentence} Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";
+    }
+
+    private static string DescribeDay(DateTimeOffset localTime, DateTimeOffset now, IFormatProvider formatProvider)
+    {
+        int daysAgo = (now.Date - localTime.Date).Days;
+        return daysAgo switch
+        {
+            0 => "today",
+            1 => "yesterday",
+            _ => localTime.ToString("M", formatProvider),
+        };
     }
 
     private static string JoinWithAnd(List<string> items)

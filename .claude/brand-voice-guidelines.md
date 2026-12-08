@@ -232,8 +232,10 @@ illustration, not a quotation.
 3. **The voice is modelled on Quad9's** (section above), for register and warmth.
 4. **The Store listing must say the app makes one network contact**, the test lookup after
    Quad9 is set. Corrected in `docs/store-release.md`.
-5. **The partly-secured summary opens with "Not fully private."** "Unsafe" is not used
-   anywhere.
+5. **The partly-secured summary opens with "Not fully private."** "Safe" and "unsafe" are
+   never given as a verdict on the user's DNS, a provider or a connection. They may
+   appear where the text denies such a verdict ("That does not mean it is unsafe") or
+   speaks of the user's own judgement ("a website you are sure is safe").
 
 ## Still open
 

@@ -44,7 +44,7 @@ The app states whether DNS is secured and, where it can tell, by whom. It does n
 Windows reports normal Internet access AND DNS Guardian verifies that every DNS server in use is set up for encrypted lookups with no unencrypted fallback. This holds whoever the provider is. The provider is named when DNS Guardian recognizes it.
 
 ### DNS Partly Secured
-Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as potentially unsafe because the fallback is not private.
+Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as not fully private, because the fallback is not private. (Revised 2026-12-07 by the owner: "not fully private" replaces "potentially unsafe".)
 
 ### DNS Not Secured
 Windows reports normal Internet access but some DNS lookups are not set up to be encrypted, or DNS Guardian could not establish that they are.
@@ -191,10 +191,13 @@ DNS Guardian normally lives in the Windows notification area/system tray and doe
 
 Top-level visual states:
 
-- Green: DNS Secured
-- Yellow: DNS Partly Secured
-- Red: DNS Not Secured
-- Gray/neutral: No Internet
+- Teal: DNS Secured, with any provider
+- Amber: DNS Partly Secured
+- Orange: DNS Not Secured
+- Grey: No Internet
+- Red: errors only
+
+(Revised 2026-12-07 by the owner; before: green, yellow, red and grey. `DNS Not Secured` is the ordinary state of a home network, so it no longer uses red.)
 
 Color is never the sole accessibility signal. Always provide text.
 

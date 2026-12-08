@@ -479,6 +479,59 @@ section holds.
 11. **Keyboard order and Narrator names are checked as each screen lands.**
 12. **No Store release from `main`** until the implementation branch has merged.
 
+### Decisions after the first version of Home's words (2026-12-07)
+
+13. **`Use Quad9` on Home only when it would change the state.** Cause that leads for
+    `DNS Not Secured`: a Windows policy that turns encryption off; a problem on the
+    person's own Wi-Fi or Ethernet; a VPN or virtual adapter; another connection; then
+    what could not be confirmed. Provider lines for the causes `Use Quad9` would not fix:
+
+    | Cause | Provider line |
+    |---|---|
+    | A policy turns DNS over HTTPS off | A Windows policy turns DNS encryption off |
+    | A VPN or virtual adapter with unencrypted DNS | A VPN or virtual network uses its own DNS |
+    | Another connection with unencrypted DNS | Another connection uses its own DNS |
+    | Another connection's fallback (`DNS Partly Secured`) | Another connection may fall back to unencrypted DNS |
+    | No Wi-Fi or Ethernet connection to check | No Wi-Fi or Ethernet connection was found to check |
+    | A policy value not understood, or nothing else applies | DNS Guardian could not confirm how lookups are set up |
+
+    The why sentence is the existing sentence for that finding. Home shows "See what was
+    found", leading to Details, and no `Use Quad9`; the button stays on Change DNS.
+    Settings of the person's own connection that were not reported, or whose encryption
+    could not be confirmed, keep "DNS Guardian could not confirm how lookups are set up"
+    with `Use Quad9`, as in section 3.
+    Mixed case: the person's own connection leads, `Use Quad9` is in accent, and the
+    secondary line adds "A VPN or other connection also uses its own DNS. Setting Quad9
+    does not change that."
+14. **Extra evidence rows.** One per adapter that is a cause, after the person's own
+    connections: "<adapter name>, not encrypted. Not managed by DNS Guardian." (or
+    "encryption preferred, fallback allowed"), right-hand label "Its own DNS". In the
+    policy case there is no extra row, and the person's own rows read "Wi-Fi, encryption
+    set, turned off by a Windows policy", drawn as not encrypted.
+15. **`Restore previous settings` on Home** when DNS Guardian's own record says it last
+    changed settings and has not restored since; always on Change DNS. The saved
+    settings themselves are in a folder the app cannot read. This needs one stored value
+    in `preferences.json`.
+16. **`Use automatic DNS` on Home for `No Internet` only when DNS servers are set by
+    hand** on a connection. This changes section 4, which showed it unconditionally: with
+    DNS from the network the button would change nothing. The sentence about the sign-in
+    page is shown only together with the button.
+17. **"Internet" with a capital everywhere,** including "your Internet provider".
+18. **Further wording.** No Internet with no connection at all: why "Windows reports no
+    Internet connection.", row "Wi-Fi, no Internet access, as Windows reports it".
+    Encryption set but not confirmed: "Wi-Fi, encryption not confirmed", drawn as not
+    encrypted. Servers of one connection that differ: "Wi-Fi: 9.9.9.9 encryption
+    required; 192.168.1.1 not encrypted", label "Quad9 and your router". `DNS Partly
+    Secured` by Quad9 itself: "Sets Quad9 again with encryption required, which turns the
+    unencrypted fallback off. Windows asks for your approval first." Several
+    unrecognized servers: "The DNS servers A and B are set without encryption. That does
+    not mean they are unsafe: DNS Guardian only knows a few providers by name."
+19. **Colors and icons** follow section 3, "Changed by the owner on 2026-12-07". Brushes:
+    Secured #0B7880 light, #00CCCC dark; Partly Secured the system caution color light,
+    #FFC107 dark; Not Secured #A8452F light, #D77757 dark; No Internet the secondary text
+    color. The Partly Secured evidence line is dashed, in the Partly Secured brush. The
+    tray set and the notification image follow the taskbar's and the notification's theme.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
@@ -491,7 +544,7 @@ DNS`, `Explain my DNS`. Page links: `Change DNS`, `History`, `Settings`, `Detail
 |---|---|---|---|---|---|---|
 | DNS Secured | by Quad9 | Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback. | Wi-Fi, encryption required | none | none (another provider: decision 2) | `Restore previous settings`, with a snapshot |
 | DNS Partly Secured | by Cloudflare | decision 1 | Wi-Fi, encryption preferred, fallback allowed | Replaces Cloudflare with Quad9, with encryption required. Windows asks for your approval first. | To keep Cloudflare, turn off fallback in Windows Settings: Network & internet, Wi-Fi, DNS server assignment. | |
-| DNS Not Secured | see section 3, four causes | see section 3 | Wi-Fi, not encrypted (not read: "Wi-Fi, settings not reported") | Sets Quad9 with encryption required. Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working. ("Replaces <provider> with Quad9, ..." or "Replaces it with Quad9, ..." by cause) | Known provider: To keep Google Public DNS, turn on encryption in Windows Settings: Network & internet, Wi-Fi, DNS server assignment. | |
+| DNS Not Secured | see section 3 and decision 13 | see section 3 and decision 13 | Wi-Fi, not encrypted (not read: "Wi-Fi, settings not reported") | Sets Quad9 with encryption required. Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working. ("Replaces <provider> with Quad9, ..." or "Replaces it with Quad9, ..." by cause) | Known provider: To keep Google Public DNS, turn on encryption in Windows Settings: Network & internet, Wi-Fi, DNS server assignment. | |
 | No Internet | DNS is not judged without a connection | Windows does not report normal Internet access. This network may require you to sign in. | Wi-Fi, limited access, as Windows reports it. Right-hand label "Not reached". Address line "Quad9 is set: 9.9.9.9 ..." | none | If the sign-in page will not open, Use automatic DNS takes DNS servers from this network. Windows asks for your approval first. | `Use automatic DNS` |
 
 Right-hand labels: the provider's name, "Your router", "A server on your network", "Not

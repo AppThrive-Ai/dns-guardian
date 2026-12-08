@@ -4,6 +4,7 @@ using DnsGuardian.Core.Connectivity;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Home;
+using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using Xunit;
 
@@ -96,7 +97,7 @@ public sealed class HomeDescriberTests
     {
         HomeSummary summary = Describe(CreateWifi([Quad9Ipv4], [], WithFallback(Quad9Ipv4, Quad9Template)));
 
-        Assert.Equal("Sets Quad9 with encryption required. Windows asks for your approval first.", summary.UseQuad9Note);
+        Assert.Equal("Sets Quad9 again with encryption required, which turns the unencrypted fallback off. Windows asks for your approval first.", summary.UseQuad9Note);
         Assert.Empty(summary.SecondaryLine);
     }
 
@@ -107,7 +108,7 @@ public sealed class HomeDescriberTests
 
         Assert.Equal(DnsProtectionState.DnsNotSecured, summary.State);
         Assert.Equal("Lookups go to your router", summary.ProviderLine);
-        Assert.Equal("Your router usually passes lookups to your internet provider without encryption. This is how most home networks are set up.", summary.WhySentence);
+        Assert.Equal("Your router usually passes lookups to your Internet provider without encryption. This is how most home networks are set up.", summary.WhySentence);
         Assert.True(summary.OffersUseQuad9);
         Assert.Equal(
             "Sets Quad9 with encryption required. Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working.",
@@ -181,7 +182,7 @@ public sealed class HomeDescriberTests
         HomeEvidenceRow row = Assert.Single(summary.EvidenceRows);
         Assert.Equal(EvidenceLineKind.NotEncrypted, row.LineKind);
         Assert.Equal("Wi-Fi: 9.9.9.9 encryption required; 192.168.1.1 not encrypted", row.SettingSentence);
-        Assert.Equal("Quad9 and Your router", row.ProviderLabel);
+        Assert.Equal("Quad9 and your router", row.ProviderLabel);
     }
 
     [Fact]
@@ -225,6 +226,119 @@ public sealed class HomeDescriberTests
         Assert.Empty(withNetworkServers.SecondaryLine);
     }
 
+    // ---- Causes Use Quad9 would not fix (owner decision, 2026-12-07) -------------------
+
+    [Fact]
+    public void NotSecured_OnlyBecauseAVirtualAdapterHasItsOwnDns_OffersNoUseQuad9_AndShowsThatAdapter()
+    {
+        HomeSummary summary = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
+
+        Assert.Equal(DnsProtectionState.DnsNotSecured, summary.State);
+        Assert.Equal("A VPN or virtual network uses its own DNS", summary.ProviderLine);
+        Assert.Contains("Work VPN", summary.WhySentence, StringComparison.Ordinal);
+        Assert.False(summary.OffersUseQuad9);
+        Assert.Empty(summary.UseQuad9Note);
+        Assert.True(summary.LinksToDetails);
+
+        Assert.Equal(2, summary.EvidenceRows.Count);
+        Assert.Equal("Wi-Fi, encryption required", summary.EvidenceRows[0].SettingSentence);
+        Assert.Equal("Work VPN, not encrypted. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
+        Assert.Equal(EvidenceLineKind.NotEncrypted, summary.EvidenceRows[1].LineKind);
+        Assert.Equal("10.8.0.1", summary.EvidenceRows[1].AddressLine);
+    }
+
+    [Fact]
+    public void NotSecured_OwnConnectionAndAVirtualAdapter_OwnConnectionLeads_AndSaysQuad9DoesNotChangeTheOther()
+    {
+        HomeSummary summary = Describe(
+            CreateWifi([RouterAddress], []),
+            CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
+
+        Assert.Equal("Lookups go to your router", summary.ProviderLine);
+        Assert.True(summary.OffersUseQuad9);
+        Assert.False(summary.LinksToDetails);
+        Assert.Equal("A VPN or other connection also uses its own DNS. Setting Quad9 does not change that.", summary.SecondaryLine);
+        Assert.Equal(2, summary.EvidenceRows.Count);
+    }
+
+    [Fact]
+    public void NotSecured_BecauseAPolicyTurnsEncryptionOff_LeadsOverEverythingElse_AndNoRowClaimsEncryption()
+    {
+        HomeSummary summary = Describe(
+            WindowsConnectivityLevel.InternetAccess,
+            isOrganizationLikely: false,
+            DnsOverHttpsSystemPolicy.Prohibited,
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateConnection("Ethernet", [RouterAddress], [], DnsServerSource.AutomaticFromNetwork));
+
+        Assert.Equal(DnsProtectionState.DnsNotSecured, summary.State);
+        Assert.Equal("A Windows policy turns DNS encryption off", summary.ProviderLine);
+        Assert.StartsWith("A Windows policy on this PC turns DNS over HTTPS off", summary.WhySentence, StringComparison.Ordinal);
+        Assert.False(summary.OffersUseQuad9);
+        Assert.True(summary.LinksToDetails);
+
+        Assert.Equal("Wi-Fi, encryption set, turned off by a Windows policy", summary.EvidenceRows[0].SettingSentence);
+        Assert.Equal(EvidenceLineKind.NotEncrypted, summary.EvidenceRows[0].LineKind);
+        Assert.Equal("Ethernet, not encrypted", summary.EvidenceRows[1].SettingSentence);
+        Assert.Equal(2, summary.EvidenceRows.Count);
+    }
+
+    [Fact]
+    public void NotSecured_WithNoWifiOrEthernetToCheck_SaysSo_AndOffersNoUseQuad9()
+    {
+        HomeSummary summary = Describe();
+
+        Assert.Equal(DnsProtectionState.DnsNotSecured, summary.State);
+        Assert.Equal("No Wi-Fi or Ethernet connection was found to check", summary.ProviderLine);
+        Assert.False(summary.OffersUseQuad9);
+        Assert.Empty(summary.EvidenceRows);
+    }
+
+    [Fact]
+    public void PartlySecured_OnlyBecauseAnotherAdapterMayFallBack_OffersNoUseQuad9()
+    {
+        IPAddress vpnServer = IPAddress.Parse("10.8.0.1");
+        HomeSummary summary = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", vpnServer, WithFallback(vpnServer, "https://dns.work.example/dns-query")));
+
+        Assert.Equal(DnsProtectionState.DnsPartlySecured, summary.State);
+        Assert.Equal("Another connection may fall back to unencrypted DNS", summary.ProviderLine);
+        Assert.False(summary.OffersUseQuad9);
+        Assert.True(summary.LinksToDetails);
+        Assert.Equal("Work VPN, encryption preferred, fallback allowed. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
+    }
+
+    // ---- The last line ----------------------------------------------------------------
+
+    [Fact]
+    public void LastLine_WithoutAnyChange_SaysWhenDnsWasChecked_AndThatNothingChanged()
+    {
+        string lastLine = HomeDescriber.DescribeLastLine(ObservationTime, latestChange: null, ObservationTime.AddMinutes(5), System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+
+        Assert.Equal("Checked today at 14:31. No changes seen yet.", lastLine);
+    }
+
+    [Theory]
+    [InlineData(DnsChangeAttribution.DnsGuardian, "made by DNS Guardian")]
+    [InlineData(DnsChangeAttribution.NetworkContext, "from the network")]
+    [InlineData(DnsChangeAttribution.Unknown, "origin unknown")]
+    public void LastLine_NamesTheLatestChange_ItsConnection_AndWhatIsKnownOfItsOrigin(DnsChangeAttribution attribution, string expectedOrigin)
+    {
+        DnsConfigurationChangeEvent latestChange = new(
+            ObservationTime.AddDays(-1).AddHours(-5),
+            PreviousConfiguration: null,
+            new RecordedAdapterDnsConfiguration(Guid.NewGuid(), "Wi-Fi", [], [], DnsServerSource.AutomaticFromNetwork, DnsServerSource.AutomaticFromNetwork),
+            ObservationTrigger.DnsConfigurationChangeSignal,
+            attribution);
+
+        string lastLine = HomeDescriber.DescribeLastLine(ObservationTime, latestChange, ObservationTime, System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+
+        Assert.Equal($"Checked today at 14:31. Last change: yesterday 09:31, Wi-Fi, {expectedOrigin}.", lastLine);
+    }
+
     [Fact]
     public void NoTextOnHome_UsesAlarmWords()
     {
@@ -263,12 +377,21 @@ public sealed class HomeDescriberTests
         bool isOrganizationLikely,
         params NetworkAdapterDnsConfiguration[] connections)
     {
+        return Describe(connectivityLevel, isOrganizationLikely, DnsOverHttpsSystemPolicy.NotConfigured, connections);
+    }
+
+    private static HomeSummary Describe(
+        WindowsConnectivityLevel connectivityLevel,
+        bool isOrganizationLikely,
+        DnsOverHttpsSystemPolicy systemPolicy,
+        params NetworkAdapterDnsConfiguration[] connections)
+    {
         DnsObservation observation = new(
             ObservationTime,
             ObservationTrigger.UserRequested,
             new WindowsConnectivityState(connectivityLevel, ObservationTime),
             connections.Select(connection => new ObservedNetworkAdapter(connection, AdapterPolicy.Assess(connection))).ToList(),
-            DnsOverHttpsSystemPolicy.NotConfigured);
+            systemPolicy);
 
         return HomeDescriber.Describe(observation, DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn), isOrganizationLikely);
     }
@@ -305,6 +428,11 @@ public sealed class HomeDescriberTests
             ipv6Servers,
             settings,
             ipv4Source);
+    }
+
+    private static NetworkAdapterDnsConfiguration CreateVirtualAdapter(string displayName, IPAddress serverAddress, params DnsOverHttpsServerSetting[] settings)
+    {
+        return TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName, [serverAddress], [], settings);
     }
 
     private static DnsOverHttpsServerSetting Encrypted(IPAddress serverAddress, string template)
