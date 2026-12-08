@@ -31,6 +31,8 @@ public enum RecordedEncryptionLevel
 /// <param name="SettingsBefore">Encryption and source before, such as "No encryption · provided by the network", or null.</param>
 /// <param name="AddressesAfter">The DNS server addresses after.</param>
 /// <param name="SettingsAfter">Encryption and source after.</param>
+/// <param name="DnsOverHttpsAddressesBefore">The DNS over HTTPS addresses set before, or null when none was set.</param>
+/// <param name="DnsOverHttpsAddressesAfter">The DNS over HTTPS addresses set after, or null when none is set.</param>
 public sealed record DnsChangeListRow(
     string AnsweredBefore,
     string AnswersAfter,
@@ -39,7 +41,9 @@ public sealed record DnsChangeListRow(
     string? AddressesBefore,
     string? SettingsBefore,
     string AddressesAfter,
-    string SettingsAfter)
+    string SettingsAfter,
+    string? DnsOverHttpsAddressesBefore = null,
+    string? DnsOverHttpsAddressesAfter = null)
 {
     /// <summary>
     /// The row with its full detail, for a screen reader, which reads the same whether
@@ -50,9 +54,16 @@ public sealed record DnsChangeListRow(
         get
         {
             string summary = $"{AnsweredBefore} to {AnswersAfter}, {SayWithCommas(ConnectionAndOrigin)}.";
-            string before = AddressesBefore is null ? string.Empty : $" From {AddressesBefore}, {SayWithCommas(SettingsBefore ?? string.Empty)}.";
-            return $"{summary}{before} To {AddressesAfter}, {SayWithCommas(SettingsAfter)}.";
+            string before = AddressesBefore is null
+                ? string.Empty
+                : $" From {AddressesBefore}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}.";
+            return $"{summary}{before} To {AddressesAfter}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}.";
         }
+    }
+
+    private static string SayDnsOverHttpsAddresses(string? addresses)
+    {
+        return addresses is null ? string.Empty : $", {addresses}";
     }
 
     private static string SayWithCommas(string text)
@@ -121,7 +132,9 @@ public static class DnsConfigurationChangeDescriber
             change.PreviousConfiguration is null ? null : DescribeAddresses(change.PreviousConfiguration),
             change.PreviousConfiguration is null ? null : DescribeSettings(change.PreviousConfiguration),
             DescribeAddresses(change.NewConfiguration),
-            DescribeSettings(change.NewConfiguration));
+            DescribeSettings(change.NewConfiguration),
+            change.PreviousConfiguration is null ? null : DescribeDnsOverHttpsAddresses(change.PreviousConfiguration),
+            DescribeDnsOverHttpsAddresses(change.NewConfiguration));
     }
 
     /// <summary>Says what is known about who made a change.</summary>
@@ -221,6 +234,23 @@ public static class DnsConfigurationChangeDescriber
             <= 2 => string.Join(" and ", addresses),
             _ => string.Join(", ", addresses.Take(addresses.Count - 1)) + " and " + addresses[^1],
         };
+    }
+
+    /// <summary>
+    /// The DNS over HTTPS addresses a configuration held, each once, or null when it held
+    /// none. Kept visible for a past entry because it is the evidence when something
+    /// changes DNS to an encrypted server nobody recognizes.
+    /// </summary>
+    private static string? DescribeDnsOverHttpsAddresses(RecordedAdapterDnsConfiguration configuration)
+    {
+        List<string> addresses = GetServers(configuration)
+            .Select(server => server.DnsOverHttpsTemplate)
+            .OfType<string>()
+            .Where(address => address.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        return addresses.Count == 0 ? null : string.Join(", ", addresses);
     }
 
     /// <summary>

@@ -212,7 +212,7 @@
                     <!-- The same in every state: what DNS Guardian does when settings change, and what it never does. -->
                     <StackPanel Spacing="4">
                         <TextBlock Text="When settings change" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself." />
+                        <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin." />
                     </StackPanel>
                     <TextBlock
                         Text="This explanation is written on this PC from your current settings. Nothing about your DNS is sent anywhere."

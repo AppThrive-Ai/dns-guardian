@@ -704,6 +704,19 @@ section holds.
       why most origins are unknown ("Windows does not tell apps which program changes
       DNS settings...") is no longer on the page, as in the mock-up; it is shown
       nowhere now.
+30. **After the review of the second screenshots** (owner, 2026-12-08):
+    - History row: the time is at the right of the first line, so that the second
+      line has the row's full width.
+    - History, opened row: the DNS over HTTPS address of that entry is a further line,
+      12, under its setting, for From and for To. This replaces "not shown here" in
+      item 29: a past entry's address is the evidence when something changes DNS to an
+      unknown encrypted server.
+    - "When settings change" on Explain my DNS has a third sentence: "Windows does not
+      tell apps which program changes DNS settings, so most changes DNS Guardian did
+      not make are of unknown origin."
+    - "Servers differ: ..." is approved as written.
+    - Text made in code takes its secondary color from a style, so that it follows
+      the theme. Before, the brush was looked up once in code.
 
 ### Wording from the mock-ups
 

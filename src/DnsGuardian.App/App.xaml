@@ -70,6 +70,19 @@
                 <Setter Property="Padding" Value="{StaticResource DnsGuardianCardPadding}" />
             </Style>
 
+            <!--
+                Secondary text made in code takes its color from one of these styles, never
+                from a brush looked up in code: a brush looked up in code is the one for
+                the theme of that moment and does not follow a change of theme. On a
+                build of 2026-12-08 forced to the light theme, such text was invisible.
+            -->
+            <Style x:Key="DnsGuardianSecondaryTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianSecondaryCaptionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
             <!-- The circle at each end of Home's line, with a glyph in it. -->
             <Style x:Key="DnsGuardianEndIconBorderStyle" TargetType="Border">
                 <Setter Property="Width" Value="48" />

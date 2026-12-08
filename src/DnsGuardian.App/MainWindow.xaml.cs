@@ -940,8 +940,9 @@ public sealed partial class MainWindow : Window
     private static Border CreateConnectionCard(HomeEvidenceRow evidenceRow)
     {
         string stateName = GetLineStyleName(evidenceRow.LineKind);
-        Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
-        Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        // Styles, not brushes: a style's color follows the theme (App.xaml).
+        Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
+        Style secondaryTextStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryTextBlockStyle"];
 
         Grid cardGrid = new() { ColumnSpacing = 8, RowSpacing = 4 };
         cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -964,7 +965,7 @@ public sealed partial class MainWindow : Window
         TextBlock providerLabelText = new()
         {
             Text = evidenceRow.ProviderLabel,
-            Foreground = secondaryTextBrush,
+            Style = secondaryTextStyle,
             TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Right,
             MaxWidth = 180,
@@ -998,8 +999,7 @@ public sealed partial class MainWindow : Window
         TextBlock addressText = new()
         {
             Text = evidenceRow.AddressLine,
-            Style = captionStyle,
-            Foreground = secondaryTextBrush,
+            Style = secondaryCaptionStyle,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
         };
@@ -1122,8 +1122,9 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private static Expander CreateChangeRow(DnsChangeListRow row, string day, string time)
     {
-        Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
-        Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        // Styles, not brushes: a style's color follows the theme (App.xaml).
+        Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
+        Style secondaryTextStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryTextBlockStyle"];
 
         string stateName = row.LevelAfter switch
         {
@@ -1148,31 +1149,34 @@ public sealed partial class MainWindow : Window
         TextBlock connectionAndOriginText = new()
         {
             Text = row.ConnectionAndOrigin,
-            Style = captionStyle,
-            Foreground = secondaryTextBrush,
+            Style = secondaryCaptionStyle,
             TextWrapping = TextWrapping.Wrap,
         };
-        StackPanel wordsPanel = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        wordsPanel.Children.Add(whoAnswersText);
-        wordsPanel.Children.Add(connectionAndOriginText);
 
         TextBlock timeText = new()
         {
             Text = time,
-            Style = captionStyle,
-            Foreground = secondaryTextBrush,
+            Style = secondaryCaptionStyle,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        Grid headerGrid = new() { ColumnSpacing = 12, Padding = new Thickness(0, 8, 0, 8) };
+        // The time shares the first line, so that the second has the row's full width.
+        Grid headerGrid = new() { ColumnSpacing = 12, RowSpacing = 2, Padding = new Thickness(0, 8, 0, 8) };
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(wordsPanel, 1);
+        headerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        headerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRowSpan(resultIcon, 2);
+        Grid.SetColumn(whoAnswersText, 1);
         Grid.SetColumn(timeText, 2);
+        Grid.SetRow(connectionAndOriginText, 1);
+        Grid.SetColumn(connectionAndOriginText, 1);
+        Grid.SetColumnSpan(connectionAndOriginText, 2);
         headerGrid.Children.Add(resultIcon);
-        headerGrid.Children.Add(wordsPanel);
+        headerGrid.Children.Add(whoAnswersText);
         headerGrid.Children.Add(timeText);
+        headerGrid.Children.Add(connectionAndOriginText);
 
         Grid detailGrid = new() { ColumnSpacing = 12, RowSpacing = 8 };
         detailGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 40 });
@@ -1180,10 +1184,10 @@ public sealed partial class MainWindow : Window
         int detailRow = 0;
         if (row.AddressesBefore is not null)
         {
-            AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.SettingsBefore ?? string.Empty, captionStyle, secondaryTextBrush);
+            AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.SettingsBefore ?? string.Empty, row.DnsOverHttpsAddressesBefore, secondaryCaptionStyle, secondaryTextStyle);
         }
 
-        AddChangeDetail(detailGrid, detailRow, "To", row.AddressesAfter, row.SettingsAfter, captionStyle, secondaryTextBrush);
+        AddChangeDetail(detailGrid, detailRow, "To", row.AddressesAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
 
         Expander changeExpander = new()
         {
@@ -1203,16 +1207,23 @@ public sealed partial class MainWindow : Window
         return changeExpander;
     }
 
-    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, string settings, Style captionStyle, Microsoft.UI.Xaml.Media.Brush secondaryTextBrush)
+    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, string settings, string? dnsOverHttpsAddresses, Style secondaryCaptionStyle, Style secondaryTextStyle)
     {
         detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        TextBlock labelText = new() { Text = label, Foreground = secondaryTextBrush };
+        TextBlock labelText = new() { Text = label, Style = secondaryTextStyle };
         Grid.SetRow(labelText, rowIndex);
 
         StackPanel valuePanel = new() { Spacing = 2 };
         valuePanel.Children.Add(new TextBlock { Text = addresses, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
-        valuePanel.Children.Add(new TextBlock { Text = settings, Style = captionStyle, Foreground = secondaryTextBrush, TextWrapping = TextWrapping.Wrap });
+        valuePanel.Children.Add(new TextBlock { Text = settings, Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap });
+
+        // The DNS over HTTPS address of this entry: the evidence when something set an
+        // encrypted server nobody recognizes.
+        if (dnsOverHttpsAddresses is not null)
+        {
+            valuePanel.Children.Add(new TextBlock { Text = dnsOverHttpsAddresses, Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        }
         Grid.SetRow(valuePanel, rowIndex);
         Grid.SetColumn(valuePanel, 1);
 

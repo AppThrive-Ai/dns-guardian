@@ -62,8 +62,10 @@ public sealed class DnsConfigurationChangeDescriberTests
         Assert.Equal("No encryption · provided by the network", row.SettingsBefore);
         Assert.Equal("9.9.9.9 and 2620:fe::fe", row.AddressesAfter);
         Assert.Equal("DNS over HTTPS required · set on this PC", row.SettingsAfter);
+        Assert.Null(row.DnsOverHttpsAddressesBefore);
+        Assert.Equal("https://dns.quad9.net/dns-query", row.DnsOverHttpsAddressesAfter);
         Assert.Equal(
-            "Your router to Quad9, Ethernet, by DNS Guardian, at your request. From 192.168.1.1, No encryption, provided by the network. To 9.9.9.9 and 2620:fe::fe, DNS over HTTPS required, set on this PC.",
+            "Your router to Quad9, Ethernet, by DNS Guardian, at your request. From 192.168.1.1, No encryption, provided by the network. To 9.9.9.9 and 2620:fe::fe, DNS over HTTPS required, set on this PC, https://dns.quad9.net/dns-query.",
             row.SpokenSentence);
     }
 
@@ -134,6 +136,25 @@ public sealed class DnsConfigurationChangeDescriberTests
         };
 
         Assert.Equal("Not recognized", DescribeRow(CreateChange(null, damaged, DnsChangeAttribution.Unknown)).AnswersAfter);
+    }
+
+    [Fact]
+    public void ARow_KeepsTheDnsOverHttpsAddressOfAnUnknownEncryptedServer_BeforeAndAfter()
+    {
+        RecordedAdapterDnsConfiguration unknownEncrypted = Quad9Configuration with
+        {
+            Ipv4Servers = [new RecordedDnsServer("203.0.113.5", DnsServerEncryptionConfiguration.DnsOverHttpsRequired, "https://dns.unknown.example/dns-query")],
+            Ipv6Servers = [],
+        };
+
+        DnsChangeListRow changedToIt = DescribeRow(CreateChange(Quad9Configuration, unknownEncrypted, DnsChangeAttribution.Unknown));
+        DnsChangeListRow changedBack = DescribeRow(CreateChange(unknownEncrypted, Quad9Configuration, DnsChangeAttribution.DnsGuardian));
+
+        Assert.Equal("Not recognized", changedToIt.AnswersAfter);
+        Assert.Equal("https://dns.unknown.example/dns-query", changedToIt.DnsOverHttpsAddressesAfter);
+        Assert.Equal("https://dns.quad9.net/dns-query", changedToIt.DnsOverHttpsAddressesBefore);
+        Assert.Equal("https://dns.unknown.example/dns-query", changedBack.DnsOverHttpsAddressesBefore);
+        Assert.Contains("https://dns.unknown.example/dns-query", changedToIt.SpokenSentence, StringComparison.Ordinal);
     }
 
     private static DnsChangeListRow DescribeRow(DnsConfigurationChangeEvent change)
