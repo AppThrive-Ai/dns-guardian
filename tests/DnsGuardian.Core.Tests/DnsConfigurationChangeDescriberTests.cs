@@ -52,6 +52,27 @@ public sealed class DnsConfigurationChangeDescriberTests
     }
 
     [Fact]
+    public void AnEntryOfTheHistoryPage_GivesTheSettingsBeforeAndAfterSeparately()
+    {
+        DnsChangeListEntry entry = DnsConfigurationChangeDescriber.DescribeForList(CreateChange(NetworkConfiguration, Quad9Configuration, DnsChangeAttribution.DnsGuardian));
+
+        Assert.Equal("Ethernet", entry.ConnectionName);
+        Assert.Equal("192.168.1.1 (no encryption configured), provided by the network", entry.SettingsBefore);
+        Assert.StartsWith("9.9.9.9 (", entry.SettingsAfter, StringComparison.Ordinal);
+        Assert.Contains("2620:fe::fe", entry.SettingsAfter, StringComparison.Ordinal);
+        Assert.EndsWith(", set manually on this PC", entry.SettingsAfter, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEntryForAConnectionNotSeenBefore_SaysSoInPlaceOfEarlierSettings()
+    {
+        DnsChangeListEntry entry = DnsConfigurationChangeDescriber.DescribeForList(CreateChange(null, NetworkConfiguration, DnsChangeAttribution.NetworkContext));
+
+        Assert.Equal("a connection DNS Guardian had not seen before", entry.SettingsBefore);
+        Assert.Equal("192.168.1.1 (no encryption configured), provided by the network", entry.SettingsAfter);
+    }
+
+    [Fact]
     public void AChange_IsDescribedWithTheServersBeforeAndAfter()
     {
         string description = DnsConfigurationChangeDescriber.DescribeChange(CreateChange(Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.Unknown));

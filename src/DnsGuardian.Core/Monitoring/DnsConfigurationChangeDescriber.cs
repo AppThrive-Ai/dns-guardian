@@ -3,6 +3,15 @@ using DnsGuardian.Core.Observation;
 
 namespace DnsGuardian.Core.Monitoring;
 
+/// <summary>
+/// One entry of the History page in parts, so the page can show the settings before and
+/// after on lines of their own (owner decision 88).
+/// </summary>
+/// <param name="ConnectionName">The connection whose settings changed, as Windows names it.</param>
+/// <param name="SettingsBefore">The words after "From:".</param>
+/// <param name="SettingsAfter">The words after "To:".</param>
+public sealed record DnsChangeListEntry(string ConnectionName, string SettingsBefore, string SettingsAfter);
+
 /// <summary>Turns an entry of the change history into plain-language text.</summary>
 /// <remarks>
 /// Wording rules: the text reports configuration, and says who made a change only as far as
@@ -27,6 +36,22 @@ public static class DnsConfigurationChangeDescriber
         return change.PreviousConfiguration is null
             ? $"{adapterName}: a connection DNS Guardian had not seen before is using {DescribeConfiguration(change.NewConfiguration)}."
             : $"{adapterName}: DNS changed from {DescribeConfiguration(change.PreviousConfiguration)} to {DescribeConfiguration(change.NewConfiguration)}.";
+    }
+
+    /// <summary>
+    /// The settings before and after a change, each on its own, for the History page. The
+    /// settings are worded as in <see cref="DescribeWhatChanged"/>.
+    /// </summary>
+    public static DnsChangeListEntry DescribeForList(DnsConfigurationChangeEvent change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        return new DnsChangeListEntry(
+            change.NewConfiguration.AdapterDisplayName,
+            change.PreviousConfiguration is null
+                ? "a connection DNS Guardian had not seen before"
+                : DescribeConfiguration(change.PreviousConfiguration),
+            DescribeConfiguration(change.NewConfiguration));
     }
 
     /// <summary>

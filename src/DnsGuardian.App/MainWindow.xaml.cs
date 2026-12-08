@@ -778,9 +778,23 @@ public sealed partial class MainWindow : Window
                 Foreground = secondaryTextBrush,
                 IsTextSelectionEnabled = true,
             });
+            DnsChangeListEntry entry = DnsConfigurationChangeDescriber.DescribeForList(change);
             changePanel.Children.Add(new TextBlock
             {
-                Text = DnsConfigurationChangeDescriber.DescribeWhatChanged(change),
+                Text = entry.ConnectionName,
+                Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            });
+            changePanel.Children.Add(new TextBlock
+            {
+                Text = $"From: {entry.SettingsBefore}",
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            });
+            changePanel.Children.Add(new TextBlock
+            {
+                Text = $"To: {entry.SettingsAfter}",
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             });

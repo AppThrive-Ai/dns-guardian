@@ -579,6 +579,10 @@ section holds.
       a line.
     - Settings, `Start with Windows`: the line under the switch no longer starts with
       "On." or "Off."; the switch says it.
+25. **A History entry in parts** (owner, 2026-12-08): the connection's name, then
+    "From: <settings before>" and "To: <settings after>" on lines of their own, then
+    what is known of who made the change. The settings are worded as before. For a
+    connection not seen before: "From: a connection DNS Guardian had not seen before".
 
 ### Wording from the mock-ups
 
