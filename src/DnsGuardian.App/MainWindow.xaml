@@ -25,8 +25,25 @@
             is an addition to the words, never a replacement for them. Nothing on this page
             can change DNS.
         -->
-        <ScrollViewer Grid.Row="1" Padding="24,8,24,24">
+        <!--
+            One window: Home, and five pages reached from Home and left with Back
+            (docs/ux-brief.md, section 2). Only one of them is visible at a time. There is
+            no navigation pane.
+        -->
+        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24">
+            <ScrollViewer.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
+            </ScrollViewer.KeyboardAccelerators>
             <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+
+                <StackPanel x:Name="PageHeader" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                    <Button x:Name="BackButton" Click="OnBackClicked" AutomationProperties.Name="Back to Home" ToolTipService.ToolTip="Back to Home (Alt+Left)">
+                        <FontIcon Glyph="&#xE72B;" FontSize="16" />
+                    </Button>
+                    <TextBlock x:Name="PageTitleText" Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1" />
+                </StackPanel>
+
+                <StackPanel x:Name="HomePage" Spacing="16">
 
                 <InfoBar
                     x:Name="StateInfoBar"
@@ -95,9 +112,19 @@
                 <StackPanel Spacing="8">
                     <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" Style="{StaticResource AccentButtonStyle}" />
-                        <ToggleButton x:Name="ExplainMyDnsButton" Content="Explain my DNS" Click="OnExplainMyDnsClicked" />
+                        <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" AccessKey="V" />
+                        <HyperlinkButton x:Name="ExplainMyDnsLink" Content="Explain my DNS" Click="OnPageLinkClicked" Tag="Explain" />
                     </StackPanel>
+                </StackPanel>
+
+                <!-- The pages behind Home. Opening a page changes nothing in Windows. -->
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <HyperlinkButton Content="Change DNS" Click="OnPageLinkClicked" Tag="ChangeDns" />
+                    <HyperlinkButton Content="History" Click="OnPageLinkClicked" Tag="History" />
+                    <HyperlinkButton Content="Settings" Click="OnPageLinkClicked" Tag="Settings" />
+                    <HyperlinkButton Content="Details" Click="OnPageLinkClicked" Tag="Details" />
+                </StackPanel>
+
                 </StackPanel>
 
                 <!--
@@ -105,8 +132,7 @@
                     rewritten after every check while it is open, so it never describes an
                     older state than the one shown above.
                 -->
-                <StackPanel x:Name="ExplanationPanel" Spacing="12" Visibility="Collapsed">
-                    <TextBlock Text="Explain my DNS" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                <StackPanel x:Name="ExplainPage" Spacing="12" Visibility="Collapsed">
                     <StackPanel Spacing="4">
                         <TextBlock Text="What this means" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
@@ -138,8 +164,7 @@
                     name who answers lookups. Switching to one arrives with the safe-change
                     path, which needs administrator approval.
                 -->
-                <Expander x:Name="ChangeDnsExpander" Header="Change DNS" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
+                <StackPanel x:Name="ChangeDnsPage" Spacing="12" Visibility="Collapsed">
                         <TextBlock TextWrapping="Wrap"
                                    Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
 
@@ -163,37 +188,28 @@
                             <TextBlock TextWrapping="Wrap" Text="Takes DNS servers from the network you are connected to. Lookups are then usually not encrypted. Use this if a network's sign-in page will not open." />
                         </StackPanel>
 
-                        <StackPanel Spacing="4">
-                            <CheckBox x:Name="KeepDnsSettingsCheckBox" Content="Keep my DNS settings when DNS Guardian is closed" Checked="OnKeepDnsSettingsChanged" Unchecked="OnKeepDnsSettingsChanged" />
-                            <TextBlock TextWrapping="Wrap" Text="On (recommended): the settings you apply here are Windows settings. They stay in place when you exit DNS Guardian, across restarts, and if you uninstall it, and you are not asked again. Off: when you exit, DNS Guardian asks whether to go back to automatic DNS, and when you start it again it offers to set your provider again. Windows asks for approval each time." />
-                        </StackPanel>
-
                         <TextBlock x:Name="DnsChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
                         <TextBlock x:Name="DnsChangeDetailText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Expander>
 
-                <Expander Header="DNS providers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                <Expander Header="Why DNS Guardian sets only Quad9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <StackPanel Spacing="12">
                         <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                     </StackPanel>
                 </Expander>
+                </StackPanel>
 
                 <!--
                     The history lists changes of DNS settings only: connection, servers,
                     encryption settings and time. It never holds lookups or websites.
                 -->
-                <Expander Header="Recent DNS changes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
+                <StackPanel x:Name="HistoryPage" Spacing="12" Visibility="Collapsed">
                         <TextBlock TextWrapping="Wrap" Text="Changes of DNS settings that DNS Guardian has seen on this PC, newest first, including changes made while it was not running. DNS Guardian reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin. This list holds settings only, never your lookups or the websites you visit, and stays on this PC." />
                         <TextBlock x:Name="RecentChangesText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         <Button x:Name="ClearChangeHistoryButton" Content="Clear this list" Click="OnClearChangeHistoryClicked" />
-                    </StackPanel>
-                </Expander>
+                </StackPanel>
 
-                <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="8">
+                <StackPanel x:Name="SettingsPage" Spacing="8" Visibility="Collapsed">
                         <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                         <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
                         <TextBlock TextWrapping="Wrap" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes who provides your secured DNS. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
@@ -220,14 +236,16 @@
                             Visibility="Collapsed"
                             Click="OnOpenWindowsStartupSettingsClicked" />
 
-                        <TextBlock Text="Exit" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,12,0,0" />
-                        <TextBlock TextWrapping="Wrap" Text="Closing the window keeps DNS Guardian running in the notification area. Exit ends it; your DNS settings stay as they are unless you chose otherwise under Change DNS." />
-                        <Button x:Name="ExitButton" Content="Exit DNS Guardian" Click="OnExitClicked" />
-                    </StackPanel>
-                </Expander>
+                        <TextBlock Text="When DNS Guardian is closed" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,12,0,0" />
+                            <CheckBox x:Name="KeepDnsSettingsCheckBox" Content="Keep my DNS settings when DNS Guardian is closed" Checked="OnKeepDnsSettingsChanged" Unchecked="OnKeepDnsSettingsChanged" />
+                            <TextBlock TextWrapping="Wrap" Text="On (recommended): the settings you apply are Windows settings. They stay in place when you exit DNS Guardian, across restarts, and if you uninstall it, and you are not asked again. Off: when you exit, DNS Guardian asks whether to go back to automatic DNS, and when you start it again it offers to set your provider again. Windows asks for approval each time." />
 
-                <Expander Header="Diagnostics" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
+                        <TextBlock Text="Exit" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,12,0,0" />
+                        <TextBlock TextWrapping="Wrap" Text="Closing the window keeps DNS Guardian running in the notification area. Exit ends it; your DNS settings stay as they are unless you chose otherwise above." />
+                        <Button x:Name="ExitButton" Content="Exit DNS Guardian" Click="OnExitClicked" />
+                </StackPanel>
+
+                <StackPanel x:Name="DetailsPage" Spacing="12" Visibility="Collapsed">
                         <StackPanel Spacing="4">
                             <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
                             <TextBlock TextWrapping="Wrap" Text="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." />
@@ -257,8 +275,7 @@
                             <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
                             <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                         </StackPanel>
-                    </StackPanel>
-                </Expander>
+                </StackPanel>
 
             </StackPanel>
         </ScrollViewer>

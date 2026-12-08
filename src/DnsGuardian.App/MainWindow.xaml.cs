@@ -46,6 +46,13 @@ public sealed partial class MainWindow : Window
     private ManagedEnvironmentSignals managedEnvironmentSignals = ManagedEnvironmentSignals.NothingKnown;
 
     private string lastAnnouncedState = string.Empty;
+    private AppPage currentPage = AppPage.Home;
+
+    // In the units a person sees (docs/ux-brief.md, section 3).
+    private const int InitialWindowWidth = 460;
+    private const int InitialWindowHeight = 640;
+    private const int MinimumWindowWidth = 360;
+    private const int MinimumWindowHeight = 480;
 
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
@@ -130,12 +137,18 @@ public sealed partial class MainWindow : Window
 
         ShowProviders();
 
-        // Smaller than this and the page cannot be read even with the text at its smallest.
+        // Sizes from docs/ux-brief.md, in the units a person sees: Windows wants pixels,
+        // so they are multiplied by the display scale of the screen the window is on.
+        double displayScale = global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96.0;
+        AppWindow.Resize(new global::Windows.Graphics.SizeInt32((int)(InitialWindowWidth * displayScale), (int)(InitialWindowHeight * displayScale)));
         if (AppWindow.Presenter is OverlappedPresenter overlappedPresenter)
         {
-            overlappedPresenter.PreferredMinimumWidth = 420;
-            overlappedPresenter.PreferredMinimumHeight = 400;
+            // PreferredMinimum sizes are already in the units a person sees.
+            overlappedPresenter.PreferredMinimumWidth = MinimumWindowWidth;
+            overlappedPresenter.PreferredMinimumHeight = MinimumWindowHeight;
         }
+
+        ShowPage(AppPage.Home);
 
         BuildInformationText.Text = DescribeBuild();
         _ = RefreshStartupTaskStateAsync();
@@ -167,8 +180,85 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // The tray icon and a notification open the window on Home, where the state is.
+        // A change in progress keeps its page, so that its result is not missed.
+        if (!isDnsChangeRunning)
+        {
+            ShowPage(AppPage.Home);
+        }
+
         AppWindow.Show();
         Activate();
+    }
+
+    /// <summary>The window's pages. Home is the first; the others are reached from it.</summary>
+    private enum AppPage
+    {
+        Home,
+        Explain,
+        ChangeDns,
+        History,
+        Settings,
+        Details,
+    }
+
+    /// <summary>
+    /// Shows one page and hides the others. Changes nothing but what is on screen.
+    /// </summary>
+    /// <remarks>
+    /// Keyboard focus goes to Back on a page and to Verify now on Home: never to a button
+    /// that changes DNS, so that a stray Enter cannot start a change.
+    /// </remarks>
+    private void ShowPage(AppPage page)
+    {
+        HomePage.Visibility = page == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
+        ExplainPage.Visibility = page == AppPage.Explain ? Visibility.Visible : Visibility.Collapsed;
+        ChangeDnsPage.Visibility = page == AppPage.ChangeDns ? Visibility.Visible : Visibility.Collapsed;
+        HistoryPage.Visibility = page == AppPage.History ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPage.Visibility = page == AppPage.Settings ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPage.Visibility = page == AppPage.Details ? Visibility.Visible : Visibility.Collapsed;
+
+        PageHeader.Visibility = page == AppPage.Home ? Visibility.Collapsed : Visibility.Visible;
+        PageTitleText.Text = page switch
+        {
+            AppPage.Explain => "Explain my DNS",
+            AppPage.ChangeDns => "Change DNS",
+            AppPage.History => "History",
+            AppPage.Settings => "Settings",
+            AppPage.Details => "Details",
+            _ => string.Empty,
+        };
+
+        currentPage = page;
+        PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
+
+        Control controlToFocus = page == AppPage.Home ? VerifyNowButton : BackButton;
+        if (controlToFocus.XamlRoot is not null)
+        {
+            controlToFocus.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private void OnPageLinkClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        if (sender is FrameworkElement { Tag: string pageName } && Enum.TryParse(pageName, out AppPage page))
+        {
+            ShowPage(page);
+        }
+    }
+
+    private void OnBackClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        ShowPage(AppPage.Home);
+    }
+
+    private void OnBackAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs invokedEventArguments)
+    {
+        if (currentPage != AppPage.Home)
+        {
+            ShowPage(AppPage.Home);
+            invokedEventArguments.Handled = true;
+        }
     }
 
     /// <summary>Really closes the window. Used only when the user chooses Exit.</summary>
@@ -593,11 +683,6 @@ public sealed partial class MainWindow : Window
         ExplanationTechnicalDetailsText.Text = string.Join(Environment.NewLine, explanation.TechnicalDetails);
     }
 
-    private void OnExplainMyDnsClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        ExplanationPanel.Visibility = ExplainMyDnsButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private static string DescribeBuild()
     {
         string processDescription = Environment.IsPrivilegedProcess
@@ -818,9 +903,9 @@ public sealed partial class MainWindow : Window
         // focus onto whatever comes next on the page. It is put back afterwards.
         Control? controlWithFocus = FocusManager.GetFocusedElement(Content.XamlRoot) as Control;
 
-        // The progress and the result are shown in this section. A change can start while
-        // it is closed (from the offer bar or on exit), and would then report nowhere.
-        ChangeDnsExpander.IsExpanded = true;
+        // The progress and the result are shown on this page. A change can start from
+        // elsewhere (from the offer bar or on exit), and would then report nowhere.
+        ShowPage(AppPage.ChangeDns);
 
         SetDnsChangeButtonsEnabled(false);
         ReapplyOfferInfoBar.IsOpen = false;

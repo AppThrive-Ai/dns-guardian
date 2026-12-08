@@ -27,3 +27,4 @@ NIN_BALLOONUSERCLICK
 GetSystemMetrics
 SetMenuDefaultItem
 WM_SETTINGCHANGE
+GetDpiForWindow
