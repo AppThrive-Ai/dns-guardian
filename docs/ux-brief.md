@@ -131,7 +131,8 @@ Changed by the owner on 2026-12-07, after seeing the icons on the taskbar (dark,
   Orange and amber are close. This way they never have to be told apart, and the mark
   reads as "secured, with a caveat". In the window this mark has two colors, so it needs
   two tinted layers: the lock in `DnsGuardianStateSecuredBrush`, the badge in
-  `DnsGuardianStatePartlySecuredBrush`.
+  `DnsGuardianStatePartlySecuredBrush`. The evidence line for this state is dashed and
+  drawn in the Secured brush; the amber is on the badge only.
 - **`No Internet` is a lock, not Wi-Fi arcs.** A Wi-Fi symbol beside Windows' own network
   icon would confuse. It is a closed grey outline with a cross badge. Closed, so that
   losing the connection does not look like losing protection: the state means "not
