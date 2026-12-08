@@ -53,7 +53,7 @@
 
     More PNGs of each mark go to the Assets folder, for the app itself:
 
-        State<Name>Mark.png          the mark in white, 144 pixels, shown at 36 on Home: with
+        State<Name>Mark.png          the mark in white, 384 pixels, shown at 96 on Home: with
                                      letters, a badge on the shackle's shoulder. The window
                                      shows it with a BitmapIcon, which uses only the image's
                                      transparency and paints it in the state's brush, so the
@@ -89,8 +89,8 @@ $artworkDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'artwork'
 $iconSizes = 16, 20, 24, 32, 48, 64, 256
 $artworkSize = 512
 # Four times the size each is shown at, so that it stays sharp up to a 400% display.
-$windowMarkSize = 144
-$windowMarkLogicalSize = 36
+$windowMarkSize = 384
+$windowMarkLogicalSize = 96
 $lineIconSize = 96
 $lineIconLogicalSize = 24
 $notificationImageSize = 256

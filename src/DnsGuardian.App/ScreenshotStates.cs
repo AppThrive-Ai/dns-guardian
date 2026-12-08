@@ -1,0 +1,145 @@
+#if DNSGUARDIAN_SCREENSHOT_STATES
+using System.Net;
+using DnsGuardian.Core.Adapters;
+using DnsGuardian.Core.Connectivity;
+using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.ManagedEnvironment;
+using DnsGuardian.Core.Observation;
+
+namespace DnsGuardian.App;
+
+/// <summary>
+/// For taking screenshots of states the PC is not in. NOT PART OF ANY PACKAGE THAT IS
+/// GIVEN TO ANYONE: this file compiles to nothing unless the build defines
+/// DNSGUARDIAN_SCREENSHOT_STATES, which only a developer's own local build does
+/// (docs/architecture.md, "Screenshots of states the PC is not in").
+/// </summary>
+/// <remarks>
+/// The window shows states it does not have only by being handed an observation that
+/// was rewritten here; everything it then draws and says comes from the same code as
+/// always. Nothing is read from or written to Windows by this class, and the window
+/// neither records nor notifies about a rewritten observation.
+/// </remarks>
+internal static class ScreenshotStates
+{
+    private const string Quad9Template = "https://dns.quad9.net/dns-query";
+    private const string CloudflareTemplate = "https://cloudflare-dns.com/dns-query";
+
+    /// <summary>
+    /// Returns the observation rewritten for the state named in the file
+    /// "screenshot-state.txt" in the given folder, or unchanged when there is no such
+    /// file or it names nothing known.
+    /// </summary>
+    internal static DnsObservation Replace(DnsObservation observation, string folderPath)
+    {
+        string filePath = Path.Combine(folderPath, "screenshot-state.txt");
+        if (!File.Exists(filePath))
+        {
+            return observation;
+        }
+
+        string stateName = File.ReadAllText(filePath).Split(';')[0].Trim();
+        ObservedNetworkAdapter? connection = observation.ManagementCandidates.FirstOrDefault();
+        if (connection is null)
+        {
+            return observation;
+        }
+
+        IPAddress router = IPAddress.Parse("192.168.1.1");
+        IPAddress cloudflare = IPAddress.Parse("1.1.1.1");
+        IPAddress quad9 = IPAddress.Parse("9.9.9.9");
+
+        return stateName switch
+        {
+            "PartlySecured" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(cloudflare, CloudflareTemplate, false, AllowsFallbackToPlaintext: true))),
+            "NotSecured" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)),
+            "NotRecognized" => With(observation, connection, Servers(connection, [IPAddress.Parse("203.0.113.5")], DnsServerSource.ManuallyConfigured)),
+            "NotConfirmed" => With(observation, connection, Servers(connection, [], DnsServerSource.AutomaticFromNetwork)),
+            "NoInternet" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)) with
+            {
+                WindowsConnectivityState = new WindowsConnectivityState(WindowsConnectivityLevel.None, observation.ObservedAtUtc),
+            },
+            "NoInternetServersSetByHand" => With(observation, connection, Servers(connection, [quad9], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(quad9, Quad9Template, false, AllowsFallbackToPlaintext: false))) with
+            {
+                WindowsConnectivityState = new WindowsConnectivityState(WindowsConnectivityLevel.ConstrainedInternetAccess, observation.ObservedAtUtc),
+            },
+            "Policy" => observation with { DnsOverHttpsSystemPolicy = DnsOverHttpsSystemPolicy.Prohibited },
+            "Vpn" => WithVirtualAdapter(observation),
+            "LongCaption" => With(observation, connection, Servers(connection, [quad9, router], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(quad9, Quad9Template, false, AllowsFallbackToPlaintext: false))),
+            _ => observation,
+        };
+    }
+
+    /// <summary>
+    /// Returns the signs of an organization rewritten when the file's second word, after
+    /// a semicolon, asks for it: "NoOrganization" for a PC with no sign at all, or
+    /// "Organization" for a PC joined to a domain. Otherwise unchanged.
+    /// </summary>
+    internal static ManagedEnvironmentSignals ReplaceSignals(ManagedEnvironmentSignals signals, string folderPath)
+    {
+        string filePath = Path.Combine(folderPath, "screenshot-state.txt");
+        if (!File.Exists(filePath))
+        {
+            return signals;
+        }
+
+        string[] words = File.ReadAllText(filePath).Split(';');
+        return (words.Length > 1 ? words[1].Trim() : string.Empty) switch
+        {
+            "NoOrganization" => new ManagedEnvironmentSignals(DomainJoinState.NotJoined, EntraJoinState.NotJoined, false, 0, 0, false),
+            "Organization" => new ManagedEnvironmentSignals(DomainJoinState.Joined, EntraJoinState.NotJoined, false, 0, 0, false),
+            _ => signals,
+        };
+    }
+
+    private static NetworkAdapterDnsConfiguration Servers(
+        ObservedNetworkAdapter connection,
+        IPAddress[] ipv4Servers,
+        DnsServerSource source,
+        params DnsOverHttpsServerSetting[] settings)
+    {
+        return connection.Configuration with
+        {
+            EffectiveIpv4DnsServers = ipv4Servers,
+            EffectiveIpv6DnsServers = Array.Empty<IPAddress>(),
+            Ipv4DnsServerSource = source,
+            Ipv6DnsServerSource = DnsServerSource.Unknown,
+            DnsOverHttpsServerSettings = settings,
+        };
+    }
+
+    private static DnsObservation With(DnsObservation observation, ObservedNetworkAdapter connection, NetworkAdapterDnsConfiguration newConfiguration)
+    {
+        return observation with
+        {
+            Adapters = observation.Adapters
+                .Select(adapter => ReferenceEquals(adapter, connection)
+                    ? new ObservedNetworkAdapter(newConfiguration, AdapterPolicy.Assess(newConfiguration))
+                    : adapter)
+                .ToList(),
+        };
+    }
+
+    /// <summary>Adds a virtual adapter with an unencrypted DNS server of its own.</summary>
+    private static DnsObservation WithVirtualAdapter(DnsObservation observation)
+    {
+        NetworkAdapterDnsConfiguration virtualAdapter = new(
+            Guid.Parse("99999999-9999-9999-9999-999999999999"),
+            "Work VPN",
+            "WireGuard Tunnel",
+            "Tunnel",
+            IsOperational: true,
+            new[] { IPAddress.Parse("10.8.0.1") },
+            Array.Empty<IPAddress>(),
+            DnsServerSource.ManuallyConfigured,
+            DnsServerSource.Unknown,
+            Array.Empty<DnsOverHttpsServerSetting>(),
+            HardwareFacts: null);
+
+        return observation with
+        {
+            Adapters = observation.Adapters.Append(new ObservedNetworkAdapter(virtualAdapter, AdapterPolicy.Assess(virtualAdapter))).ToList(),
+        };
+    }
+}
+#endif

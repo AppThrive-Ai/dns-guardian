@@ -32,8 +32,48 @@ public enum EvidenceLineKind
 }
 
 /// <summary>
-/// One row of evidence on Home: one active connection of the user, or another adapter that
-/// is a cause of the state.
+/// What stands at the far end of the line from "This PC": it chooses the icon drawn there.
+/// </summary>
+public enum HomeDestinationKind
+{
+    /// <summary>Nothing more is known: not recognized, not confirmed, or not reported.</summary>
+    Unknown = 0,
+
+    /// <summary>Every server belongs to a DNS provider DNS Guardian knows by name.</summary>
+    DnsProvider = 1,
+
+    /// <summary>A server at an address of the local network: the router, or a server of the organization.</summary>
+    LocalNetwork = 2,
+
+    /// <summary>Windows does not report normal Internet access.</summary>
+    NotReached = 3,
+
+    /// <summary>A VPN or virtual adapter DNS Guardian does not manage, with DNS of its own.</summary>
+    VpnOrVirtualAdapter = 4,
+
+    /// <summary>Another connection DNS Guardian does not manage, with DNS of its own.</summary>
+    OtherConnection = 5,
+}
+
+/// <summary>
+/// The one line Home draws, from "This PC" to who answers lookups, for the connection that
+/// decides the state (docs/ux-brief.md, section 6, decision 26).
+/// </summary>
+/// <param name="LineKind">Which line style to draw.</param>
+/// <param name="DestinationKind">Which icon stands at the far end.</param>
+/// <param name="DestinationCaption">The words under the far end.</param>
+/// <param name="DestinationTooltip">The caption with the DNS server addresses.</param>
+/// <param name="SpokenSentence">The whole line as one sentence, for a screen reader.</param>
+public sealed record HomeLine(
+    EvidenceLineKind LineKind,
+    HomeDestinationKind DestinationKind,
+    string DestinationCaption,
+    string DestinationTooltip,
+    string SpokenSentence);
+
+/// <summary>
+/// One row of evidence: one active connection of the user, or another adapter that is a
+/// cause of the state. Home draws the row that decides the state; Details lists them all.
 /// </summary>
 /// <param name="ConnectionName">The connection's name in Windows, for example "Wi-Fi".</param>
 /// <param name="ProviderLabel">The right-hand end of the line: a provider's name, "Your router", "Not recognized", and so on.</param>
@@ -41,13 +81,38 @@ public enum EvidenceLineKind
 /// <param name="AddressLine">Every DNS server address Windows holds for the connection, IPv4 first.</param>
 /// <param name="LineKind">Which line style and icon to draw.</param>
 /// <param name="SpokenSentence">The whole row as one sentence, for a screen reader.</param>
+/// <param name="DestinationKind">What stands at the far end of the line.</param>
 public sealed record HomeEvidenceRow(
     string ConnectionName,
     string ProviderLabel,
     string SettingSentence,
     string AddressLine,
     EvidenceLineKind LineKind,
-    string SpokenSentence);
+    string SpokenSentence,
+    HomeDestinationKind DestinationKind = HomeDestinationKind.Unknown)
+{
+    /// <summary>
+    /// The encryption setting alone, for a card that already carries the connection's
+    /// name: "Not encrypted" for "Wi-Fi, not encrypted".
+    /// </summary>
+    public string SettingWithoutConnectionName
+    {
+        get
+        {
+            string setting = SettingSentence;
+            foreach (string separator in (string[])[", ", ": "])
+            {
+                if (setting.StartsWith(ConnectionName + separator, StringComparison.Ordinal))
+                {
+                    setting = setting[(ConnectionName.Length + separator.Length)..];
+                    break;
+                }
+            }
+
+            return setting.Length == 0 ? setting : char.ToUpperInvariant(setting[0]) + setting[1..];
+        }
+    }
+}
 
 /// <summary>Everything Home says about one observation, in words (docs/ux-brief.md).</summary>
 /// <param name="State">The state shown, or null before the first read.</param>
@@ -75,6 +140,74 @@ public sealed record HomeSummary(
     string SecondaryLine,
     bool LinksToDetails = false)
 {
+    /// <summary>
+    /// The one sentence under the state on Home. It is fixed for each state when the
+    /// state has its ordinary cause. When the cause lies where <c>Use Quad9</c> would not
+    /// help, or the settings could not be confirmed, it is <see cref="ProviderLine"/>,
+    /// which names that cause; the fixed sentence would then say something untrue.
+    /// </summary>
+    public string StateSentence
+    {
+        get
+        {
+            bool isCauseNamedByProviderLine = LinksToDetails
+                || (State == DnsProtectionState.DnsNotSecured && Line?.LineKind == EvidenceLineKind.NotConfirmed);
+            if (State is null || isCauseNamedByProviderLine)
+            {
+                return ProviderLine;
+            }
+
+            return State switch
+            {
+                DnsProtectionState.DnsSecured => "Lookups are set to be encrypted",
+                DnsProtectionState.DnsPartlySecured => "Not fully private: Windows may fall back to unencrypted DNS",
+                DnsProtectionState.DnsNotSecured => "Lookups are not set to be encrypted",
+                _ => "DNS is not judged without a connection",
+            };
+        }
+    }
+
+    /// <summary>
+    /// The line Home draws, or null before the first read. With several connections it is
+    /// the one that decides the state: the row with the weakest setting, and among equals
+    /// the user's own connection before any other adapter.
+    /// </summary>
+    public HomeLine? Line
+    {
+        get
+        {
+            if (State is null)
+            {
+                return null;
+            }
+
+            HomeEvidenceRow? decidingRow = EvidenceRows.OrderByDescending(row => row.LineKind).FirstOrDefault();
+            if (decidingRow is null)
+            {
+                // No connection was found to draw. Nothing is claimed about the far end.
+                EvidenceLineKind lineKind = State == DnsProtectionState.NoInternet ? EvidenceLineKind.NotReached : EvidenceLineKind.NotConfirmed;
+                string caption = State == DnsProtectionState.NoInternet ? "Not reached" : "Not confirmed";
+                return new HomeLine(
+                    lineKind,
+                    State == DnsProtectionState.NoInternet ? HomeDestinationKind.NotReached : HomeDestinationKind.Unknown,
+                    caption,
+                    caption,
+                    $"{ProviderLine}.");
+            }
+
+            // An adapter DNS Guardian does not manage is named itself: "Its own DNS" under
+            // an icon would not say whose.
+            bool isAnotherAdapter = decidingRow.DestinationKind is HomeDestinationKind.VpnOrVirtualAdapter or HomeDestinationKind.OtherConnection;
+            string destinationCaption = isAnotherAdapter ? decidingRow.ConnectionName : decidingRow.ProviderLabel;
+            return new HomeLine(
+                decidingRow.LineKind,
+                decidingRow.DestinationKind,
+                destinationCaption,
+                $"{destinationCaption}: {decidingRow.AddressLine}",
+                decidingRow.SpokenSentence);
+        }
+    }
+
     /// <summary>
     /// What Home shows before Windows has been read once. No state is claimed and no
     /// action that changes DNS is offered.
@@ -443,12 +576,13 @@ public static class HomeDescriber
                 "Not reached",
                 isLimited ? $"{connectionName}, limited access, as Windows reports it" : $"{connectionName}, no Internet access, as Windows reports it",
                 addressLine,
-                EvidenceLineKind.NotReached);
+                EvidenceLineKind.NotReached,
+                HomeDestinationKind.NotReached);
         }
 
         if (servers.Count == 0)
         {
-            return CreateRow(connectionName, "Not confirmed", $"{connectionName}, settings not reported", "No DNS server reported", EvidenceLineKind.NotConfirmed);
+            return CreateRow(connectionName, "Not confirmed", $"{connectionName}, settings not reported", "No DNS server reported", EvidenceLineKind.NotConfirmed, HomeDestinationKind.Unknown);
         }
 
         // Encryption that is set but that DNS Guardian could not confirm is not shown as
@@ -484,7 +618,8 @@ public static class HomeDescriber
                 DescribeProviderLabel(servers, evaluation, isOrganizationLikely),
                 isAnyEncryptionSet ? $"{connectionName}, encryption set, turned off by a Windows policy" : $"{connectionName}, not encrypted",
                 addresses,
-                EvidenceLineKind.NotEncrypted);
+                EvidenceLineKind.NotEncrypted,
+                DescribeDestinationKind(servers, evaluation));
         }
 
         // When the servers differ, the sentence names each, so the weakest is not hidden.
@@ -492,7 +627,26 @@ public static class HomeDescriber
             ? $"{connectionName}, {DescribeSetting(weakestKind)}"
             : $"{connectionName}: " + string.Join("; ", serverKinds.Select(serverKind => $"{serverKind.Server.ServerAddress} {DescribeSetting(serverKind.Kind)}"));
 
-        return CreateRow(connectionName, DescribeProviderLabel(servers, evaluation, isOrganizationLikely), settingSentence, addresses, weakestKind);
+        return CreateRow(connectionName, DescribeProviderLabel(servers, evaluation, isOrganizationLikely), settingSentence, addresses, weakestKind, DescribeDestinationKind(servers, evaluation));
+    }
+
+    /// <summary>
+    /// A named provider only when every server is one: with a mix, the server that is not
+    /// a provider's decides, as the weakest setting decides the line.
+    /// </summary>
+    private static HomeDestinationKind DescribeDestinationKind(List<ObservedDnsServer> servers, DnsProtectionEvaluation evaluation)
+    {
+        List<IPAddress> serversWithoutProvider = servers
+            .Select(server => server.ServerAddress)
+            .Where(serverAddress => FindProviderName(serverAddress, evaluation) is null)
+            .ToList();
+
+        if (serversWithoutProvider.Count == 0)
+        {
+            return HomeDestinationKind.DnsProvider;
+        }
+
+        return serversWithoutProvider.Any(DnsExplainer.IsLocalNetworkAddress) ? HomeDestinationKind.LocalNetwork : HomeDestinationKind.Unknown;
     }
 
     /// <summary>
@@ -564,13 +718,14 @@ public static class HomeDescriber
                 settingSentence,
                 addressLine,
                 lineKind.Value,
-                $"{adapterName} uses {(providerNames.Count > 0 ? JoinWithAnd(providerNames) : "its own DNS")}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence} {addressLine}."));
+                $"{adapterName} uses {(providerNames.Count > 0 ? JoinWithAnd(providerNames) : "its own DNS")}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence} {addressLine}.",
+                finding.Kind == ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns ? HomeDestinationKind.VpnOrVirtualAdapter : HomeDestinationKind.OtherConnection));
         }
 
         return rows;
     }
 
-    private static HomeEvidenceRow CreateRow(string connectionName, string providerLabel, string settingSentence, string addressLine, EvidenceLineKind lineKind)
+    private static HomeEvidenceRow CreateRow(string connectionName, string providerLabel, string settingSentence, string addressLine, EvidenceLineKind lineKind, HomeDestinationKind destinationKind)
     {
         return new HomeEvidenceRow(
             connectionName,
@@ -578,7 +733,8 @@ public static class HomeDescriber
             settingSentence,
             addressLine,
             lineKind,
-            $"This PC to {providerLabel}, {settingSentence.TrimEnd('.')}. {addressLine}.");
+            $"This PC to {providerLabel}, {settingSentence.TrimEnd('.')}. {addressLine}.",
+            destinationKind);
     }
 
     private static string DescribeSetting(EvidenceLineKind lineKind)
@@ -639,23 +795,29 @@ public static class HomeDescriber
     }
 
     /// <summary>
-    /// Home's last line: when DNS was last checked and the latest change DNS Guardian saw.
+    /// The words beside Verify now on Home: when DNS was last checked. A label, so it
+    /// ends without a full stop.
     /// </summary>
     /// <param name="checkedAt">When the observation shown was made.</param>
+    /// <param name="now">The current time, in the time zone the times are to be shown in.</param>
+    /// <param name="formatProvider">The culture whose time and date formats are used.</param>
+    public static string DescribeChecked(DateTimeOffset checkedAt, DateTimeOffset now, IFormatProvider formatProvider)
+    {
+        DateTimeOffset checkedAtLocal = checkedAt.ToOffset(now.Offset);
+        return $"Checked {DescribeDay(checkedAtLocal, now, formatProvider)} at {checkedAtLocal.ToString("t", formatProvider)}";
+    }
+
+    /// <summary>
+    /// The line on the Details page about the latest change DNS Guardian saw.
+    /// </summary>
     /// <param name="latestChange">The newest entry of the change history, or null when it is empty.</param>
     /// <param name="now">The current time, in the time zone the times are to be shown in.</param>
     /// <param name="formatProvider">The culture whose time and date formats are used.</param>
-    public static string DescribeLastLine(
-        DateTimeOffset checkedAt,
-        DnsConfigurationChangeEvent? latestChange,
-        DateTimeOffset now,
-        IFormatProvider formatProvider)
+    public static string DescribeLastChange(DnsConfigurationChangeEvent? latestChange, DateTimeOffset now, IFormatProvider formatProvider)
     {
-        DateTimeOffset checkedAtLocal = checkedAt.ToOffset(now.Offset);
-        string checkedSentence = $"Checked {DescribeDay(checkedAtLocal, now, formatProvider)} at {checkedAtLocal.ToString("t", formatProvider)}.";
         if (latestChange is null)
         {
-            return $"{checkedSentence} No changes seen yet.";
+            return "No changes seen yet.";
         }
 
         DateTimeOffset changedAtLocal = latestChange.ObservedAtUtc.ToOffset(now.Offset);
@@ -666,7 +828,7 @@ public static class HomeDescriber
             _ => "origin unknown",
         };
 
-        return $"{checkedSentence} Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";
+        return $"Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";
     }
 
     /// <summary>

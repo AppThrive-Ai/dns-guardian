@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using DnsGuardian.Core.Monitoring;
 
 namespace DnsGuardian.Core.Preferences;
 
@@ -23,8 +22,7 @@ namespace DnsGuardian.Core.Preferences;
 public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? LastAppliedProfileId)
 {
     /// <summary>The preferences of a new installation.</summary>
-    /// <remarks>A new installation has changed nothing, so its record of previous settings starts as "no".</remarks>
-    public static AppPreferences Default { get; } = new(KeepDnsSettingsBetweenRuns: true, LastAppliedProfileId: null) { HasPreviousSettingsToRestore = false };
+    public static AppPreferences Default { get; } = new(KeepDnsSettingsBetweenRuns: true, LastAppliedProfileId: null);
 
     /// <summary>
     /// True (the default): a notification is shown when DNS protection materially changes.
@@ -37,17 +35,16 @@ public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? Las
     public bool ShowNotifications { get; init; } = true;
 
     /// <summary>
-    /// True when DNS Guardian last changed DNS settings through "Use Quad9" or "Use
-    /// automatic DNS" and has not restored the previous settings since. Home shows
-    /// "Restore previous settings" only then.
+    /// No longer used. Preview builds 0.1.1077.0 to 0.1.1082.0 kept here whether Home
+    /// should show "Restore previous settings"; the button is now only on Change DNS.
     /// </summary>
     /// <remarks>
-    /// The app cannot look for the saved settings themselves: they are in a folder only
-    /// administrators can read. This is the app's own record of what it did, and decides
-    /// only whether a button is shown. The elevated helper never reads it.
-    /// Null means the record was never started: the file was written before this
-    /// setting existed. <see cref="WithRestoreRecordStarted"/> starts it.
+    /// The file is read strictly, so a file from those builds would be rejected whole,
+    /// and the person's other choices lost, if this name were unknown. It is therefore
+    /// still read, then dropped: <see cref="AppPreferencesStore.Load"/> clears it, and a
+    /// value that is null is not written.
     /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? HasPreviousSettingsToRestore { get; init; }
 
     /// <summary>
@@ -55,19 +52,6 @@ public sealed record AppPreferences(bool KeepDnsSettingsBetweenRuns, string? Las
     /// someone who upgrades from a build that had no such card.
     /// </summary>
     public bool HasSeenIntroduction { get; init; }
-
-    /// <summary>
-    /// Starts the record of previous settings when there is none yet, from the app's own
-    /// history: "yes" when the most recent change in the history was made by DNS
-    /// Guardian, otherwise "no". A record that exists is never changed here.
-    /// </summary>
-    /// <param name="mostRecentChange">The most recent change in the history, or null when the history is empty.</param>
-    public AppPreferences WithRestoreRecordStarted(DnsConfigurationChangeEvent? mostRecentChange)
-    {
-        return HasPreviousSettingsToRestore is not null
-            ? this
-            : this with { HasPreviousSettingsToRestore = mostRecentChange?.Attribution == DnsChangeAttribution.DnsGuardian };
-    }
 }
 
 /// <summary>Keeps <see cref="AppPreferences"/> in one small file in the app's own data folder.</summary>
@@ -106,7 +90,7 @@ public sealed class AppPreferencesStore
                 return AppPreferences.Default;
             }
 
-            return preferences;
+            return preferences with { HasPreviousSettingsToRestore = null };
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {

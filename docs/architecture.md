@@ -202,7 +202,7 @@ Wording rules it keeps:
 - A PC under an organization's policy is pointed to its IT administrator.
 - It never suggests DNS Guardian changes anything by itself.
 
-In the window, the `Explain my DNS` link on Home opens the explanation as its own page. It
+In the window, the `Explain my DNS` row on the Details page opens the explanation as its own page. It
 is rewritten after every check, and its first line says which state it is for and when
 that was checked. Technical details are in an expander.
 
@@ -504,17 +504,26 @@ The design is in `docs/ux-brief.md`; its section 6 holds every decision and word
 while it was built. It changed presentation and flow only: when and how DNS is changed is
 as the sections above describe.
 
-One window, `MainWindow`, with Home and five pages (`Explain my DNS`, `Change DNS`,
-`History`, `Settings`, `Details`). There is no navigation pane: a page is reached by a link
-on Home and left with Back or Alt+Left. Only one is visible at a time. The tray icon and a
-notification always open Home, except while a change runs.
+One window, `MainWindow`, with Home and six pages. `Details`, `Change DNS` and `Settings`
+are reached from Home's footer (the Details button, and the More menu); `Explain my DNS`,
+`History` and `Technical details` from Details. There is no navigation pane: a page is left
+with Back or Alt+Left, which returns to the page it was opened from. Only one is visible
+at a time. The tray icon and a notification always open Home, except while a change runs.
+
+Home (owner decision 89) is one centred column: a line from "This PC" to who answers
+lookups with the state mark in the middle, the state, and one sentence. The line is drawn
+for the connection that decides the state. Under the column, outside the scrolling area,
+are one card slot and the footer. The slot shows one card: the result of a change, else
+the offer to set the provider again, else the organization or VPN card, else the
+introduction (`MainWindow.ShowOneHomeCard`).
 
 Where the words come from. Text that depends on what was observed is composed in
 `DnsGuardian.Core`, so that it is unit-tested, and the window only places it:
 
 | Shown | Composed by |
 |---|---|
-| Home: state, provider line, why sentence, evidence rows, the notes, which actions are offered, the last line | `HomeDescriber` (`Home/HomeSummary.cs`) |
+| Home: state, the sentence under it, the line (`HomeSummary.Line`), which actions are offered, when DNS was checked | `HomeDescriber` and `HomeSummary` (`Home/HomeSummary.cs`) |
+| Details: why sentence, one card per connection, the last change | `HomeDescriber` (`HomeSummary.WhySentence`, `EvidenceRows`, `DescribeLastChange`) |
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
 | The result card and the progress card of a DNS change | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
 | The Explain my DNS page | `DnsExplainer`, `HomeDescriber.DescribeExplanationLead` |
@@ -527,16 +536,32 @@ Rules the window keeps:
 - **Focus never lands on a button that changes DNS.** Home takes focus on `Verify now`, a
   page on Back.
 - **`Use Quad9` is on Home only when it would change the state**, and is the accent action
-  only when no sign of an organization or a VPN was found.
+  only when no sign of an organization or a VPN was found. No other button on Home
+  changes DNS, except `Use automatic DNS` without Internet access when servers are set
+  by hand.
+- **There is no Exit in the window.** The notification-area menu is the one way to exit.
 - **A change shows its progress on `Change DNS` and its result on Home**, next to the
   state Windows reports afterwards. No result is drawn as a success.
-- **The state is always in words.** The mark, its color, and the style of the evidence
-  line repeat it. The marks are images written by `build/New-StateIcons.ps1`, painted in a
+- **The state is always in words.** The mark, its color, and the style of Home's line
+  repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.
 - **Links are underlined**, because their color follows the Windows accent color.
-- **Rows of buttons and links wrap** (`Layout/WrappingRowPanel`), and an evidence row
-  drops its line when the line no longer fits, so nothing is cut off with large text.
+- **Home scrolls when it does not fit**, with large text or a small window; its card and
+  footer stay in place. A caption under an end icon wraps before it would run under
+  the mark.
 
-`preferences.json` gained two values that only decide what is shown:
-`HasPreviousSettingsToRestore` (whether Home shows `Restore previous settings`) and
-`HasSeenIntroduction`. The elevated helper reads neither.
+`preferences.json` gained one value that only decides what is shown:
+`HasSeenIntroduction`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
+0.1.1082.0 also kept `HasPreviousSettingsToRestore`; a file that holds it is still read,
+and the value is dropped the next time the file is saved.
+
+### Screenshots of states the PC is not in
+
+A developer's own build can show Home in a state the PC is not in, so that screens can be
+captured without changing DNS on that PC. The code is in `ScreenshotStates.cs` and is
+compiled only when the build is run with the environment variable
+`DNSGUARDIAN_SCREENSHOT_STATES=true`. CI never sets it, so no package given to anyone
+contains it. In such a build, a file `screenshot-state.txt` in the app's data folder names
+the state; the observation is rewritten before it is shown, and is then never compared,
+recorded or notified about. The Technical details page of such a build carries a warning
+in its Build line. Nothing in it reads or changes Windows.

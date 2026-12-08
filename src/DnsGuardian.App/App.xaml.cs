@@ -50,7 +50,6 @@ public partial class App : Application
         }
 
         notificationAreaIcon.ExitRequested += ExitAfterConfirmation;
-        mainWindow.ExitRequested += ExitAfterConfirmation;
 
         // The tray shows the state by icon (color and symbol) and always as tooltip text.
         mainWindow.EvaluationShown += (_, evaluation) =>

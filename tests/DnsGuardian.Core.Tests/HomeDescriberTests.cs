@@ -324,21 +324,172 @@ public sealed class HomeDescriberTests
         Assert.Equal("Work VPN, encryption preferred, fallback allowed. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
     }
 
-    // ---- The last line ----------------------------------------------------------------
+    // ---- The line Home draws, and the sentence under the state ---------------------------
 
     [Fact]
-    public void LastLine_WithoutAnyChange_SaysWhenDnsWasChecked_AndThatNothingChanged()
+    public void BeforeTheFirstRead_HomeDrawsNoLine_AndSaysItIsReading()
     {
-        string lastLine = HomeDescriber.DescribeLastLine(ObservationTime, latestChange: null, ObservationTime.AddMinutes(5), System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+        Assert.Null(HomeSummary.Checking.Line);
+        Assert.Equal("Reading the DNS settings Windows holds.", HomeSummary.Checking.StateSentence);
+    }
 
-        Assert.Equal("Checked today at 14:31. No changes seen yet.", lastLine);
+    [Fact]
+    public void EachStateWithItsOrdinaryCause_HasItsFixedSentence()
+    {
+        Assert.Equal(
+            "Lookups are set to be encrypted",
+            Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).StateSentence);
+        Assert.Equal(
+            "Not fully private: Windows may fall back to unencrypted DNS",
+            Describe(CreateWifi([CloudflareIpv4], [], WithFallback(CloudflareIpv4, CloudflareTemplate))).StateSentence);
+        Assert.Equal(
+            "Lookups are not set to be encrypted",
+            Describe(CreateWifi([RouterAddress], [])).StateSentence);
+        Assert.Equal(
+            "DNS is not judged without a connection",
+            Describe(WindowsConnectivityLevel.ConstrainedInternetAccess, isOrganizationLikely: false, CreateWifi([RouterAddress], [])).StateSentence);
+    }
+
+    [Fact]
+    public void TheLine_EndsAtAProvider_ARouter_OrNothingReached_WithItsAddressesInTheTooltip()
+    {
+        HomeLine secured = Describe(CreateWifi([Quad9Ipv4, Quad9SecondIpv4], [], Encrypted(Quad9Ipv4, Quad9Template), Encrypted(Quad9SecondIpv4, Quad9Template))).Line!;
+        Assert.Equal(HomeDestinationKind.DnsProvider, secured.DestinationKind);
+        Assert.Equal(EvidenceLineKind.EncryptionRequired, secured.LineKind);
+        Assert.Equal("Quad9", secured.DestinationCaption);
+        Assert.Equal("Quad9: 9.9.9.9 and 149.112.112.112", secured.DestinationTooltip);
+        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112.", secured.SpokenSentence);
+
+        HomeLine router = Describe(CreateWifi([RouterAddress], [])).Line!;
+        Assert.Equal(HomeDestinationKind.LocalNetwork, router.DestinationKind);
+        Assert.Equal(EvidenceLineKind.NotEncrypted, router.LineKind);
+        Assert.Equal("Your router", router.DestinationCaption);
+
+        HomeLine serverOfAnOrganization = Describe(CreateWifi([RouterAddress], []), isOrganizationLikely: true).Line!;
+        Assert.Equal(HomeDestinationKind.LocalNetwork, serverOfAnOrganization.DestinationKind);
+        Assert.Equal("A server on your network", serverOfAnOrganization.DestinationCaption);
+
+        HomeLine notReached = Describe(WindowsConnectivityLevel.ConstrainedInternetAccess, isOrganizationLikely: false, CreateWifi([RouterAddress], [])).Line!;
+        Assert.Equal(HomeDestinationKind.NotReached, notReached.DestinationKind);
+        Assert.Equal(EvidenceLineKind.NotReached, notReached.LineKind);
+        Assert.Equal("Not reached", notReached.DestinationCaption);
+    }
+
+    [Fact]
+    public void AServerThatIsNotRecognized_OrSettingsNotReported_EndTheLineAtNothingKnown()
+    {
+        HomeSummary notRecognized = Describe(CreateWifi([UnrecognizedAddress], []));
+        Assert.Equal(HomeDestinationKind.Unknown, notRecognized.Line!.DestinationKind);
+        Assert.Equal("Not recognized", notRecognized.Line.DestinationCaption);
+        Assert.Equal("Lookups are not set to be encrypted", notRecognized.StateSentence);
+
+        // The fixed sentence would claim to know the setting, so the cause is named instead.
+        HomeSummary notReported = Describe(CreateWifi([], []));
+        Assert.Equal(HomeDestinationKind.Unknown, notReported.Line!.DestinationKind);
+        Assert.Equal(EvidenceLineKind.NotConfirmed, notReported.Line.LineKind);
+        Assert.Equal("Not confirmed", notReported.Line.DestinationCaption);
+        Assert.Equal("DNS Guardian could not confirm how lookups are set up", notReported.StateSentence);
+    }
+
+    [Fact]
+    public void WithSeveralConnections_TheLineIsForTheOneThatDecidesTheState()
+    {
+        HomeSummary summary = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateConnection("Ethernet", [RouterAddress], [], DnsServerSource.AutomaticFromNetwork));
+
+        Assert.Equal(DnsProtectionState.DnsNotSecured, summary.State);
+        Assert.Equal("Your router", summary.Line!.DestinationCaption);
+        Assert.StartsWith("This PC to Your router, Ethernet, not encrypted.", summary.Line.SpokenSentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenAVirtualAdapterIsTheCause_TheLineEndsAtThatAdapterByName_AndTheSentenceNamesTheCause()
+    {
+        HomeSummary summary = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
+
+        Assert.Equal(HomeDestinationKind.VpnOrVirtualAdapter, summary.Line!.DestinationKind);
+        Assert.Equal(EvidenceLineKind.NotEncrypted, summary.Line.LineKind);
+        Assert.Equal("Work VPN", summary.Line.DestinationCaption);
+        Assert.Equal("Work VPN: 10.8.0.1", summary.Line.DestinationTooltip);
+        Assert.Equal("A VPN or virtual network uses its own DNS", summary.StateSentence);
+    }
+
+    [Fact]
+    public void WhenTheOwnConnectionAndAVirtualAdapterAreBothNotEncrypted_TheOwnConnectionIsDrawn()
+    {
+        HomeSummary summary = Describe(
+            CreateWifi([RouterAddress], []),
+            CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
+
+        Assert.Equal("Your router", summary.Line!.DestinationCaption);
+        Assert.Equal("Lookups are not set to be encrypted", summary.StateSentence);
+    }
+
+    [Fact]
+    public void WhenAPolicyTurnsEncryptionOff_TheLineKeepsItsProvider_AndTheSentenceNamesThePolicy()
+    {
+        HomeSummary summary = Describe(
+            WindowsConnectivityLevel.InternetAccess,
+            isOrganizationLikely: false,
+            DnsOverHttpsSystemPolicy.Prohibited,
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)));
+
+        Assert.Equal(HomeDestinationKind.DnsProvider, summary.Line!.DestinationKind);
+        Assert.Equal(EvidenceLineKind.NotEncrypted, summary.Line.LineKind);
+        Assert.Equal("Quad9", summary.Line.DestinationCaption);
+        Assert.Equal("A Windows policy turns DNS encryption off", summary.StateSentence);
+    }
+
+    [Fact]
+    public void WithNoConnectionToDraw_TheLineClaimsNothingAboutTheFarEnd()
+    {
+        HomeSummary summary = Describe();
+
+        Assert.Equal(HomeDestinationKind.Unknown, summary.Line!.DestinationKind);
+        Assert.Equal(EvidenceLineKind.NotConfirmed, summary.Line.LineKind);
+        Assert.Equal("Not confirmed", summary.Line.DestinationCaption);
+        Assert.Equal("No Wi-Fi or Ethernet connection was found to check", summary.StateSentence);
+    }
+
+    [Fact]
+    public void ACardOnDetails_SaysTheSettingWithoutRepeatingTheConnectionsName()
+    {
+        Assert.Equal(
+            "Not encrypted",
+            Describe(CreateWifi([RouterAddress], [])).EvidenceRows[0].SettingWithoutConnectionName);
+        Assert.Equal(
+            "Not encrypted. Not managed by DNS Guardian.",
+            Describe(
+                CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+                CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1"))).EvidenceRows[1].SettingWithoutConnectionName);
+    }
+
+    // ---- When DNS was checked, and the last change --------------------------------------
+
+    [Fact]
+    public void TheWordsBesideVerifyNow_SayWhenDnsWasChecked()
+    {
+        string checkedLabel = HomeDescriber.DescribeChecked(ObservationTime, ObservationTime.AddMinutes(5), System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+
+        Assert.Equal("Checked today at 14:31", checkedLabel);
+    }
+
+    [Fact]
+    public void WithoutAnyChange_DetailsSaysNoneWasSeen()
+    {
+        Assert.Equal(
+            "No changes seen yet.",
+            HomeDescriber.DescribeLastChange(latestChange: null, ObservationTime, System.Globalization.CultureInfo.GetCultureInfo("en-GB")));
     }
 
     [Theory]
     [InlineData(DnsChangeAttribution.DnsGuardian, "made by DNS Guardian")]
     [InlineData(DnsChangeAttribution.NetworkContext, "from the network")]
     [InlineData(DnsChangeAttribution.Unknown, "origin unknown")]
-    public void LastLine_NamesTheLatestChange_ItsConnection_AndWhatIsKnownOfItsOrigin(DnsChangeAttribution attribution, string expectedOrigin)
+    public void TheLastChange_IsNamedWithItsConnection_AndWhatIsKnownOfItsOrigin(DnsChangeAttribution attribution, string expectedOrigin)
     {
         DnsConfigurationChangeEvent latestChange = new(
             ObservationTime.AddDays(-1).AddHours(-5),
@@ -347,9 +498,9 @@ public sealed class HomeDescriberTests
             ObservationTrigger.DnsConfigurationChangeSignal,
             attribution);
 
-        string lastLine = HomeDescriber.DescribeLastLine(ObservationTime, latestChange, ObservationTime, System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+        string lastChange = HomeDescriber.DescribeLastChange(latestChange, ObservationTime, System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
 
-        Assert.Equal($"Checked today at 14:31. Last change: yesterday 09:31, Wi-Fi, {expectedOrigin}.", lastLine);
+        Assert.Equal($"Last change: yesterday 09:31, Wi-Fi, {expectedOrigin}.", lastChange);
     }
 
     [Fact]
@@ -388,7 +539,7 @@ public sealed class HomeDescriberTests
 
         foreach (HomeSummary summary in summaries)
         {
-            string everything = string.Join(" ", summary.ProviderLine, summary.WhySentence, summary.UseQuad9Note, summary.SecondaryLine);
+            string everything = string.Join(" ", summary.ProviderLine, summary.StateSentence, summary.WhySentence, summary.UseQuad9Note, summary.SecondaryLine);
             foreach (string alarmWord in new[] { "at risk", "exposed", "threat", "danger", "attack", "!" })
             {
                 Assert.DoesNotContain(alarmWord, everything, StringComparison.OrdinalIgnoreCase);

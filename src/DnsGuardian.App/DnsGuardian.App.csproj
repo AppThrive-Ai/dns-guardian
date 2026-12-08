@@ -25,6 +25,12 @@
     <PublishTrimmed>false</PublishTrimmed>
     <!-- Program.cs provides the entry point so that single-instancing happens before any UI is created. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!--
+      Only for a developer's own local build that is to take screenshots of states the PC
+      is not in (ScreenshotStates.cs). Set by an environment variable on that developer's
+      PC; CI never sets it, so no package given to anyone contains that code.
+    -->
+    <DefineConstants Condition="'$(DNSGUARDIAN_SCREENSHOT_STATES)' == 'true'">$(DefineConstants);DNSGUARDIAN_SCREENSHOT_STATES</DefineConstants>
     <!-- Required by the CsWin32-generated P/Invoke declarations used for the tray icon. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

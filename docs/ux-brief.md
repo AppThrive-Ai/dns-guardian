@@ -583,6 +583,85 @@ section holds.
     "From: <settings before>" and "To: <settings after>" on lines of their own, then
     what is known of who made the change. The settings are worded as before. For a
     connection not seen before: "From: a connection DNS Guardian had not seen before".
+26. **Home is reduced, and two pages are restructured** (owner, 2026-12-08; mock-ups
+    "concept D", `artifacts/concepts/d-home.png` and `d-more.png`). This replaces
+    "evidence on the first screen in every state" and the step 4 layout of Home.
+    Presentation and navigation only: the states, what `HomeSummary` decides, the change
+    flow, the tray and the notifications are as built.
+    - **Home**, one centred column: the line (a PC icon, a line, the state mark at 96, a
+      line, a destination icon), the state title, one sentence, and `Use Quad9` in
+      accent with "Windows asks for your approval first" only when Home offers it. One
+      card slot above the footer. Footer: a refresh icon button named `Verify now`
+      (access key V) with "Checked today at 7:30 AM" beside it; at the right `Details`
+      and a More button whose menu has `Change DNS` and `Settings`.
+    - The end icons are 48 circles with a Segoe Fluent glyph: PC E7F4; cloud E753 for a
+      named DNS provider; E8CE for "Your router" and "A server on your network"; globe
+      E774 for No Internet. Caption under each, 12, secondary color: "This PC" and the
+      row's right-hand label. A long caption is pulled inward. Tooltip on each end
+      icon: the caption, with the addresses on the destination. The line's style is the
+      evidence line's: solid, dashed, dotted, thin grey for No Internet; the mark
+      replaces the small icon on the line.
+    - The sentence: `DNS Secured` "Lookups are set to be encrypted"; `DNS Partly
+      Secured` "Not fully private: Windows may fall back to unencrypted DNS"; `DNS Not
+      Secured` "Lookups are not set to be encrypted"; `No Internet` "DNS is not judged
+      without a connection".
+    - With several connections, Home shows the one that decides the state.
+    - **Details** is a new page, opened by the Details button: the why sentence; one
+      card per connection (name, right-hand label, setting, addresses; other adapters
+      that are a cause, as before); the settings note; "Last change: ..."; rows to
+      `Explain my DNS`, `History` and `Technical details`. The page that was Details is
+      now `Technical details`.
+    - **Change DNS**: the lead sentence; one card "Quad9" with a "Recommended" tag, the
+      approved sentence, and `Use Quad9` in accent at the right. Then "Other options",
+      closed by default: `Quad9 without malware blocking` [Use], `Previous settings`
+      [Restore], `Automatic DNS` [Use]. Each button's name for a screen reader stays
+      the full one. "Why DNS Guardian sets only Quad9" stays at the bottom. All
+      confirmations stay.
+    - **Exit**: nowhere in the window. Settings says "Closing the window keeps DNS
+      Guardian running in the notification area. To exit, right-click its icon there
+      and choose Exit." What happens on exit is unchanged.
+    - Gone from Home entirely: `Restore previous settings` (only on Change DNS),
+      `Explain my DNS`, and the links to History, Settings and Details. The stored
+      record that decided whether Home showed `Restore previous settings` is removed.
+    - Accessibility: the line is one element read as one sentence; the icons and the
+      mark are skipped by a screen reader. Focus at start is on `Verify now`.
+27. **What the mock-ups of decision 26 did not draw** (engineering proposals of
+    2026-12-08, built so that the app has a defined behavior and shown to the owner as
+    screenshots; each waits for the owner's word and is one small change to alter):
+    - Destination icon for "Not recognized" and "Not confirmed": a question mark
+      (E897).
+    - The card slot holds one card: the result of a change, else the offer to set the
+      provider again, else the organization or VPN card, else the introduction. The
+      next shows when the one before it is closed or no longer applies. With the
+      organization or VPN card, `Use Quad9` stays in its place as an ordinary button
+      instead of the accent one.
+    - `Use automatic DNS` on Home for `No Internet` (only when servers are set by
+      hand): an ordinary button where `Use Quad9` would be, with the sentence "If the
+      sign-in page will not open, Use automatic DNS takes DNS servers from this
+      network. Windows asks for your approval first." under it.
+    - When the cause is a VPN or another connection: the line ends at that adapter,
+      named in the caption ("Work VPN"), with glyph E705 for a VPN or virtual adapter
+      and E839 for another connection, a dotted line, and the sentence that names the
+      cause ("A VPN or virtual network uses its own DNS", "Another connection uses its
+      own DNS", "Another connection may fall back to unencrypted DNS"). When the cause
+      is a Windows policy: the line keeps its provider, dotted, and the sentence is "A
+      Windows policy turns DNS encryption off". These sentences are the approved
+      provider lines of decision 85; the fixed sentence of the state would be untrue
+      here.
+    - When settings could not be confirmed, or no Wi-Fi or Ethernet connection was
+      found: the sentence is the approved provider line ("DNS Guardian could not
+      confirm how lookups are set up", "No Wi-Fi or Ethernet connection was found to
+      check").
+    - Minimum size and 200% text: the column starts at the top and scrolls when it
+      does not fit; the title and the sentence wrap; a caption may reach from its
+      icon's outer edge to just short of the mark and wraps beyond that. The line has
+      no text on it, so it is always drawn. The card and the footer do not scroll.
+    - Kept from before, where decision 26 was silent: the lead sentence of Change DNS
+      (the mock-up shortens it; the longer one says which connections are changed);
+      the three rows under "Other options" use the mock-up's short sentences; a
+      result that is a warning or an error keeps its sign, and one that needs no
+      attention is a plain card as drawn; Back from a page opened on Details returns
+      to Details.
 
 ### Wording from the mock-ups
 

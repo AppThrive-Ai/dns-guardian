@@ -204,14 +204,13 @@ Color is never the sole accessibility signal. Always provide text.
 Opening the app shows, on Home:
 
 - The state
-- Who answers lookups
-- Why, in one sentence
-- One evidence row per connection: its encryption setting and its DNS server addresses
+- Who answers lookups, as the far end of a line from this PC, for the connection that decides the state
+- One sentence about the state
 - Last evaluation time
 
-The full lists are on the Details page: Internet connection, active connection, IPv4 and IPv6 DNS servers, VPN or virtual network, and signs of an organization.
+One step away, on the Details page: why, in one sentence, and every connection with its encryption setting and its DNS server addresses. The full lists are on the Technical details page: Internet connection, active connection, IPv4 and IPv6 DNS servers, VPN or virtual network, and signs of an organization.
 
-(Revised 2026-12-08 by the owner; before, opening the app showed all of these as separate items: overall state, resolver, encryption, IPv4 status, IPv6 status, active connection, unexpected resolver status, VPN indication, corporate/managed DNS indication, last evaluation time.)
+(Revised twice on 2026-12-08 by the owner. First: Home showed the state, who answers, why, and one evidence row per connection. Before that, opening the app showed all of these as separate items: overall state, resolver, encryption, IPv4 status, IPv6 status, active connection, unexpected resolver status, VPN indication, corporate/managed DNS indication, last evaluation time.)
 
 Primary actions:
 

@@ -113,17 +113,6 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
-    public void WhetherThereArePreviousSettingsToRestore_IsFalseForANewInstallation_AndIsKept()
-    {
-        Assert.False(AppPreferences.Default.HasPreviousSettingsToRestore);
-
-        AppPreferencesStore store = new(FilePath);
-        Assert.True(store.TrySave(AppPreferences.Default with { HasPreviousSettingsToRestore = true }));
-
-        Assert.True(new AppPreferencesStore(FilePath).Load().HasPreviousSettingsToRestore);
-    }
-
-    [Fact]
     public void TheIntroduction_IsNotYetSeen_OnANewInstallationOrAfterAnUpgrade_AndBeingSeenIsKept()
     {
         Assert.False(AppPreferences.Default.HasSeenIntroduction);
@@ -138,52 +127,19 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
-    public void AFileWrittenBeforeTheRecordExisted_HasNoRecordYet()
+    public void AFileFromAPreviewBuildThatKeptARestoreRecord_IsStillRead_AndTheRecordIsDropped()
     {
-        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": true, "LastAppliedProfileId": "quad9-secure" }""");
+        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": false, "LastAppliedProfileId": "quad9-secure", "ShowNotifications": true, "HasPreviousSettingsToRestore": true, "HasSeenIntroduction": true }""");
+        AppPreferencesStore store = new(FilePath);
 
-        Assert.Null(new AppPreferencesStore(FilePath).Load().HasPreviousSettingsToRestore);
-    }
+        AppPreferences preferences = store.Load();
 
-    [Theory]
-    [InlineData(DnsChangeAttribution.DnsGuardian, true)]
-    [InlineData(DnsChangeAttribution.Unknown, false)]
-    [InlineData(DnsChangeAttribution.NetworkContext, false)]
-    public void ARecordThatWasNeverStarted_StartsFromWhoMadeTheMostRecentChange(DnsChangeAttribution attribution, bool expectedRecord)
-    {
-        AppPreferences preferencesWithoutRecord = AppPreferences.Default with { HasPreviousSettingsToRestore = null };
+        Assert.False(preferences.KeepDnsSettingsBetweenRuns);
+        Assert.Equal("quad9-secure", preferences.LastAppliedProfileId);
+        Assert.True(preferences.HasSeenIntroduction);
+        Assert.Null(preferences.HasPreviousSettingsToRestore);
 
-        Assert.Equal(expectedRecord, preferencesWithoutRecord.WithRestoreRecordStarted(CreateChange(attribution)).HasPreviousSettingsToRestore);
-    }
-
-    [Fact]
-    public void ARecordThatWasNeverStarted_StartsAsNo_WhenTheHistoryIsEmpty()
-    {
-        AppPreferences preferencesWithoutRecord = AppPreferences.Default with { HasPreviousSettingsToRestore = null };
-
-        Assert.False(preferencesWithoutRecord.WithRestoreRecordStarted(mostRecentChange: null).HasPreviousSettingsToRestore);
-    }
-
-    [Fact]
-    public void ARecordThatExists_IsNotChangedByTheHistory()
-    {
-        // After a restore the record says "no", although the restore itself is a change
-        // made by DNS Guardian: the history must not turn it back to "yes".
-        AppPreferences preferencesAfterRestore = AppPreferences.Default with { HasPreviousSettingsToRestore = false };
-
-        Assert.False(preferencesAfterRestore.WithRestoreRecordStarted(CreateChange(DnsChangeAttribution.DnsGuardian)).HasPreviousSettingsToRestore);
-    }
-
-    private static DnsConfigurationChangeEvent CreateChange(DnsChangeAttribution attribution)
-    {
-        RecordedAdapterDnsConfiguration configuration = new(
-            MonitoringTestData.EthernetAdapterId,
-            "Ethernet",
-            [new RecordedDnsServer("192.168.1.1", DnsServerEncryptionConfiguration.NotConfigured, null)],
-            [],
-            DnsServerSource.AutomaticFromNetwork,
-            DnsServerSource.Unknown);
-
-        return new DnsConfigurationChangeEvent(MonitoringTestData.StartTime, null, configuration, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
+        Assert.True(store.TrySave(preferences));
+        Assert.DoesNotContain("HasPreviousSettingsToRestore", File.ReadAllText(FilePath), StringComparison.Ordinal);
     }
 }

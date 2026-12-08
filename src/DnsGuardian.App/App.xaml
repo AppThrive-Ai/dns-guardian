@@ -24,18 +24,22 @@
                     <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemFillColorCautionBrush" />
                     <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#A8452F" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="#00CCCC" />
                     <SolidColorBrush x:Key="DnsGuardianStatePartlySecuredBrush" Color="#FFC107" />
                     <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#D77757" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <StaticResource x:Key="DnsGuardianStateSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <StaticResource x:Key="DnsGuardianStateNotSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <!-- In a contrast theme a button without an outline cannot be told from text. -->
+                    <StaticResource x:Key="DnsGuardianQuietButtonBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -46,7 +50,7 @@
             <x:Double x:Key="DnsGuardianButtonSpacing">8</x:Double>
             <x:Double x:Key="DnsGuardianPageLinkSpacing">8</x:Double>
             <x:Double x:Key="DnsGuardianLabelSpacing">4</x:Double>
-            <x:Double x:Key="DnsGuardianStateMarkSize">36</x:Double>
+            <x:Double x:Key="DnsGuardianStateMarkSize">96</x:Double>
             <x:Double x:Key="DnsGuardianLineIconSize">24</x:Double>
 
             <Style x:Key="DnsGuardianStateTitleTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}" />
@@ -64,6 +68,30 @@
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
                 <Setter Property="Padding" Value="{StaticResource DnsGuardianCardPadding}" />
+            </Style>
+
+            <!-- The circle at each end of Home's line, with a glyph in it. -->
+            <Style x:Key="DnsGuardianEndIconBorderStyle" TargetType="Border">
+                <Setter Property="Width" Value="48" />
+                <Setter Property="Height" Value="48" />
+                <Setter Property="CornerRadius" Value="24" />
+                <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!-- A button that looks like text or an icon until the pointer or the keyboard reaches it: the footer of Home. -->
+            <Style x:Key="DnsGuardianQuietButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianQuietButtonBorderBrush}" />
+            </Style>
+
+            <!-- A row that opens a page: as wide as the page, its words at the left. -->
+            <Style x:Key="DnsGuardianPageRowButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="16,12" />
             </Style>
 
             <!--
@@ -98,22 +126,19 @@
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
                 <Setter Property="StrokeThickness" Value="2" />
             </Style>
+            <!-- Dashed for DNS Partly Secured and dotted for DNS Not Secured: set in code (MainWindow.ApplyLineStyle), because lines cannot share a list of dash lengths. -->
             <Style x:Key="DnsGuardianStatePartlySecuredLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
                 <Setter Property="StrokeThickness" Value="2" />
-                <Setter Property="StrokeDashArray" Value="4,3" />
             </Style>
             <Style x:Key="DnsGuardianStateNotSecuredLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
                 <Setter Property="StrokeThickness" Value="2" />
-                <Setter Property="StrokeDashArray" Value="0.5,3" />
-                <Setter Property="StrokeDashCap" Value="Round" />
             </Style>
+            <!-- Without Internet access nothing is judged: a thin line, with no style that would claim a setting. -->
             <Style x:Key="DnsGuardianStateNoInternetLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
-                <Setter Property="StrokeDashArray" Value="0.5,3" />
-                <Setter Property="StrokeDashCap" Value="Round" />
+                <Setter Property="StrokeThickness" Value="1" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

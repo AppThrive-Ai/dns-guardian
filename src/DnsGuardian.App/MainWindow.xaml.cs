@@ -49,7 +49,13 @@ public sealed partial class MainWindow : Window
     private string lastAnnouncedState = string.Empty;
     private AppPage currentPage = AppPage.Home;
     private DateTimeOffset? lastObservationShownAtUtc;
-    private bool isUseAutomaticDnsOfferedOnHome;
+
+    // The pages Back leads through before Home: Details when a page was opened from it.
+    private readonly List<AppPage> pagesBehindCurrentPage = [];
+
+    // The two cards of Home's one card slot that are not InfoBars.
+    private OrganizationHomeCard? organizationCardForHome;
+    private bool isIntroductionOpen;
 
     // In the units a person sees (docs/ux-brief.md, section 3).
     private const int InitialWindowWidth = 460;
@@ -136,13 +142,6 @@ public sealed partial class MainWindow : Window
         monitoringState = monitoringStateStore.Load();
         ShowRecentChanges();
 
-        // A preferences file from before the record of previous settings existed: the
-        // record starts from the app's own history, once.
-        if (appPreferences.HasPreviousSettingsToRestore is null)
-        {
-            SavePreferences(appPreferences.WithRestoreRecordStarted(monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null));
-        }
-
         // Settings may have changed while the PC slept, and the network usually reconnects
         // on waking. Waking leads to a fresh read once things settle, and to nothing else.
         PowerManager.SystemSuspendStatusChanged += OnSystemSuspendStatusChanged;
@@ -162,6 +161,11 @@ public sealed partial class MainWindow : Window
         }
 
         VerifyNowButton.Loaded += (_, _) => FocusVerifyNowWhenHomeIsShown();
+        ThisPcCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
+        DestinationCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
+        HomeLineGrid.SizeChanged += (_, _) => PlaceHomeLineCaptions();
+        PageScrollViewer.SizeChanged += (_, _) => CentreHomeInItsSpace();
+        HomePage.SizeChanged += (_, _) => CentreHomeInItsSpace();
 
         // A screen reader reads each action's sentence with its button.
         AutomationProperties.GetDescribedBy(UseQuad9Button).Add(UseQuad9SentenceText);
@@ -180,12 +184,6 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Raised on the UI thread when a notification should be shown to the user.</summary>
     public event EventHandler<UserNotification>? NotificationRequested;
-
-    /// <summary>
-    /// Raised when the user chose Exit in the window. The handler runs the same exit path
-    /// as the notification-area menu, so that exiting does not depend on finding the icon.
-    /// </summary>
-    public event EventHandler? ExitRequested;
 
     /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
     public void StartObserving()
@@ -208,19 +206,23 @@ public sealed partial class MainWindow : Window
             ShowPage(AppPage.Home);
         }
 
-        // The introduction is shown the first time the window is, and stays until it is
-        // closed or the app ends. It is recorded as seen at once, so it never comes back.
+        // The introduction waits for its turn in Home's card slot from the first time
+        // the window is shown, until it is closed or the app ends. It is recorded as
+        // seen when it is first on screen, so it never comes back.
         if (!appPreferences.HasSeenIntroduction)
         {
-            IntroductionCard.Visibility = Visibility.Visible;
-            SavePreferences(appPreferences with { HasSeenIntroduction = true });
+            isIntroductionOpen = true;
+            ShowOneHomeCard();
         }
 
         AppWindow.Show();
         Activate();
     }
 
-    /// <summary>The window's pages. Home is the first; the others are reached from it.</summary>
+    /// <summary>
+    /// The window's pages. Home is the first. Details, Change DNS and Settings are reached
+    /// from Home; Explain my DNS, History and Technical details from Details.
+    /// </summary>
     private enum AppPage
     {
         Home,
@@ -229,6 +231,21 @@ public sealed partial class MainWindow : Window
         History,
         Settings,
         Details,
+        TechnicalDetails,
+    }
+
+    private static string DescribePageTitle(AppPage page)
+    {
+        return page switch
+        {
+            AppPage.Explain => "Explain my DNS",
+            AppPage.ChangeDns => "Change DNS",
+            AppPage.History => "History",
+            AppPage.Settings => "Settings",
+            AppPage.Details => "Details",
+            AppPage.TechnicalDetails => "Technical details",
+            _ => "Home",
+        };
     }
 
     /// <summary>
@@ -246,25 +263,37 @@ public sealed partial class MainWindow : Window
         HistoryPage.Visibility = page == AppPage.History ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == AppPage.Settings ? Visibility.Visible : Visibility.Collapsed;
         DetailsPage.Visibility = page == AppPage.Details ? Visibility.Visible : Visibility.Collapsed;
+        TechnicalDetailsPage.Visibility = page == AppPage.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
 
-        PageHeader.Visibility = page == AppPage.Home ? Visibility.Collapsed : Visibility.Visible;
-        PageTitleText.Text = page switch
+        bool isHome = page == AppPage.Home;
+        if (isHome)
         {
-            AppPage.Explain => "Explain my DNS",
-            AppPage.ChangeDns => "Change DNS",
-            AppPage.History => "History",
-            AppPage.Settings => "Settings",
-            AppPage.Details => "Details",
-            _ => string.Empty,
-        };
+            pagesBehindCurrentPage.Clear();
+        }
 
-        // "Today" and "Yesterday" in the list are counted from the moment it is drawn.
+        // Home is one column in the middle of the space above its footer; a page starts
+        // at the top left and is read downward.
+        PagesPanel.HorizontalAlignment = isHome ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        HomeFooter.Visibility = isHome ? Visibility.Visible : Visibility.Collapsed;
+
+        PageHeader.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
+        PageTitleText.Text = isHome ? string.Empty : DescribePageTitle(page);
+        string backName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
+        AutomationProperties.SetName(BackButton, backName);
+        ToolTipService.SetToolTip(BackButton, $"{backName} (Alt+Left)");
+
+        // "Today" and "Yesterday" are counted from the moment they are drawn.
         if (page == AppPage.History)
         {
             ShowRecentChanges();
         }
+        else if (page == AppPage.Details)
+        {
+            ShowCheckedAndLastChange();
+        }
 
         currentPage = page;
+        ShowOneHomeCard();
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
         Control controlToFocus = page == AppPage.Home ? VerifyNowButton : BackButton;
@@ -278,22 +307,40 @@ public sealed partial class MainWindow : Window
     {
         if (sender is FrameworkElement { Tag: string pageName } && Enum.TryParse(pageName, out AppPage page))
         {
+            // Back from a page opened on Details returns to Details.
+            if (currentPage != AppPage.Home)
+            {
+                pagesBehindCurrentPage.Add(currentPage);
+            }
+
             ShowPage(page);
         }
     }
 
     private void OnBackClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        ShowPage(AppPage.Home);
+        GoBack();
     }
 
     private void OnBackAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs invokedEventArguments)
     {
         if (currentPage != AppPage.Home)
         {
-            ShowPage(AppPage.Home);
+            GoBack();
             invokedEventArguments.Handled = true;
         }
+    }
+
+    private void GoBack()
+    {
+        AppPage pageBehind = AppPage.Home;
+        if (pagesBehindCurrentPage.Count > 0)
+        {
+            pageBehind = pagesBehindCurrentPage[^1];
+            pagesBehindCurrentPage.RemoveAt(pagesBehindCurrentPage.Count - 1);
+        }
+
+        ShowPage(pageBehind);
     }
 
     /// <summary>Really closes the window. Used only when the user chooses Exit.</summary>
@@ -319,15 +366,45 @@ public sealed partial class MainWindow : Window
         sender.Hide();
     }
 
-    private void OnExitClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        ExitRequested?.Invoke(this, EventArgs.Empty);
-    }
-
     private void OnCloseIntroductionClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        IntroductionCard.Visibility = Visibility.Collapsed;
+        isIntroductionOpen = false;
+        ShowOneHomeCard();
         VerifyNowButton.Focus(FocusState.Programmatic);
+    }
+
+    private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
+    {
+        ShowOneHomeCard();
+    }
+
+    /// <summary>
+    /// Home has room for one card above its footer. When several apply, the one that
+    /// matters most now is shown: the result of a change, then the offer to set the
+    /// provider again, then the organization or VPN card, then the introduction. The next
+    /// shows when the one before it is closed or no longer applies.
+    /// </summary>
+    private void ShowOneHomeCard()
+    {
+        bool isResultShown = ChangeResultInfoBar.IsOpen;
+        bool isOfferShown = !isResultShown && ReapplyOfferInfoBar.IsOpen;
+        bool isOrganizationCardShown = !isResultShown && !isOfferShown && organizationCardForHome is not null;
+        bool isIntroductionShown = !isResultShown && !isOfferShown && !isOrganizationCardShown && isIntroductionOpen;
+
+        ChangeResultInfoBar.Visibility = isResultShown ? Visibility.Visible : Visibility.Collapsed;
+        ReapplyOfferInfoBar.Visibility = isOfferShown ? Visibility.Visible : Visibility.Collapsed;
+        OrganizationCard.Visibility = isOrganizationCardShown ? Visibility.Visible : Visibility.Collapsed;
+        IntroductionCard.Visibility = isIntroductionShown ? Visibility.Visible : Visibility.Collapsed;
+
+        bool isOnHome = currentPage == AppPage.Home;
+        HomeCardSlot.Visibility = isOnHome && (isResultShown || isOfferShown || isOrganizationCardShown || isIntroductionShown)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (isOnHome && isIntroductionShown && !appPreferences.HasSeenIntroduction)
+        {
+            SavePreferences(appPreferences with { HasSeenIntroduction = true });
+        }
     }
 
     private void OnVerifyNowClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -424,7 +501,12 @@ public sealed partial class MainWindow : Window
         ChangeResultInfoBar.Message = changeResult.Message;
         ChangeResultDetailText.Text = changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail;
         ChangeResultDetailText.Visibility = changeResult.TechnicalDetail is null ? Visibility.Collapsed : Visibility.Visible;
+
+        // A result that needs no attention is a plain card, as drawn; a warning or an
+        // error keeps Windows' sign for it.
+        ChangeResultInfoBar.IsIconVisible = changeResult.Severity != DnsChangeResultSeverity.Informational;
         ChangeResultInfoBar.IsOpen = true;
+        ShowOneHomeCard();
     }
 
     private void ShowObservation(DnsObservation observation, bool isEarlyObservation = false)
@@ -436,6 +518,13 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        // A developer's local build only (ScreenshotStates.cs). A rewritten observation
+        // is shown like an early one: never compared, recorded or notified about.
+        observation = ScreenshotStates.Replace(observation, global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+        isEarlyObservation = true;
+#endif
 
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
 
@@ -457,6 +546,10 @@ public sealed partial class MainWindow : Window
             managedEnvironmentSignals = managedEnvironmentReader.ReadSignals();
         }
 
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        managedEnvironmentSignals = ScreenshotStates.ReplaceSignals(managedEnvironmentSignals, global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+#endif
+
         OrganizationManagementAssessment organizationAssessment = OrganizationManagementAssessor.Assess(managedEnvironmentSignals, observation);
         OrganizationSummaryText.Text = OrganizationManagementDescriber.DescribeSummary(organizationAssessment);
         OrganizationFindingsText.Text = OrganizationManagementDescriber.DescribeFindings(organizationAssessment);
@@ -472,7 +565,7 @@ public sealed partial class MainWindow : Window
         ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment, homeSummary.OffersUseQuad9));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;
-        ShowLastLine();
+        ShowCheckedAndLastChange();
 
         AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
         ChangeNotificationText.Text = string.Create(
@@ -488,7 +581,7 @@ public sealed partial class MainWindow : Window
             WatchForChanges(observation, evaluation);
 
             // The latest change may be the one just recorded.
-            ShowLastLine();
+            ShowCheckedAndLastChange();
         }
     }
 
@@ -502,12 +595,10 @@ public sealed partial class MainWindow : Window
 
         StateMarkIcon.UriSource = new Uri($"ms-appx:///Assets/{currentStateIconName}Mark.png");
         StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
-        StateMarkIcon.Visibility = Visibility.Visible;
 
         StateTitleText.Text = homeSummary.StateTitle;
-        ProviderLineText.Text = homeSummary.ProviderLine;
-        WhySentenceText.Text = homeSummary.WhySentence;
-        WhySentenceText.Visibility = homeSummary.WhySentence.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        StateSentenceText.Text = homeSummary.StateSentence;
+        ShowHomeLine(homeSummary.Line);
 
         // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
         // screen reader hears it when the window opens.
@@ -521,32 +612,29 @@ public sealed partial class MainWindow : Window
 
         // Nothing tells a screen reader when the words on Home change. Said once per
         // change, never on a repeat of the same state.
-        string stateAnnouncement = $"{homeSummary.StateTitle}, {homeSummary.ProviderLine}. {homeSummary.WhySentence}";
+        string stateAnnouncement = $"{homeSummary.StateTitle}. {homeSummary.StateSentence}.";
         if (stateAnnouncement != lastAnnouncedState)
         {
             lastAnnouncedState = stateAnnouncement;
             AnnounceToScreenReader(StateTitleText, stateAnnouncement, "DnsGuardianProtectionState");
         }
 
-        EvidenceRowsPanel.Children.Clear();
-        foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
-        {
-            EvidenceRowsPanel.Children.Add(CreateEvidenceRow(evidenceRow));
-        }
-
-        OrganizationCard.Visibility = organizationCard is null ? Visibility.Collapsed : Visibility.Visible;
+        organizationCardForHome = organizationCard;
         OrganizationCardTitleText.Text = organizationCard?.Title ?? string.Empty;
         OrganizationCardMessageText.Text = organizationCard?.Message ?? string.Empty;
 
         // With signs of an organization or a VPN the change is confirmed first, so Use
-        // Quad9 is not the button the eye is led to: it is an ordinary button in the row
-        // of quiet actions, after the card that says why.
-        bool isUseQuad9TheAccentAction = homeSummary.OffersUseQuad9 && organizationCard is null;
-        UseQuad9HomeArea.Visibility = isUseQuad9TheAccentAction ? Visibility.Visible : Visibility.Collapsed;
-        UseQuad9QuietHomeButton.Visibility = homeSummary.OffersUseQuad9 && organizationCard is not null ? Visibility.Visible : Visibility.Collapsed;
-        UseQuad9NoteText.Text = homeSummary.UseQuad9Note;
+        // Quad9 is not the button the eye is led to: it stays in its place as an
+        // ordinary button, and the card in the slot below says why.
+        UseQuad9HomeArea.Visibility = homeSummary.OffersUseQuad9 ? Visibility.Visible : Visibility.Collapsed;
+        UseQuad9HomeButton.Style = (Style)Application.Current.Resources[organizationCard is null ? "AccentButtonStyle" : "DefaultButtonStyle"];
+
+        // The fuller sentence, with what the change does, is the button's help text, so
+        // a screen reader reads it with the button.
         AutomationProperties.SetHelpText(UseQuad9HomeButton, homeSummary.UseQuad9Note);
-        AutomationProperties.SetHelpText(UseQuad9QuietHomeButton, homeSummary.UseQuad9Note);
+
+        UseAutomaticDnsHomeArea.Visibility = homeSummary.OffersUseAutomaticDns ? Visibility.Visible : Visibility.Collapsed;
+        UseAutomaticDnsHomeNoteText.Text = homeSummary.OffersUseAutomaticDns ? homeSummary.SecondaryLine : string.Empty;
 
         // Until the first check Verify now is unavailable and cannot take the keyboard
         // focus, which then falls on the first control of the page. Once the button is
@@ -558,160 +646,230 @@ public sealed partial class MainWindow : Window
             FocusVerifyNowWhenHomeIsShown();
         }
 
-        isUseAutomaticDnsOfferedOnHome = homeSummary.OffersUseAutomaticDns;
-        ShowHomeButtonsThatDependOnWhatWasDone();
+        // Details carries what Home does not spell out.
+        WhySentenceText.Text = homeSummary.WhySentence;
+        ConnectionCardsPanel.Children.Clear();
+        foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
+        {
+            ConnectionCardsPanel.Children.Add(CreateConnectionCard(evidenceRow));
+        }
 
-        SecondaryLineText.Text = homeSummary.SecondaryLine;
-        SecondaryLineText.Visibility = homeSummary.SecondaryLine.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-        // The organization card carries the same link, so it is not shown twice.
-        bool isLinkToDetailsShownHere = homeSummary.LinksToDetails && organizationCard is null;
-        SeeWhatWasFoundLink.Visibility = isLinkToDetailsShownHere ? Visibility.Visible : Visibility.Collapsed;
-        SecondaryArea.Visibility = homeSummary.SecondaryLine.Length > 0 || isLinkToDetailsShownHere ? Visibility.Visible : Visibility.Collapsed;
+        // On Home this sentence is the note under Use automatic DNS, so it is not said twice.
+        bool isSecondaryLineOnDetails = homeSummary.SecondaryLine.Length > 0 && !homeSummary.OffersUseAutomaticDns;
+        SecondaryLineText.Text = isSecondaryLineOnDetails ? homeSummary.SecondaryLine : string.Empty;
+        SecondaryLineText.Visibility = isSecondaryLineOnDetails ? Visibility.Visible : Visibility.Collapsed;
+
+        ShowOneHomeCard();
     }
 
     /// <summary>
-    /// "Restore previous settings" is on Home only when DNS Guardian's own record says it
-    /// changed settings and has not restored since. "Use automatic DNS" is on Home only
-    /// when Home's words offer it. Both are always on the Change DNS page.
+    /// Draws Home's line for the connection that decides the state. The line's style
+    /// repeats the encryption setting, so it does not rely on color; the far icon says
+    /// what kind of thing answers. A screen reader gets the whole line as one sentence.
     /// </summary>
-    private void ShowHomeButtonsThatDependOnWhatWasDone()
+    private void ShowHomeLine(HomeLine? line)
     {
-        RestoreHomeButton.Visibility = appPreferences.HasPreviousSettingsToRestore == true ? Visibility.Visible : Visibility.Collapsed;
-        UseAutomaticDnsHomeButton.Visibility = isUseAutomaticDnsOfferedOnHome ? Visibility.Visible : Visibility.Collapsed;
+        // Before the first read there is nothing to draw. The space is kept, so that
+        // the words do not jump when the line appears.
+        if (line is null)
+        {
+            HomeLineGrid.Opacity = 0;
+            return;
+        }
+
+        HomeLineGrid.Opacity = 1;
+
+        ApplyLineStyle(HomeLineBeforeMark, line.LineKind);
+        ApplyLineStyle(HomeLineAfterMark, line.LineKind);
+
+        DestinationIcon.Glyph = line.DestinationKind switch
+        {
+            HomeDestinationKind.DnsProvider => "\uE753",
+            HomeDestinationKind.LocalNetwork => "\uE8CE",
+            HomeDestinationKind.NotReached => "\uE774",
+            HomeDestinationKind.VpnOrVirtualAdapter => "\uE705",
+            HomeDestinationKind.OtherConnection => "\uE839",
+            _ => "\uE897",
+        };
+        DestinationCaptionText.Text = line.DestinationCaption;
+        ToolTipService.SetToolTip(DestinationIconBorder, line.DestinationTooltip);
+
+        // This one sentence is what a screen reader reads for the whole line.
+        AutomationProperties.SetName(ThisPcCaptionText, line.SpokenSentence);
     }
 
     /// <summary>
-    /// Draws one evidence row: "This PC", a line with an icon on it, and who answers.
-    /// The line's style and the icon repeat the encryption setting, so the row does not
-    /// rely on color. A screen reader gets the whole row as one sentence.
+    /// Puts Home's column in the middle of the space above the card and the footer.
+    /// When the column is taller than that space, with large text or a small window, it
+    /// starts at the top and the page scrolls.
     /// </summary>
-    private static Grid CreateEvidenceRow(HomeEvidenceRow evidenceRow)
+    /// <remarks>
+    /// Done with a margin, not with vertical alignment: content that is centred in a
+    /// scrolling area and taller than it is cut off at the top, out of reach of
+    /// scrolling (seen on a local build of 2026-12-08 at the minimum window size).
+    /// </remarks>
+    private void CentreHomeInItsSpace()
     {
-        string stateName = evidenceRow.LineKind switch
+        double spaceForHome = PageScrollViewer.ActualHeight - PageScrollViewer.Padding.Top - PageScrollViewer.Padding.Bottom;
+        double marginAbove = Math.Max(0, Math.Floor((spaceForHome - HomePage.ActualHeight) / 2));
+        if (HomePage.Margin.Top != marginAbove)
+        {
+            HomePage.Margin = new Thickness(0, marginAbove, 0, 0);
+        }
+    }
+
+    /// <summary>
+    /// Centres each caption under its icon. A caption wider than its icon would reach
+    /// into the page margin, so it is then kept flush with the icon's outer edge, which
+    /// pulls it inward. It may reach from its icon's outer edge to just short of the
+    /// mark, and wraps beyond that, so that it never runs under the mark.
+    /// </summary>
+    private void PlaceHomeLineCaptions()
+    {
+        const double HalfOfEndIcon = 24;
+        const double TopOfCaption = 78;
+        const double GapBeforeMark = 4;
+        double widestCaption = (2 * HalfOfEndIcon) + HomeLineGrid.ColumnSpacing + Math.Max(HomeLineAfterMark.ActualWidth, 0) + HomeLineGrid.ColumnSpacing - GapBeforeMark;
+        ThisPcCaptionText.MaxWidth = widestCaption;
+        DestinationCaptionText.MaxWidth = widestCaption;
+        ThisPcCaptionText.Margin = new Thickness(Math.Max(HalfOfEndIcon - (ThisPcCaptionText.ActualWidth / 2), 0), TopOfCaption, 0, 0);
+        DestinationCaptionText.Margin = new Thickness(0, TopOfCaption, Math.Max(HalfOfEndIcon - (DestinationCaptionText.ActualWidth / 2), 0), 0);
+    }
+
+    /// <summary>
+    /// Gives a line its state's color and thickness from the style, and its dashes here.
+    /// </summary>
+    /// <remarks>
+    /// The dashes cannot come from the style: a style holds one list of dash lengths, and
+    /// a list can belong to one line only. On a local build of 2026-12-08 the second of
+    /// two lines that shared a style was drawn solid.
+    /// </remarks>
+    private static void ApplyLineStyle(Microsoft.UI.Xaml.Shapes.Line line, EvidenceLineKind lineKind)
+    {
+        line.Style = (Style)Application.Current.Resources[$"DnsGuardianState{GetLineStyleName(lineKind)}LineStyle"];
+        switch (lineKind)
+        {
+            case EvidenceLineKind.FallbackAllowed:
+                line.StrokeDashArray = [4, 3];
+                line.StrokeDashCap = Microsoft.UI.Xaml.Media.PenLineCap.Flat;
+                break;
+            case EvidenceLineKind.NotEncrypted or EvidenceLineKind.NotConfirmed:
+                line.StrokeDashArray = [0.5, 3];
+                line.StrokeDashCap = Microsoft.UI.Xaml.Media.PenLineCap.Round;
+                break;
+            default:
+                line.StrokeDashArray = null;
+                line.StrokeDashCap = Microsoft.UI.Xaml.Media.PenLineCap.Flat;
+                break;
+        }
+    }
+
+    private static string GetLineStyleName(EvidenceLineKind lineKind)
+    {
+        return lineKind switch
         {
             EvidenceLineKind.EncryptionRequired => "Secured",
             EvidenceLineKind.FallbackAllowed => "PartlySecured",
             EvidenceLineKind.NotReached => "NoInternet",
             _ => "NotSecured",
         };
-        Style iconStyle = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
-        Style lineStyle = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}LineStyle"];
-        double lineIconSize = (double)Application.Current.Resources["DnsGuardianLineIconSize"];
+    }
 
-        Grid rowGrid = new() { ColumnSpacing = 8, RowSpacing = 2 };
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 16 });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 16 });
-        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        rowGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+    /// <summary>
+    /// Draws one connection for the Details page: its name, who answers, its encryption
+    /// setting with an icon that repeats it, and its DNS server addresses. A screen
+    /// reader gets the whole card as one sentence.
+    /// </summary>
+    private static Border CreateConnectionCard(HomeEvidenceRow evidenceRow)
+    {
+        string stateName = GetLineStyleName(evidenceRow.LineKind);
+        Style captionStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
+        Microsoft.UI.Xaml.Media.Brush secondaryTextBrush = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 
-        Style labelStyle = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
-        TextBlock thisPcLabel = new() { Text = "This PC", Style = labelStyle, VerticalAlignment = VerticalAlignment.Center };
-        Microsoft.UI.Xaml.Shapes.Line lineBeforeIcon = CreateEvidenceLine(lineStyle);
-        Microsoft.UI.Xaml.Shapes.Line lineAfterIcon = CreateEvidenceLine(lineStyle);
-        AddToEvidenceRow(rowGrid, thisPcLabel, column: 0);
-        AddToEvidenceRow(rowGrid, lineBeforeIcon, column: 1);
+        Grid cardGrid = new() { ColumnSpacing = 8, RowSpacing = 4 };
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        TextBlock connectionNameText = new()
+        {
+            Text = evidenceRow.ConnectionName,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+        };
+        AutomationProperties.SetAccessibilityView(connectionNameText, AccessibilityView.Raw);
+        Grid.SetColumnSpan(connectionNameText, 2);
+        cardGrid.Children.Add(connectionNameText);
+
+        TextBlock providerLabelText = new()
+        {
+            Text = evidenceRow.ProviderLabel,
+            Foreground = secondaryTextBrush,
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Right,
+            MaxWidth = 180,
+        };
+        AutomationProperties.SetAccessibilityView(providerLabelText, AccessibilityView.Raw);
+        Grid.SetColumn(providerLabelText, 2);
+        cardGrid.Children.Add(providerLabelText);
 
         // DNS Not Secured, and settings that could not be confirmed, show an eye: lookups
         // can be seen. The other kinds show their lock, without letters at this size.
-        IconElement lineIcon = stateName == "NotSecured"
-            ? new FontIcon { Glyph = "\uE890", FontSize = 16 }
+        IconElement settingIcon = stateName == "NotSecured"
+            ? new FontIcon { Glyph = "\uE890", FontSize = 14 }
             : new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true };
-        lineIcon.Style = iconStyle;
-        lineIcon.Width = lineIconSize;
-        lineIcon.Height = lineIconSize;
-        AddToEvidenceRow(rowGrid, lineIcon, column: 2);
+        settingIcon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        settingIcon.Width = 16;
+        settingIcon.Height = 16;
+        settingIcon.VerticalAlignment = VerticalAlignment.Top;
+        settingIcon.Margin = new Thickness(0, 2, 0, 0);
+        AutomationProperties.SetAccessibilityView(settingIcon, AccessibilityView.Raw);
+        Grid.SetRow(settingIcon, 1);
+        cardGrid.Children.Add(settingIcon);
 
-        AddToEvidenceRow(rowGrid, lineAfterIcon, column: 3);
-        TextBlock providerLabel = new()
-        {
-            Text = evidenceRow.ProviderLabel,
-            Style = labelStyle,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 160,
-        };
-        AddToEvidenceRow(rowGrid, providerLabel, column: 4);
-
-        // With large text or a narrow window the line no longer fits between its two
-        // labels. It is then left out and the row is text only: the sentence below
-        // already says everything the line does (docs/ux-brief.md, "200% text"). Whether
-        // it fits depends only on the labels and the row's width, never on the line
-        // itself, so showing and hiding it cannot flip back and forth.
-        void ShowLineOnlyWhenItFits()
-        {
-            double widthNeededWithLine = thisPcLabel.ActualWidth + providerLabel.ActualWidth + lineIconSize
-                + (2 * ShortestEvidenceLine) + (4 * rowGrid.ColumnSpacing);
-            Visibility lineVisibility = rowGrid.ActualWidth >= widthNeededWithLine ? Visibility.Visible : Visibility.Collapsed;
-            lineBeforeIcon.Visibility = lineVisibility;
-            lineIcon.Visibility = lineVisibility;
-            lineAfterIcon.Visibility = lineVisibility;
-        }
-
-        rowGrid.SizeChanged += (_, _) => ShowLineOnlyWhenItFits();
-        thisPcLabel.SizeChanged += (_, _) => ShowLineOnlyWhenItFits();
-        providerLabel.SizeChanged += (_, _) => ShowLineOnlyWhenItFits();
-
-        // This one sentence is what a screen reader reads for the whole row.
-        TextBlock settingText = new() { Text = evidenceRow.SettingSentence, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        // This one sentence is what a screen reader reads for the whole card.
+        TextBlock settingText = new() { Text = evidenceRow.SettingWithoutConnectionName, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetName(settingText, evidenceRow.SpokenSentence);
         Grid.SetRow(settingText, 1);
-        Grid.SetColumnSpan(settingText, 5);
-        rowGrid.Children.Add(settingText);
+        Grid.SetColumn(settingText, 1);
+        Grid.SetColumnSpan(settingText, 2);
+        cardGrid.Children.Add(settingText);
 
         TextBlock addressText = new()
         {
             Text = evidenceRow.AddressLine,
-            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            Style = captionStyle,
+            Foreground = secondaryTextBrush,
             TextWrapping = TextWrapping.Wrap,
             IsTextSelectionEnabled = true,
         };
         AutomationProperties.SetAccessibilityView(addressText, AccessibilityView.Raw);
         Grid.SetRow(addressText, 2);
-        Grid.SetColumnSpan(addressText, 5);
-        rowGrid.Children.Add(addressText);
+        Grid.SetColumnSpan(addressText, 3);
+        cardGrid.Children.Add(addressText);
 
-        return rowGrid;
+        return new Border { Style = (Style)Application.Current.Resources["DnsGuardianCardStyle"], Child = cardGrid };
     }
 
-    // A line shorter than this on either side of its icon no longer reads as a line.
-    private const double ShortestEvidenceLine = 24;
-
-    private static Microsoft.UI.Xaml.Shapes.Line CreateEvidenceLine(Style lineStyle)
-    {
-        return new Microsoft.UI.Xaml.Shapes.Line
-        {
-            X1 = 0,
-            X2 = 1,
-            Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill,
-            VerticalAlignment = VerticalAlignment.Center,
-            Style = lineStyle,
-        };
-    }
-
-    /// <summary>Adds a part of the drawn line; a screen reader skips it, because the sentence below says it all.</summary>
-    private static void AddToEvidenceRow(Grid rowGrid, FrameworkElement element, int column)
-    {
-        AutomationProperties.SetAccessibilityView(element, AccessibilityView.Raw);
-        Grid.SetColumn(element, column);
-        rowGrid.Children.Add(element);
-    }
-
-    private void ShowLastLine()
+    /// <summary>
+    /// When DNS was last checked, beside Verify now on Home, and the latest change DNS
+    /// Guardian saw, on Details.
+    /// </summary>
+    private void ShowCheckedAndLastChange()
     {
         if (lastObservationShownAtUtc is null)
         {
             return;
         }
 
-        LastLineText.Text = HomeDescriber.DescribeLastLine(
-            lastObservationShownAtUtc.Value,
+        DateTimeOffset now = DateTimeOffset.Now;
+        CheckedText.Text = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
+        LastChangeText.Text = HomeDescriber.DescribeLastChange(
             monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null,
-            DateTimeOffset.Now,
+            now,
             CultureInfo.CurrentCulture);
     }
 
@@ -867,12 +1025,14 @@ public sealed partial class MainWindow : Window
         if (profileOfferedAfterStart is null)
         {
             ReapplyOfferInfoBar.IsOpen = false;
+            ShowOneHomeCard();
             return;
         }
 
         ReapplyOfferInfoBar.Message = $"You last set {profileOfferedAfterStart.DisplayName} through DNS Guardian, and Windows is not using it now. Nothing has been changed. Windows will ask for your approval if you choose to set it again.";
         ReapplyOfferButton.Content = $"Use {profileOfferedAfterStart.DisplayName}";
         ReapplyOfferInfoBar.IsOpen = true;
+        ShowOneHomeCard();
     }
 
     private async void OnReapplyOfferClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -891,6 +1051,8 @@ public sealed partial class MainWindow : Window
         {
             wasReapplyOfferDismissed = true;
         }
+
+        ShowOneHomeCard();
     }
 
     private void OnKeepDnsSettingsChanged(object sender, RoutedEventArgs routedEventArguments)
@@ -1030,6 +1192,9 @@ public sealed partial class MainWindow : Window
         string processDescription = Environment.IsPrivilegedProcess
             ? "WARNING: this app is running elevated, which it never should in normal use"
             : "running without administrator rights";
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        processDescription += ". WARNING: this is a developer's build that can show states the PC is not in, for screenshots. Do not use it";
+#endif
 
         try
         {
@@ -1122,13 +1287,7 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        // "Already set" changed nothing, so it saved no new previous settings either.
-        SavePreferences(appPreferences with
-        {
-            LastAppliedProfileId = profile.ProfileId,
-            HasPreviousSettingsToRestore = appPreferences.HasPreviousSettingsToRestore == true || changeResult.Outcome == DnsChangeOutcome.Completed,
-        });
-        ShowHomeButtonsThatDependOnWhatWasDone();
+        SavePreferences(appPreferences with { LastAppliedProfileId = profile.ProfileId });
         return true;
     }
 
@@ -1198,8 +1357,10 @@ public sealed partial class MainWindow : Window
         DnsObservation observationAfterRestore = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
         DnsProfile? profileNowInEffect = DnsProfile.BuiltIn
             .FirstOrDefault(profile => DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterRestore, profile) is null);
-        SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId, HasPreviousSettingsToRestore = false });
-        ShowHomeButtonsThatDependOnWhatWasDone();
+        if (appPreferences.LastAppliedProfileId != profileNowInEffect?.ProfileId)
+        {
+            SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId });
+        }
     }
 
     /// <summary>
@@ -1208,12 +1369,9 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ForgetLastAppliedProfileAfter(DnsChangeResult? changeResult)
     {
-        // Going to automatic DNS is itself a change DNS Guardian made, with the settings
-        // from before it saved, so there is something to restore afterwards.
-        if (changeResult?.Outcome == DnsChangeOutcome.Completed)
+        if (changeResult?.Outcome == DnsChangeOutcome.Completed && appPreferences.LastAppliedProfileId is not null)
         {
-            SavePreferences(appPreferences with { LastAppliedProfileId = null, HasPreviousSettingsToRestore = true });
-            ShowHomeButtonsThatDependOnWhatWasDone();
+            SavePreferences(appPreferences with { LastAppliedProfileId = null });
         }
     }
 
@@ -1272,8 +1430,9 @@ public sealed partial class MainWindow : Window
         DnsChangeResult? changeResult = null;
         DnsChangeResult resultToShow;
 
-        // A change can start from Home, from the offer bar or on exit. Its progress is
-        // always shown on the Change DNS page, where the four actions wait, unavailable.
+        // A change can start from Home, from the offer or on exit. Its progress is always
+        // shown on the Change DNS page, where the actions wait, unavailable.
+        pagesBehindCurrentPage.Clear();
         ShowPage(AppPage.ChangeDns);
 
         SetDnsChangeButtonsEnabled(false);
@@ -1328,8 +1487,6 @@ public sealed partial class MainWindow : Window
         isDnsChangeRunning = !isEnabled;
         UseQuad9Button.IsEnabled = isEnabled;
         UseQuad9HomeButton.IsEnabled = isEnabled;
-        UseQuad9QuietHomeButton.IsEnabled = isEnabled;
-        RestoreHomeButton.IsEnabled = isEnabled;
         UseAutomaticDnsHomeButton.IsEnabled = isEnabled;
         UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
