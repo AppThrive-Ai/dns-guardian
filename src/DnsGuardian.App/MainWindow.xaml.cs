@@ -102,6 +102,8 @@ public sealed partial class MainWindow : Window
     private bool isAwaitingStateAfterOwnChange;
     private DateTimeOffset lastWatchedObservationAtUtc = DateTimeOffset.MinValue;
     private bool isExiting;
+    private readonly global::Windows.UI.ViewManagement.AccessibilitySettings accessibilitySettings = new();
+    private Microsoft.UI.Windowing.TitleBarTheme? windowButtonsThemeSetLast;
     private bool isShowingStartupTaskState;
     private DnsObservation? lastObservationShown;
     private string currentStateIconName = GetStateIconName(DnsProtectionState.NoInternet);
@@ -115,7 +117,10 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         if (Content is FrameworkElement windowContent)
         {
-            windowContent.ActualThemeChanged += (_, _) => MatchWindowButtonsToTheme();
+            // Not done inside the notification itself: see MatchWindowButtonsToTheme.
+            windowContent.ActualThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                MatchWindowButtonsToTheme);
             MatchWindowButtonsToTheme();
         }
 
@@ -874,14 +879,31 @@ public sealed partial class MainWindow : Window
     /// Windows draws those three buttons, and picks their color when the app starts.
     /// When Windows went from light to dark while the app ran, the content followed and
     /// the buttons stayed black on the dark bar (issue 21, build 0.1.1086.0).
+    /// <para>
+    /// The title bar is left alone while a contrast theme is on, and is only touched
+    /// when the theme to set differs from the one set last, and never from inside the
+    /// theme-change notification. Build 0.1.1087.0 set it inside every notification,
+    /// and the app ended at about one in five switches of a contrast theme (issue 27;
+    /// Windows recorded a failed indirect-call check, with no managed exception). In a
+    /// contrast theme Windows draws the buttons in the theme's own colors, so nothing
+    /// is needed there, and turning a contrast theme on and off now leaves the title
+    /// bar untouched, as in the builds before the fix for issue 21.
+    /// </para>
     /// </remarks>
     private void MatchWindowButtonsToTheme()
     {
-        if (Content is FrameworkElement windowContent)
+        if (isExiting || Content is not FrameworkElement windowContent || accessibilitySettings.HighContrast)
         {
-            AppWindow.TitleBar.PreferredTheme = windowContent.ActualTheme == ElementTheme.Dark
-                ? Microsoft.UI.Windowing.TitleBarTheme.Dark
-                : Microsoft.UI.Windowing.TitleBarTheme.Light;
+            return;
+        }
+
+        Microsoft.UI.Windowing.TitleBarTheme themeOfContent = windowContent.ActualTheme == ElementTheme.Dark
+            ? Microsoft.UI.Windowing.TitleBarTheme.Dark
+            : Microsoft.UI.Windowing.TitleBarTheme.Light;
+        if (themeOfContent != windowButtonsThemeSetLast)
+        {
+            AppWindow.TitleBar.PreferredTheme = themeOfContent;
+            windowButtonsThemeSetLast = themeOfContent;
         }
     }
 
