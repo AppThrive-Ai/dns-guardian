@@ -28,7 +28,12 @@
             time. There is no navigation pane. Home is one centred column; under it,
             outside the scrolling area, are one card and the footer.
         -->
-        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24">
+        <!--
+            The Back shortcut works from anywhere on a page, so it is declared here.
+            Its tooltip is hidden: shown, it appeared wherever the pointer rested in
+            the window, also on Home, which has no Back (issue 23).
+        -->
+        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
             </ScrollViewer.KeyboardAccelerators>
@@ -63,6 +68,16 @@
                             <ColumnDefinition Width="*" MinWidth="12" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <!--
+                            The line has a row of its own, as tall as the mark, so that
+                            a caption of two or more lines cannot move it: in one shared
+                            row a taller caption made the row taller, and the mark and
+                            icons, centred in it, moved down (issues 22 and 24).
+                        -->
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="{StaticResource DnsGuardianStateMarkGridLength}" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
                         <Border x:Name="ThisPcIconBorder" Style="{StaticResource DnsGuardianEndIconBorderStyle}" ToolTipService.ToolTip="This PC">
                             <FontIcon Glyph="&#xE7F4;" FontSize="20" AutomationProperties.AccessibilityView="Raw" />
@@ -78,12 +93,13 @@
 
                         <!--
                             Each caption starts 6 under its icon, which is centred on
-                            the mark: 78 from the top of the line. It is centred under
-                            the icon by a side margin set in code, and pulled inward
-                            when it is too long to stay inside the page margin.
+                            the mark: 78 from the top of the line, which is 18 above
+                            the end of the line's row. It is centred under the icon by
+                            a side margin set in code, and pulled inward when it is too
+                            long to stay inside the page margin.
                         -->
-                        <TextBlock x:Name="ThisPcCaptionText" Grid.ColumnSpan="5" Text="This PC" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,78,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" />
-                        <TextBlock x:Name="DestinationCaptionText" Grid.ColumnSpan="5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,78,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="ThisPcCaptionText" Grid.Row="1" Grid.ColumnSpan="5" Text="This PC" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,-18,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock x:Name="DestinationCaptionText" Grid.Row="1" Grid.ColumnSpan="5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-18,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                     </Grid>
 
                     <TextBlock
@@ -301,7 +317,11 @@
                             </StackPanel>
                         </Expander>
 
-                <Expander Header="Why DNS Guardian sets only Quad9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                <!-- The heading is a text block so that it wraps: as plain text it was cut off after "only" at Text size 200% (issue 24). -->
+                <Expander AutomationProperties.Name="Why DNS Guardian sets only Quad9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                    <Expander.Header>
+                        <TextBlock Text="Why DNS Guardian sets only Quad9" TextWrapping="Wrap" />
+                    </Expander.Header>
                     <StackPanel Spacing="12">
                         <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />

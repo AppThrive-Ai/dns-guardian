@@ -113,6 +113,12 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        if (Content is FrameworkElement windowContent)
+        {
+            windowContent.ActualThemeChanged += (_, _) => MatchWindowButtonsToTheme();
+            MatchWindowButtonsToTheme();
+        }
+
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.Closing += OnWindowClosing;
 
@@ -860,6 +866,25 @@ public sealed partial class MainWindow : Window
         titleTextBlock.MaxWidth = Math.Max(40, AppTitleBar.ActualWidth - widthOfWindowButtons - leftEdgeOfTitle - widthOfSubtitle - GapBeforeWindowButtons);
     }
 
+    /// <summary>
+    /// Tells Windows which theme the window's content has, so that minimize, maximize
+    /// and close are drawn to be seen on it.
+    /// </summary>
+    /// <remarks>
+    /// Windows draws those three buttons, and picks their color when the app starts.
+    /// When Windows went from light to dark while the app ran, the content followed and
+    /// the buttons stayed black on the dark bar (issue 21, build 0.1.1086.0).
+    /// </remarks>
+    private void MatchWindowButtonsToTheme()
+    {
+        if (Content is FrameworkElement windowContent)
+        {
+            AppWindow.TitleBar.PreferredTheme = windowContent.ActualTheme == ElementTheme.Dark
+                ? Microsoft.UI.Windowing.TitleBarTheme.Dark
+                : Microsoft.UI.Windowing.TitleBarTheme.Light;
+        }
+    }
+
     private static void CollectTextBlocks(DependencyObject parent, List<TextBlock> textBlocks)
     {
         int childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
@@ -884,7 +909,8 @@ public sealed partial class MainWindow : Window
     private void PlaceHomeLineCaptions()
     {
         const double HalfOfEndIcon = 24;
-        const double TopOfCaption = 78;
+        // 78 from the top of the line, counted from the end of the line's row of 96.
+        const double TopOfCaption = -18;
         const double GapBeforeMark = 4;
         double widestCaption = (2 * HalfOfEndIcon) + HomeLineGrid.ColumnSpacing + Math.Max(HomeLineAfterMark.ActualWidth, 0) + HomeLineGrid.ColumnSpacing - GapBeforeMark;
         ThisPcCaptionText.MaxWidth = widestCaption;
