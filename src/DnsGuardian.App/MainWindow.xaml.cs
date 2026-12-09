@@ -132,6 +132,10 @@ public sealed partial class MainWindow : Window
     // confirmed in the app before the Windows prompt. The button is then an ordinary one.
     private bool isUseQuad9ConfirmedFirst;
 
+    // The title bar's own Back button, once found, and the name it has on this page.
+    private Button? titleBarBackButton;
+    private string backButtonName = "Back to Home";
+
     // Who answers lookups, in the few words that begin the caption under Home's sentence.
     private string providerCaptionShown = string.Empty;
 
@@ -234,7 +238,7 @@ public sealed partial class MainWindow : Window
 
         // Handled events too: a button marks its own key and pointer events as handled.
         Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) => wasLastInputFromKeyboard = true), handledEventsToo: true);
-        Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => wasLastInputFromKeyboard = false), handledEventsToo: true);
+        Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
 
         // A screen reader reads each action's sentence with its button.
         AutomationProperties.GetDescribedBy(UseQuad9Button).Add(UseQuad9SentenceText);
@@ -554,11 +558,12 @@ public sealed partial class MainWindow : Window
             changeRow.IsExpanded = false;
         }
 
-        PageHeader.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
+        PageTitleText.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
         PageTitleText.Text = isHome ? string.Empty : DescribePageTitle(page);
-        string backName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
-        AutomationProperties.SetName(BackButton, backName);
-        ToolTipService.SetToolTip(BackButton, $"{backName} (Alt+Left)");
+
+        // Back is the title bar's own button. It says where it leads.
+        AppTitleBar.IsBackButtonVisible = !isHome;
+        backButtonName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
 
         // "Today" and "Yesterday" are counted from the moment they are drawn.
         if (page == AppPage.History)
@@ -574,7 +579,82 @@ public sealed partial class MainWindow : Window
         ShowOneHomeCard();
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
-        MoveFocusTo(page == AppPage.Home ? CheckAgainButton : BackButton);
+        if (isHome)
+        {
+            MoveFocusTo(CheckAgainButton);
+        }
+        else
+        {
+            // The title bar shows its Back button a moment after it is asked to, so the
+            // focus is moved once that has happened.
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, NameAndFocusTitleBarBackButton);
+        }
+    }
+
+    /// <summary>
+    /// Gives the title bar's Back button its name and tooltip, and the keyboard focus
+    /// when a page has just been opened.
+    /// </summary>
+    /// <remarks>
+    /// The focus never starts on a button that changes DNS. On a page it starts on
+    /// Back, which is in the title bar; without this it would fall on the first
+    /// control of the page, which on Change DNS is Use Quad9. When the button cannot
+    /// be found, the page title takes the focus instead: it changes nothing either.
+    /// </remarks>
+    private void NameAndFocusTitleBarBackButton()
+    {
+        if (currentPage == AppPage.Home)
+        {
+            return;
+        }
+
+        titleBarBackButton ??= FindTitleBarBackButton(AppTitleBar);
+        if (titleBarBackButton is null)
+        {
+            PageTitleText.IsTabStop = true;
+            PageTitleText.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
+            return;
+        }
+
+        AutomationProperties.SetName(titleBarBackButton, backButtonName);
+        ToolTipService.SetToolTip(titleBarBackButton, $"{backButtonName} (Alt+Left)");
+        MoveFocusTo(titleBarBackButton);
+    }
+
+    /// <summary>Finds the Back button inside the title bar control, by the name Windows gives that part.</summary>
+    private static Button? FindTitleBarBackButton(DependencyObject parent)
+    {
+        int childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
+        for (int childIndex = 0; childIndex < childCount; childIndex++)
+        {
+            DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, childIndex);
+            if (child is Button { Name: "PART_BackButton" } backButton)
+            {
+                return backButton;
+            }
+
+            if (FindTitleBarBackButton(child) is Button foundDeeper)
+            {
+                return foundDeeper;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Notes that the pointer is in use, for the focus rectangle, and goes back when
+    /// the mouse's back button is pressed on a page.
+    /// </summary>
+    private void OnPointerPressedAnywhere(object sender, PointerRoutedEventArgs pointerEventArguments)
+    {
+        wasLastInputFromKeyboard = false;
+        if (currentPage != AppPage.Home
+            && sender is UIElement content
+            && pointerEventArguments.GetCurrentPoint(content).Properties.IsXButton1Pressed)
+        {
+            GoBack();
+        }
     }
 
     /// <summary>
@@ -608,9 +688,12 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnBackClicked(object sender, RoutedEventArgs routedEventArguments)
+    private void OnTitleBarBackRequested(TitleBar sender, object eventArguments)
     {
-        GoBack();
+        if (currentPage != AppPage.Home)
+        {
+            GoBack();
+        }
     }
 
     private void OnBackAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs invokedEventArguments)
@@ -1097,16 +1180,15 @@ public sealed partial class MainWindow : Window
         ShowCheckedAndLastChange();
         ShowHomeConnectionCards(homeSummary.EvidenceRows);
 
-        // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
-        // screen reader hears it when the window opens.
-        // Set in all three places that hold a title. Setting only the window's title did
-        // not last: in build 0.1.1033.0 it showed for a tenth of a second and then went
-        // back to the text of the title bar the app draws.
+        // The state is in the window's title, so the taskbar and Alt+Tab carry it, and a
+        // screen reader hears it when the window opens. The title bar the app draws
+        // shows the app's name only (decision 42). Before that decision the title bar
+        // had to be given the same text: in build 0.1.1033.0, with only the window's
+        // title set, the state showed for a tenth of a second and then gave way to the
+        // title bar's text. That was the visible text; the window's own title holds.
         string windowTitle = $"DNS Guardian - {homeSummary.StateTitle}";
-        AppTitleBar.Title = windowTitle;
         Title = windowTitle;
         AppWindow.Title = windowTitle;
-        DispatcherQueue.TryEnqueue(TrimTitleBarText);
 
         // Nothing tells a screen reader when the words on Home change. Said once per
         // change, never on a repeat of the same state.

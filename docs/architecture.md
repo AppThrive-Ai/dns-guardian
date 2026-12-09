@@ -512,18 +512,22 @@ The design is in `docs/ux-brief.md`; its section 6 holds every decision and word
 while it was built. It changed presentation and flow only: when and how DNS is changed is
 as the sections above describe.
 
-One window, `MainWindow`, with Home and five pages. `Details`, `Change DNS` and `Settings`
-are reached from Home's footer (the Details button, and the More menu); `History` and
-`Technical details` from Details. There is no navigation pane: a page is left
-with Back or Alt+Left, which returns to the page it was opened from. Only one is visible
+One window, `MainWindow`, with Home and five pages. Each is reached through a card:
+`Details` through a connection's card on Home, `Change DNS`, `History` and `Settings`
+through their cards on Home, `Technical details` through its card on Details. There is no
+navigation pane and no footer: a page is left with Back in the title bar or Alt+Left,
+which returns to the page it was opened from. Only one is visible
 at a time. The tray icon and a notification always open Home. A DNS change is followed on
 Home from the Windows prompt to its result, wherever it was started.
 
-Home (owner decision 89) is one centred column: a line from "This PC" to who answers
-lookups with the state mark in the middle, the state, and one sentence. The line is drawn
-for the connection that decides the state. Under the column, outside the scrolling area,
-is the footer. One card slot is the last part of Home's scrolling column, resting at
-its bottom when everything fits. The slot shows one card: the result of a change, else
+Home and the pages are built the way Windows Settings builds a page (owner decision 96):
+a status row or a large title, then a stack of cards. The cards are the Windows Community
+Toolkit's `SettingsCard` and `SettingsExpander`; a card that leads to a page is
+`Controls/PageLinkCard`, the same card with an automation peer that can be invoked. Home's
+status row holds the state mark, the state, one sentence, who answers lookups for the
+connection that decides the state, when that was checked, `Check again`, and the one
+action. Under it is one card slot, then one card per connection, then the cards that lead
+on. The slot shows one card: the result of a change, else
 the organization or VPN card, else the introduction, else the offer to start with Windows
 (`MainWindow.ShowOneHomeCard`).
 
@@ -560,13 +564,11 @@ Rules the window keeps:
   repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.
 - **Links are underlined**, because their color follows the Windows accent color.
-- **Home's line does not move.** It sits at one distance from the top that depends on
-  the window's height only, not on the state or on whether a card is shown
-  (`MainWindow.PlaceHomeColumn`).
+- **Home's action sits at the right end of the status row, or under the words when the
+  row is narrow** (`MainWindow.PlaceHomeAction`).
 - **A focus rectangle is drawn only when the keyboard is in use** (`MainWindow.MoveFocusTo`).
-- **Home scrolls when it does not fit**, with large text or a small window; its card and
-  footer stay in place. A caption under an end icon wraps before it would run under
-  the mark.
+- **Home is one column that scrolls when it does not fit**, with large text or a small
+  window. Nothing is drawn over anything.
 
 `preferences.json` holds six values that only decide what is shown, offered or notified:
 `ShowNotifications`, `HasSeenIntroduction`, `HasOfferedStartWithWindows`,

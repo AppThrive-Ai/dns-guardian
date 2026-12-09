@@ -114,6 +114,24 @@ antivirus suites, consumer VPN apps, Cloudflare WARP's single toggle.
 
 ## 2. Information architecture
 
+> **Replaced in part on 2026-12-09** (request 8 of the design session; section 6,
+> decisions 39 to 42; this note and the table under it were added at the owner's
+> request). Home is no longer a centred column with a line from This PC to the
+> provider, and there is no footer and no More menu. What follows in sections 2 to 5
+> about that Home, its line, its footer and the page links is kept as the record of
+> what was decided then. As built now:
+>
+> | Screen | Holds | Reached from |
+> |---|---|---|
+> | Home | The status row (state mark, state, sentence, who answers and when it was checked, `Check again`, the one action); one card from the card slot; one card per connection; the cards `Change DNS`, `History`, `Settings` | Opening the window; Back |
+> | Details | Why, the connection cards, three expanders, the cards `History` and `Technical details` | A connection's card on Home |
+> | Change DNS | The `Quad9` card, `Other options`, `Why DNS Guardian sets only Quad9` | Its card on Home; the card `Your DNS settings stay in Windows` on Settings |
+> | History | One row per change, `Clear this list` | Its card on Home or on Details |
+> | Settings | `Notifications`, `Start with Windows`, `Good to know`, `About` | Its card on Home |
+> | Technical details | One card per group of what was read; `Copy` for the DNS servers | Its card on Details; "See what was found" on the organization card |
+>
+> Every page is a large title and a stack of cards. Back is in the title bar.
+
 Home with drill-in pages and a back button. No permanent navigation pane.
 
 | Screen | Holds | Reached from |
@@ -408,6 +426,12 @@ Spacing steps: 4 (label to its sentence), 8 (between buttons), 12 (inside a card
 360 by 480; one scrolling column, buttons wrap.
 
 ## 4. Component inventory
+
+> **Replaced in part on 2026-12-09** (section 6, decisions 39 to 42; note added at the
+> owner's request). The card of every page is the Windows Community Toolkit's settings
+> card or expander; a card that leads somewhere is `PageLinkCard`. Home's line, end
+> icons, footer, `Details` button and More menu no longer exist. Back is the title
+> bar's own button.
 
 Token names are resource keys for `App.xaml`. `DnsGuardian` prefix throughout.
 
@@ -1244,6 +1268,31 @@ section holds.
       0.1.715.0). `PageLinkCard` is that card with an automation peer of the app's own:
       a button, named by the card's title, described by its description, that can be
       invoked. No toolkit source is copied.
+
+42. **The title bar** (owner, 2026-12-09; request 8, part E).
+    - The visible title is `DNS Guardian`. The state is no longer in the visible title
+      bar; it stays in the window's title ("DNS Guardian - DNS Secured"), which the
+      taskbar, Alt+Tab and a screen reader use. Checked on local build 0.1.717.0: the
+      window's title keeps the state after the title bar's text is the name alone.
+    - `Preview` or `Simulated` stays as the subtitle.
+    - Back is the title bar control's own back button: shown on a page, hidden on
+      Home, named "Back to Home" or "Back to Details" with the tooltip "… (Alt+Left)".
+      The page's own Back button is gone. Alt+Left works as before. The mouse's back
+      button now goes back too; before, it did nothing.
+    - On a page the keyboard focus starts on Back, in the title bar, so never on a
+      button that changes DNS.
+    - Each page title is in the large page-title style, at the left, at the top of
+      the content.
+    - The three window buttons and the code that matches them to the theme
+      (issue 21) and tells them the pointer left are not touched.
+    - **Checked, and not checked.** On the development PC the app was switched
+      between light and dark twenty times on a page with Back shown, closed to the
+      tray and reopened: one process throughout, no error entry, the window buttons
+      visible. The contrast-theme switches of issues 27 and 28, and Windows' own light
+      and dark switch, were **not** run: the developer does not change Windows
+      settings on that PC. They are for the acceptance session and the owner before
+      this is merged. If they bring a fault back, this is one commit to revert, after
+      which Back returns to the page.
 
 ### Wording from the mock-ups
 
