@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using DnsGuardian.Core.DnsConfiguration;
-using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
 
@@ -61,33 +60,14 @@ public static class DnsChangeOffers
     }
 
     /// <summary>
-    /// Whether to offer <c>Restore previous settings</c>. It is offered when DNS
-    /// Guardian's own history says DNS Guardian made the last change and has not
-    /// restored since, and whenever that cannot be told.
+    /// Whether to offer <c>Restore previous settings</c>, on Change DNS and on a result
+    /// card: exactly when the app's own note says that DNS Guardian made a change that
+    /// was kept, has not put those settings back since, and nothing else has changed the
+    /// DNS settings of the same connections since (<see cref="KeptDnsChange"/>).
     /// </summary>
-    /// <param name="recentChanges">The change history, oldest first.</param>
-    /// <param name="wasLastOwnChangeARestore">
-    /// True when the last change DNS Guardian made since it was started was a restore;
-    /// false when it was another change; null when it has made none since it was
-    /// started, so that the history alone cannot say which kind its last one was.
-    /// </param>
-    public static bool ShouldOfferRestore(IReadOnlyList<DnsConfigurationChangeEvent> recentChanges, bool? wasLastOwnChangeARestore)
+    /// <param name="keptChange">The app's note, or null when there is none.</param>
+    public static bool ShouldOfferRestore(KeptDnsChange? keptChange)
     {
-        ArgumentNullException.ThrowIfNull(recentChanges);
-
-        // An empty history says nothing: it may have been cleared.
-        if (recentChanges.Count == 0)
-        {
-            return wasLastOwnChangeARestore != true;
-        }
-
-        // Someone or something else changed the settings last. The saved settings are
-        // from before DNS Guardian's change, not from before theirs.
-        if (recentChanges[^1].Attribution != DnsChangeAttribution.DnsGuardian)
-        {
-            return false;
-        }
-
-        return wasLastOwnChangeARestore != true;
+        return keptChange is not null;
     }
 }

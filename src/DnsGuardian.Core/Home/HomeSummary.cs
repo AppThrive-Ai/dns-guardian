@@ -844,6 +844,7 @@ public static class HomeDescriber
         {
             DnsChangeAttribution.DnsGuardian => "made by DNS Guardian",
             DnsChangeAttribution.NetworkContext => "from the network",
+            DnsChangeAttribution.DnsGuardianPutBack => "made by DNS Guardian and put back",
             _ => "origin unknown",
         };
 

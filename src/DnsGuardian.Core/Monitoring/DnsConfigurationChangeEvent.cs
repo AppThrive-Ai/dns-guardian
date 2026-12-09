@@ -25,6 +25,14 @@ public enum DnsChangeAttribution
     /// different ones, as happens when joining another network. No program is implied.
     /// </summary>
     NetworkContext = 2,
+
+    /// <summary>
+    /// Not a change that was seen: a note that DNS Guardian made a change at the user's
+    /// request and put the previous settings back, because the connection stopped
+    /// working or the provider did not answer. The settings before and after are the
+    /// same, so nothing would otherwise show that it happened.
+    /// </summary>
+    DnsGuardianPutBack = 3,
 }
 
 /// <summary>One DNS server as recorded in the change history.</summary>

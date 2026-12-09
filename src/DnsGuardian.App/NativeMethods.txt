@@ -28,3 +28,5 @@ GetSystemMetrics
 SetMenuDefaultItem
 WM_SETTINGCHANGE
 GetDpiForWindow
+SetWindowPos
+WM_NCMOUSELEAVE

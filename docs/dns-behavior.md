@@ -32,7 +32,7 @@ As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Win
 
 Settings applied through DNS Guardian are Windows settings: they stay in place when the app is closed, across restarts, and after uninstalling. The app does not ask about them at exit and offers nothing at start (owner's revision of 2026-12-08; before it, a user could choose to be asked on exit whether to go back to automatic DNS). Starting or exiting the app never changes DNS. If the app crashes or the PC shuts down, nothing changes.
 
-The window does not offer a change that would change nothing: on Change DNS a choice that is already set on every connection DNS Guardian changes says "In use", and `Restore previous settings` is offered only when the app's own history says DNS Guardian made the last change and has not restored since, or cannot say. This only decides what is offered. The helper reads the settings itself and decides for itself.
+The window does not offer a change that would change nothing: on Change DNS a choice that is already set on every connection DNS Guardian changes says "In use", and `Restore previous settings` is offered exactly while the app's own note says that DNS Guardian made a change that was kept, has not put those settings back since, and nothing else has changed the DNS settings of the same connections since. On a fresh PC, after a declined prompt, after a change that was put back with no kept change before it, there is no such offer. A change on another adapter, or a new adapter such as a VPN, does not take it away. The note does not depend on the History page's list, which can be cleared. This only decides what is offered. The helper reads the settings itself and decides for itself.
 
 ## Automatic behavior
 

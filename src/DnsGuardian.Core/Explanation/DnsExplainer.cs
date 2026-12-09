@@ -83,6 +83,9 @@ public static class DnsExplainer
             || (firstByte == 100 && secondByte >= 64 && secondByte <= 127);
     }
 
+    /// <summary>Between the short paragraphs of "What this means": an empty line.</summary>
+    private const string ParagraphBreak = "\n\n";
+
     private static string ExplainWhatThisMeans(DnsProtectionState state)
     {
         const string whatDnsIs =
@@ -91,16 +94,18 @@ public static class DnsExplainer
         // Said wherever the state says lookups are encrypted: who still sees them, and
         // that this is a report of Windows' settings, which a program can go around.
         const string whatEncryptionLeavesOpen =
-            "The provider that answers your lookups still sees them. Encryption hides them on the way there. Some apps, such as web browsers, can use their own DNS. DNS Guardian reports Windows' settings only.";
+            "The provider that answers your lookups still sees them. Encryption hides them on the way there."
+            + ParagraphBreak
+            + "Some apps, such as web browsers, can use their own DNS. DNS Guardian reports Windows' settings only.";
 
         return state switch
         {
             DnsProtectionState.DnsSecured =>
-                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them. {whatEncryptionLeavesOpen}",
+                $"{whatDnsIs}{ParagraphBreak}Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.{ParagraphBreak}{whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsPartlySecured =>
-                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened. {whatEncryptionLeavesOpen}",
+                $"{whatDnsIs}{ParagraphBreak}Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.{ParagraphBreak}{whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsNotSecured =>
-                $"{whatDnsIs} On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
+                $"{whatDnsIs}{ParagraphBreak}On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
             _ =>
                 "Windows does not report normal Internet access, so DNS Guardian is not checking DNS right now. This is a connection matter, not a security alarm. DNS will be checked again by itself when Windows reports Internet access.",
         };

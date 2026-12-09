@@ -260,8 +260,11 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show
-  notifications, and whether the introduction and the offer to start with Windows have
-  been shown.
+  notifications; whether the introduction, the offer to start with Windows and the
+  notice that the app keeps running have been shown; and the note of a kept change.
+- `KeptDnsChange`: the app's own note that DNS Guardian made a change that was kept and
+  can still be undone (when, and on which connections). It decides only whether
+  `Restore previous settings` is offered. The helper does not read it.
 - `DnsChangeOffers`: decides which changes the window offers, so that none is offered
   that would change nothing. It never changes anything, and the helper does not rely on it.
 
@@ -519,7 +522,8 @@ Home from the Windows prompt to its result, wherever it was started.
 Home (owner decision 89) is one centred column: a line from "This PC" to who answers
 lookups with the state mark in the middle, the state, and one sentence. The line is drawn
 for the connection that decides the state. Under the column, outside the scrolling area,
-are one card slot and the footer. The slot shows one card: the result of a change, else
+is the footer. One card slot is the last part of Home's scrolling column, resting at
+its bottom when everything fits. The slot shows one card: the result of a change, else
 the organization or VPN card, else the introduction, else the offer to start with Windows
 (`MainWindow.ShowOneHomeCard`).
 
@@ -562,8 +566,9 @@ Rules the window keeps:
   footer stay in place. A caption under an end icon wraps before it would run under
   the mark.
 
-`preferences.json` holds three values that only decide what is shown or notified:
-`ShowNotifications`, `HasSeenIntroduction` and `HasOfferedStartWithWindows`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
+`preferences.json` holds six values that only decide what is shown, offered or notified:
+`ShowNotifications`, `HasSeenIntroduction`, `HasOfferedStartWithWindows`,
+`HasSaidAppKeepsRunning`, `KeptChange` and `IsKeptChangeNoteStarted`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
 0.1.1082.0 also kept `HasPreviousSettingsToRestore`, and builds up to 0.1.1090.0 kept
 `KeepDnsSettingsBetweenRuns` and `LastAppliedProfileId`; a file that holds any of them is
 still read, and the values are dropped the next time the file is saved.

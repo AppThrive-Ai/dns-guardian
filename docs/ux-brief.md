@@ -1018,6 +1018,60 @@ section holds.
       is drawn to the right of the primary, with `Cancel` as the primary on the left;
       not built.
 
+36. **From the acceptance pre-check of build 0.1.1092.0, and the review of decisions 33
+    and 34** (owner, 2026-12-08; the design session's fifth request). Nothing lets DNS
+    change without the person's own action and the Windows prompt.
+    - **When `Restore previous settings` is offered**, on Change DNS and on a result
+      card: exactly while DNS Guardian made a change that was kept, has not put those
+      settings back since (by a restore; a later change that is put back leaves an
+      earlier kept one restorable), and nothing else has changed the DNS settings of the
+      same connections since. Not on a fresh PC, after a declined prompt, or after a
+      put-back alone. A change on another adapter, or a new adapter, does not hide it;
+      a network supplying other servers does not either. The app keeps a note of its
+      own for this (`KeptDnsChange`, in `preferences.json`: the time and the
+      connections' identifiers), which does not depend on the History list. It is a
+      hint for what is shown; the helper decides what can be restored. Engineering
+      notes: on a PC upgraded from a build without the note, it is started once from
+      the history, when the newest entries are DNS Guardian's own; if that change was
+      itself a restore, the row is offered once too often, the helper answers that
+      there is nothing to restore, and the note is dropped.
+    - **One thing at a time on Home.** After `Use automatic DNS` was kept, and after a
+      change was put back, the result card stands in for the action: `Use Quad9` and
+      its two lines are not shown until the card is closed. After a declined prompt or
+      "Nothing was changed" the action stays. The Start with Windows offer is made
+      only when Home has no action to offer and no other card; until then it waits and
+      is not counted as made.
+    - **Layout.** The lock is at the same place in all states, with or without a card,
+      for one window size and Text size. The card is part of the scrolling column, so
+      nothing is drawn over the state, its sentence, the action or its lines; when
+      they do not all fit, Home scrolls as one and the footer stays. The band above
+      the lock gives way first: it is where the usual column would be centred, but
+      never so low that a card of the usual height no longer fits under the column,
+      and at least 8. Engineering note: at the default size this moves the lock up by
+      about 40 compared with build 0.1.1095.0.
+    - "The change was undone" has no "Technical detail" line. Such a line stays only
+      where something failed and is unresolved.
+    - The block shown while a change runs is centred: the ring above, the bold line
+      and the caption under it.
+    - **A change that was put back** gets one row in History, "The change was undone",
+      "<connection> · put back by DNS Guardian", and Details says "Last change: ...,
+      <connection>, made by DNS Guardian and put back." The second line and the Details
+      wording are engineering's.
+    - Restore row on Change DNS: "From before DNS Guardian's last change".
+    - **Paragraphs.** "What this means" is four short paragraphs; "Why DNS Guardian
+      sets only Quad9" is three, with "DNS Guardian is not connected with Quad9." at
+      the end of the first. Under it, each provider is one description and one
+      statement ("Quad9 states that it does not keep a record of your IP address,
+      that it blocks ..., and that it checks signed answers for tampering (DNSSEC)."),
+      then the DNS servers and the DNS over HTTPS address on their own small lines.
+    - Every page opens with its sections closed, each time.
+    - In a contrast theme the shield and the label of a button stand on the button's
+      own ground, not in two boxes.
+    - Not changed: "Only when Quad9 blocks a website you are sure is safe" still ends
+      with one word on its own line; no shorter wording was given. "Preview" in the
+      title bar at Text size 200% is left: the word is in every build until release
+      and goes then.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

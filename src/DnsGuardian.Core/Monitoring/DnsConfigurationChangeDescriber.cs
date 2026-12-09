@@ -46,6 +46,12 @@ public sealed record DnsChangeListRow(
     string? DnsOverHttpsAddressesAfter = null)
 {
     /// <summary>
+    /// What the row says in place of "<c>before</c> → <c>after</c>", or null for an
+    /// ordinary change. Set for a change DNS Guardian made and put back.
+    /// </summary>
+    public string? Headline { get; init; }
+
+    /// <summary>
     /// The row with its full detail, for a screen reader, which reads the same whether
     /// the row is open or not.
     /// </summary>
@@ -53,7 +59,9 @@ public sealed record DnsChangeListRow(
     {
         get
         {
-            string summary = $"{AnsweredBefore} to {AnswersAfter}, {SayWithCommas(ConnectionAndOrigin)}.";
+            string summary = Headline is null
+                ? $"{AnsweredBefore} to {AnswersAfter}, {SayWithCommas(ConnectionAndOrigin)}."
+                : $"{Headline}, {SayWithCommas(ConnectionAndOrigin)}.";
             string before = AddressesBefore is null
                 ? string.Empty
                 : $" From {AddressesBefore}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}.";
@@ -117,6 +125,26 @@ public static class DnsConfigurationChangeDescriber
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(recognizedProviders);
 
+        // A change DNS Guardian made and put back: the settings are as before, so the row
+        // says what happened in the result card's words, and shows the settings in place.
+        if (change.Attribution == DnsChangeAttribution.DnsGuardianPutBack)
+        {
+            return new DnsChangeListRow(
+                AnsweredBefore: string.Empty,
+                AnswersAfter: string.Empty,
+                $"{change.NewConfiguration.AdapterDisplayName} · put back by DNS Guardian",
+                DescribeLevel(change.NewConfiguration),
+                AddressesBefore: null,
+                SettingsBefore: null,
+                DescribeAddresses(change.NewConfiguration),
+                DescribeSettings(change.NewConfiguration),
+                DnsOverHttpsAddressesBefore: null,
+                DescribeDnsOverHttpsAddresses(change.NewConfiguration))
+            {
+                Headline = DnsGuardian.Core.DnsChange.DnsChangeCoordinator.ChangeWasUndoneTitle,
+            };
+        }
+
         string origin = change.Attribution switch
         {
             DnsChangeAttribution.DnsGuardian => "by DNS Guardian, at your request",
@@ -146,6 +174,8 @@ public static class DnsConfigurationChangeDescriber
                 "Changed by DNS Guardian, at your request.",
             DnsChangeAttribution.NetworkContext =>
                 "The network supplied different DNS servers, as happens when you join another network.",
+            DnsChangeAttribution.DnsGuardianPutBack =>
+                "DNS Guardian made a change at your request and put the previous settings back.",
             _ =>
                 "What made this change is not known. Windows does not tell apps which program changes DNS settings.",
         };

@@ -113,13 +113,23 @@ public sealed partial class MainWindow : Window
     private bool isScreenshotDialogShown;
 #endif
 
+    // Windows' Text size setting, which decides how much room Home's column needs.
+    private readonly global::Windows.UI.ViewManagement.UISettings textScaleSettings = new();
+
+    // What Home last described, so that its action can be shown or held back without
+    // waiting for the next check.
+    private HomeSummary? homeSummaryShown;
+
+    // True while a result card stands in for Home's action: after Use automatic DNS
+    // was kept, and after a change was put back. The person has just chosen or just
+    // been through this, so the action is not pressed on them again until the card
+    // is closed (docs/ux-brief.md, section 6, decision 36).
+    private bool isActionHeldBackByResult;
+
     // True when signs of an organization or a VPN were found, so that Use Quad9 is
     // confirmed in the app before the Windows prompt. The button is then an ordinary one.
     private bool isUseQuad9ConfirmedFirst;
 
-    // Whether the last change DNS Guardian made since it was started was a restore.
-    // Null until it has made one: the history alone cannot say which kind it was.
-    private bool? wasLastOwnChangeARestore;
     private bool isShowingStartupTaskState;
     private DnsObservation? lastObservationShown;
     private string currentStateIconName = GetStateIconName(DnsProtectionState.NoInternet);
@@ -173,6 +183,17 @@ public sealed partial class MainWindow : Window
         isShowingPreferences = false;
 
         monitoringState = monitoringStateStore.Load();
+
+        // A PC upgraded from a build that kept no note of its own kept change: the note
+        // is started once, from the history (KeptDnsChange.StartFromHistory).
+        if (!appPreferences.IsKeptChangeNoteStarted)
+        {
+            SavePreferences(appPreferences with
+            {
+                KeptChange = KeptDnsChange.StartFromHistory(monitoringState.RecentChanges),
+                IsKeptChangeNoteStarted = true,
+            });
+        }
         ShowRecentChanges();
 
         // Settings may have changed while the PC slept, and the network usually reconnects
@@ -198,7 +219,7 @@ public sealed partial class MainWindow : Window
         DestinationCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
         HomeLineGrid.SizeChanged += (_, _) => PlaceHomeLineCaptions();
         PageScrollViewer.SizeChanged += (_, _) => PlaceHomeColumn();
-        HomeCardSlot.SizeChanged += (_, _) => PlaceHomeColumn();
+        textScaleSettings.TextScaleFactorChanged += (_, _) => DispatcherQueue.TryEnqueue(PlaceHomeColumn);
         HomePage.SizeChanged += (_, _) => FitStateTitleOnOneLine();
         AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
         AppTitleBar.Loaded += (_, _) => TrimTitleBarText();
@@ -279,8 +300,44 @@ public sealed partial class MainWindow : Window
             ShowOneHomeCard();
         }
 
+        bool wasHidden = !AppWindow.IsVisible;
         AppWindow.Show();
         Activate();
+        if (wasHidden)
+        {
+            RedrawWindowButtonsAfterShowing();
+        }
+    }
+
+    /// <summary>
+    /// Has Windows draw the title bar's buttons afresh after the window was hidden and
+    /// is shown again.
+    /// </summary>
+    /// <remarks>
+    /// The window is hidden by a click on its Close button, so the pointer is on that
+    /// button when the window goes, and Windows is never told that it left. Shown
+    /// again, the button was still drawn as under the pointer: red with a white X,
+    /// until a contrast theme was switched (acceptance run on build 0.1.1092.0). This
+    /// tells the window the pointer has left its frame and asks for the frame to be
+    /// drawn again. It sets nothing on the title bar: the title bar's theme is left
+    /// alone here, as it must be while a contrast theme is switched (issue 27).
+    /// </remarks>
+    private void RedrawWindowButtonsAfterShowing()
+    {
+        global::Windows.Win32.Foundation.HWND windowHandle = new(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        global::Windows.Win32.PInvoke.PostMessage(windowHandle, global::Windows.Win32.PInvoke.WM_NCMOUSELEAVE, 0, 0);
+        global::Windows.Win32.PInvoke.SetWindowPos(
+            windowHandle,
+            default,
+            0,
+            0,
+            0,
+            0,
+            global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOMOVE
+            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOSIZE
+            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOZORDER
+            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
+            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
     }
 
     /// <summary>
@@ -330,6 +387,17 @@ public sealed partial class MainWindow : Window
         if (isHome)
         {
             pagesBehindCurrentPage.Clear();
+        }
+
+        // A page opens with its sections closed, each time it is opened.
+        foreach (Expander section in (Expander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, MoreAboutNotificationsExpander])
+        {
+            section.IsExpanded = false;
+        }
+
+        foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
+        {
+            changeRow.IsExpanded = false;
         }
 
         // Home is one column in the middle of the space above its footer; a page starts
@@ -515,7 +583,20 @@ public sealed partial class MainWindow : Window
 
     private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
     {
+        isActionHeldBackByResult = false;
+        ShowHomeActions();
         ShowOneHomeCard();
+    }
+
+    /// <summary>
+    /// Shows or hides Home's action. It is hidden while a change runs, when its
+    /// progress stands in its place, and while a result card stands in for it.
+    /// </summary>
+    private void ShowHomeActions()
+    {
+        bool isActionShown = !isDnsChangeRunning && !isActionHeldBackByResult;
+        UseQuad9HomeArea.Visibility = isActionShown && homeSummaryShown is { OffersUseQuad9: true } ? Visibility.Visible : Visibility.Collapsed;
+        UseAutomaticDnsHomeArea.Visibility = isActionShown && homeSummaryShown is { OffersUseAutomaticDns: true } ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -531,10 +612,13 @@ public sealed partial class MainWindow : Window
         bool isIntroductionShown = !isResultShown && !isOrganizationCardShown && isIntroductionOpen;
         bool isOnHome = currentPage == AppPage.Home;
 
-        // The offer is made the first time Home has no other card to show, and only
-        // while the switch is off and can be turned on here: not when it is on already,
-        // and not when Windows or an organization decides it.
-        bool isNoOtherCardShown = !isResultShown && !isOrganizationCardShown && !isIntroductionShown;
+        // The offer is made the first time Home has no action to offer and no other
+        // card to show, and only while the switch is off and can be turned on here: not
+        // when it is on already, and not when Windows or an organization decides it.
+        // It never sits beside Use Quad9 or Use automatic DNS. Until it is made it
+        // waits, and is not counted as made.
+        bool isHomeOfferingAnAction = homeSummaryShown is null or { OffersUseQuad9: true } or { OffersUseAutomaticDns: true };
+        bool isNoOtherCardShown = !isResultShown && !isOrganizationCardShown && !isIntroductionShown && (!isHomeOfferingAnAction || isStartWithWindowsResultShown);
         if (isOnHome
             && isNoOtherCardShown
             && !isStartWithWindowsOfferOpen
@@ -656,7 +740,10 @@ public sealed partial class MainWindow : Window
     /// True after a change that was made and kept and can be undone: the card then
     /// carries Restore previous settings.
     /// </param>
-    private void ShowDnsChangeResult(DnsChangeResult changeResult, bool offersRestore = false)
+    /// <param name="holdsBackAction">
+    /// True when the card stands in for Home's action until it is closed.
+    /// </param>
+    private void ShowDnsChangeResult(DnsChangeResult changeResult, bool offersRestore = false, bool holdsBackAction = false)
     {
         ChangeResultInfoBar.IsOpen = false;
         ChangeResultInfoBar.Severity = changeResult.Severity switch
@@ -670,7 +757,11 @@ public sealed partial class MainWindow : Window
 
         // The helper's own words are shown only when something needs attention. On a
         // result that needs none they add nothing the title has not said.
-        bool isDetailShown = changeResult.TechnicalDetail is not null && changeResult.Severity != DnsChangeResultSeverity.Informational;
+        // Nor on a change that was put back: the put-back worked, and nothing is left to
+        // attend to. They stay where something failed and is still unresolved.
+        bool isDetailShown = changeResult.TechnicalDetail is not null
+            && changeResult.Severity != DnsChangeResultSeverity.Informational
+            && changeResult.Outcome != DnsChangeOutcome.RolledBack;
         ChangeResultDetailText.Text = isDetailShown ? "Technical detail: " + changeResult.TechnicalDetail : string.Empty;
         ChangeResultDetailText.Visibility = isDetailShown ? Visibility.Visible : Visibility.Collapsed;
         RestoreFromResultButton.Visibility = offersRestore ? Visibility.Visible : Visibility.Collapsed;
@@ -679,6 +770,8 @@ public sealed partial class MainWindow : Window
         // error keeps Windows' sign for it.
         ChangeResultInfoBar.IsIconVisible = changeResult.Severity != DnsChangeResultSeverity.Informational;
         ChangeResultInfoBar.IsOpen = true;
+        isActionHeldBackByResult = holdsBackAction;
+        ShowHomeActions();
         ShowOneHomeCard();
     }
 
@@ -765,6 +858,23 @@ public sealed partial class MainWindow : Window
                     lastObservationShown ?? observation),
                 offersRestore: true);
         }
+        else if (screenshotExtra == "ResultAutomaticDns")
+        {
+            ShowDnsChangeResult(
+                new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "DNS now comes from the network", "Your Wi-Fi and Ethernet connections take their DNS servers from the network. Lookups are not encrypted unless the network provides that.", null),
+                offersRestore: true,
+                holdsBackAction: true);
+        }
+        else if (screenshotExtra == "ResultPutBack")
+        {
+            ShowDnsChangeResult(
+                new DnsChangeResult(DnsChangeOutcome.RolledBack, DnsChangeResultSeverity.Warning, DnsChangeCoordinator.ChangeWasUndoneTitle, "Windows stopped reporting Internet access after Quad9 was set, so your previous settings were put back.", "The previous settings of 1 adapter(s) were put back and confirmed."),
+                holdsBackAction: true);
+        }
+        else if (screenshotExtra == "ResultNothingChanged")
+        {
+            ShowDnsChangeResult(DnsChangeResult.CreateNothingWasChanged("You declined the Windows prompt."));
+        }
         else
         {
             ChangeResultInfoBar.IsOpen = false;
@@ -849,8 +959,10 @@ public sealed partial class MainWindow : Window
         // With signs of an organization or a VPN the change is confirmed first, so Use
         // Quad9 is not the button the eye is led to: it stays in its place as an
         // ordinary button, and the card in the slot below says why.
-        // While a change runs its progress stands in the place of these buttons.
-        UseQuad9HomeArea.Visibility = homeSummary.OffersUseQuad9 && !isDnsChangeRunning ? Visibility.Visible : Visibility.Collapsed;
+        // While a change runs its progress stands in the place of the action, and
+        // after some results the card does.
+        homeSummaryShown = homeSummary;
+        ShowHomeActions();
         UseQuad9HomeFirstLineText.Text = homeSummary.UseQuad9Note;
         UseQuad9HomeSecondLineText.Text = HomeDescriber.UseQuad9SecondLine;
         // The same holds on Change DNS: the filled look marks the one action the app
@@ -863,7 +975,6 @@ public sealed partial class MainWindow : Window
         // reads them with the button.
         AutomationProperties.SetHelpText(UseQuad9HomeButton, $"{homeSummary.UseQuad9Note} {HomeDescriber.UseQuad9SecondLine}");
 
-        UseAutomaticDnsHomeArea.Visibility = homeSummary.OffersUseAutomaticDns && !isDnsChangeRunning ? Visibility.Visible : Visibility.Collapsed;
         UseAutomaticDnsHomeNoteText.Text = homeSummary.OffersUseAutomaticDns ? homeSummary.SecondaryLine : string.Empty;
 
         // Until the first check Check again is unavailable and cannot take the keyboard
@@ -934,26 +1045,50 @@ public sealed partial class MainWindow : Window
     /// rest of the column flows down from it.
     /// </summary>
     /// <remarks>
-    /// The distance is where a column of the usual height (the line, the title on one
-    /// line, the sentence on one line, and Use Quad9 with its note) would sit if it were
-    /// centred in the space between the title bar and the footer. It depends on the
-    /// window's height only. In a short window it is nothing, and the page scrolls.
+    /// <para>
+    /// The distance depends on the window's height and on Windows' Text size, and on
+    /// nothing else, so the line is at the same place in every state, with or without a
+    /// card. It is where a column of the usual height (the line, the title on one line,
+    /// the sentence on one line, and Use Quad9 with its two lines) would sit if it were
+    /// centred in the space between the title bar and the footer, but never so far down
+    /// that a card of the usual height would no longer fit under that column. The empty
+    /// band above the line is thus the first thing to give way: in a short window, or
+    /// with large text, it shrinks to a small minimum before anything scrolls.
+    /// </para>
+    /// <para>
+    /// The card is part of the scrolling column (MainWindow.xaml, HomePage). When
+    /// column and card do not both fit, Home scrolls as one, and nothing is drawn over
+    /// the state, the action or its lines. The footer is outside the scrolling area.
+    /// </para>
+    /// <para>
     /// It is a margin, not vertical centring: content that is centred in a scrolling
     /// area and taller than it is cut off at the top, out of reach of scrolling (seen
     /// on a local build of 2026-12-08 at the minimum window size).
+    /// </para>
     /// </remarks>
     private void PlaceHomeColumn()
     {
         const double UsualColumnHeight = 300;
-        double heightOfCardSlot = HomeCardSlot.Visibility == Visibility.Visible
-            ? HomeCardSlot.ActualHeight + HomeCardSlot.Margin.Top + HomeCardSlot.Margin.Bottom
-            : 0;
-        double spaceAboveFooter = PageScrollViewer.ActualHeight + heightOfCardSlot
-            - PageScrollViewer.Padding.Top - PageScrollViewer.Padding.Bottom;
-        double marginAbove = Math.Max(0, Math.Floor((spaceAboveFooter - UsualColumnHeight) / 2));
-        if (HomePage.Margin.Top != marginAbove)
+        const double RoomKeptForACard = 150;
+        const double SmallestBand = 8;
+
+        double textScale = textScaleSettings.TextScaleFactor;
+        double spaceAboveFooter = PageScrollViewer.ActualHeight - PageScrollViewer.Padding.Top - PageScrollViewer.Padding.Bottom;
+        if (spaceAboveFooter <= 0)
         {
-            HomePage.Margin = new Thickness(0, marginAbove, 0, 0);
+            return;
+        }
+
+        // The grid is at least as tall as the space, so that the card rests at its
+        // bottom when everything fits.
+        HomePage.MinHeight = spaceAboveFooter;
+
+        double bandWhenCentred = Math.Floor((spaceAboveFooter - (UsualColumnHeight * textScale)) / 2);
+        double bandThatLeavesRoomForACard = Math.Floor(spaceAboveFooter - (UsualColumnHeight * textScale) - (RoomKeptForACard * textScale));
+        double bandAbove = Math.Max(SmallestBand, Math.Min(bandWhenCentred, bandThatLeavesRoomForACard));
+        if (HomeColumn.Margin.Top != bandAbove)
+        {
+            HomeColumn.Margin = new Thickness(0, bandAbove, 0, 0);
         }
     }
 
@@ -1232,6 +1367,14 @@ public sealed partial class MainWindow : Window
         DnsMonitoringStep monitoringStep = DnsProtectionWatch.Advance(monitoringState, observation, evaluation, wasChangeMadeByDnsGuardian, isResultOfUsersOwnChange);
         monitoringState = monitoringStep.NewState;
 
+        // When something else changed a connection DNS Guardian had changed, there is
+        // no longer anything of DNS Guardian's to restore on it.
+        KeptDnsChange? keptChange = KeptDnsChange.AfterChangesWereNoticed(appPreferences.KeptChange, monitoringStep.NewChanges);
+        if (!ReferenceEquals(keptChange, appPreferences.KeptChange))
+        {
+            SavePreferences(appPreferences with { KeptChange = keptChange });
+        }
+
         if (monitoringStep.ShouldSave)
         {
             // When the file cannot be written the history still works until the app is
@@ -1319,8 +1462,16 @@ public sealed partial class MainWindow : Window
         resultIcon.VerticalAlignment = VerticalAlignment.Center;
 
         TextBlock whoAnswersText = new() { TextWrapping = TextWrapping.Wrap };
-        whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"{row.AnsweredBefore} \u2192 " });
-        whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = row.AnswersAfter, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        if (row.Headline is null)
+        {
+            whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"{row.AnsweredBefore} \u2192 " });
+            whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = row.AnswersAfter, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        }
+        else
+        {
+            // A change DNS Guardian made and put back: nothing went from one to another.
+            whoAnswersText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = row.Headline, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        }
 
         TextBlock connectionAndOriginText = new()
         {
@@ -1503,9 +1654,18 @@ public sealed partial class MainWindow : Window
                 Text = $"{profile.Description} {profile.FilteringDescription}",
                 TextWrapping = TextWrapping.Wrap,
             });
+            Style captionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
             profilePanel.Children.Add(new TextBlock
             {
-                Text = $"DNS servers: {string.Join(", ", profile.AllResolvers)}. DNS over HTTPS address: {profile.DnsOverHttpsTemplate}. Encryption required.",
+                Text = $"DNS servers: {string.Join(", ", profile.AllResolvers)}.",
+                Style = captionStyle,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            });
+            profilePanel.Children.Add(new TextBlock
+            {
+                Text = $"DNS over HTTPS address: {profile.DnsOverHttpsTemplate}. Encryption required.",
+                Style = captionStyle,
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
             });
@@ -1654,7 +1814,7 @@ public sealed partial class MainWindow : Window
 
         DnsChangeResult? changeResult = await RunDnsChangeAsync(
             () => dnsChangeCoordinator.ApplyProfileAsync(profile, ReportChangeAppliedAndWatched),
-            offersRestoreOnResult: true,
+            DnsChangeKind.SetProvider,
             profileBeingApplied: profile);
         if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
         {
@@ -1716,16 +1876,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnRestorePreviousSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.RestorePreviousSettingsAsync(), offersRestoreOnResult: false);
-
-        // Restored, or the helper found nothing to restore: either way there is nothing
-        // more to restore until DNS Guardian makes another change.
-        if (changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded)
-        {
-            wasLastOwnChangeARestore = true;
-            ShowWhichChangesAreOffered();
-        }
-
+        await RunDnsChangeAsync(() => dnsChangeCoordinator.RestorePreviousSettingsAsync(), DnsChangeKind.RestorePreviousSettings);
     }
 
     private async void OnUseAutomaticDnsClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -1736,7 +1887,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: true);
+        await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), DnsChangeKind.UseAutomaticDns);
     }
 
     /// <summary>
@@ -1810,16 +1961,16 @@ public sealed partial class MainWindow : Window
     /// whatever the helper said, and the result is shown as a card.
     /// </summary>
     /// <param name="runChangeAsync">Starts the change through the coordinator.</param>
-    /// <param name="offersRestoreOnResult">
-    /// True for a change that Restore previous settings would undo. The result card
-    /// carries that button when the change was made and kept.
+    /// <param name="changeKind">
+    /// Which change this is. It decides what the result card carries and what the app
+    /// notes for itself; it decides nothing about the change.
     /// </param>
     /// <param name="profileBeingApplied">
     /// The provider being set, or null for other changes. A provider reported as set is
     /// checked against what Windows shows before the result says so (PRD section 21).
     /// </param>
     /// <returns>The helper's result, or null when the change could not be run at all.</returns>
-    private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync, bool offersRestoreOnResult, DnsProfile? profileBeingApplied = null)
+    private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync, DnsChangeKind changeKind, DnsProfile? profileBeingApplied = null)
     {
         DnsChangeResult? changeResult = null;
         DnsChangeResult resultToShow;
@@ -1872,14 +2023,34 @@ public sealed partial class MainWindow : Window
         // Home carries the state the change led to, with the result beside it. Keyboard
         // focus goes to Check again, as whenever Home is shown.
         ShowPage(AppPage.Home);
-        bool wasUndoableChangeMade = offersRestoreOnResult && changeResult?.Outcome == DnsChangeOutcome.Completed;
-        if (wasUndoableChangeMade)
+        bool wasRestore = changeKind == DnsChangeKind.RestorePreviousSettings;
+        if (changeResult is not null)
         {
-            wasLastOwnChangeARestore = false;
-            ShowWhichChangesAreOffered();
+            // The app's own note of what there is to restore. The helper does not read it.
+            KeptDnsChange? keptChange = KeptDnsChange.AfterOwnChange(appPreferences.KeptChange, changeResult.Outcome, wasRestore, observationAfterChange);
+            if (!ReferenceEquals(keptChange, appPreferences.KeptChange))
+            {
+                SavePreferences(appPreferences with { KeptChange = keptChange });
+            }
         }
 
-        ShowDnsChangeResult(resultToShow, offersRestore: wasUndoableChangeMade);
+        // A change that was put back leaves the settings as they were, so nothing
+        // would show that it happened. It gets one entry in the history.
+        if (changeResult?.Outcome == DnsChangeOutcome.RolledBack)
+        {
+            monitoringState = monitoringState.WithChangeThatWasPutBack(observationAfterChange);
+            monitoringStateStore.TrySave(monitoringState);
+            ShowRecentChanges();
+            ShowCheckedAndLastChange();
+        }
+
+        ShowWhichChangesAreOffered();
+
+        ShowDnsChangeResult(
+            resultToShow,
+            offersRestore: !wasRestore && changeResult?.Outcome == DnsChangeOutcome.Completed,
+            holdsBackAction: changeResult?.Outcome == DnsChangeOutcome.RolledBack
+                || (changeKind == DnsChangeKind.UseAutomaticDns && changeResult?.Outcome == DnsChangeOutcome.Completed));
 
         return changeResult;
     }
@@ -1904,7 +2075,7 @@ public sealed partial class MainWindow : Window
         ShowButtonOrInUse(UseQuad9Button, UseQuad9InUseText, DnsChangeOffers.IsProfileInUse(lastObservationShown, DnsProfile.Quad9Secure));
         ShowButtonOrInUse(UseQuad9WithoutMalwareBlockingButton, UseQuad9WithoutMalwareBlockingInUseText, DnsChangeOffers.IsProfileInUse(lastObservationShown, DnsProfile.Quad9WithoutMalwareBlocking));
         ShowButtonOrInUse(UseAutomaticDnsButton, UseAutomaticDnsInUseText, DnsChangeOffers.IsAutomaticDnsInUse(lastObservationShown));
-        RestorePreviousSettingsRow.Visibility = DnsChangeOffers.ShouldOfferRestore(monitoringState.RecentChanges, wasLastOwnChangeARestore)
+        RestorePreviousSettingsRow.Visibility = DnsChangeOffers.ShouldOfferRestore(appPreferences.KeptChange)
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -1913,6 +2084,14 @@ public sealed partial class MainWindow : Window
     {
         button.Visibility = isInUse ? Visibility.Collapsed : Visibility.Visible;
         inUseText.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The three kinds of DNS change the window can ask for.</summary>
+    private enum DnsChangeKind
+    {
+        SetProvider,
+        UseAutomaticDns,
+        RestorePreviousSettings,
     }
 
     private void SetDnsChangeButtonsEnabled(bool isEnabled)

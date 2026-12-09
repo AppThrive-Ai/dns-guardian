@@ -33,6 +33,41 @@ public sealed record DnsMonitoringState(
 
     /// <summary>Nothing seen yet.</summary>
     public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, null, []);
+
+    /// <summary>
+    /// Adds one entry to the history for a change DNS Guardian made and put back. It
+    /// names the first connection DNS Guardian changes, with the settings that are in
+    /// place again. Nothing else that is remembered changes.
+    /// </summary>
+    /// <param name="observationAfterPutBack">What Windows reported after the settings were put back.</param>
+    public DnsMonitoringState WithChangeThatWasPutBack(DnsObservation observationAfterPutBack)
+    {
+        ArgumentNullException.ThrowIfNull(observationAfterPutBack);
+
+        ObservedNetworkAdapter? connection = observationAfterPutBack.ManagementCandidates.FirstOrDefault();
+        if (connection is null)
+        {
+            return this;
+        }
+
+        RecordedAdapterDnsConfiguration settingsInPlaceAgain = RecordedAdapterDnsConfiguration.FromObservedAdapter(connection);
+        List<DnsConfigurationChangeEvent> recentChanges =
+        [
+            .. RecentChanges,
+            new DnsConfigurationChangeEvent(
+                observationAfterPutBack.ObservedAtUtc,
+                settingsInPlaceAgain,
+                settingsInPlaceAgain,
+                observationAfterPutBack.Trigger,
+                DnsChangeAttribution.DnsGuardianPutBack),
+        ];
+        if (recentChanges.Count > MaximumChangeCount)
+        {
+            recentChanges.RemoveRange(0, recentChanges.Count - MaximumChangeCount);
+        }
+
+        return this with { RecentChanges = recentChanges };
+    }
 }
 
 /// <summary>What one observation led to.</summary>

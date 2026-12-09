@@ -1016,23 +1016,98 @@ public sealed class DnsChangeCoordinatorTests
     }
 
     [Fact]
-    public void RestoreIsOffered_WhenDnsGuardianMadeTheLastChangeAndHasNotRestoredSince_AndWhenThatCannotBeTold()
+    public void RestoreIsOffered_ExactlyWhileTheAppsNoteOfAKeptChangeStands()
     {
-        List<DnsConfigurationChangeEvent> lastChangeByDnsGuardian = [CreateChangeEvent(DnsChangeAttribution.Unknown), CreateChangeEvent(DnsChangeAttribution.DnsGuardian)];
-        List<DnsConfigurationChangeEvent> lastChangeBySomethingElse = [CreateChangeEvent(DnsChangeAttribution.DnsGuardian), CreateChangeEvent(DnsChangeAttribution.Unknown)];
+        DnsObservation afterChange = CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi));
 
-        Assert.True(DnsChangeOffers.ShouldOfferRestore(lastChangeByDnsGuardian, wasLastOwnChangeARestore: false));
+        // A fresh PC, a declined prompt, a failure, a change that was put back: no note, no offer.
+        Assert.False(DnsChangeOffers.ShouldOfferRestore(null));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.ElevationDeclined, wasRestore: false, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.Failed, wasRestore: false, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.RolledBack, wasRestore: false, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.NoChangeNeeded, wasRestore: false, afterChange));
 
-        // After a restart the history cannot say whether that last change was a restore.
-        Assert.True(DnsChangeOffers.ShouldOfferRestore(lastChangeByDnsGuardian, wasLastOwnChangeARestore: null));
-        Assert.False(DnsChangeOffers.ShouldOfferRestore(lastChangeByDnsGuardian, wasLastOwnChangeARestore: true));
+        // A change that was made and kept: a note that names the connections changed.
+        KeptDnsChange? keptChange = KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.Completed, wasRestore: false, afterChange);
+        Assert.NotNull(keptChange);
+        Assert.Equal([afterChange.Adapters[0].Configuration.AdapterId], keptChange.AdapterIds);
+        Assert.True(DnsChangeOffers.ShouldOfferRestore(keptChange));
 
-        Assert.False(DnsChangeOffers.ShouldOfferRestore(lastChangeBySomethingElse, wasLastOwnChangeARestore: null));
-        Assert.False(DnsChangeOffers.ShouldOfferRestore(lastChangeBySomethingElse, wasLastOwnChangeARestore: false));
+        // A later change that was declined or put back leaves the kept one restorable.
+        Assert.Same(keptChange, KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.ElevationDeclined, wasRestore: false, afterChange));
+        Assert.Same(keptChange, KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.RolledBack, wasRestore: false, afterChange));
 
-        // An empty history may have been cleared, so it says nothing.
-        Assert.True(DnsChangeOffers.ShouldOfferRestore([], wasLastOwnChangeARestore: null));
-        Assert.False(DnsChangeOffers.ShouldOfferRestore([], wasLastOwnChangeARestore: true));
+        // A restore uses it up, and so does the helper's answer that there was nothing to restore.
+        Assert.Null(KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.Completed, wasRestore: true, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.NoChangeNeeded, wasRestore: true, afterChange));
+        Assert.Same(keptChange, KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.ElevationDeclined, wasRestore: true, afterChange));
+    }
+
+    [Fact]
+    public void TheNoteIsDropped_OnlyWhenSomethingElseChangesAConnectionDnsGuardianChanged()
+    {
+        DnsObservation observation = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Phone", TestAdapters.HardwareEthernet));
+        RecordedAdapterDnsConfiguration wifi = RecordedAdapterDnsConfiguration.FromObservedAdapter(observation.Adapters[0]);
+        RecordedAdapterDnsConfiguration otherAdapter = RecordedAdapterDnsConfiguration.FromObservedAdapter(observation.Adapters[1]);
+        KeptDnsChange keptChange = new(ObservationTime, [wifi.AdapterId]);
+
+        DnsConfigurationChangeEvent Change(RecordedAdapterDnsConfiguration? before, RecordedAdapterDnsConfiguration after, DnsChangeAttribution attribution)
+        {
+            return new DnsConfigurationChangeEvent(ObservationTime, before, after, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
+        }
+
+        // Someone changed Wi-Fi in Windows Settings: the saved settings are from before
+        // DNS Guardian's change, not from before theirs.
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifi, DnsChangeAttribution.Unknown)]));
+
+        // A change on another adapter, a new adapter (a VPN, a tethered phone), a network
+        // supplying other servers, and DNS Guardian's own changes do not hide the row.
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(otherAdapter, otherAdapter, DnsChangeAttribution.Unknown)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(null, otherAdapter, DnsChangeAttribution.Unknown)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifi, DnsChangeAttribution.NetworkContext)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifi, DnsChangeAttribution.DnsGuardian)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, []));
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(null, [Change(wifi, wifi, DnsChangeAttribution.DnsGuardian)]));
+    }
+
+    [Fact]
+    public void AfterAnUpgrade_TheNoteStartsFromTheHistory_WhenItsNewestEntriesAreDnsGuardiansOwn()
+    {
+        Assert.Null(KeptDnsChange.StartFromHistory([]));
+        Assert.Null(KeptDnsChange.StartFromHistory([CreateChangeEvent(DnsChangeAttribution.DnsGuardian), CreateChangeEvent(DnsChangeAttribution.Unknown)]));
+
+        DnsConfigurationChangeEvent ownChange = CreateChangeEvent(DnsChangeAttribution.DnsGuardian);
+        KeptDnsChange? started = KeptDnsChange.StartFromHistory([CreateChangeEvent(DnsChangeAttribution.Unknown), ownChange]);
+
+        Assert.NotNull(started);
+        Assert.Equal([ownChange.NewConfiguration.AdapterId], started.AdapterIds);
+    }
+
+    [Fact]
+    public void AChangeThatWasPutBack_GetsOneEntryInTheHistory_InTheResultCardsWords()
+    {
+        DnsObservation afterPutBack = CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi));
+
+        DnsMonitoringState state = DnsMonitoringState.Empty.WithChangeThatWasPutBack(afterPutBack);
+
+        DnsConfigurationChangeEvent entry = Assert.Single(state.RecentChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardianPutBack, entry.Attribution);
+
+        DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(entry, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn, isOrganizationLikely: false);
+        Assert.Equal("The change was undone", row.Headline);
+        Assert.Equal("Wi-Fi · put back by DNS Guardian", row.ConnectionAndOrigin);
+        Assert.Null(row.AddressesBefore);
+        Assert.StartsWith("The change was undone, Wi-Fi, put back by DNS Guardian. To ", row.SpokenSentence, StringComparison.Ordinal);
+
+        Assert.EndsWith(
+            ", Wi-Fi, made by DNS Guardian and put back.",
+            DnsGuardian.Core.Home.HomeDescriber.DescribeLastChange(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+
+        // With no connection to name there is nothing to record.
+        Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation()).RecentChanges);
     }
 
     private static DnsConfigurationChangeEvent CreateChangeEvent(DnsChangeAttribution attribution)

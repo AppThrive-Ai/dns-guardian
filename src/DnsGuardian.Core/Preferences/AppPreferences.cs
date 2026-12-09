@@ -40,6 +40,19 @@ public sealed record AppPreferences
     public bool HasSaidAppKeepsRunning { get; init; }
 
     /// <summary>
+    /// The app's note of a change it made that was kept and can still be undone, or null.
+    /// It decides only whether <c>Restore previous settings</c> is offered.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DnsGuardian.Core.DnsChange.KeptDnsChange? KeptChange { get; init; }
+
+    /// <summary>
+    /// True once <see cref="KeptChange"/> has been started. On a PC upgraded from a build
+    /// that kept no such note it is started once from the change history.
+    /// </summary>
+    public bool IsKeptChangeNoteStarted { get; init; }
+
+    /// <summary>
     /// No longer used (owner's revision of 2026-12-08). It was the choice "Keep my DNS
     /// settings when DNS Guardian is closed": turned off, the app asked on exit whether
     /// to go back to automatic DNS and offered the provider again at the next start.
@@ -100,7 +113,8 @@ public sealed class AppPreferencesStore
             }
 
             AppPreferences? preferences = JsonSerializer.Deserialize(File.ReadAllBytes(filePath), AppPreferencesJsonContext.Default.AppPreferences);
-            if (preferences is null)
+            if (preferences is null
+                || preferences.KeptChange is { AdapterIds: null or { Count: 0 or > DnsGuardian.Core.DnsChange.KeptDnsChange.MaximumAdapterCount } })
             {
                 return AppPreferences.Default;
             }

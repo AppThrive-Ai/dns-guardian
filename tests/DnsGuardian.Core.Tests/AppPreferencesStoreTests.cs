@@ -117,6 +117,34 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheNoteOfAKeptChange_IsKept_AndAFileThatNamesTooManyConnectionsIsNotBelieved()
+    {
+        AppPreferencesStore store = new(FilePath);
+        Guid adapterId = Guid.NewGuid();
+        DateTimeOffset madeAtUtc = new(2026, 12, 8, 20, 12, 0, TimeSpan.Zero);
+
+        Assert.True(store.TrySave(AppPreferences.Default with
+        {
+            KeptChange = new DnsGuardian.Core.DnsChange.KeptDnsChange(madeAtUtc, [adapterId]),
+            IsKeptChangeNoteStarted = true,
+        }));
+
+        AppPreferences loaded = new AppPreferencesStore(FilePath).Load();
+        Assert.True(loaded.IsKeptChangeNoteStarted);
+        Assert.NotNull(loaded.KeptChange);
+        Assert.Equal(madeAtUtc, loaded.KeptChange.MadeAtUtc);
+        Assert.Equal([adapterId], loaded.KeptChange.AdapterIds);
+
+        // Without a note the name is not written at all.
+        Assert.True(store.TrySave(AppPreferences.Default));
+        Assert.DoesNotContain("\"KeptChange\"", File.ReadAllText(FilePath), StringComparison.Ordinal);
+
+        List<Guid> tooMany = Enumerable.Range(0, DnsGuardian.Core.DnsChange.KeptDnsChange.MaximumAdapterCount + 1).Select(_ => Guid.NewGuid()).ToList();
+        Assert.True(store.TrySave(AppPreferences.Default with { ShowNotifications = false, KeptChange = new DnsGuardian.Core.DnsChange.KeptDnsChange(madeAtUtc, tooMany) }));
+        Assert.Equal(AppPreferences.Default, new AppPreferencesStore(FilePath).Load());
+    }
+
+    [Fact]
     public void WhenTheFolderDoesNotExist_SavingReportsFailureInsteadOfThrowing()
     {
         AppPreferencesStore store = new(Path.Combine(directoryPath, "missing-folder", "preferences.json"));

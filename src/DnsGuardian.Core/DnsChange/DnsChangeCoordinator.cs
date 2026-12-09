@@ -390,7 +390,8 @@ public sealed class DnsChangeCoordinator
             profileId);
     }
 
-    private const string ChangeWasUndoneTitle = "The change was undone";
+    /// <summary>The title of the result of a change that was made and put back. The History row for it says the same.</summary>
+    public const string ChangeWasUndoneTitle = "The change was undone";
 
     private static DnsChangeResult DescribeResult(
         ElevatedHelperLaunchResult launchResult,

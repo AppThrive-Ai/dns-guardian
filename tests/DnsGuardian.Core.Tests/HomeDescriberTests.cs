@@ -196,6 +196,35 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
+    public void NoInternet_OffersAutomaticDns_ForAConnectedAdapterWithServersSetByHand_NotForAnUnpluggedOne()
+    {
+        // Connected to a network that gives no Internet access at all: the case the
+        // button is for, as on a network whose sign-in page will not open.
+        HomeSummary connectedWithoutInternet = Describe(
+            WindowsConnectivityLevel.None,
+            isOrganizationLikely: false,
+            CreateWifi([Quad9Ipv4], [], ipv4Source: DnsServerSource.ManuallyConfigured, settings: Encrypted(Quad9Ipv4, Quad9Template)));
+
+        Assert.Equal(DnsProtectionState.NoInternet, connectedWithoutInternet.State);
+        Assert.True(connectedWithoutInternet.OffersUseAutomaticDns);
+
+        // The cable pulled: Windows no longer reports the adapter as a connection, so
+        // there is none whose DNS could be changed, and the helper would change nothing.
+        HomeSummary unplugged = Describe(
+            WindowsConnectivityLevel.None,
+            isOrganizationLikely: false,
+            TestAdapters.Create(
+                isOperational: false,
+                TestAdapters.HardwareEthernet,
+                displayName: "Ethernet",
+                ipv4DnsServers: [Quad9Ipv4],
+                ipv4DnsServerSource: DnsServerSource.ManuallyConfigured));
+
+        Assert.Equal(DnsProtectionState.NoInternet, unplugged.State);
+        Assert.False(unplugged.OffersUseAutomaticDns);
+    }
+
+    [Fact]
     public void NoInternet_JudgesNothing_AndOffersAutomaticDnsOnlyWhenServersAreSetByHand()
     {
         HomeSummary withManualServers = Describe(

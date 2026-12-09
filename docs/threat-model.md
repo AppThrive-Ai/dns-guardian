@@ -173,8 +173,11 @@ Mitigations:
   the previous settings back if Internet access does not return.
 - `Use automatic DNS` and `Restore previous settings` do not need Internet access. `Use
   automatic DNS` is offered whenever the connections are not already on automatic DNS.
-  `Restore previous settings` is offered while the app's own history says DNS Guardian
-  made the last change and has not restored since, or cannot say (`DnsChangeOffers`).
+  `Restore previous settings` is offered exactly while the app's own note says that DNS
+  Guardian made a change that was kept, has not put those settings back since, and nothing
+  else has changed the DNS settings of the same connections since (`KeptDnsChange`,
+  `DnsChangeOffers`). The note is a hint for what is shown; the helper decides what can
+  be restored.
 
 Residual risk: a network that blocks outside DNS after the watch period ends leaves the
 user with a provider that does not answer there, until they choose `Use automatic DNS` or
