@@ -298,7 +298,7 @@ public sealed class DnsExplainerTests
     {
         DnsExplanation explanation = Explain(CreateUnreadableObservation());
 
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Verify now"));
+        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Check again"));
     }
 
     [Fact]
@@ -509,7 +509,7 @@ public sealed class DnsExplainerTests
 
             DnsExplanation explanation = Explain(CreateSecuredObservation());
 
-            Assert.Contains("Checked at 2026-03-14 09:26:53 UTC, requested with Verify now.", explanation.TechnicalDetails);
+            Assert.Contains("Checked at 2026-03-14 09:26:53 UTC, requested with Check again.", explanation.TechnicalDetails);
         }
         finally
         {

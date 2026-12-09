@@ -35,7 +35,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const uint IconCallbackMessage = PInvoke.WM_APP + 1;
     private const nuint WindowSubclassIdentifier = 1;
     private const nuint OpenMenuCommand = 1;
-    private const nuint VerifyNowMenuCommand = 3;
+    private const nuint CheckAgainMenuCommand = 3;
     private const nuint ExitMenuCommand = 2;
     private const int MaximumTooltipLength = 127;
     private const int MaximumNotificationTitleLength = 63;
@@ -92,7 +92,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     internal event EventHandler? ExitRequested;
 
     /// <summary>The user asked for a fresh check. A check reads Windows and changes nothing.</summary>
-    internal event EventHandler? VerifyRequested;
+    internal event EventHandler? CheckAgainRequested;
 
     /// <summary>Sets the state in words, shown as the first item of the menu.</summary>
     internal void SetStateLine(string newStateLine)
@@ -320,7 +320,7 @@ internal sealed class NotificationAreaIcon : IDisposable
         // An ampersand gives an item an access key, so one inside a provider's name is
         // doubled to be shown as itself.
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, OpenMenuCommand, stateLine.Replace("&", "&&", StringComparison.Ordinal));
-        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, VerifyNowMenuCommand, "&Verify now");
+        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, CheckAgainMenuCommand, "&Check again");
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_SEPARATOR, 0, null);
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ExitMenuCommand, "E&xit");
         PInvoke.SetMenuDefaultItem(menuHandle, (uint)OpenMenuCommand, 0);
@@ -343,9 +343,9 @@ internal sealed class NotificationAreaIcon : IDisposable
         {
             OpenRequested?.Invoke(this, EventArgs.Empty);
         }
-        else if ((nuint)selectedCommand.Value == VerifyNowMenuCommand)
+        else if ((nuint)selectedCommand.Value == CheckAgainMenuCommand)
         {
-            VerifyRequested?.Invoke(this, EventArgs.Empty);
+            CheckAgainRequested?.Invoke(this, EventArgs.Empty);
         }
         else if ((nuint)selectedCommand.Value == ExitMenuCommand)
         {

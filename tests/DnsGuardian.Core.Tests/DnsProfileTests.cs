@@ -66,7 +66,7 @@ public sealed class DnsProfileTests
 
         Assert.Equal([DnsProfile.Quad9Secure, profile], DnsProfile.BuiltIn);
         Assert.Contains("no malware blocking", profile.DisplayName, StringComparison.Ordinal);
-        Assert.StartsWith("Does not block any websites", profile.FilteringDescription, StringComparison.Ordinal);
+        Assert.StartsWith("Quad9 states that this service does not block any websites", profile.FilteringDescription, StringComparison.Ordinal);
         Assert.Equal(ProfileEncryptionBehavior.EncryptionRequired, profile.EncryptionBehavior);
         Assert.Equal("https://dns10.quad9.net/dns-query", profile.DnsOverHttpsTemplate);
         Assert.Equal(["9.9.9.10", "149.112.112.10"], profile.Ipv4Resolvers.Select(address => address.ToString()));

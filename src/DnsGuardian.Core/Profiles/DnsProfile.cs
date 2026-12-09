@@ -58,7 +58,7 @@ public sealed record DnsProfile(
         Ipv6Resolvers: DnsProvider.Quad9.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
         DnsOverHttpsTemplate: DnsProvider.Quad9.DnsOverHttpsTemplate,
         EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
-        FilteringDescription: "Blocks websites known to spread malware or steal passwords. Checks that answers have not been tampered with (DNSSEC).",
+        FilteringDescription: "Quad9 states that it blocks websites known to spread malware or steal passwords, and that it checks signed answers for tampering (DNSSEC).",
         VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
         DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/");
 
@@ -76,7 +76,7 @@ public sealed record DnsProfile(
         Ipv6Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
         DnsOverHttpsTemplate: DnsProvider.Quad9WithoutMalwareBlocking.DnsOverHttpsTemplate,
         EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
-        FilteringDescription: "Does not block any websites, including ones known to spread malware or steal passwords. Still checks that answers have not been tampered with (DNSSEC).",
+        FilteringDescription: "Quad9 states that this service does not block any websites, including ones known to spread malware or steal passwords, and that it still checks signed answers for tampering (DNSSEC).",
         VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
         DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/");
 

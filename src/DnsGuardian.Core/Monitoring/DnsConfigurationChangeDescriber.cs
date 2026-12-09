@@ -277,7 +277,7 @@ public static class DnsConfigurationChangeDescriber
             .Select(encryption => encryption switch
             {
                 DnsServerEncryptionConfiguration.DnsOverHttpsRequired => "DNS over HTTPS required",
-                DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback => "DNS over HTTPS, fallback allowed",
+                DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback => "DNS over HTTPS, unencrypted fallback allowed",
                 DnsServerEncryptionConfiguration.NotConfigured => "No encryption",
                 _ => "Encryption not confirmed",
             })

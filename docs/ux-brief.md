@@ -19,21 +19,58 @@ One person in three moments. They install the app themselves.
 | The look | Occasional, after a trigger | What changed, and why? | Home |
 | The inspection | Rare | Which adapters and servers exactly? | Details |
 
-#### Two people (design session's text, approved by the owner, 2026-12-08)
+#### Two people (revised 2026-12-08)
 
-The three moments say where things go. These two people say how it must feel.
+The three moments say where things go. These two people say how it must feel, and what must be true.
+
+**Status of this model.** These are proto-personas: our assumptions, not researched segments. No research-backed persona set exists for this kind of product, and practice accepts assumption-based personas for a very small team as long as they are labelled as such ([Laubheimer, 2020, Nielsen Norman Group](https://www.nngroup.com/articles/persona-types/), *extract*; [GOV.UK Service Manual, 2017](https://www.gov.uk/service-manual/user-research/start-by-learning-user-needs), *extract*).
 
 | | The curious user | The investigator |
 |---|---|---|
+| Role | **The target.** Decides the form: what is on each screen, in which words, with how many choices. | **The gatekeeper.** Decides the truth: what the app may claim and what it may do. |
 | Knows | Not what DNS is. Installed the app because someone recommended it. | What DNS and encrypted DNS are. May run a VPN or their own provider. |
 | Asks | "Am I fine? What should I do?" | "What exactly is set, and what will this app change?" |
 | Worries about | Breaking the Internet. Approving something they do not understand. | An app changing network settings without their say. Vague or overstated claims. |
-| Comfortable when | There is one clear action, it says what they gain, and it can be undone. | Every claim can be checked, nothing happens silently, and the wording is precise. |
-| Lives in | The glance and the look: tray and Home. | The look and the inspection: Details, History, Technical details. |
+| Comfortable when | There is one clear action, it says what they gain, and it can be undone. | Every claim can be checked, nothing happens silently, and nothing is said in two ways. |
+| Lives in | The glance and the look: tray and Home. | The look and the inspection: Details, History, Technical details. Also the README, the privacy page, the Store listing and the registry. |
 
-Rule that follows: plain words and one action on Home, for the curious user;
-precise words and full detail one level down, for the investigator. Neither
-level may say something the other contradicts.
+**Why the curious user is the target.**
+
+- Most people are at this end. In the main study of encrypted DNS settings, 73% of 184 US participants had heard of DNS and fewer than 18% could describe what it does ([Nisenoff, Sharma and Feamster, 2023, USENIX Security](https://arxiv.org/pdf/2208.04991); one study, not a population estimate).
+- An interface has one primary persona; designing for two produces two interfaces ([Cooper, 1999, *The Inmates Are Running the Asylum*, p. 137](https://andymatuschak.org/tat/refs/Cooper-InmatesAsylum.pdf); the originator's experience, not a measured result).
+- Advice people do not understand is "largely ignored because it wasn't understood" ([Wash, 2010, SOUPS; 33 interviews](https://www.rickwash.com/papers/rwash-homesec-soups10-final.pdf)).
+- Technical knowledge does not make the other end more accurate. In the same DNS study, "no participant entered a custom DNS resolver that would have resulted in their queries being encrypted" ([Nisenoff, Sharma and Feamster, 2023](https://arxiv.org/pdf/2208.04991)).
+
+**Why the investigator is the gatekeeper, although few users are one.**
+
+- The investigator is a role held by a chain of people: the technically confident user, the helper who recommends the app, the Store reviewer, the antivirus analyst, the security researcher. **Our judgement**, drawn from the sources below.
+- Their verdict reaches every user without that user being asked. Microsoft's criteria flag software with "Poor industry reputation: Trusted security providers detect this software" ([Microsoft, "How Microsoft identifies malware and potentially unwanted applications", updated 2026-09-10](https://learn.microsoft.com/en-us/defender-xdr/criteria)). AppEsteem states that an app on its list "can be blocked or removed without the consumer ever being prompted" ([AppEsteem, 2026-08-13](https://appesteem.com/llms-full.txt)).
+- Ordinary users cannot check the claims themselves, so they depend on that verdict. Researchers who measured VPN apps found that "only a marginal number of VPN users have publicly raised any security and privacy concerns in their app reviews" ([Ikram et al., 2016, ACM IMC](https://research.csiro.au/isp/wp-content/uploads/sites/106/2016/08/paper-1.pdf)), and that "the vast majority of users have limited means to verify" a provider's claims ([Khan et al., 2018, ACM IMC](https://par.nsf.gov/servlets/purl/10100952)).
+- The criteria are pass or fail. Microsoft classifies software that "doesn't fully demonstrate these behaviors" ([Microsoft criteria page, "Unwanted software"](https://learn.microsoft.com/en-us/defender-xdr/criteria)). AppEsteem certifies only apps "compliant with all" its requirements ([AppEsteem](https://appesteem.com/), *extract*).
+- The category is one reviewers already distrust. Microsoft lists "DNS manipulation: Tampering with DNS settings to redirect traffic or block security updates" as an example of tampering software ([Microsoft criteria page, "Tampering software"](https://learn.microsoft.com/en-us/defender-xdr/criteria)).
+- Products have been penalised for a privacy or security word that the behaviour only partly supported, for example "end-to-end encryption" ([US Federal Trade Commission on Zoom, 9 November 2020](https://www.ftc.gov/news-events/news/press-releases/2020/11/ftc-requires-zoom-enhance-its-security-practices-part-settlement), *extract*) and the sale of browsing data by an antivirus vendor ([US Federal Trade Commission on Avast, 22 February 2024](https://www.ftc.gov/news-events/news/press-releases/2024/02/ftc-order-will-ban-avast-selling-browsing-data-advertising-purposes-require-it-pay-165-million-over), *extract*).
+
+**Our rule: the curious user decides the form, the investigator decides the truth.**
+
+1. **Plain is the default voice.** Tray, notifications, Home and the sentence beside each action use everyday words. The gatekeepers' own rules ask for this: Google requires "clear and straightforward language" that "a typical user will see and understand" ([Google, Unwanted Software Policy](https://www.google.com/about/unwanted-software-policy.html); [Google, Software Principles](https://www.google.com/about/software-principles.html)); the Microsoft Store requires that "The value proposition of your product must be clear during the first run experience" ([Microsoft Store Policies 7.20, 10.1.1](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)). People shown "secure DNS" recognised the benefit more often than people shown "DNS over HTTPS" ([Nisenoff, Sharma and Feamster, 2023](https://arxiv.org/pdf/2208.04991)).
+2. **A sentence is never wrong for being simple.** The gatekeeper checks three things only: is it true of what the app can observe or do; does it promise more than that; is the precise version one step away.
+3. **Plain wording may say less than the precise truth, never more.** Leaving out a protocol name or an address is fine. Leading the reader to expect something an expert would deny is not. An unqualified absolute is read as covering everything ([UK Advertising Standards Authority ruling A22-1168156, 11 January 2023](https://www.asa.org.uk/rulings/nordvpn-sa-a22-1168156-nordvpn-sa.html)), and a presentation can deceive "even if the information is factually correct" ([Directive 2005/29/EC, Article 6(1)](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20220528)).
+4. **Each plain phrase has one precise term behind it, shown one step down, and each fact is said the same way everywhere:** in the app, the README, the privacy page and the Store listing. **Our rule.**
+5. **Four limits are always within one step of any claim that DNS is secured:** the provider that answers the lookups still sees them ([RFC 9076, section 6.1.4.1](https://www.rfc-editor.org/rfc/rfc9076.txt)); encryption does not check that answers are genuine ([RFC 8484, section 8.1](https://www.rfc-editor.org/rfc/rfc8484.txt)); with fallback allowed, Windows gives no notice when lookups switch to unencrypted ([Microsoft Learn, "Secure DNS Client over HTTPS (DoH)", updated 2026-10-12](https://learn.microsoft.com/en-us/windows-server/networking/dns/doh-client-support); the page is written for Windows Server); the app reports settings, not how each lookup travelled.
+6. **What a provider does is the provider's statement, not ours.** We write "Quad9 states that…". None of the large public providers claims "no logs" without qualification ([Quad9 policy, 24 June 2026](https://quad9.net/privacy/policy/), *extract*).
+7. **Behaviour has no plain version.** Every change to a Windows setting is the stated purpose of the control the user chose, is explained on screen before the Windows prompt, shows its result, and can be undone; what stays after removal is said in the app. Sources: "You are required to use supported methods and must obtain user consent to change any user's Windows settings" ([Microsoft Store Policies 7.20, 10.2.8](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)); "Programs that modify a system's settings must clearly disclose what has changed and how the user can undo it" ([Google, Unwanted Software Policy](https://www.google.com/about/unwanted-software-policy.html)); AppEsteem ACR-007 and ACR-123 ([AppEsteem requirements, read 2026-12-08](https://customer.appesteem.com/api/hints?req=Certification&minbar=n)).
+8. **Nothing is hidden.** Every network contact, stored file and background activity is stated in the app or one step from it, in words a packet capture would confirm. Source: "You must be notified about what is happening on your device, including what software does and whether it's active" ([Microsoft criteria page, "Lack of choice"](https://learn.microsoft.com/en-us/defender-xdr/criteria)).
+9. **No alarm.** The state is reported, never dramatised. Source: "Display claims in an alarming manner" is a criterion for unwanted software ([Microsoft criteria page, "Lack of choice"](https://learn.microsoft.com/en-us/defender-xdr/criteria)); AppEsteem's tester note fails status words such as "problems" and "errors" "automatically, regardless of context or tone" ([AppEsteem requirements, ACR-003](https://customer.appesteem.com/api/hints?req=Certification&minbar=n)).
+
+**What this model leaves out, on purpose.**
+
+- **They may be one person.** The same person plausibly moves from the first mode to the second when something looks wrong. **Assumption**, consistent with the brief's "one person in three moments".
+- **The middle is large.** 36% of participants in the DNS study believed they understood DNS, and fewer than half of those asked could describe it ([Nisenoff, Sharma and Feamster, 2023](https://arxiv.org/pdf/2208.04991)). The two-level rule serves them without a third persona. **Assumption.**
+- **Motivation is a separate question from knowledge.** We assume both people want their DNS secured; that is untested. Knowledge and motivation are treated as separate dimensions in the persona research ([Weber, 2010, University of Waterloo thesis, sections 4.4 and 8.2](https://cs.uwaterloo.ca/~dberry/FTP_SITE/students.theses/janna.weber/thesis.pdf); 32 interviews).
+- **The helper.** Home networks often have one person who looks after them for the others ([Poole, Edwards and Jarvis, 2009, *Computer Supported Cooperative Work*](https://faculty.cc.gatech.edu/~keith/pubs/jcscw09-homenet-help.pdf); qualitative work from about 2005). The helper is how the curious user arrives, and reads as an investigator.
+- **Not a persona: the administrator of managed PCs.** The app does not serve them. It recognises their PCs and steps back.
+- **"It can be undone" as reassurance is an assumption.** The policies require undo; no study we found tests whether it makes people more willing to accept a settings change.
+- **The Windows prompt is not where consent happens.** In the one direct study, "all but 2 participants consented to both the fake and real UAC prompts" during an installation ([Motiee, Hawkey and Beznosov, 2010, SOUPS](https://cups.cs.cmu.edu/soups/2010/proceedings/a1_motiee.pdf); 45 users, one study). The explanation has to be on our own screen first.
 
 ### Jobs
 
@@ -850,6 +887,73 @@ section holds.
       "The same free, non-profit DNS service as Quad9, with the same privacy: it does
       not keep a record of your IP address." is now "The same service from Quad9. Quad9
       states that it does not keep a record of your IP address."
+
+33. **Wording approved by the owner after the audit** (2026-12-08; the design
+    session's second request, a working paper that is not in the repository). Each
+    replaces the text given earlier in this section. Nothing changes when or how DNS
+    is modified.
+    - **`Verify now` is `Check again`** everywhere: Home's footer button (name and
+      tooltip; access key Alt+C), the tray menu (`&Check again`), "Choose Check
+      again." under "What you can do", "requested with Check again" on Technical
+      details. Text in sections 1 to 5 and in earlier items that says `Verify now`
+      means this button.
+    - **DNS Partly Secured.** Home: "Encrypted, but Windows may fall back to
+      unencrypted DNS" (was "Not fully private: ..."). Details, first line: "Lookups
+      are set up to be encrypted, but Windows may fall back to unencrypted DNS." (the
+      opening "Not fully private." is gone).
+    - **Encryption labels.** Home's line and tooltip: "encryption required",
+      "encryption preferred, unencrypted fallback allowed", "encryption not
+      confirmed", "not encrypted". On the Details cards the first two are followed by
+      "(DNS over HTTPS)". History and Technical details share one set: "DNS over HTTPS
+      required", "DNS over HTTPS, unencrypted fallback allowed", "no encryption",
+      "encryption not confirmed". Engineering note: "unencrypted fallback allowed" is
+      used on Home too, so that the fact is said one way; it makes Home's sentence for
+      a screen reader two words longer.
+    - **"What this means"** for DNS Secured and DNS Partly Secured ends: "The provider
+      that answers your lookups still sees them. Encryption hides them on the way
+      there. Some apps, such as web browsers, can use their own DNS. DNS Guardian
+      reports Windows' settings only."
+    - **Details.** Closing note: "This explanation is written on this PC from your
+      current settings. DNS Guardian does not send it anywhere." "When settings
+      change", third sentence: "DNS Guardian cannot tell which program changes DNS
+      settings, so most changes it did not make are of unknown origin."
+    - **Change DNS.** Quad9: "Encryption required. Quad9 states that it blocks websites
+      known to spread malware or steal passwords, and that it does not keep a record
+      of your IP address." Restore row: "What your connections had before DNS
+      Guardian's last change"; what that was is not shown under it, because after a
+      restart the app cannot tell whether a restore has already used it up. "Why DNS
+      Guardian sets only Quad9" ends: "After it sets Quad9, DNS Guardian has Windows
+      look up Quad9's own name once, to check that Quad9 answers." The two blocking
+      descriptions begin "Quad9 states that ...".
+    - **Result and progress.** After a kept `Use Quad9`: "Windows still reports Internet
+      access. Your previous settings are saved. This is a Windows setting, so it stays
+      if DNS Guardian is closed or removed." When the test lookup fails: "A test lookup
+      through <name> got no answer, so your previous settings were put back. Try again
+      later." While Windows asks: "... Nothing changes until you approve."
+    - **Settings.** "The settings you apply are Windows settings. They stay when DNS
+      Guardian is closed or uninstalled. To go back first, use Restore previous
+      settings or Use automatic DNS." Notifications, under "More": "... and when
+      something other than DNS Guardian changes your DNS provider while DNS is secured
+      or partly secured."
+    - **Technical details.** New section "What stays on this PC": "Your saved previous
+      settings are kept in <folder> until an administrator deletes that folder." (the
+      folder is the helper's own path) and "After you go back, Windows keeps an unused
+      encryption entry for each Quad9 address. It does nothing unless that address is
+      set again." The heading is engineering's. "Signs of an organization": "... no
+      names of organizations or accounts are kept or shown.", because Windows hands
+      the app such names with its answer and the app discards them.
+    - **Said once: the app keeps running.** The first time the window is closed while
+      the app stays in the notification area, one notification: "DNS Guardian is still
+      running" / "It stays in the notification area so it can tell you when DNS
+      settings change. To exit, right-click its icon and choose Exit." Remembered as
+      `HasSaidAppKeepsRunning`. Not governed by the notification setting.
+    - **The result of `Turn on`.** The Start with Windows card stays, and its text
+      becomes "Start with Windows is on. You can turn it off in Settings." with a
+      `Dismiss` button. When Windows refuses, the text is the one Settings shows for
+      that state. Engineering's, for the case that Windows leaves the switch off
+      without a reason: "Start with Windows is still off. Windows did not turn it on."
+    - The package description Windows shows: "Shows whether your PC's DNS lookups are
+      set to be encrypted."
 
 ### Wording from the mock-ups
 

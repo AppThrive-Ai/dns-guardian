@@ -61,7 +61,7 @@ public sealed class DnsObservationDescriberTests
         string ipv6Description = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6);
 
         Assert.Equal(
-            "Ethernet: 9.9.9.9 (DNS over HTTPS required), 192.168.1.1 (no encryption configured). Provided by the network.",
+            "Ethernet: 9.9.9.9 (DNS over HTTPS required), 192.168.1.1 (no encryption). Provided by the network.",
             ipv4Description);
         Assert.Equal("Ethernet: none", ipv6Description);
     }

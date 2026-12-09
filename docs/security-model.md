@@ -214,7 +214,7 @@ helper reads the settings itself, and decides for itself whether anything is cha
   one button, `Open DNS Guardian`. Selecting the notification or the button opens the DNS
   Guardian window, exactly as the first item of the tray menu does. It offers no action
   that changes DNS. Nor does the tray menu: its items open the window, read Windows again
-  (`Verify now`), or exit.
+  (`Check again`), or exit.
 - Notifications are Windows app notifications, so that one that was missed stays in the
   Windows notification center. For a notification selected while the app is not running,
   the package registers the app's own executable as the program Windows starts

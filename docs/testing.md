@@ -110,7 +110,7 @@ What these tests cannot cover:
   disconnects a network, or connects a VPN, because the tests are read-only. Whether the
   page updates by itself after such a change is an owner check.
 - **The window and the tray.** There are no automated UI tests. What the page shows, the
-  tray tooltip, `Verify now`, and start with Windows are owner checks.
+  tray tooltip, `Check again`, and start with Windows are owner checks.
 - **Proof that nothing changes DNS.** The tests show that the monitor only calls read
   methods on its test doubles. That the installed app leaves DNS untouched is also confirmed
   by the owner comparing with Windows Settings.

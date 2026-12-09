@@ -38,7 +38,7 @@ public static class DnsObservationDescriber
         return trigger switch
         {
             ObservationTrigger.Startup => "made when DNS Guardian started",
-            ObservationTrigger.UserRequested => "requested with Verify now",
+            ObservationTrigger.UserRequested => "requested with Check again",
             ObservationTrigger.WindowsNetworkStatusChanged => "made because Windows reported a network change",
             ObservationTrigger.DnsConfigurationChangeSignal => "made because DNS settings may have changed",
             ObservationTrigger.SystemResumed => "made because the PC woke from sleep",
@@ -164,7 +164,8 @@ public static class DnsObservationDescriber
         {
             DnsServerEncryptionConfiguration.DnsOverHttpsRequired => "DNS over HTTPS required",
             DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback => "DNS over HTTPS, unencrypted fallback allowed",
-            _ => "no encryption configured",
+            DnsServerEncryptionConfiguration.NotConfigured => "no encryption",
+            _ => "encryption not confirmed",
         };
     }
 

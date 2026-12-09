@@ -245,14 +245,14 @@ public sealed class DnsChangeCoordinator
                 DnsChangeOutcome.RolledBack,
                 DnsChangeResultSeverity.Warning,
                 ChangeWasUndoneTitle,
-                $"{profile.DisplayName} did not answer a test lookup, so your previous settings were put back. Try again later.",
+                $"A test lookup through {profile.DisplayName} got no answer, so your previous settings were put back. Try again later.",
                 launchResult.Response.Detail);
         }
 
         return DescribeResult(
             launchResult,
             completedTitle: $"{profile.DisplayName} is set on {DnsChangeResultDescriber.AllManagedConnections}",
-            completedMessage: "Windows still reports Internet access. Your previous settings are saved.",
+            completedMessage: "Windows still reports Internet access. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.",
             noChangeNeededMessage: $"Your Wi-Fi and Ethernet connections were already set to {profile.DisplayName}.",
             rolledBackMessage: $"Windows stopped reporting Internet access after {profile.DisplayName} was set, so your previous settings were put back.");
     }

@@ -86,6 +86,10 @@ public sealed partial class MainWindow : Window
     // The offer to start with Windows waits for its turn in Home's card slot. It is
     // recorded as made when it is first on screen, so it is made once.
     private bool isStartWithWindowsOfferOpen;
+
+    // True from Turn on until the card is dismissed: the card then says what came of it.
+    private bool isStartWithWindowsResultShown;
+    private string startupTaskStateDescription = string.Empty;
     private StartupTaskState? startupTaskStateShown;
 
     // What was last seen, and the history of DNS changes. Only ever compared and shown:
@@ -182,7 +186,7 @@ public sealed partial class MainWindow : Window
             overlappedPresenter.PreferredMinimumHeight = (int)(MinimumWindowHeight * displayScale);
         }
 
-        VerifyNowButton.Loaded += (_, _) => FocusVerifyNowWhenHomeIsShown();
+        CheckAgainButton.Loaded += (_, _) => FocusCheckAgainWhenHomeIsShown();
         ThisPcCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
         DestinationCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
         HomeLineGrid.SizeChanged += (_, _) => PlaceHomeLineCaptions();
@@ -217,13 +221,16 @@ public sealed partial class MainWindow : Window
             if (screenshotStateNow != screenshotStateBefore)
             {
                 screenshotStateBefore = screenshotStateNow;
-                VerifyNow();
+                CheckAgain();
             }
         };
         screenshotStateTimer.Start();
 #endif
 
         BuildInformationText.Text = DescribeBuild();
+
+        // The path is the helper's own, so the text cannot name a folder the helper does not use.
+        SavedSettingsFolderText.Text = $"Your saved previous settings are kept in {DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.DataFolderPath} until an administrator deletes that folder.";
         _ = RefreshStartupTaskStateAsync();
     }
 
@@ -298,7 +305,7 @@ public sealed partial class MainWindow : Window
     /// Shows one page and hides the others. Changes nothing but what is on screen.
     /// </summary>
     /// <remarks>
-    /// Keyboard focus goes to Back on a page and to Verify now on Home: never to a button
+    /// Keyboard focus goes to Back on a page and to Check again on Home: never to a button
     /// that changes DNS, so that a stray Enter cannot start a change.
     /// </remarks>
     private void ShowPage(AppPage page)
@@ -342,7 +349,7 @@ public sealed partial class MainWindow : Window
         PlaceHomeColumn();
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
-        MoveFocusTo(page == AppPage.Home ? VerifyNowButton : BackButton);
+        MoveFocusTo(page == AppPage.Home ? CheckAgainButton : BackButton);
     }
 
     /// <summary>
@@ -423,43 +430,78 @@ public sealed partial class MainWindow : Window
         // The close button sends DNS Guardian to the tray instead of ending it.
         closingArguments.Cancel = true;
         sender.Hide();
+
+        // Said once, the first time this happens, so that nobody is left with a
+        // program running that they believe they closed. It is not one of the
+        // notifications about DNS, so the setting for those does not govern it. When
+        // Windows shows no notifications for the app, nothing is shown.
+        if (!appPreferences.HasSaidAppKeepsRunning)
+        {
+            SavePreferences(appPreferences with { HasSaidAppKeepsRunning = true });
+            NotificationRequested?.Invoke(this, new UserNotification(
+                "DNS Guardian is still running",
+                "It stays in the notification area so it can tell you when DNS settings change. To exit, right-click its icon and choose Exit.",
+                IsWarning: false,
+                currentStateIconName));
+        }
     }
 
     private void OnCloseIntroductionClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         isIntroductionOpen = false;
         ShowOneHomeCard();
-        MoveFocusTo(VerifyNowButton);
+        MoveFocusTo(CheckAgainButton);
     }
 
     private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         isStartWithWindowsOfferOpen = false;
+        isStartWithWindowsResultShown = false;
         ShowOneHomeCard();
-        MoveFocusTo(VerifyNowButton);
+        MoveFocusTo(CheckAgainButton);
     }
 
     /// <summary>
     /// Turns on Start with Windows from the card on Home. It is the switch on Settings:
     /// Windows is asked in the same way, and has the final say.
     /// </summary>
+    /// <remarks>
+    /// The card stays and says what came of it. The same button is then Dismiss.
+    /// </remarks>
     private async void OnTurnOnStartWithWindowsClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        isStartWithWindowsOfferOpen = false;
-        ShowOneHomeCard();
-        MoveFocusTo(VerifyNowButton);
+        if (isStartWithWindowsResultShown)
+        {
+            OnCloseStartWithWindowsOfferClicked(sender, routedEventArguments);
+            return;
+        }
 
+        TurnOnStartWithWindowsButton.IsEnabled = false;
         StartupTask? startupTask = await TryGetStartupTaskAsync();
         if (startupTask is not null)
         {
             await startupTask.RequestEnableAsync();
         }
 
+        isStartWithWindowsResultShown = true;
         await RefreshStartupTaskStateAsync();
-        if (startupTaskStateShown == StartupTaskState.Enabled)
+
+        // When Windows did not turn it on, the card says why in the words Settings
+        // uses for that state (turned off in Task Manager, or decided by an organization).
+        string result = startupTaskStateShown switch
         {
-            AnnounceToScreenReader(StateTitleText, "Start with Windows is on.", "DnsGuardianStartWithWindows");
-        }
+            StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy => "Start with Windows is on. You can turn it off in Settings.",
+            _ when startupTaskStateDescription.Length > 0 => startupTaskStateDescription,
+            _ => "Start with Windows is still off. Windows did not turn it on.",
+        };
+
+        StartWithWindowsCardTitleText.Visibility = Visibility.Collapsed;
+        StartWithWindowsCardMessageText.Text = result;
+        CloseStartWithWindowsOfferButton.Visibility = Visibility.Collapsed;
+        TurnOnStartWithWindowsButton.Content = "Dismiss";
+        TurnOnStartWithWindowsButton.IsEnabled = true;
+        ShowOneHomeCard();
+        AnnounceToScreenReader(StartWithWindowsCardMessageText, result, "DnsGuardianStartWithWindows");
     }
 
     private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
@@ -495,7 +537,9 @@ public sealed partial class MainWindow : Window
             SavePreferences(appPreferences with { HasOfferedStartWithWindows = true });
         }
 
-        bool isStartWithWindowsOfferShown = isNoOtherCardShown && isStartWithWindowsOfferOpen && startupTaskStateShown == StartupTaskState.Disabled;
+        bool isStartWithWindowsOfferShown = isNoOtherCardShown
+            && isStartWithWindowsOfferOpen
+            && (isStartWithWindowsResultShown || startupTaskStateShown == StartupTaskState.Disabled);
 
         ChangeResultInfoBar.Visibility = isResultShown ? Visibility.Visible : Visibility.Collapsed;
         OrganizationCard.Visibility = isOrganizationCardShown ? Visibility.Visible : Visibility.Collapsed;
@@ -512,16 +556,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnVerifyNowClicked(object sender, RoutedEventArgs routedEventArguments)
+    private void OnCheckAgainClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        VerifyNow();
+        CheckAgain();
     }
 
     /// <summary>
-    /// Reads Windows again at once, as "Verify now" in the window and in the tray menu
+    /// Reads Windows again at once, as "Check again" in the window and in the tray menu
     /// ask for. It changes nothing.
     /// </summary>
-    public void VerifyNow()
+    public void CheckAgain()
     {
         if (!isExiting)
         {
@@ -530,15 +574,15 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts the keyboard focus on Verify now when Home is the page shown. At start the
+    /// Puts the keyboard focus on Check again when Home is the page shown. At start the
     /// button may not be loaded yet, or not yet available; this is called again when it is
     /// (on build 0.1.1078.0 focus was left on the first link of the page instead).
     /// </summary>
-    private void FocusVerifyNowWhenHomeIsShown()
+    private void FocusCheckAgainWhenHomeIsShown()
     {
-        if (currentPage == AppPage.Home && VerifyNowButton.IsLoaded && VerifyNowButton.IsEnabled)
+        if (currentPage == AppPage.Home && CheckAgainButton.IsLoaded && CheckAgainButton.IsEnabled)
         {
-            MoveFocusTo(VerifyNowButton);
+            MoveFocusTo(CheckAgainButton);
         }
     }
 
@@ -706,7 +750,7 @@ public sealed partial class MainWindow : Window
         {
             ShowDnsChangeResult(
                 DnsChangeResultDescriber.DescribeProfileAfterChange(
-                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows still reports Internet access. Your previous settings are saved.", null),
+                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows still reports Internet access. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", null),
                     DnsProfile.Quad9Secure,
                     lastObservationShown ?? observation),
                 offersRestore: true);
@@ -796,14 +840,14 @@ public sealed partial class MainWindow : Window
         UseAutomaticDnsHomeArea.Visibility = homeSummary.OffersUseAutomaticDns && !isDnsChangeRunning ? Visibility.Visible : Visibility.Collapsed;
         UseAutomaticDnsHomeNoteText.Text = homeSummary.OffersUseAutomaticDns ? homeSummary.SecondaryLine : string.Empty;
 
-        // Until the first check Verify now is unavailable and cannot take the keyboard
+        // Until the first check Check again is unavailable and cannot take the keyboard
         // focus, which then falls on the first control of the page. Once the button is
         // there, focus goes where Home always puts it.
-        bool isFirstTimeVerifyNowIsAvailable = !VerifyNowButton.IsEnabled;
-        VerifyNowButton.IsEnabled = true;
-        if (isFirstTimeVerifyNowIsAvailable)
+        bool isFirstTimeCheckAgainIsAvailable = !CheckAgainButton.IsEnabled;
+        CheckAgainButton.IsEnabled = true;
+        if (isFirstTimeCheckAgainIsAvailable)
         {
-            FocusVerifyNowWhenHomeIsShown();
+            FocusCheckAgainWhenHomeIsShown();
         }
 
         // Details carries what Home does not spell out.
@@ -1118,7 +1162,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// When DNS was last checked, beside Verify now on Home, and the latest change DNS
+    /// When DNS was last checked, beside Check again on Home, and the latest change DNS
     /// Guardian saw, on Details.
     /// </summary>
     private void ShowCheckedAndLastChange()
@@ -1721,7 +1765,7 @@ public sealed partial class MainWindow : Window
         }
 
         // Home carries the state the change led to, with the result beside it. Keyboard
-        // focus goes to Verify now, as whenever Home is shown.
+        // focus goes to Check again, as whenever Home is shown.
         ShowPage(AppPage.Home);
         bool wasUndoableChangeMade = offersRestoreOnResult && changeResult?.Outcome == DnsChangeOutcome.Completed;
         if (wasUndoableChangeMade)
@@ -1893,6 +1937,7 @@ public sealed partial class MainWindow : Window
             _ => $"Windows reports: {startupTask.State}.",
         };
 
+        startupTaskStateDescription = stateDescription;
         StartupTaskStateText.Text = stateDescription;
         StartupTaskStateText.Visibility = stateDescription.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription.Length > 0 ? stateDescription : null);

@@ -91,9 +91,15 @@ public sealed record HomeEvidenceRow(
     string SpokenSentence,
     HomeDestinationKind DestinationKind = HomeDestinationKind.Unknown)
 {
+    // The words for the two settings that encrypt, as Home says them.
+    internal const string EncryptionRequiredLabel = "encryption required";
+    internal const string FallbackAllowedLabel = "encryption preferred, unencrypted fallback allowed";
+    private const string ProtocolName = "DNS over HTTPS";
+
     /// <summary>
     /// The encryption setting alone, for a card that already carries the connection's
-    /// name: "Not encrypted" for "Wi-Fi, not encrypted".
+    /// name: "Not encrypted" for "Wi-Fi, not encrypted". The two settings that encrypt
+    /// are followed by the protocol's name, which Home's own sentence leaves out.
     /// </summary>
     public string SettingWithoutConnectionName
     {
@@ -108,6 +114,12 @@ public sealed record HomeEvidenceRow(
                     break;
                 }
             }
+
+            // One step down from Home the setting is given its precise name as well.
+            // "Not encrypted" and "encryption not confirmed" name no protocol.
+            setting = setting
+                .Replace(EncryptionRequiredLabel, $"{EncryptionRequiredLabel} ({ProtocolName})", StringComparison.Ordinal)
+                .Replace(FallbackAllowedLabel, $"{FallbackAllowedLabel} ({ProtocolName})", StringComparison.Ordinal);
 
             return setting.Length == 0 ? setting : char.ToUpperInvariant(setting[0]) + setting[1..];
         }
@@ -163,7 +175,7 @@ public sealed record HomeSummary(
             return State switch
             {
                 DnsProtectionState.DnsSecured => "Website lookups are set to be encrypted",
-                DnsProtectionState.DnsPartlySecured => "Not fully private: Windows may fall back to unencrypted DNS",
+                DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back to unencrypted DNS",
                 DnsProtectionState.DnsNotSecured => "Website lookups are not set to be encrypted",
                 _ => "DNS cannot be checked without a connection",
             };
@@ -317,7 +329,7 @@ public static class HomeDescriber
                 stateTitle,
                 "Another connection may fall back to unencrypted DNS",
                 findingOnAnotherConnection is null
-                    ? "Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS."
+                    ? "Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS."
                     : DnsProtectionDescriber.DescribeFinding(findingOnAnotherConnection),
                 evidenceRows,
                 OffersUseQuad9: false,
@@ -350,7 +362,7 @@ public static class HomeDescriber
             evaluation.State,
             stateTitle,
             $"by {DnsProtectionDescriber.DescribeProviders(evaluation)}",
-            "Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
+            "Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
             evidenceRows,
             OffersUseQuad9: true,
             UseQuad9Note: useQuad9Note,
@@ -748,8 +760,8 @@ public static class HomeDescriber
     {
         return lineKind switch
         {
-            EvidenceLineKind.EncryptionRequired => "encryption required",
-            EvidenceLineKind.FallbackAllowed => "encryption preferred, fallback allowed",
+            EvidenceLineKind.EncryptionRequired => HomeEvidenceRow.EncryptionRequiredLabel,
+            EvidenceLineKind.FallbackAllowed => HomeEvidenceRow.FallbackAllowedLabel,
             EvidenceLineKind.NotConfirmed => "encryption not confirmed",
             _ => "not encrypted",
         };
@@ -802,7 +814,7 @@ public static class HomeDescriber
     }
 
     /// <summary>
-    /// The words beside Verify now on Home: when DNS was last checked. A label, so it
+    /// The words beside Check again on Home: when DNS was last checked. A label, so it
     /// ends without a full stop.
     /// </summary>
     /// <param name="checkedAt">When the observation shown was made.</param>

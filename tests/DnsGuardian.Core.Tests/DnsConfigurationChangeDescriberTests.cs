@@ -112,7 +112,7 @@ public sealed class DnsConfigurationChangeDescriberTests
 
         Assert.Equal("Quad9 and a server that is not recognized", row.AnswersAfter);
         Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
-        Assert.Equal("Servers differ: no encryption, DNS over HTTPS, fallback allowed · set on this PC", row.SettingsAfter);
+        Assert.Equal("Servers differ: no encryption, DNS over HTTPS, unencrypted fallback allowed · set on this PC", row.SettingsAfter);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class DnsConfigurationChangeDescriberTests
         string description = DnsConfigurationChangeDescriber.DescribeChange(CreateChange(Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.Unknown));
 
         Assert.Equal(
-            "Ethernet: DNS changed from 9.9.9.9 (DNS over HTTPS required, https://dns.quad9.net/dns-query), 2620:fe::fe (DNS over HTTPS required, https://dns.quad9.net/dns-query), set manually on this PC to 192.168.1.1 (no encryption configured), provided by the network. What made this change is not known. Windows does not tell apps which program changes DNS settings.",
+            "Ethernet: DNS changed from 9.9.9.9 (DNS over HTTPS required, https://dns.quad9.net/dns-query), 2620:fe::fe (DNS over HTTPS required, https://dns.quad9.net/dns-query), set manually on this PC to 192.168.1.1 (no encryption), provided by the network. What made this change is not known. Windows does not tell apps which program changes DNS settings.",
             description);
     }
 
@@ -188,7 +188,7 @@ public sealed class DnsConfigurationChangeDescriberTests
         string description = DnsConfigurationChangeDescriber.DescribeChange(CreateChange(null, NetworkConfiguration, DnsChangeAttribution.NetworkContext));
 
         Assert.StartsWith(
-            "Ethernet: a connection DNS Guardian had not seen before is using 192.168.1.1 (no encryption configured), provided by the network.",
+            "Ethernet: a connection DNS Guardian had not seen before is using 192.168.1.1 (no encryption), provided by the network.",
             description,
             StringComparison.Ordinal);
     }

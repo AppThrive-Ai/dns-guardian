@@ -82,13 +82,13 @@ public sealed class HomeDescriberTests
 
         Assert.Equal(DnsProtectionState.DnsPartlySecured, summary.State);
         Assert.Equal("by Cloudflare", summary.ProviderLine);
-        Assert.Equal("Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.", summary.WhySentence);
+        Assert.Equal("Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.", summary.WhySentence);
         Assert.True(summary.OffersUseQuad9);
         Assert.Equal("Replaces Cloudflare with Quad9, with encryption required.", summary.UseQuad9Note);
         Assert.Equal("To keep Cloudflare, turn off fallback in Windows Settings: Network & internet, Wi-Fi, DNS server assignment.", summary.SecondaryLine);
 
         HomeEvidenceRow row = Assert.Single(summary.EvidenceRows);
-        Assert.Equal("Wi-Fi, encryption preferred, fallback allowed", row.SettingSentence);
+        Assert.Equal("Wi-Fi, encryption preferred, unencrypted fallback allowed", row.SettingSentence);
         Assert.Equal(EvidenceLineKind.FallbackAllowed, row.LineKind);
     }
 
@@ -320,7 +320,7 @@ public sealed class HomeDescriberTests
         Assert.Equal("Another connection may fall back to unencrypted DNS", summary.ProviderLine);
         Assert.False(summary.OffersUseQuad9);
         Assert.True(summary.LinksToDetails);
-        Assert.Equal("Work VPN, encryption preferred, fallback allowed. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
+        Assert.Equal("Work VPN, encryption preferred, unencrypted fallback allowed. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
     }
 
     // ---- The line Home draws, and the sentence under the state ---------------------------
@@ -339,7 +339,7 @@ public sealed class HomeDescriberTests
             "Website lookups are set to be encrypted",
             Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).StateSentence);
         Assert.Equal(
-            "Not fully private: Windows may fall back to unencrypted DNS",
+            "Encrypted, but Windows may fall back to unencrypted DNS",
             Describe(CreateWifi([CloudflareIpv4], [], WithFallback(CloudflareIpv4, CloudflareTemplate))).StateSentence);
         Assert.Equal(
             "Website lookups are not set to be encrypted",
@@ -469,7 +469,7 @@ public sealed class HomeDescriberTests
     // ---- When DNS was checked, and the last change --------------------------------------
 
     [Fact]
-    public void TheWordsBesideVerifyNow_SayWhenDnsWasChecked()
+    public void TheWordsBesideCheckAgain_SayWhenDnsWasChecked()
     {
         string checkedLabel = HomeDescriber.DescribeChecked(ObservationTime, ObservationTime.AddMinutes(5), System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
 

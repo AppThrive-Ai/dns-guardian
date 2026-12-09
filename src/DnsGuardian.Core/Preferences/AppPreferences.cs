@@ -33,6 +33,13 @@ public sealed record AppPreferences
     public bool HasOfferedStartWithWindows { get; init; }
 
     /// <summary>
+    /// True once the notification "DNS Guardian is still running" has been asked for:
+    /// the first time the window was closed while the app stayed in the notification
+    /// area. It is said once.
+    /// </summary>
+    public bool HasSaidAppKeepsRunning { get; init; }
+
+    /// <summary>
     /// No longer used (owner's revision of 2026-12-08). It was the choice "Keep my DNS
     /// settings when DNS Guardian is closed": turned off, the app asked on exit whether
     /// to go back to automatic DNS and offered the provider again at the next start.

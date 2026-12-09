@@ -24,7 +24,7 @@ public static class DnsChangeResultDescriber
     /// <summary>Shown from the moment a change is asked for until the helper has applied it.</summary>
     public static DnsChangeProgress WaitingForApproval { get; } = new(
         "Waiting for your approval",
-        "Windows is asking whether DNS Guardian may change DNS settings. Nothing changes until you choose Yes.");
+        "Windows is asking whether DNS Guardian may change DNS settings. Nothing changes until you approve.");
 
     /// <summary>
     /// Shown after approval, while the helper watches whether Windows still reports

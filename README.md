@@ -1,6 +1,6 @@
 # DNS Guardian for Windows
 
-DNS Guardian is an independent, open-source Windows utility that tells users who is handling their DNS, whether it is private, and helps them fix it safely without inserting itself into their network traffic.
+DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 ## Product promises
 

@@ -10,13 +10,13 @@
 
 ## 1. North Star
 
-> DNS Guardian is an independent, open-source Windows utility that tells users who is handling their DNS, whether it is private, and helps them fix it safely without inserting itself into their network traffic.
+> DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 Trust and truthful status reporting take precedence over a reassuring green icon.
 
 ## 2. Product vision
 
-DNS Guardian answers one question: **Is my Windows DNS private and secure right now?**
+DNS Guardian answers one question: **Is Windows set to encrypt my DNS lookups right now?**
 
 It observes Windows DNS state, explains it, verifies it, and when requested safely configures an approved encrypted DNS profile using Windows-native capabilities.
 
@@ -44,7 +44,7 @@ The app states whether DNS is secured and, where it can tell, by whom. It does n
 Windows reports normal Internet access AND DNS Guardian verifies that every DNS server in use is set up for encrypted lookups with no unencrypted fallback. This holds whoever the provider is. The provider is named when DNS Guardian recognizes it.
 
 ### DNS Partly Secured
-Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as not fully private, because the fallback is not private. (Revised 2026-12-07 by the owner: "not fully private" replaces "potentially unsafe".)
+Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as encrypted with a possible fallback to unencrypted DNS (owner's revision of 2026-12-08: on Home, "Encrypted, but Windows may fall back to unencrypted DNS" replaces "Not fully private: ...", which implied that DNS Secured is fully private). Earlier wording: presented as not fully private, because the fallback is not private. (Revised 2026-12-07 by the owner: "not fully private" replaces "potentially unsafe".)
 
 ### DNS Not Secured
 Windows reports normal Internet access but some DNS lookups are not set up to be encrypted, or DNS Guardian could not establish that they are.
@@ -214,7 +214,7 @@ One step away, on the Details page: why, in one sentence, and every connection w
 
 Primary actions:
 
-- Verify now
+- Check again (named `Verify now` until the owner's revision of 2026-12-08)
 - Details, which holds the explanation (owner's revision, 2026-12-08: the explanation is no longer a page or an action of its own)
 - Change DNS provider
 - Restore previous settings

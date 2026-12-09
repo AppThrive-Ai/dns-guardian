@@ -69,7 +69,7 @@ Milestone 1 is the read-only build. It shows what Windows reports and gives no "
 
 An *observation* is one read-only snapshot (`DnsObservation`). It holds:
 
-- the time and the reason for the read (startup, `Verify now`, or a change signal);
+- the time and the reason for the read (startup, `Check again`, or a change signal);
 - the connectivity state as Windows reports it;
 - every adapter Windows reports, each with an assessment: its category, whether it is a
   management candidate, and a plain-language reason (see "Adapter classification" in
@@ -83,7 +83,7 @@ The flow is:
 
 1. **Signals.** Two signals from Windows start the flow: "network status changed" and "DNS
    configuration may have changed". Neither says what changed. The first read at startup and
-   the `Verify now` button skip the wait and read at once.
+   the `Check again` button skip the wait and read at once.
 2. **Early read, then debounce.** Windows raises several signals in quick succession when a
    network changes, and writes one change in several steps. The first signal of a burst is
    followed at once by an early read (`DnsObservationMonitor.EarlyObservationMade`), which
@@ -473,7 +473,7 @@ One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, g
 - **Never an accusation.** The text says an organization "appears to" run the PC and "may"
   need its DNS. A VPN and its DNS servers are never called unsafe (PRD section 17).
 - **When the signals are read.** At start, each time the app checks at the user's request
-  (`Verify now`, and the checks the app makes after its own actions), and again immediately
+  (`Check again`, and the checks the app makes after its own actions), and again immediately
   before a provider is set, because a VPN may have connected since. Checks caused by
   Windows change signals reuse the last reading; the VPN sign comes from every observation.
 - **Nothing is stored.** The signals live in memory only.
@@ -541,7 +541,7 @@ Where the words come from. Text that depends on what was observed is composed in
 
 Rules the window keeps:
 
-- **Focus never lands on a button that changes DNS.** Home takes focus on `Verify now`, a
+- **Focus never lands on a button that changes DNS.** Home takes focus on `Check again`, a
   page on Back.
 - **`Use Quad9` is on Home only when it would change the state**, and is the accent action
   only when no sign of an organization or a VPN was found. No other button on Home

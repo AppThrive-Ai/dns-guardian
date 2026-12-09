@@ -88,12 +88,17 @@ public static class DnsExplainer
         const string whatDnsIs =
             "Every time you open a website or an app connects, your PC first asks a DNS service where to find it. Those questions are called DNS lookups, and they show which sites and services you use.";
 
+        // Said wherever the state says lookups are encrypted: who still sees them, and
+        // that this is a report of Windows' settings, which a program can go around.
+        const string whatEncryptionLeavesOpen =
+            "The provider that answers your lookups still sees them. Encryption hides them on the way there. Some apps, such as web browsers, can use their own DNS. DNS Guardian reports Windows' settings only.";
+
         return state switch
         {
             DnsProtectionState.DnsSecured =>
-                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.",
+                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them. {whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsPartlySecured =>
-                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.",
+                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened. {whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsNotSecured =>
                 $"{whatDnsIs} On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
             _ =>
@@ -241,7 +246,7 @@ public static class DnsExplainer
             || findingKinds.Contains(ProtectionFindingKind.NoDnsServersFound)
             || findingKinds.Contains(ProtectionFindingKind.NoConnectionToEvaluate))
         {
-            suggestions.Add("Choose Verify now to check again. If the result stays the same, the technical details below show what Windows reported.");
+            suggestions.Add("Choose Check again. If the result stays the same, the technical details below show what Windows reported.");
         }
 
         return suggestions;

@@ -35,7 +35,7 @@ public partial class App : Application
 
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
-        notificationAreaIcon.VerifyRequested += (_, _) => mainWindow.VerifyNow();
+        notificationAreaIcon.CheckAgainRequested += (_, _) => mainWindow.CheckAgain();
 
         // Exit is in the notification-area menu only, and it just exits: nothing is asked
         // and nothing is changed in Windows. The one exception is while a DNS change is

@@ -651,7 +651,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
         Assert.Equal("Quad9 is set on your Wi-Fi and Ethernet connections", result.Title);
-        Assert.Equal("Windows still reports Internet access. Your previous settings are saved.", result.Message);
+        Assert.Equal("Windows still reports Internet access. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", result.Message);
     }
 
     [Fact]
@@ -1118,7 +1118,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
         Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
-        Assert.Contains("did not answer a test lookup", result.Message, StringComparison.Ordinal);
+        Assert.Contains("A test lookup through Quad9 got no answer", result.Message, StringComparison.Ordinal);
         Assert.Contains("previous settings were put back", result.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("stopped reporting Internet access", result.Message, StringComparison.Ordinal);
     }

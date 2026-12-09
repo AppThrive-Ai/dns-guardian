@@ -112,7 +112,7 @@ submission. The owner sends it; a draft follows.
 >    a button and approves the Windows prompt; the previous settings are saved and can be
 >    restored from the app. Is that sufficient?
 > 4. An MSIX package cannot run code at uninstall, so DNS settings the user applied stay in
->    place after uninstalling. The app says so on its Settings page and offers
+>    place after uninstalling. The app says so when a setting is applied and on its Settings page, and offers
 >    `Restore previous settings` and `Use automatic DNS`. Is that sufficient under policy
 >    10.2.7, or do you expect something further?
 >
@@ -155,12 +155,12 @@ Owner actions unless marked otherwise.
 
 Short description:
 
-> See who answers your PC's DNS lookups and whether they are private. Fix it safely.
+> See who answers your PC's DNS lookups and whether they are set to be encrypted. Change it with one button, and undo it.
 
 Description:
 
-> DNS Guardian shows, in plain words, whether Windows is set up to keep your DNS lookups
-> private, and which provider answers them. It has four states: DNS Secured, DNS Partly
+> DNS Guardian shows, in plain words, whether Windows is set up to encrypt your DNS
+> lookups, and which provider answers them. It has four states: DNS Secured, DNS Partly
 > Secured, DNS Not Secured, and No Internet.
 >
 > If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
@@ -169,13 +169,15 @@ Description:
 > or go back to automatic DNS. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
 > still tells you whether your DNS is secured.
 >
-> DNS Guardian uses the secure DNS built into Windows 11. It is not a VPN, a proxy or a
+> DNS Guardian uses the encrypted DNS (DNS over HTTPS) built into Windows 11. It is not a VPN, a proxy or a
 > filter, and your lookups never pass through it. It has no account, no ads and no
 > telemetry. It makes no network connection of its own, except one test lookup through
 > Quad9 right after you set it.
 >
 > It never changes your settings without being asked. It tells you when they change, and
-> it does not fight hotel or guest Wi-Fi sign-in pages, VPNs, or work-managed PCs.
+> it never applies a setting again by itself. On guest Wi-Fi that needs sign-in, required
+> encryption can stop the sign-in page from opening; `Use automatic DNS` is there for
+> that. On a PC that shows signs of a VPN or an organization it asks before setting Quad9.
 >
 > Changing DNS settings needs administrator approval; Windows asks you each time.
 > Settings you apply stay in place after the app is closed or uninstalled.

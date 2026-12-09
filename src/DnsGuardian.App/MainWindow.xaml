@@ -198,7 +198,7 @@
                             <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </Expander>
                         <Expander Header="When settings change" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                            <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin." />
+                            <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. DNS Guardian cannot tell which program changes DNS settings, so most changes it did not make are of unknown origin." />
                         </Expander>
                     </StackPanel>
 
@@ -238,7 +238,7 @@
                     </StackPanel>
 
                     <TextBlock
-                        Text="This explanation is written on this PC from your current settings. Nothing about your DNS is sent anywhere."
+                        Text="This explanation is written on this PC from your current settings. DNS Guardian does not send it anywhere."
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
@@ -263,7 +263,7 @@
                                         <TextBlock Text="Recommended" Style="{StaticResource CaptionTextBlockStyle}" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock x:Name="UseQuad9SentenceText" TextWrapping="Wrap" Text="Encryption required. Quad9 blocks websites known to spread malware or steal passwords, and states it does not keep a record of your IP address." />
+                                <TextBlock x:Name="UseQuad9SentenceText" TextWrapping="Wrap" Text="Encryption required. Quad9 states that it blocks websites known to spread malware or steal passwords, and that it does not keep a record of your IP address." />
                                 <Button x:Name="UseQuad9Button" AutomationProperties.Name="Use Quad9" Click="OnUseQuad9Clicked" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
@@ -306,7 +306,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Text="Previous settings" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3" />
-                                        <TextBlock x:Name="RestorePreviousSettingsSentenceText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Text="What your connections had before the last change" />
+                                        <TextBlock x:Name="RestorePreviousSettingsSentenceText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Text="What your connections had before DNS Guardian's last change" />
                                     </StackPanel>
                                     <Button x:Name="RestorePreviousSettingsButton" Grid.Column="1" AutomationProperties.Name="Restore previous settings" Click="OnRestorePreviousSettingsClicked" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -341,7 +341,7 @@
                         <TextBlock Text="Why DNS Guardian sets only Quad9" TextWrapping="Wrap" />
                     </Expander.Header>
                     <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
+                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it. After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                     </StackPanel>
                 </Expander>
@@ -364,7 +364,7 @@
                         <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
                         <TextBlock TextWrapping="Wrap" Text="Tells you when DNS stops being secured, becomes secured again, or changes provider." />
                         <Expander Header="More" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                            <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes who provides your secured DNS. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                            <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
                         </Expander>
                         <Button x:Name="ShowTestNotificationButton" Content="Show a test notification" Click="OnShowTestNotificationClicked" Margin="0,0,0,12" />
 
@@ -395,7 +395,7 @@
                             exit (removed, owner's revision of 2026-12-08): what is true
                             of every setting applied through DNS Guardian.
                         -->
-                        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="The settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled." />
+                        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="The settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use automatic DNS." />
 
                         <!-- There is no Exit in the window: the notification-area menu is the one way to exit. -->
                         <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="Closing the window keeps DNS Guardian running in the notification area. To exit, right-click its icon there and choose Exit." />
@@ -435,6 +435,13 @@
                         Margin="0,4,0,0" />
                 </StackPanel>
 
+                <!-- What stays on the PC after a change, also after going back and after uninstalling. The folder's path is filled in code, from the helper's own. -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="What stays on this PC" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="SavedSettingsFolderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="After you go back, Windows keeps an unused encryption entry for each Quad9 address. It does nothing unless that address is set again." />
+                </StackPanel>
+
                 <StackPanel Spacing="4">
                     <TextBlock Text="VPN or virtual network" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
                     <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
@@ -455,7 +462,7 @@
 
                         <StackPanel Spacing="4">
                             <TextBlock Text="Signs of an organization" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                            <TextBlock TextWrapping="Wrap" Text="What Windows reports about whether an organization runs this PC or sets its DNS. Read on this PC only; no names of organizations or accounts are read." />
+                            <TextBlock TextWrapping="Wrap" Text="What Windows reports about whether an organization runs this PC or sets its DNS. Read on this PC only; no names of organizations or accounts are kept or shown." />
                             <TextBlock x:Name="ManagedEnvironmentDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </StackPanel>
 
@@ -552,10 +559,11 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <StackPanel Spacing="4">
-                        <TextBlock Text="Start with Windows?" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian then watches from the notification area and tells you when your DNS protection changes. It only observes." />
+                        <TextBlock x:Name="StartWithWindowsCardTitleText" Text="Start with Windows?" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                        <!-- After Turn on, this text is replaced by what came of it, and the button becomes Dismiss. -->
+                        <TextBlock x:Name="StartWithWindowsCardMessageText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="DNS Guardian then watches from the notification area and tells you when your DNS protection changes. It only observes." />
                     </StackPanel>
-                    <Button Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" ToolTipService.ToolTip="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
+                    <Button x:Name="CloseStartWithWindowsOfferButton" Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" ToolTipService.ToolTip="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                         <FontIcon Glyph="&#xE711;" FontSize="12" />
                     </Button>
                     <Button x:Name="TurnOnStartWithWindowsButton" Grid.Row="1" Grid.ColumnSpan="2" Content="Turn on" Click="OnTurnOnStartWithWindowsClicked" HorizontalAlignment="Right" />
@@ -564,7 +572,7 @@
         </StackPanel>
 
         <!--
-            Home's footer. Verify now reads Windows again and changes nothing; it is
+            Home's footer. Check again reads Windows again and changes nothing; it is
             where the keyboard focus starts, never on a button that changes DNS.
         -->
         <Border x:Name="HomeFooter" Grid.Row="3" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="12,6,12,6">
@@ -575,7 +583,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="VerifyNowButton" Click="OnVerifyNowClicked" AccessKey="V" IsEnabled="False" AutomationProperties.Name="Verify now" ToolTipService.ToolTip="Verify now" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
+                <Button x:Name="CheckAgainButton" Click="OnCheckAgainClicked" AccessKey="C" IsEnabled="False" AutomationProperties.Name="Check again" ToolTipService.ToolTip="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                     <FontIcon Glyph="&#xE72C;" FontSize="14" />
                 </Button>
                 <TextBlock x:Name="CheckedText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,0,0" />
