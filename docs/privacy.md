@@ -123,9 +123,9 @@ shown as a card on Home when signs were found and, in full, on the Technical det
 
 ## Copy on the Technical details page
 
-The `Copy` button beside "DNS servers and encryption settings" puts that group's text,
-the DNS server addresses and encryption settings shown there, on the Windows clipboard.
-It does so only when you choose it, and DNS Guardian sends the text nowhere; what you
+The `Copy` buttons beside "DNS servers and encryption settings" and "All network
+adapters" put that group's text, as shown there, on the Windows clipboard. Each does so
+only when you choose it, and DNS Guardian sends the text nowhere; what you
 paste it into is up to you.
 
 ## Privacy review (Milestone 9)

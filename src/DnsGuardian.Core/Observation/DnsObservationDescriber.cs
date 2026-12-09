@@ -105,13 +105,7 @@ public static class DnsObservationDescriber
 
         StringBuilder description = new();
 
-        // Candidates first, then other active adapters, then the rest: the order a reader cares about.
-        IOrderedEnumerable<ObservedNetworkAdapter> orderedAdapters = observation.Adapters
-            .OrderByDescending(adapter => adapter.Assessment.IsManagementCandidate)
-            .ThenByDescending(adapter => adapter.Configuration.IsOperational)
-            .ThenBy(adapter => adapter.Configuration.AdapterDisplayName, StringComparer.CurrentCultureIgnoreCase);
-
-        foreach (ObservedNetworkAdapter adapter in orderedAdapters)
+        foreach (ObservedNetworkAdapter adapter in OrderForReading(observation))
         {
             NetworkAdapterDnsConfiguration configuration = adapter.Configuration;
 
@@ -133,6 +127,60 @@ public static class DnsObservationDescriber
         }
 
         return description.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// The same facts as <see cref="DescribeAllAdapters"/>, adapter by adapter and fact by
+    /// fact, for a page that shows each as a label and a value. The adapters come in the
+    /// same order.
+    /// </summary>
+    public static IReadOnlyList<AdapterFacts> DescribeAdapterFacts(DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+
+        List<AdapterFacts> adapters = [];
+        foreach (ObservedNetworkAdapter adapter in OrderForReading(observation))
+        {
+            NetworkAdapterDnsConfiguration configuration = adapter.Configuration;
+            List<AdapterFact> facts =
+            [
+                new("Kind", $"{DescribeCategory(adapter)}, {(configuration.IsOperational ? "active" : "not active")}"),
+            ];
+
+            // An adapter that is not active gets its kind and its device, as it gets one
+            // line in the text.
+            if (configuration.IsOperational)
+            {
+                // The reason reads "Included: ..." or "Not included: ...": its first
+                // words are the label.
+                string reason = adapter.Assessment.Reason;
+                int endOfLabel = reason.IndexOf(": ", StringComparison.Ordinal);
+                facts.Add(endOfLabel > 0
+                    ? new AdapterFact(reason[..endOfLabel], reason[(endOfLabel + 2)..])
+                    : new AdapterFact("Reason", reason));
+            }
+
+            facts.Add(new AdapterFact("Device", configuration.AdapterDescription));
+            if (configuration.IsOperational)
+            {
+                facts.Add(new AdapterFact("Adapter ID", configuration.AdapterId.ToString()));
+                facts.Add(new AdapterFact("IPv4 DNS", DescribeAdapterDnsServers(adapter, AddressFamily.InterNetwork)));
+                facts.Add(new AdapterFact("IPv6 DNS", DescribeAdapterDnsServers(adapter, AddressFamily.InterNetworkV6)));
+            }
+
+            adapters.Add(new AdapterFacts(configuration.AdapterDisplayName, facts));
+        }
+
+        return adapters;
+    }
+
+    // Candidates first, then other active adapters, then the rest: the order a reader cares about.
+    private static IOrderedEnumerable<ObservedNetworkAdapter> OrderForReading(DnsObservation observation)
+    {
+        return observation.Adapters
+            .OrderByDescending(adapter => adapter.Assessment.IsManagementCandidate)
+            .ThenByDescending(adapter => adapter.Configuration.IsOperational)
+            .ThenBy(adapter => adapter.Configuration.AdapterDisplayName, StringComparer.CurrentCultureIgnoreCase);
     }
 
     private static string DescribeAdapterDnsServers(ObservedNetworkAdapter adapter, AddressFamily addressFamily)
@@ -194,3 +242,13 @@ public static class DnsObservationDescriber
         };
     }
 }
+
+/// <summary>One fact about a network adapter, as a label and a value.</summary>
+/// <param name="Label">What the fact is, for example "Device".</param>
+/// <param name="Value">The fact.</param>
+public sealed record AdapterFact(string Label, string Value);
+
+/// <summary>Everything the Technical details page says about one network adapter.</summary>
+/// <param name="AdapterName">The adapter's name in Windows.</param>
+/// <param name="Facts">Its facts, in the order they are read.</param>
+public sealed record AdapterFacts(string AdapterName, IReadOnlyList<AdapterFact> Facts);

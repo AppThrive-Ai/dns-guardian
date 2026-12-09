@@ -47,3 +47,4 @@ TTS_NOPREFIX
 TTS_ALWAYSTIP
 MonitorFromPoint
 GetMonitorInfo
+GetForegroundWindow

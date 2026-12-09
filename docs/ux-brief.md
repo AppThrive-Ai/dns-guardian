@@ -1167,12 +1167,12 @@ section holds.
       room). For the standard look the app now loads version 6 of the Windows common
       controls. The tooltip is light also when Windows is in dark mode, as the native
       menu is.
-    - **Open, for the owner: Narrator.** A screen reader reads the items' names and not
-      the tooltips. The annotation Windows documents for menu items
+    - **A known limit, accepted by the owner on 2026-12-09: Narrator.** A screen reader
+      reads the items' names and not the tooltips. The annotation Windows documents for menu items
       (`IAccPropServices::SetHmenuPropStr`) was built and tried on local build
       0.1.709.0: it reported success, and neither a help text nor a changed name reached
-      a reader of the menu, so it was removed. What could be done instead is in the
-      report for this request. The window says the same before any change.
+      a reader of the menu, so it was removed. The window says the same before any
+      change.
     - Not tried on the development PC, which has one monitor at 125% and where sent
       pointer input is not used: a second monitor, 150%, a real double-click with the
       icon in the overflow, and whether the window takes the keyboard focus when opened.
@@ -1293,6 +1293,43 @@ section holds.
       settings on that PC. They are for the acceptance session and the owner before
       this is merged. If they bring a fault back, this is one commit to revert, after
       which Back returns to the page.
+
+43. **After the review of request 8** (owner and design session, 2026-12-09). The
+    developer's four departures in decisions 40 to 42 and `PageLinkCard` are accepted.
+    - Home's caption wraps, and `Check again` stays in view, at the smallest window
+      width. That was so since local build 0.1.714.0; the picture the review saw was
+      from 0.1.713.0.
+    - Technical details, `All network adapters`: an expander, closed when the page
+      opens, with one row per adapter (its name, and each fact as a label and a
+      value: `Kind`, `Included` or the other first words of the reason, `Device`,
+      `Adapter ID`, `IPv4 DNS`, `IPv6 DNS`) and a `Copy` button that copies the group
+      as the text it was. No fixed-width block. `Kind` is a new label.
+    - Settings: the long paragraph inside `Notifications` has the text style of a
+      card's description.
+    - **Window buttons white on the light title bar (issue 28).** The review asked
+      whether the faint buttons in two light captures were only an inactive window.
+      They were not: in an active window, copied from the screen, the buttons'
+      brightest point was 255 on a bar of 243 and no point was darker than the bar,
+      which is what issue 28 reports. It could be made on the development PC with the
+      test build, which can show light content while Windows is in dark mode: the app
+      starts dark, the content turns light, and the buttons stay white although the
+      title bar's theme is named Light. It was there before request 8 (a capture of
+      the build of 2026-12-08 measures the same). Mended by naming the color of the
+      three symbols as well as the theme: black on light, white on dark, a grey for a
+      window that is not in front, and none in a contrast theme. Measured after it:
+      darkest point 0 on the light bar, also after dark and light again. Still for the
+      acceptance session: the same with Windows' own switch and after a contrast
+      theme, which is how issue 28 was found (step y9), and whether issue 27 is
+      affected.
+    - **A click on the tray icon with the window open behind another window** did
+      nothing that could be seen (owner, build 0.1.1106.0). The window now asks
+      Windows for the foreground directly, restores itself when minimized, and, when
+      Windows refuses the foreground, is put above the other windows without taking
+      the keyboard. It is not made a topmost or modal window: it would then stay over
+      whatever the person turns to next. Not confirmed on the development PC, where a
+      real click cannot be sent and a window could not be staged behind another by
+      script; the owner's own click is the check.
+
 
 ### Wording from the mock-ups
 

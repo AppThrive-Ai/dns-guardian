@@ -109,6 +109,30 @@ public sealed class DnsObservationDescriberTests
     }
 
     [Fact]
+    public void AdapterFacts_GiveEachAdapterItsFactsAsLabelsAndValues_InTheOrderOfTheText()
+    {
+        DnsObservation observation = CreateObservation(
+            TestAdapters.Create(isOperational: false, TestAdapters.SoftwareEthernet, displayName: "Sleeping layer"),
+            TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [Quad9Primary]));
+
+        IReadOnlyList<AdapterFacts> adapters = DnsObservationDescriber.DescribeAdapterFacts(observation);
+
+        Assert.Equal(["Ethernet", "Sleeping layer"], adapters.Select(adapter => adapter.AdapterName));
+        Assert.Equal(["Kind", "Included", "Device", "Adapter ID", "IPv4 DNS", "IPv6 DNS"], adapters[0].Facts.Select(fact => fact.Label));
+        Assert.Equal("Ethernet, active", adapters[0].Facts[0].Value);
+        Assert.Equal("an active hardware Ethernet adapter.", adapters[0].Facts[1].Value);
+        Assert.Equal("none", adapters[0].Facts[5].Value);
+
+        // An adapter that is not active gets its kind and its device only.
+        Assert.Equal(["Kind", "Device"], adapters[1].Facts.Select(fact => fact.Label));
+        Assert.EndsWith(", not active", adapters[1].Facts[0].Value, StringComparison.Ordinal);
+
+        // Every value is in the text that Copy copies.
+        string text = DnsObservationDescriber.DescribeAllAdapters(observation);
+        Assert.All(adapters.SelectMany(adapter => adapter.Facts).Where(fact => fact.Label != "Kind"), fact => Assert.Contains(fact.Value, text, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Diagnostics_ListEveryAdapterWithTheReasonForItsTreatment()
     {
         DnsObservation observation = CreateObservation(

@@ -132,6 +132,12 @@ public sealed partial class MainWindow : Window
     // confirmed in the app before the Windows prompt. The button is then an ordinary one.
     private bool isUseQuad9ConfirmedFirst;
 
+    // Says whether a contrast theme is on. Reading it changes nothing.
+    private readonly global::Windows.UI.ViewManagement.AccessibilitySettings contrastThemeSettings = new();
+
+    // "All network adapters" as text, which is what its Copy button copies.
+    private string adaptersTextShown = string.Empty;
+
     // The title bar's own Back button, once found, and the name it has on this page.
     private Button? titleBarBackButton;
     private string backButtonName = "Back to Home";
@@ -315,6 +321,7 @@ public sealed partial class MainWindow : Window
         bool wasHidden = !AppWindow.IsVisible;
         AppWindow.Show();
         Activate();
+        BringInFrontOfOtherWindows();
         if (wasHidden)
         {
             TellWindowButtonsThePointerLeft();
@@ -328,6 +335,43 @@ public sealed partial class MainWindow : Window
                 CheckAgain();
             }
         }
+    }
+
+    /// <summary>
+    /// Makes sure the window is really in front after it was asked for: restored when
+    /// it was minimized, the foreground window when Windows allows that, and otherwise
+    /// at least above the other windows.
+    /// </summary>
+    /// <remarks>
+    /// Activating an open window that lay behind another did nothing that could be
+    /// seen (owner's PC, build 0.1.1106.0: a click on the tray icon with the window
+    /// behind another window). Windows decides who may take the foreground. A click
+    /// on the app's own tray icon is normally a reason it accepts, and the request is
+    /// now made to Windows directly. When Windows still refuses, the window is put
+    /// at the top of the others without taking the keyboard, by being made topmost
+    /// and ordinary again at once: it never stays above other windows, and it is not a
+    /// dialog that holds the person there.
+    /// </remarks>
+    private void BringInFrontOfOtherWindows()
+    {
+        global::Windows.Win32.Foundation.HWND windowHandle = new(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } minimizedPresenter)
+        {
+            minimizedPresenter.Restore();
+        }
+
+        global::Windows.Win32.PInvoke.SetForegroundWindow(windowHandle);
+        if (global::Windows.Win32.PInvoke.GetForegroundWindow() == windowHandle)
+        {
+            return;
+        }
+
+        const global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS KeepPlaceSizeAndFocus =
+            global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOMOVE
+            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOSIZE
+            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE;
+        global::Windows.Win32.PInvoke.SetWindowPos(windowHandle, new global::Windows.Win32.Foundation.HWND(-1), 0, 0, 0, 0, KeepPlaceSizeAndFocus);
+        global::Windows.Win32.PInvoke.SetWindowPos(windowHandle, new global::Windows.Win32.Foundation.HWND(-2), 0, 0, 0, 0, KeepPlaceSizeAndFocus);
     }
 
     /// <summary>
@@ -545,7 +589,7 @@ public sealed partial class MainWindow : Window
         }
 
         // A page opens with its sections closed, each time it is opened.
-        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, NotificationsExpander])
+        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
         {
             section.IsExpanded = false;
         }
@@ -1086,7 +1130,8 @@ public sealed partial class MainWindow : Window
         ShowCheckedAndLastChange();
         ShowWhichChangesAreOffered();
 
-        AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
+        adaptersTextShown = DnsObservationDescriber.DescribeAllAdapters(observation);
+        ShowAdapters(DnsObservationDescriber.DescribeAdapterFacts(observation));
         ChangeNotificationText.Text = string.Create(
             CultureInfo.CurrentCulture,
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
@@ -1351,18 +1396,49 @@ public sealed partial class MainWindow : Window
     /// and close are drawn to be seen on it.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Windows draws those three buttons, and picks their color when the app starts.
     /// When Windows went from light to dark while the app ran, the content followed and
-    /// the buttons stayed black on the dark bar (issue 21, build 0.1.1086.0).
+    /// the buttons stayed black on the dark bar (issue 21, build 0.1.1086.0). Naming
+    /// the theme mended that direction.
+    /// </para>
+    /// <para>
+    /// It did not mend the other: with the theme named Light after Dark, the buttons
+    /// stayed white on the light bar, in an active window (issue 28; seen again on
+    /// local build 0.1.718.0, where the brightest point of the buttons was 255 on a
+    /// bar of 243). So the color of the three symbols is named as well, for a window
+    /// that is in front and for one that is not. Their look under the pointer is left
+    /// to Windows.
+    /// </para>
+    /// <para>
+    /// In a contrast theme no color is named: the theme's own colors apply.
+    /// </para>
     /// </remarks>
     private void MatchWindowButtonsToTheme()
     {
-        if (Content is FrameworkElement windowContent)
+        if (Content is not FrameworkElement windowContent)
         {
-            AppWindow.TitleBar.PreferredTheme = windowContent.ActualTheme == ElementTheme.Dark
-                ? Microsoft.UI.Windowing.TitleBarTheme.Dark
-                : Microsoft.UI.Windowing.TitleBarTheme.Light;
+            return;
         }
+
+        bool isDark = windowContent.ActualTheme == ElementTheme.Dark;
+        AppWindowTitleBar titleBar = AppWindow.TitleBar;
+        titleBar.PreferredTheme = isDark
+            ? Microsoft.UI.Windowing.TitleBarTheme.Dark
+            : Microsoft.UI.Windowing.TitleBarTheme.Light;
+
+        if (contrastThemeSettings.HighContrast)
+        {
+            titleBar.ButtonForegroundColor = null;
+            titleBar.ButtonInactiveForegroundColor = null;
+            return;
+        }
+
+        // The colors Windows itself uses for these symbols in each mode.
+        titleBar.ButtonForegroundColor = isDark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+        titleBar.ButtonInactiveForegroundColor = isDark
+            ? global::Windows.UI.Color.FromArgb(0xFF, 0x71, 0x71, 0x71)
+            : global::Windows.UI.Color.FromArgb(0xFF, 0x9B, 0x9B, 0x9B);
     }
 
     private static void CollectTextBlocks(DependencyObject parent, List<TextBlock> textBlocks)
@@ -2304,6 +2380,55 @@ public sealed partial class MainWindow : Window
     {
         global::Windows.ApplicationModel.DataTransfer.DataPackage copiedText = new();
         copiedText.SetText($"IPv4{Environment.NewLine}{Ipv4DnsText.Text}{Environment.NewLine}IPv6{Environment.NewLine}{Ipv6DnsText.Text}");
+        global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(copiedText);
+    }
+
+    /// <summary>
+    /// Fills "All network adapters": one row per adapter, with its name and each fact
+    /// as a label and a value.
+    /// </summary>
+    private void ShowAdapters(IReadOnlyList<AdapterFacts> adapters)
+    {
+        // Styles, not brushes: a style's color follows the theme (App.xaml).
+        Style labelStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
+        Style valueStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
+
+        AdaptersExpander.Items.Clear();
+        foreach (AdapterFacts adapter in adapters)
+        {
+            Grid factsGrid = new() { ColumnSpacing = 12, RowSpacing = 2 };
+            factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (int factIndex = 0; factIndex < adapter.Facts.Count; factIndex++)
+            {
+                factsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                TextBlock labelText = new() { Text = adapter.Facts[factIndex].Label, Style = labelStyle };
+                Grid.SetRow(labelText, factIndex);
+                factsGrid.Children.Add(labelText);
+
+                TextBlock valueText = new() { Text = adapter.Facts[factIndex].Value, Style = valueStyle, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+                Grid.SetRow(valueText, factIndex);
+                Grid.SetColumn(valueText, 1);
+                factsGrid.Children.Add(valueText);
+            }
+
+            AdaptersExpander.Items.Add(new CommunityToolkit.WinUI.Controls.SettingsCard
+            {
+                Header = adapter.AdapterName,
+                Description = factsGrid,
+            });
+        }
+    }
+
+    /// <summary>
+    /// Puts the text of the group "All network adapters" on the clipboard. It goes
+    /// nowhere else.
+    /// </summary>
+    private void OnCopyAdaptersClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        global::Windows.ApplicationModel.DataTransfer.DataPackage copiedText = new();
+        copiedText.SetText(adaptersTextShown);
         global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(copiedText);
     }
 

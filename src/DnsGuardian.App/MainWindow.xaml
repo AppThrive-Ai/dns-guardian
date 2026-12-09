@@ -509,7 +509,7 @@
                                 Toggled="OnShowNotificationsChanged" />
                             <toolkit:SettingsExpander.Items>
                                 <toolkit:SettingsCard ContentAlignment="Left">
-                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
                                 </toolkit:SettingsCard>
                                 <toolkit:SettingsCard Header="Show a test notification">
                                     <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />
@@ -673,9 +673,14 @@
                             </StackPanel>
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="All network adapters" Description="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." ContentAlignment="Vertical">
-                        <TextBlock x:Name="AdapterDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontFamily="Consolas" />
-                    </toolkit:SettingsCard>
+                    <!--
+                        Closed until asked for. One row per adapter, filled in code: its
+                        name, and under it each fact as a label and a value. Copy puts the
+                        whole group on the clipboard as text and sends it nowhere.
+                    -->
+                    <toolkit:SettingsExpander x:Name="AdaptersExpander" Header="All network adapters" Description="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections.">
+                        <Button x:Name="CopyAdaptersButton" Content="Copy" AutomationProperties.Name="Copy all network adapters" Click="OnCopyAdaptersClicked" />
+                    </toolkit:SettingsExpander>
                     <toolkit:SettingsCard Header="Signs of an organization">
                         <toolkit:SettingsCard.Description>
                             <StackPanel Spacing="4">
