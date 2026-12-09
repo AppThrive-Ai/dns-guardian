@@ -35,7 +35,15 @@ public partial class App : Application
 
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
-        notificationAreaIcon.CheckAgainRequested += (_, _) => mainWindow.CheckAgain();
+
+        // From the icon and its menu the window opens at the corner where the icon is.
+        // The menu's one action item is whatever the window offers at that moment, and
+        // choosing it only opens the window: no DNS change starts from the icon.
+        notificationAreaIcon.OpenAtIconRequested += (_, request) =>
+            mainWindow.ShowFromNotificationArea(notificationAreaIcon.FindIconRectangle(), request.MayBeFollowedByASecondClick);
+        notificationAreaIcon.UseAutomaticDnsQuestionRequested += (_, _) =>
+            mainWindow.AskAboutAutomaticDnsFromNotificationArea(notificationAreaIcon.FindIconRectangle());
+        notificationAreaIcon.ChooseMenuAction = mainWindow.ChooseNotificationAreaMenuAction;
 
         // Exit is in the notification-area menu only, and it just exits: nothing is asked
         // and nothing is changed in Windows. The one exception is while a DNS change is

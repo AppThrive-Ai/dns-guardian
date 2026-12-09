@@ -7,6 +7,7 @@ using DnsGuardian.Core.Explanation;
 using DnsGuardian.Core.Home;
 using DnsGuardian.Core.ManagedEnvironment;
 using DnsGuardian.Core.Monitoring;
+using DnsGuardian.Core.NotificationArea;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Preferences;
 using DnsGuardian.Core.Profiles;
@@ -14,6 +15,7 @@ using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
 using DnsGuardian.Windows.ManagedEnvironment;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -129,6 +131,14 @@ public sealed partial class MainWindow : Window
     // True when signs of an organization or a VPN were found, so that Use Quad9 is
     // confirmed in the app before the Windows prompt. The button is then an ordinary one.
     private bool isUseQuad9ConfirmedFirst;
+
+    // True while one of the app's own questions is on screen.
+    private bool isQuestionShown;
+
+    // Space between the window and the edges of the work area when it opens at the
+    // tray corner, in the units a person sees.
+    private const int NotificationAreaCornerMargin = 12;
+    private DispatcherQueueTimer? secondClickTimer;
 
     private bool isShowingStartupTaskState;
     private DnsObservation? lastObservationShown;
@@ -306,7 +316,151 @@ public sealed partial class MainWindow : Window
         if (wasHidden)
         {
             TellWindowButtonsThePointerLeft();
+
+            // A window that was out of sight comes back with a fresh check, so that what
+            // it shows is what Windows holds now. Check again is no longer in the tray
+            // menu for that reason. Not before the first check, which is already on its
+            // way, and not during a change, which reads for itself.
+            if (lastObservationShown is not null && !isDnsChangeRunning)
+            {
+                CheckAgain();
+            }
         }
+    }
+
+    /// <summary>
+    /// Shows the window as the notification-area icon and its menu ask for it: on Home,
+    /// and, when it was hidden, at the corner of the screen where the icon is. A window
+    /// that is already open is brought forward where it is, and not moved.
+    /// </summary>
+    /// <param name="iconRectangle">Where the icon is, or null when Windows did not say. The window then opens where it was.</param>
+    /// <param name="mayBeFollowedByASecondClick">True for a left click on the icon, which may be the first half of a double-click.</param>
+    public void ShowFromNotificationArea(ScreenRectangle? iconRectangle, bool mayBeFollowedByASecondClick)
+    {
+        if (isExiting)
+        {
+            return;
+        }
+
+        bool wasHidden = !AppWindow.IsVisible;
+        if (wasHidden && iconRectangle is ScreenRectangle knownIconRectangle)
+        {
+            PlaceAtNotificationAreaCorner(knownIconRectangle);
+        }
+
+        ShowAndBringToFront();
+
+        if (wasHidden && mayBeFollowedByASecondClick)
+        {
+            IgnoreASecondClickUnderThePointer();
+        }
+    }
+
+    /// <summary>
+    /// Opens the window from the tray menu's <c>Use automatic DNS…</c> and asks the
+    /// question that Change DNS asks, with Cancel as the default. From there on it is the
+    /// same flow: nothing changes unless the person confirms here and then approves the
+    /// Windows prompt.
+    /// </summary>
+    public void AskAboutAutomaticDnsFromNotificationArea(ScreenRectangle? iconRectangle)
+    {
+        ShowFromNotificationArea(iconRectangle, mayBeFollowedByASecondClick: false);
+
+        // The menu was built a moment ago, and things may have moved on since.
+        if (!isExiting && ChooseNotificationAreaMenuAction() == NotificationAreaMenuAction.UseAutomaticDns)
+        {
+            OnUseAutomaticDnsClicked(this, new RoutedEventArgs());
+        }
+    }
+
+    /// <summary>
+    /// Which action item the tray menu holds now: the one the window itself offers. Reads
+    /// what is shown and changes nothing.
+    /// </summary>
+    public NotificationAreaMenuAction ChooseNotificationAreaMenuAction()
+    {
+        return NotificationAreaMenu.ChooseAction(
+            homeSummaryShown,
+            isHomeShowingItsAction: !isActionHeldBackByResult,
+            areThereSignsOfAnOrganizationOrVpn: isUseQuad9ConfirmedFirst,
+            homeSummaryShown?.State ?? DnsProtectionState.NoInternet,
+            isAutomaticDnsInUse: lastObservationShown is null || DnsChangeOffers.IsAutomaticDnsInUse(lastObservationShown),
+            isDnsChangeRunning: isDnsChangeRunning || isQuestionShown);
+    }
+
+    /// <summary>
+    /// Moves the hidden window to the corner of the work area nearest to the tray icon,
+    /// on the monitor that holds the icon, and makes it smaller when it would not fit.
+    /// </summary>
+    /// <remarks>
+    /// The work area is the screen without the taskbar. The window is first moved onto
+    /// that monitor and only then measured, because Windows resizes a window that
+    /// arrives on a monitor with another display scale.
+    /// </remarks>
+    private void PlaceAtNotificationAreaCorner(ScreenRectangle iconRectangle)
+    {
+        global::Windows.Graphics.RectInt32 iconRectangleForWindows = new(iconRectangle.Left, iconRectangle.Top, iconRectangle.Width, iconRectangle.Height);
+        Microsoft.UI.Windowing.DisplayArea? displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromRect(iconRectangleForWindows, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+        if (displayArea is null)
+        {
+            return;
+        }
+
+        // A maximized window has no corner to go to; it is shown as it was.
+        if (AppWindow.Presenter is OverlappedPresenter { State: not OverlappedPresenterState.Restored })
+        {
+            return;
+        }
+
+        ScreenRectangle workArea = new(displayArea.WorkArea.X, displayArea.WorkArea.Y, displayArea.WorkArea.Width, displayArea.WorkArea.Height);
+        AppWindow.Move(new global::Windows.Graphics.PointInt32(workArea.Left, workArea.Top));
+
+        double displayScale = global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96.0;
+        ScreenRectangle placement = NotificationAreaWindowPlacement.PlaceAtIconCorner(
+            workArea,
+            iconCenterX: iconRectangle.Left + (iconRectangle.Width / 2),
+            iconCenterY: iconRectangle.Top + (iconRectangle.Height / 2),
+            AppWindow.Size.Width,
+            AppWindow.Size.Height,
+            margin: (int)(NotificationAreaCornerMargin * displayScale));
+        AppWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(placement.Left, placement.Top, placement.Width, placement.Height));
+    }
+
+    /// <summary>
+    /// After a left click on the tray icon opened the window under the pointer, lets one
+    /// double-click time pass before the page takes pointer input again.
+    /// </summary>
+    /// <remarks>
+    /// A double-click on the icon is allowed, and its second click must only bring the
+    /// window forward. For an icon on the taskbar it does: the pointer is still on the
+    /// icon. For an icon in the overflow the window opens where the overflow was, so
+    /// the second click would land on whatever part of the page is there. The page
+    /// lets pointer input through for that short time instead. The title bar is not
+    /// part of the page; it is at the far end of the window from the taskbar, where
+    /// the pointer is not. The keyboard is not affected.
+    /// </remarks>
+    private void IgnoreASecondClickUnderThePointer()
+    {
+        global::Windows.Win32.PInvoke.GetCursorPos(out System.Drawing.Point pointerPosition);
+        ScreenRectangle windowRectangle = new(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        if (!windowRectangle.Contains(pointerPosition.X, pointerPosition.Y) || Content is not UIElement windowContent)
+        {
+            return;
+        }
+
+        windowContent.IsHitTestVisible = false;
+        secondClickTimer ??= CreateSecondClickTimer(windowContent);
+        secondClickTimer.Stop();
+        secondClickTimer.Start();
+    }
+
+    private DispatcherQueueTimer CreateSecondClickTimer(UIElement windowContent)
+    {
+        DispatcherQueueTimer timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(global::Windows.Win32.PInvoke.GetDoubleClickTime());
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => windowContent.IsHitTestVisible = true;
+        return timer;
     }
 
     /// <summary>
@@ -661,8 +815,8 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Reads Windows again at once, as "Check again" in the window and in the tray menu
-    /// ask for. It changes nothing.
+    /// Reads Windows again at once, as "Check again" in the window asks for, and as
+    /// happens when the window comes back from the tray. It changes nothing.
     /// </summary>
     public void CheckAgain()
     {
@@ -1910,6 +2064,27 @@ public sealed partial class MainWindow : Window
     /// from code after the dialog opened did not always hold (local build of 2026-12-08).
     /// </remarks>
     private async Task<ContentDialogResult> ShowWithCancelFocusedAsync(ContentDialog dialog)
+    {
+        // Windows shows one such question at a time, and a second one asked meanwhile
+        // (from the tray menu, with the window's own question still open) is an error.
+        // The second is answered as cancelled: the first is still there to be answered.
+        if (isQuestionShown)
+        {
+            return ContentDialogResult.None;
+        }
+
+        isQuestionShown = true;
+        try
+        {
+            return await ShowQuestionAsync(dialog);
+        }
+        finally
+        {
+            isQuestionShown = false;
+        }
+    }
+
+    private async Task<ContentDialogResult> ShowQuestionAsync(ContentDialog dialog)
     {
         dialog.DefaultButton = ContentDialogButton.Close;
         dialog.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///DialogButtonResources.xaml") });

@@ -37,6 +37,7 @@ cannot:
 1. **Tray icon.** After starting DNS Guardian, its icon is in the notification area (possibly
    in the overflow). Left click and right click each open a menu with `Open DNS Guardian`
    and `Exit`. Double-click opens the window. Clicking elsewhere dismisses the menu.
+   (As this build was. What the icon does now is in step j of the redesign build.)
 2. **Close to tray.** Closing the window leaves the icon; `Open DNS Guardian` brings the
    window back. `Exit` removes the icon.
 3. **Elevated helper.** Press `Check elevated helper` (named `Check administrator helper`
@@ -113,7 +114,8 @@ values so you can put them back after step 3.
 6. **Verify now.** Press `Verify now`. The time after `Last checked` updates.
 7. **Tray behaviour is unchanged.** Left click and right click on the tray icon each open a
    menu with `Open DNS Guardian` and `Exit`. Double-click opens the window. Closing the
-   window leaves the icon in the tray. `Exit` removes it.
+   window leaves the icon in the tray. `Exit` removes it. (As this build was. What the
+   icon does now is in step j of the redesign build.)
 8. **Start with Windows.** Open `Settings` in the window and turn the `Start with Windows`
    switch on. The line under it should read "DNS Guardian will start in the notification
    area when you sign in." (Builds before the redesign start the line with "On." or
@@ -495,7 +497,7 @@ b. Without the mouse, press Tab through the whole window and open each section w
 c. Make the window as narrow and as short as it goes. Expected: it stops at about 420 by 400, and nothing is cut off sideways.
 d. In Windows Settings, Accessibility, Text size, set 200% or more and look at the window and at one dialog (`Use automatic DNS`, then `Cancel`). Expected: text wraps, and the dialog's buttons are readable. Set the text size back.
 e. Turn on a contrast theme (Settings, Accessibility, Contrast themes). Expected: all text, the state bar and the focus rectangle remain visible. Turn it off again.
-f. Right-click the tray icon. Expected: `Open DNS Guardian` in bold and `Exit`; with the menu open, the O and X keys choose them. The icon is sharp.
+f. Right-click the tray icon. Expected: `Open DNS Guardian` in bold and `Exit`; with the menu open, the O and X keys choose them. The icon is sharp. (As this build was. What the icon does now is in step j of the redesign build.)
 g. Under `Settings`, choose `Exit DNS Guardian`, then `Don't exit`. Expected: the same question as Exit in the tray menu, and the app keeps running.
 
 Who answers your lookups (status line)
@@ -555,7 +557,7 @@ have new names:
 | The result text under `Change DNS` | The card on Home after a change |
 | `Recent DNS changes` | The History page (a row on Details) |
 | `Settings`, `Diagnostics` sections | The Settings page (More menu) and the Technical details page (a row on Details) |
-| `Check again` button | The refresh button at the lower left of Home, named `Check again` (access key Alt+C); the tray menu item is `Check again` too |
+| `Check again` button | The refresh button at the lower left of Home, named `Check again` (access key Alt+C). The tray menu has no such item since request 7: the window checks again when it comes back from the tray |
 | `Exit DNS Guardian` under Settings | Gone: exit from the notification-area menu |
 | `Keep my DNS settings when DNS Guardian is closed`, the question on exit, the card "Set your DNS provider again?" | Gone (owner's revision of 2026-12-08). Settings stay; Exit exits |
 | Tray menu `Open DNS Guardian` | The first item of the tray menu, which is the state in words |
@@ -583,7 +585,20 @@ f. Choose `Details`. Expected: the title "Details" with Back first; one sentence
 g. Without the mouse, press Tab through Home and through each page. Expected: on Home the order is `Use Quad9` when shown, then the card's controls when a card is shown, then `Check again`, `Details`, the three dots; the focus rectangle is always visible. Alt+C chooses `Check again`; Alt+U `Use Quad9` when shown (cancel the Windows prompt). Enter or Space on the three dots opens the menu, and the arrow keys and Enter choose in it.
 h. Start Narrator (Ctrl+Win+Enter). Expected: on Home the state is a heading and is spoken with its sentence when it changes, not on every check; the line is read as one sentence, for example "This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112."; the icons and the lock are not read; the refresh button is "Check again", the three dots "More"; `Use Quad9` is read with the two lines under it. On History a row is read as one sentence with the day, the time, who answered before and after, the connection, the origin, and the addresses and settings, whether the row is open or not. On Change DNS each button under "Other options" is read with its full name ("Use Quad9 without malware blocking", "Restore previous settings", "Use automatic DNS") and its row's sentence; the close button of the introduction is "Close this introduction"; Back is "Back to Home" or "Back to Details".
 i. Look at Home, Details and Change DNS in Windows light mode, dark mode, and a contrast theme (Settings, Accessibility, Contrast themes), at display scale 100% and 150%. Expected: the lock is sharp at both scales; in a contrast theme the lock, the line and the icons take one color, the footer buttons have outlines, and everything stays readable. With Accessibility, Text size at 200%: text wraps, a long caption under the right-hand icon wraps and never runs under the lock, the column scrolls when it does not fit, and the footer stays in place. Set everything back.
-j. Tray. Rest the pointer on the icon. Expected: "DNS Guardian: <state>", with "by Quad9" when Quad9 is set. Right-click. Expected: the first item is the state in words, in bold, and opens the window; then `Check again`; then `Exit`. `Check again` here updates "Checked today at <time>" on Home and opens nothing. With Windows in light mode the icon is the darker set. Under Settings choose `Show a test notification`. Expected: a notification with the state's lock as its image and the button `Open DNS Guardian`.
+j. Tray icon. Rest the pointer on the icon. Expected: "DNS Guardian: <state>", with "by Quad9" when Quad9 is set. With Windows in light mode the icon is the darker set. Under Settings choose `Show a test notification`. Expected: a notification with the state's lock as its image and the button `Open DNS Guardian`. No step from j1 to j8 may change a DNS setting: compare `Get-DnsClientServerAddress` before and after.
+j1. Left click. Close the window with its X, then click the icon once with the left button. Expected: the window is there at once, with no wait and no menu, on Home, with "Checked today at <the time now>". It stands in the corner of the screen where the notification area is: with the taskbar at the bottom, its right and lower edges are about 12 units inside the right edge of the screen and the top of the taskbar, and no part is under the taskbar or off the screen. It has its title bar, can be moved and resized, and stays open when another window is clicked. Repeat at 150%, and on a second monitor that shows the taskbar with the icon: the window opens on the monitor whose icon was clicked.
+j2. A short screen. Set a display resolution whose height is less than the window's (or enlarge the window first, close it and click the icon). Expected: the window is lower than before and ends above the taskbar; nothing is cut off at the top.
+j3. Already open. Move the window to the middle of the screen, put another window over it, and click the icon. Expected: it comes to the front where it is. It is not moved and not hidden.
+j4. Double-click. Close the window with its X and double-click the icon. Expected: the window opens once and stays open, on Home; nothing in it was pressed. Repeat with the icon in the overflow (drag it there), where the window opens under the pointer. Expected: the same: no page opens, no button is pressed, the window is not closed, hidden or moved.
+j5. Other ways in. Close the window, move it first to the middle of the screen, and open it from the Start menu, then from a notification. Expected: it opens where it was, not at the corner.
+j6. Keyboard. Press Win+B, move to the icon with the arrow keys (open the overflow with Enter when it is there). Press Enter; close the window; press Space. Expected: each opens the window. Press the context-menu key, then Shift+F10. Expected: each shows the menu at the icon, the arrow keys move through it, Escape closes it.
+j7. The menu. Right-click the icon in each case and read the items. Expected, always: first the state in words, in bold; last, after a separator, `Exit`; no `Check again`. Between them:
+    - `DNS Not Secured` or `DNS Partly Secured` on an ordinary PC: `Use Quad9…`. Choosing it opens the window on Home with `Use Quad9` and its two lines; the focus is on `Check again`, and nothing was pressed.
+    - `DNS Secured` by a provider set on this PC: `Use automatic DNS…`. Choosing it opens the window with the question "Use automatic DNS?" and the focus on `Cancel`. `Cancel` changes nothing. (Approving goes on as from Change DNS: steps m to o.)
+    - `No Internet` with DNS servers set by hand: `Use automatic DNS…`, as above.
+    - `No Internet` on automatic DNS; `DNS Not Secured` with signs of an organization or with a VPN connected; while a change is running; while the card "DNS now comes from the network" or "The change was undone" stands in for the action on Home: no item between the state and `Exit`, and no greyed-out item.
+    - With the question "Use automatic DNS?" already open, right-click again. Expected: no `Use automatic DNS…` in the menu.
+j8. Tooltips. With the menu open, rest the pointer on each item, then move through the items with the arrow keys. Expected: beside the menu, in the look of a Windows tooltip, one line per item, which goes when the menu closes: the state line "Opens DNS Guardian."; `Use Quad9…` "Opens DNS Guardian to set encrypted DNS from Quad9. Nothing changes until you confirm."; `Use automatic DNS…` "Opens DNS Guardian to go back to the network's DNS, usually not encrypted. Nothing changes until you confirm."; `Exit` "Closes DNS Guardian. Your DNS settings stay as they are." The separator has none. Look at it once in dark mode and once in a contrast theme and note what it looks like (in dark mode the menu and the tooltip are both light). With Narrator on, note what is read for each item: the names are expected, the tooltips are not (open point of decision 38).
 
 Changes (Windows prompt)
 

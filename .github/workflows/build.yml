@@ -1,8 +1,11 @@
 name: Build, test, and package
 
-# A commit that changes documents only starts no run: it cannot change what is built,
-# tested or packaged. "Documents" are the files listed under paths-ignore, and nothing
-# else; a commit that touches any other file runs everything. The README of the test
+# A push to main that changes documents only starts no run: it cannot change what is
+# built, tested or packaged. "Documents" are the files listed under paths-ignore, and
+# nothing else; a commit that touches any other file runs everything. On a pull request
+# GitHub applies the list to everything the pull request changes, not to the newest
+# commit, so there a documents-only commit still starts a run unless its message says
+# "[skip ci]" (docs/building.md). The README of the test
 # package (build/test-package/README.txt) is not in the list, because it ships inside
 # the package. Consequences: the newest commit of a branch may have no run and no
 # package of its own (use the newest run before it), and a build number is used up only

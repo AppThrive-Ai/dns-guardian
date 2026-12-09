@@ -2,6 +2,16 @@
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
   <assemblyIdentity version="1.0.0.0" name="DnsGuardian.App"/>
 
+  <!-- The current version of the Windows common controls. The app's own pages do not use
+       them; the tooltips of the notification-area menu do (Tray/NotificationAreaIcon.cs).
+       Without this Windows loads version 5, whose tooltip has the look of Windows 2000 and
+       does not follow the theme. -->
+  <dependency>
+    <dependentAssembly>
+      <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*" />
+    </dependentAssembly>
+  </dependency>
+
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
       <!-- The ID below informs the system that this application is compatible with OS features first introduced in Windows 10. 

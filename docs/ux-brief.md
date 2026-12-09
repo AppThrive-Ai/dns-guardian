@@ -141,9 +141,21 @@ Where today's sections went:
 Outside the window:
 
 - **Tray icon:** the state mark. Tooltip "DNS Guardian: DNS Secured by Quad9".
-- **Left click:** opens the window on Home.
-- **Right click:** native menu. First item is the state ("DNS Secured by Quad9"), enabled
-  and default, and opens the window. Then `Check again`, a separator, `Exit`.
+- **Left click:** opens the window on Home at once, at the corner of the screen where
+  the notification area is, just inside the work area. It is an ordinary window there: it
+  can be moved and resized and stays open when it loses focus. A window that is already
+  open is brought forward where it is. A double-click does the same; its second click only
+  brings the window forward. Enter and Space on the focused icon open the window too.
+- **Right click** (also the context-menu key and Shift+F10): native menu. First item is
+  the state ("DNS Secured by Quad9"), enabled and default, and opens the window. Then at
+  most one of `Use Quad9…` and `Use automatic DNS…`, matched to the state and left out
+  when neither applies. Then a separator and `Exit`. No DNS change starts from the menu:
+  `Use Quad9…` opens Home, `Use automatic DNS…` opens the window with its question.
+- **Menu tooltips:** each item shows one short line beside the menu when it is
+  highlighted, by pointer or arrow keys, saying what choosing it leads to.
+- Opened from the Start menu or a notification, the window opens where it was.
+  (This block was changed on 2026-12-09 at the owner's request: request 7 of the design
+  session, decision 38 in section 6.)
 - **Notification:** title is the state name, body says what changed, one button,
   `Open DNS Guardian`.
 
@@ -418,7 +430,7 @@ Token names are resource keys for `App.xaml`. `DnsGuardian` prefix throughout.
 | Page header | Title with back button | `SubtitleTextBlockStyle`; back button named "Back to Home" |
 | Action card (Change DNS) | Four actions; available, unavailable during a change | `DnsGuardianActionCardStyle` |
 | History row | Made by DNS Guardian; from the network; origin unknown | Card row, text selectable |
-| Tray menu | State line (default item), `Check again`, `Exit` | Native menu |
+| Tray menu | State line (default item); `Use Quad9…` or `Use automatic DNS…` or neither; `Exit`. A tooltip on each (decision 38) | Native menu |
 | Notification | Not Secured; Partly Secured; Secured again; provider changed | Title, body, `Open DNS Guardian` |
 
 Layout tokens: `DnsGuardianPagePadding` (24), `DnsGuardianBlockSpacing` (16),
@@ -1096,6 +1108,50 @@ section holds.
       and whether it does anything on a real PC is not known. Open: the owner's
       decision whether this is a matter of the guests or of pointer input sent by
       the test harness.
+
+38. **What the notification-area icon does when clicked** (owner, 2026-12-09; request 7
+    of the design session). On the owner's PC a left click appeared to do nothing: the
+    code waited for a possible double-click and then showed the menu.
+    - **Left click** opens the window on Home at once. Opened from the icon or its menu
+      while hidden, the window goes to the corner of the work area nearest the icon, on
+      the monitor that holds the icon, 12 units inside, and is made smaller when the
+      work area is smaller than the window. It stays an ordinary window. Already open,
+      it is brought forward and not moved. From the Start menu or a notification it
+      opens where it was.
+    - **Double-click** is two left clicks; the second finds the window open. When the
+      window opened under the pointer (an icon in the overflow), the page takes no
+      pointer input for one double-click time, so the second click lands on nothing.
+    - **Keyboard:** Enter and Space on the focused icon open the window; the
+      context-menu key and Shift+F10 show the menu. For this the icon now uses the
+      current style of icon messages (`NOTIFYICON_VERSION_4`). Before, Windows reported
+      the keyboard as mouse clicks, so Enter and Space led to the menu after the wait.
+    - **Menu:** the state line (default, bold); then `Use Quad9…` when Home recommends
+      `Use Quad9` (not with signs of an organization or a VPN), otherwise
+      `Use automatic DNS…` when Home offers it or when the state is `DNS Secured` and
+      Change DNS offers it, otherwise nothing; a separator; `Exit`. Neither while a
+      change runs, and not the action a result card stands in for on Home.
+      `Use Quad9…` opens Home and puts the focus where every opening puts it.
+      `Use automatic DNS…` opens the window and shows "Use automatic DNS?" with `Cancel`
+      as the default. `Check again` left the menu; a window that comes back from being
+      hidden checks again by itself. `Restore previous settings` is not in the menu.
+    - **Tooltips:** `Opens DNS Guardian.` / `Opens DNS Guardian to set encrypted DNS from
+      Quad9. Nothing changes until you confirm.` / `Opens DNS Guardian to go back to the
+      network's DNS, usually not encrypted. Nothing changes until you confirm.` /
+      `Closes DNS Guardian. Your DNS settings stay as they are.` Done on the native menu:
+      Windows tells the menu's owner which item is highlighted, and one standard Windows
+      tooltip control is shown to the left of that item (to the right when there is no
+      room). For the standard look the app now loads version 6 of the Windows common
+      controls. The tooltip is light also when Windows is in dark mode, as the native
+      menu is.
+    - **Open, for the owner: Narrator.** A screen reader reads the items' names and not
+      the tooltips. The annotation Windows documents for menu items
+      (`IAccPropServices::SetHmenuPropStr`) was built and tried on local build
+      0.1.709.0: it reported success, and neither a help text nor a changed name reached
+      a reader of the menu, so it was removed. What could be done instead is in the
+      report for this request. The window says the same before any change.
+    - Not tried on the development PC, which has one monitor at 125% and where sent
+      pointer input is not used: a second monitor, 150%, a real double-click with the
+      icon in the overflow, and whether the window takes the keyboard focus when opened.
 
 ### Wording from the mock-ups
 

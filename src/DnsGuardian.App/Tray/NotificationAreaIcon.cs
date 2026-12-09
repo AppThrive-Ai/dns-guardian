@@ -1,6 +1,8 @@
-using Microsoft.UI.Dispatching;
+using DnsGuardian.Core.NotificationArea;
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.Controls;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 
@@ -21,7 +23,25 @@ namespace DnsGuardian.App.Tray;
 /// the foreground window.
 /// </para>
 /// <para>
-/// Interaction: a left or right click opens the menu; a double-click opens DNS Guardian.
+/// Interaction: a left click opens the window at once, at the corner of the screen where
+/// the icon is, and so do Enter and Space when the icon has the keyboard focus. A
+/// double-click is two left clicks: the second finds the window open and only brings it
+/// forward. A right click, the context-menu key and Shift+F10 show the menu. Before build
+/// a left click waited for a possible double-click and then showed the menu,
+/// which on the owner's PC looked like nothing happening.
+/// </para>
+/// <para>
+/// Nothing here changes DNS. The menu's one action item opens the window at the place
+/// where that change is confirmed.
+/// </para>
+/// <para>
+/// Each menu item has a tooltip. A Windows menu has none of its own, so while the menu is
+/// open this shows one ordinary Windows tooltip beside the item that is highlighted, by
+/// the pointer or by the arrow keys. A screen reader reads the items' names and not the
+/// tooltips: the annotation Windows documents for menu items
+/// (<c>IAccPropServices::SetHmenuPropStr</c>) was tried on build 0.1.709.0 and was not
+/// passed on to a reader of the menu, so it is not used. The window says the same before
+/// any change.
 /// </para>
 /// <para>
 /// Notifications are shown through the same icon. Windows presents them as ordinary
@@ -35,8 +55,17 @@ internal sealed class NotificationAreaIcon : IDisposable
     private const uint IconCallbackMessage = PInvoke.WM_APP + 1;
     private const nuint WindowSubclassIdentifier = 1;
     private const nuint OpenMenuCommand = 1;
-    private const nuint CheckAgainMenuCommand = 3;
     private const nuint ExitMenuCommand = 2;
+    private const nuint ActionMenuCommand = 4;
+    private const nuint MenuTooltipToolIdentifier = 1;
+
+    // "The icon was activated with the keyboard": NIN_SELECT (WM_USER) with the
+    // keyboard flag (1), which the Windows headers define only as a macro.
+    private const uint IconSelectedByKeyboard = 0x0401;
+
+    // In the units a person sees; multiplied by the display scale where used.
+    private const int MenuTooltipMaximumWidth = 300;
+    private const int MenuTooltipGap = 4;
     private const int MaximumTooltipLength = 127;
     private const int MaximumNotificationTitleLength = 63;
     private const int MaximumNotificationMessageLength = 255;
@@ -49,10 +78,19 @@ internal sealed class NotificationAreaIcon : IDisposable
     // The state icon last asked for, kept so that it can be drawn again for the other
     // taskbar theme. Null until the first state is known; the app icon shows until then.
     private string? currentStateIconName;
-    private readonly DispatcherQueueTimer pendingLeftClickTimer;
-    private System.Drawing.Point pendingLeftClickPosition;
-    private bool ignoreNextLeftButtonUp;
     private string tooltipText;
+
+    // True when Windows accepted the current style of icon messages, in which it says
+    // where the icon was clicked and reports the keyboard separately from the mouse.
+    private bool usesCurrentMessageStyle;
+
+
+    // The tooltip of each item of the menu that is open, by the item's place in the menu
+    // (a separator has none), and the menu itself. Empty and null while no menu is open.
+    private readonly List<string?> openMenuItemTooltips = [];
+    private HMENU openMenuHandle;
+    private DestroyMenuSafeHandle? openMenuSafeHandle;
+    private HWND menuTooltipWindowHandle;
 
     // The first item of the menu: the state in words. Until the first check it says so.
     private string stateLine = "Checking";
@@ -75,24 +113,50 @@ internal sealed class NotificationAreaIcon : IDisposable
         // Explorer broadcasts this message when it restarts; icons must then be added again.
         taskbarCreatedMessage = PInvoke.RegisterWindowMessage("TaskbarCreated");
 
-        // A left click is also the first half of every double-click. The menu therefore
-        // waits for the user's own double-click time before it opens.
-        pendingLeftClickTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        pendingLeftClickTimer.Interval = TimeSpan.FromMilliseconds(PInvoke.GetDoubleClickTime());
-        pendingLeftClickTimer.IsRepeating = false;
-        pendingLeftClickTimer.Tick += (_, _) => ShowContextMenu(pendingLeftClickPosition);
-
-        AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_ADD);
+        AddIcon();
     }
 
-    /// <summary>The user asked to open the DNS Guardian window.</summary>
+    /// <summary>The user selected a notification. The window opens as it does from the Start menu.</summary>
     internal event EventHandler? OpenRequested;
+
+    /// <summary>
+    /// The user asked for the window from the icon or its menu. The window opens at the
+    /// corner of the screen where the icon is (<see cref="FindIconRectangle"/>).
+    /// </summary>
+    internal event EventHandler<OpenAtIconEventArgs>? OpenAtIconRequested;
+
+    /// <summary>
+    /// The user chose <c>Use automatic DNS…</c> in the menu. The window opens and asks its
+    /// question; this changes nothing by itself.
+    /// </summary>
+    internal event EventHandler? UseAutomaticDnsQuestionRequested;
 
     /// <summary>The user asked to exit DNS Guardian completely.</summary>
     internal event EventHandler? ExitRequested;
 
-    /// <summary>The user asked for a fresh check. A check reads Windows and changes nothing.</summary>
-    internal event EventHandler? CheckAgainRequested;
+    /// <summary>
+    /// Asked each time the menu is shown: which action item it holds, from what the
+    /// window offers at that moment. Without it the menu has no action item.
+    /// </summary>
+    internal Func<NotificationAreaMenuAction>? ChooseMenuAction { get; set; }
+
+    /// <summary>
+    /// Where the icon is on the screen, or null when Windows does not say. For an icon in
+    /// the overflow, Windows gives the place of the overflow.
+    /// </summary>
+    internal ScreenRectangle? FindIconRectangle()
+    {
+        NOTIFYICONIDENTIFIER iconIdentifier = new()
+        {
+            cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NOTIFYICONIDENTIFIER>(),
+            hWnd = ownerWindowHandle,
+            uID = IconIdentifier,
+        };
+
+        return PInvoke.Shell_NotifyIconGetRect(iconIdentifier, out RECT iconRectangle).Succeeded
+            ? new ScreenRectangle(iconRectangle.left, iconRectangle.top, iconRectangle.Width, iconRectangle.Height)
+            : null;
+    }
 
     /// <summary>Sets the state in words, shown as the first item of the menu.</summary>
     internal void SetStateLine(string newStateLine)
@@ -167,12 +231,16 @@ internal sealed class NotificationAreaIcon : IDisposable
         }
 
         isDisposed = true;
-        pendingLeftClickTimer.Stop();
 
         // Without an explicit removal the icon lingers until the pointer moves over it.
         NOTIFYICONDATAW iconData = CreateIconData();
         PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_DELETE, iconData);
         PInvoke.RemoveWindowSubclass(ownerWindowHandle, windowMessageHandler, WindowSubclassIdentifier);
+        if (!menuTooltipWindowHandle.IsNull)
+        {
+            PInvoke.DestroyWindow(menuTooltipWindowHandle);
+        }
+
         PInvoke.DestroyWindow(ownerWindowHandle);
         PInvoke.DestroyIcon(iconHandle);
     }
@@ -222,13 +290,29 @@ internal sealed class NotificationAreaIcon : IDisposable
             cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NOTIFYICONDATAW>(),
             hWnd = ownerWindowHandle,
             uID = IconIdentifier,
-            uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_MESSAGE | NOTIFY_ICON_DATA_FLAGS.NIF_ICON | NOTIFY_ICON_DATA_FLAGS.NIF_TIP,
+            // NIF_SHOWTIP: with the current style of icon messages Windows shows the
+            // tooltip only when asked to.
+            uFlags = NOTIFY_ICON_DATA_FLAGS.NIF_MESSAGE | NOTIFY_ICON_DATA_FLAGS.NIF_ICON | NOTIFY_ICON_DATA_FLAGS.NIF_TIP | NOTIFY_ICON_DATA_FLAGS.NIF_SHOWTIP,
             uCallbackMessage = IconCallbackMessage,
             hIcon = iconHandle,
         };
         // The tooltip field holds 127 characters plus a terminator.
         iconData.szTip = tooltipText.Length > MaximumTooltipLength ? tooltipText[..MaximumTooltipLength] : tooltipText;
         return iconData;
+    }
+
+    /// <summary>
+    /// Adds the icon and asks for the current style of icon messages. Without that style
+    /// Windows reports Enter and Space on the icon as mouse clicks, and does not say
+    /// where the icon is when the menu is asked for by keyboard.
+    /// </summary>
+    private void AddIcon()
+    {
+        AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_ADD);
+
+        NOTIFYICONDATAW iconData = CreateIconData();
+        iconData.Anonymous.uVersion = PInvoke.NOTIFYICON_VERSION_4;
+        usesCurrentMessageStyle = PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_SETVERSION, iconData);
     }
 
     private void AddOrUpdateIcon(NOTIFY_ICON_MESSAGE notifyIconMessage)
@@ -241,14 +325,35 @@ internal sealed class NotificationAreaIcon : IDisposable
     {
         if (message == IconCallbackMessage)
         {
-            // For this (classic) callback style the mouse message is in the low word of lParam.
-            HandleIconMouseMessage((uint)(lParam.Value & 0xFFFF));
+            // The event is in the low word of lParam in both styles. In the current
+            // style wParam holds where on the screen the icon was clicked, or where the
+            // icon is when the keyboard was used.
+            System.Drawing.Point eventPosition;
+            if (usesCurrentMessageStyle)
+            {
+                eventPosition = new System.Drawing.Point(
+                    unchecked((short)(wParam.Value & 0xFFFF)),
+                    unchecked((short)((wParam.Value >> 16) & 0xFFFF)));
+            }
+            else
+            {
+                PInvoke.GetCursorPos(out eventPosition);
+            }
+
+            HandleIconEvent((uint)(lParam.Value & 0xFFFF), eventPosition);
             return new LRESULT(0);
         }
 
         if (message == taskbarCreatedMessage)
         {
-            AddOrUpdateIcon(NOTIFY_ICON_MESSAGE.NIM_ADD);
+            AddIcon();
+        }
+
+        // Sent to the menu's owner while the menu is open, each time another item is
+        // highlighted by the pointer or the arrow keys, and when the menu closes.
+        if (message == PInvoke.WM_MENUSELECT)
+        {
+            ShowTooltipOfHighlightedMenuItem(wParam, lParam);
         }
 
         // Windows sends this to every top-level window when a setting changes, the light or
@@ -262,38 +367,37 @@ internal sealed class NotificationAreaIcon : IDisposable
         return PInvoke.DefSubclassProc(windowHandle, message, wParam, lParam);
     }
 
-    private void HandleIconMouseMessage(uint mouseMessage)
+    private void HandleIconEvent(uint iconEvent, System.Drawing.Point eventPosition)
     {
-        switch (mouseMessage)
+        switch (iconEvent)
         {
-            case PInvoke.WM_RBUTTONUP:
-                PInvoke.GetCursorPos(out System.Drawing.Point rightClickPosition);
-                ShowContextMenu(rightClickPosition);
+            case PInvoke.WM_LBUTTONUP:
+                // At once: a click that shows nothing makes the icon look dead. The
+                // second click of a double-click arrives here as well and finds the
+                // window open, so it only brings it forward. It may also land on the
+                // window itself, when the icon was in the overflow and the window opened
+                // under the pointer; the window is told, and ignores that one click.
+                OpenAtIconRequested?.Invoke(this, new OpenAtIconEventArgs(MayBeFollowedByASecondClick: true));
                 break;
 
-            case PInvoke.WM_LBUTTONUP:
-                // A double-click arrives as down, up, double-click, up. The second "up"
-                // must not start another pending menu on top of the window just opened.
-                if (ignoreNextLeftButtonUp)
+            case IconSelectedByKeyboard:
+                // Enter or Space with the icon focused. Windows sends this twice for
+                // Enter; the second finds the window open.
+                OpenAtIconRequested?.Invoke(this, new OpenAtIconEventArgs(MayBeFollowedByASecondClick: false));
+                break;
+
+            case PInvoke.WM_CONTEXTMENU:
+                // A right click, the context-menu key or Shift+F10, in the current style.
+                ShowContextMenu(eventPosition);
+                break;
+
+            case PInvoke.WM_RBUTTONUP:
+                // In the current style WM_CONTEXTMENU follows, and shows the menu.
+                if (!usesCurrentMessageStyle)
                 {
-                    ignoreNextLeftButtonUp = false;
-                    break;
+                    ShowContextMenu(eventPosition);
                 }
 
-                // Two things are captured now rather than when the timer fires. Windows
-                // grants the right to become the foreground window only around the input
-                // event itself, and the menu belongs at the icon that was clicked, not
-                // wherever the pointer has drifted to since.
-                PInvoke.SetForegroundWindow(ownerWindowHandle);
-                PInvoke.GetCursorPos(out pendingLeftClickPosition);
-                pendingLeftClickTimer.Stop();
-                pendingLeftClickTimer.Start();
-                break;
-
-            case PInvoke.WM_LBUTTONDBLCLK:
-                pendingLeftClickTimer.Stop();
-                ignoreNextLeftButtonUp = true;
-                OpenRequested?.Invoke(this, EventArgs.Empty);
                 break;
 
             case PInvoke.NIN_BALLOONUSERCLICK:
@@ -314,16 +418,32 @@ internal sealed class NotificationAreaIcon : IDisposable
     private void ShowContextMenu(System.Drawing.Point menuPosition)
     {
         using DestroyMenuSafeHandle menuHandle = PInvoke.CreatePopupMenu_SafeHandle();
+        openMenuItemTooltips.Clear();
+
         // The first item is the state in words, so the menu answers the question the icon
         // raises. Selecting it opens the window; it is shown as the default because that
         // is also what a click on the icon does. Nothing in this menu can change DNS.
         // An ampersand gives an item an access key, so one inside a provider's name is
         // doubled to be shown as itself.
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, OpenMenuCommand, stateLine.Replace("&", "&&", StringComparison.Ordinal));
-        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, CheckAgainMenuCommand, "&Check again");
+        openMenuItemTooltips.Add(NotificationAreaMenu.StateLineTooltip);
+
+        // An action that does not apply is left out, not greyed out.
+        NotificationAreaMenuAction menuActionShown = ChooseMenuAction?.Invoke() ?? NotificationAreaMenuAction.None;
+        if (NotificationAreaMenu.DescribeLabel(menuActionShown) is string actionLabel)
+        {
+            PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ActionMenuCommand, actionLabel);
+            openMenuItemTooltips.Add(NotificationAreaMenu.DescribeTooltip(menuActionShown));
+        }
+
         PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_SEPARATOR, 0, null);
-        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ExitMenuCommand, "E&xit");
+        openMenuItemTooltips.Add(null);
+        PInvoke.AppendMenu(menuHandle, MENU_ITEM_FLAGS.MF_STRING, ExitMenuCommand, NotificationAreaMenu.ExitLabel);
+        openMenuItemTooltips.Add(NotificationAreaMenu.ExitTooltip);
         PInvoke.SetMenuDefaultItem(menuHandle, (uint)OpenMenuCommand, 0);
+
+        openMenuHandle = new HMENU(menuHandle.DangerousGetHandle());
+        openMenuSafeHandle = menuHandle;
 
         PInvoke.SetForegroundWindow(ownerWindowHandle);
 
@@ -339,17 +459,197 @@ internal sealed class NotificationAreaIcon : IDisposable
 
         PInvoke.PostMessage(ownerWindowHandle, PInvoke.WM_NULL, 0, 0);
 
+        HideMenuTooltip();
+        openMenuHandle = HMENU.Null;
+        openMenuSafeHandle = null;
+        openMenuItemTooltips.Clear();
+
         if ((nuint)selectedCommand.Value == OpenMenuCommand)
         {
-            OpenRequested?.Invoke(this, EventArgs.Empty);
+            OpenAtIconRequested?.Invoke(this, new OpenAtIconEventArgs(MayBeFollowedByASecondClick: false));
         }
-        else if ((nuint)selectedCommand.Value == CheckAgainMenuCommand)
+        else if ((nuint)selectedCommand.Value == ActionMenuCommand && menuActionShown == NotificationAreaMenuAction.UseQuad9)
         {
-            CheckAgainRequested?.Invoke(this, EventArgs.Empty);
+            // Home is where Use Quad9 and its two lines are. Nothing is chosen for the person.
+            OpenAtIconRequested?.Invoke(this, new OpenAtIconEventArgs(MayBeFollowedByASecondClick: false));
+        }
+        else if ((nuint)selectedCommand.Value == ActionMenuCommand && menuActionShown == NotificationAreaMenuAction.UseAutomaticDns)
+        {
+            UseAutomaticDnsQuestionRequested?.Invoke(this, EventArgs.Empty);
         }
         else if ((nuint)selectedCommand.Value == ExitMenuCommand)
         {
             ExitRequested?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <summary>
+    /// Shows the tooltip of the menu item that has just been highlighted, beside the
+    /// menu, or hides it when the highlight is on a separator or the menu has closed.
+    /// </summary>
+    private unsafe void ShowTooltipOfHighlightedMenuItem(WPARAM wParam, LPARAM lParam)
+    {
+        uint highlightedCommand = (uint)(wParam.Value & 0xFFFF);
+        uint itemFlags = (uint)((wParam.Value >> 16) & 0xFFFF);
+        bool hasMenuClosed = itemFlags == 0xFFFF && lParam.Value == 0;
+        if (hasMenuClosed || openMenuHandle.IsNull || lParam.Value != (nint)openMenuHandle.Value || openMenuSafeHandle is null)
+        {
+            HideMenuTooltip();
+            return;
+        }
+
+        int itemIndex = FindOpenMenuItemIndex(highlightedCommand, itemFlags);
+        if (itemIndex < 0
+            || openMenuItemTooltips[itemIndex] is not string itemTooltip
+            || !PInvoke.GetMenuItemRect(HWND.Null, openMenuSafeHandle, (uint)itemIndex, out RECT itemRectangle))
+        {
+            HideMenuTooltip();
+            return;
+        }
+
+        if (menuTooltipWindowHandle.IsNull && !CreateMenuTooltipWindow())
+        {
+            return;
+        }
+
+        double displayScale = PInvoke.GetDpiForWindow(menuTooltipWindowHandle) / 96.0;
+        fixed (char* itemTooltipPointer = itemTooltip)
+        {
+            TTTOOLINFOW tool = CreateMenuTooltipTool();
+            tool.lpszText = itemTooltipPointer;
+            PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_SETMAXTIPWIDTH, 0, (nint)(MenuTooltipMaximumWidth * displayScale));
+            PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_UPDATETIPTEXTW, 0, (nint)(&tool));
+
+            // Placed, shown, and placed again: the control only knows the size of the
+            // new text for certain once it has shown it (on build 0.1.707.0 the first
+            // tooltip of a menu was measured as empty and lay over the menu).
+            PlaceMenuTooltipBeside(itemRectangle, &tool, displayScale);
+            PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_TRACKACTIVATE, 1, (nint)(&tool));
+            PlaceMenuTooltipBeside(itemRectangle, &tool, displayScale);
+        }
+
+        // A menu is above every ordinary window, so the tooltip is put above it. It is
+        // never activated: the menu would close.
+        PInvoke.SetWindowPos(
+            menuTooltipWindowHandle,
+            new HWND(-1),
+            0,
+            0,
+            0,
+            0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+    }
+
+    /// <summary>
+    /// Puts the tooltip beside the menu item: to its left, where there is room on the
+    /// monitor, because the menu of an icon at the right end of the taskbar has no room
+    /// to its right.
+    /// </summary>
+    private unsafe void PlaceMenuTooltipBeside(RECT itemRectangle, TTTOOLINFOW* tool, double displayScale)
+    {
+        nint bubbleSize = PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_GETBUBBLESIZE, 0, (nint)tool).Value;
+        int bubbleWidth = (int)(bubbleSize & 0xFFFF);
+        int gap = (int)(MenuTooltipGap * displayScale);
+        int tooltipLeft = itemRectangle.left - gap - bubbleWidth;
+        MONITORINFO monitorInformation = new() { cbSize = (uint)sizeof(MONITORINFO) };
+        HMONITOR monitor = PInvoke.MonitorFromPoint(new System.Drawing.Point(itemRectangle.left, itemRectangle.top), MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST);
+        if (PInvoke.GetMonitorInfo(monitor, ref monitorInformation) && tooltipLeft < monitorInformation.rcMonitor.left)
+        {
+            tooltipLeft = itemRectangle.right + gap;
+        }
+
+        // The position is two 16-bit numbers in one value, each of which may be negative
+        // on a monitor left of or above the main one.
+        nint position = (nint)(((uint)(ushort)(short)itemRectangle.top << 16) | (ushort)(short)tooltipLeft);
+        PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_TRACKPOSITION, 0, position);
+    }
+
+    /// <summary>
+    /// The place in the open menu of the highlighted item. Windows names the item by its
+    /// command, and a separator by nothing, so the place is found from the command.
+    /// </summary>
+    private int FindOpenMenuItemIndex(uint highlightedCommand, uint itemFlags)
+    {
+        if ((itemFlags & (uint)MENU_ITEM_FLAGS.MF_SEPARATOR) != 0)
+        {
+            return -1;
+        }
+
+        // The order ShowContextMenu appends in: the state line, the action when there is
+        // one, the separator, Exit.
+        bool hasActionItem = openMenuItemTooltips.Count == 4;
+        return (nuint)highlightedCommand switch
+        {
+            OpenMenuCommand => 0,
+            ActionMenuCommand when hasActionItem => 1,
+            ExitMenuCommand => openMenuItemTooltips.Count - 1,
+            _ => -1,
+        };
+    }
+
+    private unsafe void HideMenuTooltip()
+    {
+        if (!menuTooltipWindowHandle.IsNull)
+        {
+            TTTOOLINFOW tool = CreateMenuTooltipTool();
+            PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_TRACKACTIVATE, 0, (nint)(&tool));
+        }
+    }
+
+    /// <summary>
+    /// Creates the one tooltip window used for the menu's items: the ordinary Windows
+    /// tooltip control, placed by this class instead of following a control.
+    /// </summary>
+    private unsafe bool CreateMenuTooltipWindow()
+    {
+        menuTooltipWindowHandle = PInvoke.CreateWindowEx(
+            WINDOW_EX_STYLE.WS_EX_TOPMOST | WINDOW_EX_STYLE.WS_EX_NOACTIVATE,
+            PInvoke.TOOLTIPS_CLASS,
+            null,
+            WINDOW_STYLE.WS_POPUP | (WINDOW_STYLE)(PInvoke.TTS_NOPREFIX | PInvoke.TTS_ALWAYSTIP),
+            0,
+            0,
+            0,
+            0,
+            ownerWindowHandle,
+            null,
+            null,
+            null);
+        if (menuTooltipWindowHandle.IsNull)
+        {
+            return false;
+        }
+
+        fixed (char* emptyText = string.Empty)
+        {
+            TTTOOLINFOW tool = CreateMenuTooltipTool();
+            tool.lpszText = emptyText;
+            if (PInvoke.SendMessage(menuTooltipWindowHandle, PInvoke.TTM_ADDTOOLW, 0, (nint)(&tool)).Value == 0)
+            {
+                // Every later message names this tool, so without it there is no tooltip.
+                PInvoke.DestroyWindow(menuTooltipWindowHandle);
+                menuTooltipWindowHandle = HWND.Null;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private unsafe TTTOOLINFOW CreateMenuTooltipTool()
+    {
+        return new TTTOOLINFOW
+        {
+            // Without the last field, which older versions of the tooltip control do
+            // not know and refuse.
+            cbSize = (uint)(sizeof(TTTOOLINFOW) - sizeof(void*)),
+            uFlags = TOOLTIP_FLAGS.TTF_TRACK | TOOLTIP_FLAGS.TTF_ABSOLUTE,
+            hwnd = ownerWindowHandle,
+            uId = MenuTooltipToolIdentifier,
+        };
+    }
 }
+
+/// <summary>How the window was asked for from the notification-area icon.</summary>
+/// <param name="MayBeFollowedByASecondClick">True for a left click on the icon, which may be the first half of a double-click.</param>
+internal sealed record OpenAtIconEventArgs(bool MayBeFollowedByASecondClick);

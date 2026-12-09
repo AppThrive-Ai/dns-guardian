@@ -221,8 +221,10 @@ only the certificate step.
   machine.** The caller check (reading another account's process path) is the part most
   likely to need adjustment; the helper's exit code is reported so a failure is diagnosable.
 - **Tray menu.** Dedicated hidden top-level owner window, foreground claimed at click time,
-  then `TrackPopupMenuEx` and `WM_NULL`. Left or right click opens the menu; double-click
-  opens the app.
+  then `TrackPopupMenuEx` and `WM_NULL`. In the feasibility build a left or right click
+  opened the menu and a double-click opened the app. Since 2026-12-09 a left click opens
+  the window at once and only a right click shows the menu (docs/ux-brief.md, section 6,
+  decision 38).
 - **Signing.** For real releases, sign our own executables before packing, not only the
   package, or Defender reputation starts from zero for every build.
 

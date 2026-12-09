@@ -347,8 +347,8 @@ In `DnsGuardian.App`:
   shown, saves the state when it changed, refreshes the History page, and raises
   `NotificationRequested`.
 - `NotificationAreaIcon.ShowNotification` shows the notification through the tray icon
-  (`Shell_NotifyIcon`). Selecting it raises the same event as the first item of the tray
-  menu. It can do nothing else.
+  (`Shell_NotifyIcon`). Selecting it opens the window, as the first item of the tray
+  menu does. It can do nothing else.
 - The window subscribes to the Windows App SDK `PowerManager.SystemSuspendStatusChanged`
   event and asks for an observation when the PC wakes.
 - `Settings` has `Notify me when DNS protection changes` (on by default, kept as
@@ -541,6 +541,8 @@ Where the words come from. Text that depends on what was observed is composed in
 | The card that offers Start with Windows once | `MainWindow.ShowOneHomeCard`, `AppPreferences.HasOfferedStartWithWindows` |
 | History rows and the day headings | `DnsConfigurationChangeDescriber.DescribeForList`, `HomeDescriber.DescribeDayHeading` |
 | Tray tooltip and the first item of the tray menu | `DnsProtectionDescriber.DescribeForTooltip`, `DescribeStateLine` |
+| Which action item the tray menu holds, its label and the tooltips of the menu's items | `NotificationAreaMenu` |
+| Where the window goes when opened from the tray icon | `NotificationAreaWindowPlacement` |
 | Notifications | `ProtectionNotificationPolicy` |
 
 Rules the window keeps:
