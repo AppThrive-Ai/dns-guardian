@@ -24,7 +24,7 @@ DNS Guardian lets Windows own connectivity detection. DNS Guardian owns interpre
 
 A provider switch is transactional: baseline, snapshot, apply, observe, verify, commit or rollback.
 
-As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; the change is kept once Windows has reported Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds. `Restore previous settings` and `Use automatic DNS` are separate actions.
+As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; Windows must report Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds; then Windows is asked to look up one name, Quad9's own, and the change is kept when a DNS server answers within 8 seconds and put back when none does. The decision comes no later than 36 seconds after the change. `Restore previous settings` and `Use automatic DNS` are separate actions.
 
 `Use Quad9 without malware blocking` works the same way, after a confirmation in the app. DNS Guardian sets no other provider (owner decision 80). A provider set in Windows by other means is reported on, never changed.
 
@@ -64,8 +64,8 @@ A notification is shown when, with Internet access:
 - DNS was secured or partly secured and is now not secured;
 - DNS was secured and Windows is now allowed to fall back to unencrypted DNS;
 - DNS becomes secured, or partly secured, after being less than that;
-- DNS is still secured, but something other than DNS Guardian changed the settings and a
-  different provider now answers.
+- DNS is still secured or partly secured, but something other than DNS Guardian changed the
+  settings and a different provider now answers.
 
 No notification is shown:
 

@@ -828,6 +828,29 @@ section holds.
       until it is closed or the app ends. Order of Home's cards: the result of a
       change, the organization or VPN card, the introduction, this offer.
 
+32. **Corrections from the design session's audit of wording against the code**
+    (2026-12-08; request `artifacts/research/audit/request-for-development.md`, a
+    working paper that is not in the repository). Wording only. Each replaces the
+    text given earlier in this section, including two texts of decision 31:
+    - Progress on Home: "Up to 30 seconds. If it stops, your previous settings are put
+      back." is now "Less than a minute. If it stops, your previous settings are put
+      back." The decision can come up to 36 seconds after the change.
+    - Dialog `Use Quad9 without malware blocking?`: "Quad9 still encrypts your
+      lookups, but no longer blocks ..." is now "Your lookups are still set to be
+      encrypted, but Quad9 no longer blocks ...". Windows encrypts the lookups.
+    - The organization or VPN card and the Technical details summary: "DNS Guardian
+      asks (will ask) you to confirm before changing DNS." is now "... before it sets
+      Quad9." A restore or going back to automatic DNS is not questioned.
+    - "What you can do": "... and they are put back if the Internet stops working." now
+      ends "... stops working right after the change."
+    - Change DNS, "Why DNS Guardian sets only Quad9", the two descriptions: "A free,
+      non-profit DNS service based in Switzerland. It does not keep a record of your
+      IP address." is now "A free DNS service run by a non-profit based in
+      Switzerland. Quad9 states that it does not keep a record of your IP address.";
+      "The same free, non-profit DNS service as Quad9, with the same privacy: it does
+      not keep a record of your IP address." is now "The same service from Quad9. Quad9
+      states that it does not keep a record of your IP address."
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

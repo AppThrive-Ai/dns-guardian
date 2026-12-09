@@ -786,7 +786,7 @@ public sealed class DnsChangeCoordinatorTests
     {
         Assert.Equal("your Wi-Fi and Ethernet connections", DnsChangeResultDescriber.DescribeConnections(CreateObservation()));
         Assert.Equal("Checking that the Internet still works", DnsChangeResultDescriber.CheckingInternetStillWorks.Title);
-        Assert.Equal("Up to 30 seconds. If it stops, your previous settings are put back.", DnsChangeResultDescriber.CheckingInternetStillWorks.Message);
+        Assert.Equal("Less than a minute. If it stops, your previous settings are put back.", DnsChangeResultDescriber.CheckingInternetStillWorks.Message);
     }
 
     // ---- FindProfileVerificationProblem ----------------------------------------------

@@ -125,8 +125,11 @@ public sealed record HomeEvidenceRow(
 /// <param name="OffersUseAutomaticDns">True when Home shows <c>Use automatic DNS</c>: without Internet access, when DNS servers are set by hand.</param>
 /// <param name="SecondaryLine">A further sentence under the buttons, or empty.</param>
 /// <param name="LinksToDetails">
-/// True when Home shows "See what was found", leading to Details: the cause lies where
-/// <c>Use Quad9</c> would not help, such as a policy, a VPN or another connection.
+/// True when the cause lies where <c>Use Quad9</c> would not help, such as a policy, a
+/// VPN or another connection. Home's sentence under the state is then
+/// <see cref="ProviderLine"/>, which names that cause (see <see cref="StateSentence"/>).
+/// Home shows no link for it: the only "See what was found" link is on the card about
+/// an organization or a VPN.
 /// </param>
 public sealed record HomeSummary(
     DnsProtectionState? State,

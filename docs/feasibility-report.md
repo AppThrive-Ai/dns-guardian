@@ -247,9 +247,10 @@ criterion 13 ("without leaving unexplained broken networking") and Store policy 
 - Keep "Restore previous settings" and "Use automatic DNS" prominent.
 - Document manual recovery through Windows Settings.
 
-Default MSIX data virtualization is kept, so app data is removed on uninstall. Consequence:
-rollback snapshots do not survive an uninstall. That is acceptable because the app that
-would use them is gone, and manual recovery is documented.
+Default MSIX data virtualization is kept, so app data is removed on uninstall. Written
+before Milestone 5: "rollback snapshots do not survive an uninstall". As built, the saved
+previous settings are kept by the elevated helper under the computer-wide program data
+folder, outside the package's data, and stay after uninstall (`docs/privacy.md`).
 
 ## Open decision: Microsoft Store and elevation
 

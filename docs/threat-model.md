@@ -167,12 +167,14 @@ Mitigations:
 
 - A network change triggers observation only. Nothing in monitoring can change DNS, and
   drift is reported, never repaired.
-- A provider is never applied, or offered, unless Windows reports normal Internet access,
+- A provider is never applied unless Windows reports normal Internet access,
   so not on a network that still needs sign-in.
 - After a change the app watches the connectivity Windows reports and has the helper put
   the previous settings back if Internet access does not return.
-- `Use automatic DNS` and `Restore previous settings` are always available, including
-  without Internet access.
+- `Use automatic DNS` and `Restore previous settings` do not need Internet access. `Use
+  automatic DNS` is offered whenever the connections are not already on automatic DNS.
+  `Restore previous settings` is offered while the app's own history says DNS Guardian
+  made the last change and has not restored since, or cannot say (`DnsChangeOffers`).
 
 Residual risk: a network that blocks outside DNS after the watch period ends leaves the
 user with a provider that does not answer there, until they choose `Use automatic DNS` or

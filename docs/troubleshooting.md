@@ -28,7 +28,7 @@ When DNS settings change, diagnostics should show the previous and current DNS c
 ## If the Internet stops working after a DNS change
 
 DNS Guardian puts your previous settings back by itself when Windows stops reporting
-Internet access after a change. If browsing still does not work, try these in order:
+Internet access right after a change (it watches for less than a minute). If browsing still does not work, try these in order:
 
 1. In DNS Guardian, open `Change DNS` and choose `Restore previous settings`.
 2. If that does not help, choose `Use automatic DNS`. Your connections then take their DNS
@@ -57,9 +57,6 @@ that it was not set by DNS Guardian.
 Earlier preview builds had `Add a provider` and a second window that asked to confirm a
 provider's servers. Both were removed.
 
-The app waits five minutes for your answer. If you answer later, the app reports that it
-could not confirm what happened, and any change is put back.
-
 ## DNS Guardian used to ask a question when I exit
 
 Builds before the redesign had a choice, `Keep my DNS settings when DNS Guardian is
@@ -72,7 +69,8 @@ to automatic DNS, choose `Use automatic DNS` under `Change DNS`, `Other options`
 
 Before it sets a provider, DNS Guardian looks for signs that an organization or a VPN may
 need your DNS left as it is. When it finds one, it asks first, every time. `Organization or
-VPN` on the main page lists what it found. Common causes on a personal PC:
+VPN` on the Technical details page (Home, `Details`, `Technical details`) lists what it
+found. Common causes on a personal PC:
 
 - a VPN is connected and uses its own DNS servers;
 - a virtual network adapter with its own DNS servers is active, as Hyper-V, WSL or a

@@ -75,8 +75,10 @@ The file holds:
 - for each network adapter seen: its identifier in Windows, its name, its DNS server
   addresses, the encryption setting and DNS-over-HTTPS address of each, and whether the
   servers were set manually or supplied by the network;
+- whether DNS Guardian has looked at this PC's settings before;
 - the state when Windows last reported Internet access (secured, partly secured, or not
-  secured) and who provided DNS then, as the app words it;
+  secured), who provided DNS then, as the app words it, and the DNS server addresses in
+  use then;
 - for each change noticed: the time it was seen, the adapter's settings before and after
   (the same details as above), why DNS Guardian looked at that moment (for example a
   network change or the app starting), and what is known about who made the change (DNS
@@ -92,7 +94,8 @@ seen, so that the next change is still noticed.
 
 Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.
 Windows keeps a notification in its notification center, for up to three days or until you
-clear it. Its text is the state and, where one is named, the DNS provider.
+clear it. Its text is the state and, where they apply, the DNS provider and the name of a
+connection whose DNS settings changed.
 
 ## Signs of an organization or VPN
 
@@ -105,7 +108,7 @@ DNS suffixes, or name-resolution rules.
 Only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
-shown as a card on Home when signs were found and, in full, on the Details page.
+shown as a card on Home when signs were found and, in full, on the Technical details page.
 
 ## Privacy review (Milestone 9)
 
@@ -124,10 +127,30 @@ Each file is written to a temporary file beside it first and then moved into pla
 temporary file with the same content can exist for a moment in the same folder.
 
 Nothing else is written. There is no log file, no crash dump of the app's own making, no
-entry in the Windows event log, and no registry value written by DNS Guardian's code. One
-registry value is read: whether Windows is in light or dark mode, so that the
-notification-area icon is drawn in colors that show on the taskbar. The
-`Start with Windows` choice is kept by Windows as the state of the package's startup task,
+entry in the Windows event log, and no registry value written by DNS Guardian's code.
+
+What is read from the registry, all of it without administrator rights and none of it
+written:
+
+- under the current user, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`,
+  the value `SystemUsesLightTheme`: whether the taskbar is light or dark, so that the
+  notification-area icon is drawn in colors that show on it;
+- under `HKEY_LOCAL_MACHINE`, `SOFTWARE\Policies\Microsoft\Windows NT\DNSClient`: the
+  value `DoHPolicy` (whether a policy turns DNS over HTTPS off, on or required), and
+  whether the values `NameServer`, `SearchList` and `PrimaryDnsSuffix` are set. What those
+  three hold is not kept or shown;
+- the number of entries, and nothing of their content, under that key's `DnsPolicyConfig`
+  and under `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`
+  (name-resolution rules set by policy or on this PC).
+
+Three keys under `HKEY_LOCAL_MACHINE` are watched for changes, so that a change of DNS
+settings is noticed without polling. No value is read from them; Windows only signals
+that something under them changed: `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces`,
+`SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces` and
+`SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters`. The DNS
+settings themselves are read through Windows functions, not from the registry.
+
+The `Start with Windows` choice is kept by Windows as the state of the package's startup task,
 and the Windows settings DNS Guardian changes on request are DNS settings, through the
 documented Windows API.
 
@@ -142,9 +165,10 @@ connection of their own, with **one exception, added on the owner's decision of 
   settings, DNS Guardian asks Windows to look up one name, to learn whether the new servers
   answer at all. If nothing answers, your previous settings are put back. The name is
   Quad9's own, taken from its DNS over HTTPS address (`dns.quad9.net` or `dns10.quad9.net`).
-  Windows makes the lookup through the servers just set, encrypted as configured, so only
-  that provider sees it, and it learns nothing it would not learn from your first ordinary
-  lookup. It happens once per change you ask for: never on a timer, never when the network
+  Windows makes the lookup as it makes any other. With the servers just set it goes to
+  that provider, encrypted as configured, and the provider learns nothing it would not
+  learn from your first ordinary lookup. On a PC where a VPN or another connection has DNS
+  servers of its own, Windows may send it there instead, and DNS Guardian cannot tell. It happens once per change you ask for: never on a timer, never when the network
   changes, never for `Use automatic DNS` or `Restore previous settings`. Nothing is sent to
   AppThrive. Code: `WindowsDnsAnswerCheck`, called only from `DnsChangeCoordinator.ApplyProfileAsync`.
 
@@ -162,7 +186,8 @@ What was found that could look like one, and is not:
 Consequences worth stating plainly:
 
 - Connectivity is what Windows reports. DNS Guardian sends no probe of its own.
-- DNS Guardian does not test whether a DNS server answers, and does not check for updates.
+- Its only test of a DNS server is the one lookup described above. It does not check for
+  updates.
 - After you set a provider, Windows sends your lookups to that provider. That is the
   purpose of the setting, and it is Windows doing it, not DNS Guardian.
 

@@ -154,10 +154,13 @@ The order of one change:
    API, and reads each write back. If a write fails or does not read back as written, every
    adapter touched so far is put back before the helper answers.
 5. The helper answers "change applied, awaiting decision" and waits up to 60 seconds.
-6. The app watches the connectivity Windows reports. It keeps the change once at least
-   8 seconds have passed and Windows reports normal Internet access. If Windows has not
-   reported Internet access by 30 seconds, it asks for a rollback. The app must decide
-   within 40 seconds, which is always inside the helper's 60.
+6. The app watches the connectivity Windows reports. Once at least 8 seconds have passed
+   and Windows reports normal Internet access, the connectivity watch is satisfied; if
+   Windows has not reported Internet access by 30 seconds, the app asks for a rollback.
+   For `Use Quad9` (either service) one more step follows a satisfied watch: the app has
+   Windows look up one name, Quad9's own, and waits up to 8 seconds for an answer. An
+   answer keeps the change; no answer asks for a rollback. The app decides no later than
+   36 seconds after the change was applied, which is always inside the helper's 60.
 7. Only a valid "keep" that arrives in time keeps the change. A rollback request, silence,
    a closed pipe (for example because the app ended), a malformed message, or any other
    message makes the helper put the saved settings back, read them back to confirm, and

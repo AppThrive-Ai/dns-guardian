@@ -33,7 +33,7 @@ public static class DnsChangeResultDescriber
     /// </summary>
     public static DnsChangeProgress CheckingInternetStillWorks { get; } = new(
         "Checking that the Internet still works",
-        "Up to 30 seconds. If it stops, your previous settings are put back.");
+        "Less than a minute. If it stops, your previous settings are put back.");
 
     /// <summary>
     /// The result of setting a provider, checked against what Windows reports afterwards

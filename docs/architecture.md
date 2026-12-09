@@ -255,13 +255,15 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
 - `DnsChangeCoordinator`: carries out one change for the app. It checks that Windows reports
   Internet access, starts the helper through `IElevatedHelperClient`, watches the
   connectivity Windows reports, decides keep or roll back, and turns the outcome into a
-  plain-language `DnsChangeResult`. It never contacts any server itself.
+  plain-language `DnsChangeResult`. It contacts no server itself; for a provider it has
+  Windows make one test lookup (`IDnsAnswerCheck`) before the change is kept.
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
-- `AppPreferences` and `AppPreferencesStore` (`Preferences`): the user's choice whether to
-  keep DNS settings when the app is closed, and the identifier of the provider last set.
-- `BetweenRunsDnsOffer`: decides whether to *ask* at start and at exit. It never changes
-  anything.
+- `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show
+  notifications, and whether the introduction and the offer to start with Windows have
+  been shown.
+- `DnsChangeOffers`: decides which changes the window offers, so that none is offered
+  that would change nothing. It never changes anything, and the helper does not rely on it.
 
 In `DnsGuardian.Windows`:
 
@@ -295,7 +297,9 @@ One change, in order:
 5. The helper reads the current settings, saves the snapshot, writes the new settings and
    reads them back; on any failure it puts back what it touched.
 6. The helper answers that the change is applied and waits for the decision.
-7. The coordinator watches Windows connectivity (8 to 30 seconds) and sends keep or roll back.
+7. The coordinator watches Windows connectivity (8 to 30 seconds). For a provider it then has
+   Windows make one test lookup of the provider's own name (up to 8 seconds). It sends keep
+   or roll back no later than 36 seconds after the change was applied.
 8. The helper keeps the change, or puts the snapshot back and confirms it, and exits.
 9. The app reads Windows again and shows the state it finds, with the result message.
 
@@ -432,7 +436,7 @@ itself.
 | `WindowsManagedEnvironmentReader` | Windows | Reads the signals. Read-only, unelevated, and contacts nothing on the network. |
 | `OrganizationManagementAssessor` | Core | Weighs the signals and the current observation into `NoIndication`, `Possible` or `Likely`, with the list of signs found. A pure function. |
 | `OrganizationManagementDescriber` | Core | The text for the main page, for each sign, and for the warning shown before a provider is set. |
-| `MainWindow.ConfirmChangeDespiteOrganizationOrVpnAsync` | App | Shows the warning and takes the user's answer before `Use Quad9`, `Use Quad9 without malware blocking`, or the offer to set a provider again goes ahead. |
+| `MainWindow.ConfirmChangeDespiteOrganizationOrVpnAsync` | App | Shows the warning and takes the user's answer before `Use Quad9` or `Use Quad9 without malware blocking` goes ahead. |
 
 ### The signals
 
@@ -516,8 +520,8 @@ Home (owner decision 89) is one centred column: a line from "This PC" to who ans
 lookups with the state mark in the middle, the state, and one sentence. The line is drawn
 for the connection that decides the state. Under the column, outside the scrolling area,
 are one card slot and the footer. The slot shows one card: the result of a change, else
-the offer to set the provider again, else the organization or VPN card, else the
-introduction (`MainWindow.ShowOneHomeCard`).
+the organization or VPN card, else the introduction, else the offer to start with Windows
+(`MainWindow.ShowOneHomeCard`).
 
 Where the words come from. Text that depends on what was observed is composed in
 `DnsGuardian.Core`, so that it is unit-tested, and the window only places it:
@@ -544,8 +548,8 @@ Rules the window keeps:
   changes DNS, except `Use automatic DNS` without Internet access when servers are set
   by hand.
 - **There is no Exit in the window.** The notification-area menu is the one way to exit.
-- **A change shows its progress on `Change DNS` and its result on Home**, next to the
-  state Windows reports afterwards. No result is drawn as a success.
+- **A change shows its progress and its result on Home**, next to the state Windows
+  reports. The progress stands in the place of `Use Quad9`; the result is a card. No result is drawn as a success.
 - **The state is always in words.** The mark, its color, and the style of Home's line
   repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.
@@ -558,10 +562,11 @@ Rules the window keeps:
   footer stay in place. A caption under an end icon wraps before it would run under
   the mark.
 
-`preferences.json` gained one value that only decides what is shown:
-`HasSeenIntroduction`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
-0.1.1082.0 also kept `HasPreviousSettingsToRestore`; a file that holds it is still read,
-and the value is dropped the next time the file is saved.
+`preferences.json` holds three values that only decide what is shown or notified:
+`ShowNotifications`, `HasSeenIntroduction` and `HasOfferedStartWithWindows`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
+0.1.1082.0 also kept `HasPreviousSettingsToRestore`, and builds up to 0.1.1090.0 kept
+`KeepDnsSettingsBetweenRuns` and `LastAppliedProfileId`; a file that holds any of them is
+still read, and the values are dropped the next time the file is saved.
 
 ### Screenshots of states the PC is not in
 

@@ -50,6 +50,8 @@ Read from `src/DnsGuardian.App/Package.appxmanifest`.
 |---|---|
 | Capability `runFullTrust` | DNS Guardian is a desktop app: it reads network adapter and DNS settings through Windows functions, shows a notification-area icon, and starts its helper. This is the only capability declared. |
 | Extension `windows.startupTask`, shipped disabled | `Start with Windows` is optional. The user turns it on in the app and can turn it off there or in Windows Settings > Apps > Startup. |
+| Extension `windows.toastNotificationActivation` | Lets Windows hand a notification the user selected to the app, also one selected later in the notification center when the app is not running. Windows then starts the app, unelevated like any other start, and the app only opens its window. |
+| Extension `windows.comServer`, one class, served by `DnsGuardian.App.exe` | The registration Windows needs for the line above: the class is the notification activator, its identifier is the app's own, and nothing else is served. |
 | `uap10:PackageIntegrity` with content enforcement on | Windows checks that the package's files have not been changed. The elevated helper relies on being in a folder nobody but administrators can change. |
 | Target `Windows.Desktop`, minimum version 10.0.22000.0 | Windows 11. |
 
@@ -58,8 +60,10 @@ Deliberately not declared:
 - `allowElevation`. Nothing in the package elevates by itself. The helper's own manifest
   says `asInvoker`; the app starts it with the `runas` verb only for an action the user
   asked for, and Windows shows its approval prompt each time.
-- Any network capability. A full-trust app does not need one, and DNS Guardian opens no
-  network connection (`docs/privacy.md`, "Privacy review").
+- Any network capability. A full-trust app does not need one. DNS Guardian opens no
+  network connection of its own; its one network contact is a test lookup that Windows
+  makes right after the user sets Quad9 (`docs/privacy.md`, "Every network contact DNS
+  Guardian makes").
 - Any background task, service, driver, or protocol or file association.
 
 The identity in the manifest (`Name="AppThrive.DnsGuardian"`,
@@ -80,8 +84,9 @@ submission. The owner sends it; a draft follows.
 >
 > **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
 > by which provider. It reads this through documented Windows functions, unelevated. It has
-> no account, no telemetry, no network connection of its own, no driver, no service and no
-> background task.
+> no account, no telemetry, no driver, no service and no background task. Its only network
+> contact is one DNS lookup of Quad9's own name, made by Windows right after the user sets
+> Quad9.
 >
 > **Where elevation comes in.** When the user presses a button to change DNS settings (set
 > a DNS-over-HTTPS provider, go back to automatic DNS, or restore the previous settings),
@@ -91,7 +96,8 @@ submission. The owner sends it; a draft follows.
 > prompt, nothing happens and the app keeps working.
 >
 > **What the package declares.** MSIX, `runFullTrust` only. `allowElevation` is not
-> declared. The app's and the helper's manifests request `asInvoker`. Nothing elevates at
+> declared. The helper's manifest requests `asInvoker`, and the app's requests no
+> elevation. Nothing elevates at
 > install, at startup, or without a user action. An optional startup task is shipped
 > disabled.
 >
@@ -106,7 +112,7 @@ submission. The owner sends it; a draft follows.
 >    a button and approves the Windows prompt; the previous settings are saved and can be
 >    restored from the app. Is that sufficient?
 > 4. An MSIX package cannot run code at uninstall, so DNS settings the user applied stay in
->    place after uninstalling. The app says so when a setting is applied and offers
+>    place after uninstalling. The app says so on its Settings page and offers
 >    `Restore previous settings` and `Use automatic DNS`. Is that sufficient under policy
 >    10.2.7, or do you expect something further?
 >
@@ -132,8 +138,8 @@ Owner actions unless marked otherwise.
 - [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
 - [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
       communication between users and no advertising.
-- [ ] Screenshots: the main window in each of the four states where practical, `Explain my
-      DNS`, `Change DNS`, and the notification-area menu, in light and dark themes.
+- [ ] Screenshots: the main window in each of the four states where practical, `Details`,
+      `Change DNS`, and the notification-area menu, in light and dark themes.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Listing text (draft below) and support contact: the repository's issues page.
@@ -158,9 +164,9 @@ Description:
 > Secured, DNS Not Secured, and No Internet.
 >
 > If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
-> required. Your previous settings are saved first. If Windows loses Internet access after
-> the change, DNS Guardian puts them back by itself. You can restore them yourself at any
-> time. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
+> required. Your previous settings are saved first. If Windows loses Internet access right
+> after the change, DNS Guardian puts them back by itself. You can put them back yourself,
+> or go back to automatic DNS. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
 > still tells you whether your DNS is secured.
 >
 > DNS Guardian uses the secure DNS built into Windows 11. It is not a VPN, a proxy or a
@@ -183,5 +189,3 @@ Description:
 - Behaviour with Windows Administrator Protection and for standard users.
 - Whether the Store package needs changes for ARM64. Only x64 is built and tested.
 - The license, the publisher identity, and the final name in the Store.
-- Whether tray-icon notifications are kept or replaced by app notifications
-  (`docs/product-decisions.md`, decision 44).

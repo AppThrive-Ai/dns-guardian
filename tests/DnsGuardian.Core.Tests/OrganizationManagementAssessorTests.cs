@@ -171,7 +171,7 @@ public sealed class OrganizationManagementAssessorTests
         Assert.Equal("An organization appears to run this PC", cardWhenLikely?.Title);
         Assert.Equal("It may need this PC's DNS left as it is. Ask your IT administrator before changing it.", cardWhenLikely?.Message);
         Assert.Equal("A VPN, a work account or DNS rules were found", cardWhenPossible?.Title);
-        Assert.Equal("They may depend on the current DNS settings. DNS Guardian asks you to confirm before changing DNS.", cardWhenPossible?.Message);
+        Assert.Equal("They may depend on the current DNS settings. DNS Guardian asks you to confirm before it sets Quad9.", cardWhenPossible?.Message);
     }
 
     [Fact]

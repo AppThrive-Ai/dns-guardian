@@ -53,7 +53,7 @@ public sealed record DnsProfile(
     public static DnsProfile Quad9Secure { get; } = new(
         ProfileId: "quad9-secure",
         DisplayName: "Quad9",
-        Description: "A free, non-profit DNS service based in Switzerland. It does not keep a record of your IP address.",
+        Description: "A free DNS service run by a non-profit based in Switzerland. Quad9 states that it does not keep a record of your IP address.",
         Ipv4Resolvers: DnsProvider.Quad9.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList(),
         Ipv6Resolvers: DnsProvider.Quad9.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
         DnsOverHttpsTemplate: DnsProvider.Quad9.DnsOverHttpsTemplate,
@@ -71,7 +71,7 @@ public sealed record DnsProfile(
     public static DnsProfile Quad9WithoutMalwareBlocking { get; } = new(
         ProfileId: "quad9-unfiltered",
         DisplayName: DnsProvider.Quad9WithoutMalwareBlocking.ProviderName,
-        Description: "The same free, non-profit DNS service as Quad9, with the same privacy: it does not keep a record of your IP address.",
+        Description: "The same service from Quad9. Quad9 states that it does not keep a record of your IP address.",
         Ipv4Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList(),
         Ipv6Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
         DnsOverHttpsTemplate: DnsProvider.Quad9WithoutMalwareBlocking.DnsOverHttpsTemplate,

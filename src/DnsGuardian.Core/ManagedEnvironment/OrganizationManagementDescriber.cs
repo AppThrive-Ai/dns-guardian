@@ -21,9 +21,9 @@ public static class OrganizationManagementDescriber
         return assessment.Likelihood switch
         {
             OrganizationManagementLikelihood.Likely =>
-                "This PC appears to be run by an organization, or has DNS settings made by policy. Its DNS may be set up for work resources. DNS Guardian will ask you to confirm before changing DNS.",
+                "This PC appears to be run by an organization, or has DNS settings made by policy. Its DNS may be set up for work resources. DNS Guardian will ask you to confirm before it sets Quad9.",
             OrganizationManagementLikelihood.Possible =>
-                "A VPN, a work account or DNS rules were found on this PC. They may depend on the current DNS settings. DNS Guardian will ask you to confirm before changing DNS.",
+                "A VPN, a work account or DNS rules were found on this PC. They may depend on the current DNS settings. DNS Guardian will ask you to confirm before it sets Quad9.",
             _ => "No sign was found that an organization or a VPN manages DNS on this PC.",
         };
     }
@@ -52,7 +52,7 @@ public static class OrganizationManagementDescriber
                 "It may need this PC's DNS left as it is. Ask your IT administrator before changing it."),
             OrganizationManagementLikelihood.Possible when homeOffersUseQuad9 => new OrganizationHomeCard(
                 "A VPN, a work account or DNS rules were found",
-                "They may depend on the current DNS settings. DNS Guardian asks you to confirm before changing DNS."),
+                "They may depend on the current DNS settings. DNS Guardian asks you to confirm before it sets Quad9."),
             _ => null,
         };
     }

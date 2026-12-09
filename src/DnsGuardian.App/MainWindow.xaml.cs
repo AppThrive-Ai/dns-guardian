@@ -1494,7 +1494,7 @@ public sealed partial class MainWindow : Window
             {
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
-                Text = "Quad9 still encrypts your lookups, but no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe.",
+                Text = "Your lookups are still set to be encrypted, but Quad9 no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe.",
             },
             PrimaryButtonText = "Use without blocking",
             CloseButtonText = "Cancel",

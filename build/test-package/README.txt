@@ -11,7 +11,8 @@ this build on it can change DNS settings, but only when you ask it to:
   - "Use Quad9" sets Quad9 with encryption on your Wi-Fi and Ethernet
     connections. Windows asks for administrator approval first.
   - Your current settings are saved before a change and put back
-    automatically if Windows stops reporting Internet access.
+    automatically if Windows stops reporting Internet access right
+    after the change.
   - "Restore previous settings" and "Use automatic DNS" undo a change.
   - DNS Guardian sets Quad9 and no other provider. If you prefer another,
     set it in Windows Settings; DNS Guardian still reports on it.
