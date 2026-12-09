@@ -10,11 +10,11 @@
 
 ## 1. North Star
 
-> DNS Guardian is an independent Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
+> DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 Trust and truthful status reporting take precedence over a reassuring green icon.
 
-(Owner's revision, 2026-12-08: "open-source" is removed from this sentence until a licence is chosen and the repository is public. The business model above and section 29 are unchanged until then.)
+(Owner's revisions, 2026-12-08: "open-source" was removed from this sentence while no licence was chosen, and restored the same day when the owner chose the GNU General Public License, version 3 only. The repository is not public yet; `docs/store-release.md` holds the check that it is before anything published says "open source".)
 
 ## 2. Product vision
 

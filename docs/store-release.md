@@ -79,7 +79,7 @@ submission. The owner sends it; a draft follows.
 
 > **Subject: Pre-submission question: packaged desktop app that starts an elevated helper only on user request**
 >
-> We are preparing a free Windows 11 desktop app for the Microsoft Store and
+> We are preparing a free, open-source Windows 11 desktop app for the Microsoft Store and
 > would like to confirm that its design is acceptable before we submit.
 >
 > **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
@@ -134,7 +134,7 @@ Owner actions unless marked otherwise.
       committed to the repository.** It goes into a repository secret or a signing service.
 - [ ] Sign the executables inside the package, not only the package. Engineering; not done
       yet.
-- [ ] Choose the license. Not yet chosen; the Store listing and the repository both need it.
+- [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
 - [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block.
@@ -142,6 +142,11 @@ Owner actions unless marked otherwise.
 - [ ] Terms of use written and published; address set.
 - [ ] License agreement (EULA) written and published; address set in the app and in the listing.
 - [ ] Source code: licence chosen, licence file in the repository, repository public; address set.
+- [ ] The repository is public before the listing, the letter to Microsoft or the app says "open source".
+- [ ] A lawyer has confirmed whether the licence notice needs an additional permission (GPL section 7) for the Windows App SDK and the .NET runtime, which Microsoft distributes under its own terms.
+- [ ] The Microsoft Store's developer agreement allows the owner to list an app under GPL 3.0; the licence terms field of the listing points to the GPL.
+- [ ] A contributor agreement exists before any outside contribution is merged.
+- [ ] The README names an address for asking about other licence terms.
 - [ ] `build/Assert-PublishedAddresses.ps1` passes. It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. No script builds the Store package yet; when one is written, this is its first step. Test packages do not run it.
 - [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
       communication between users and no advertising.
@@ -189,7 +194,7 @@ Description:
 > Changing DNS settings needs administrator approval; Windows asks you each time.
 > Settings you apply stay in place after the app is closed or uninstalled.
 >
-> Free.
+> Free and open source.
 
 ### Still unknown
 

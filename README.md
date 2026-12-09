@@ -1,6 +1,6 @@
 # DNS Guardian for Windows
 
-DNS Guardian is an independent Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
+DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 ## Product promises
 
@@ -39,7 +39,7 @@ See `PRD.md` for the authoritative product requirements.
 ## Project documents
 
 - `SECURITY.md`: how to report a security problem privately.
-- `CONTRIBUTING.md`: how to build, test and propose a change. The license is not yet chosen.
+- `CONTRIBUTING.md`: how to build, test and propose a change. The license is GPL 3.0 only; contributions from outside are not merged yet, and that file says why.
 - `CODE_OF_CONDUCT.md`: how people in the project treat each other.
 - `docs/threat-model.md`: what could go wrong, what the code does about it, and what is not yet tested.
 - `docs/privacy.md`: what is stored and what never leaves the PC, with the Milestone 9 privacy review.
@@ -67,3 +67,13 @@ Before it sets a DNS provider, DNS Guardian looks for signs that an organization
 When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access right after the change, it puts your previous settings back by itself. Afterwards you can undo it yourself: `Restore previous settings` is offered after a change DNS Guardian made, until you restore or something else changes the DNS settings, and `Use automatic DNS` whenever your connections are not already on automatic DNS. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
 
 Settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled.
+
+## License
+
+DNS Guardian is open source under the GNU General Public License, version 3 only. See `LICENSE`.
+
+Copyright (C) 2026 AppThrive.Ai LLC.
+
+The licence covers the code. It gives no rights in the name "DNS Guardian" or in its logo; a changed version that is distributed must use another name and logo.
+
+Components from others that ship with the app are listed, each with its own licence, in `THIRD-PARTY-NOTICES.md`.
