@@ -84,7 +84,7 @@ public sealed class HomeDescriberTests
         Assert.Equal("by Cloudflare", summary.ProviderLine);
         Assert.Equal("Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.", summary.WhySentence);
         Assert.True(summary.OffersUseQuad9);
-        Assert.Equal("Replaces Cloudflare with Quad9, with encryption required. Windows asks for your approval first.", summary.UseQuad9Note);
+        Assert.Equal("Replaces Cloudflare with Quad9, with encryption required.", summary.UseQuad9Note);
         Assert.Equal("To keep Cloudflare, turn off fallback in Windows Settings: Network & internet, Wi-Fi, DNS server assignment.", summary.SecondaryLine);
 
         HomeEvidenceRow row = Assert.Single(summary.EvidenceRows);
@@ -97,7 +97,7 @@ public sealed class HomeDescriberTests
     {
         HomeSummary summary = Describe(CreateWifi([Quad9Ipv4], [], WithFallback(Quad9Ipv4, Quad9Template)));
 
-        Assert.Equal("Sets Quad9 again with encryption required, which turns the unencrypted fallback off. Windows asks for your approval first.", summary.UseQuad9Note);
+        Assert.Equal("Sets Quad9 again with encryption required, which turns the unencrypted fallback off.", summary.UseQuad9Note);
         Assert.Empty(summary.SecondaryLine);
     }
 
@@ -110,9 +110,8 @@ public sealed class HomeDescriberTests
         Assert.Equal("Lookups go to your router", summary.ProviderLine);
         Assert.Equal("Your router usually passes lookups to your Internet provider without encryption. This is how most home networks are set up.", summary.WhySentence);
         Assert.True(summary.OffersUseQuad9);
-        Assert.Equal(
-            "Sets Quad9 with encryption required. Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working.",
-            summary.UseQuad9Note);
+        Assert.Equal("Sets encrypted DNS from Quad9, a non-profit.", summary.UseQuad9Note);
+        Assert.Equal("Windows asks you first, and you can undo it.", HomeDescriber.UseQuad9SecondLine);
         Assert.Empty(summary.SecondaryLine);
 
         HomeEvidenceRow row = Assert.Single(summary.EvidenceRows);
@@ -140,7 +139,7 @@ public sealed class HomeDescriberTests
 
         Assert.Equal("Lookups go to Google Public DNS", summary.ProviderLine);
         Assert.Equal("Google Public DNS is set on this PC without encryption.", summary.WhySentence);
-        Assert.StartsWith("Replaces Google Public DNS with Quad9, with encryption required. Windows asks", summary.UseQuad9Note, StringComparison.Ordinal);
+        Assert.Equal("Replaces Google Public DNS with Quad9, with encryption required.", summary.UseQuad9Note);
         Assert.Equal("To keep Google Public DNS, turn on encryption in Windows Settings: Network & internet, Wi-Fi, DNS server assignment.", summary.SecondaryLine);
         Assert.Equal("Google Public DNS", Assert.Single(summary.EvidenceRows).ProviderLabel);
     }
@@ -205,7 +204,7 @@ public sealed class HomeDescriberTests
             CreateWifi([Quad9Ipv4], [], ipv4Source: DnsServerSource.ManuallyConfigured, settings: Encrypted(Quad9Ipv4, Quad9Template)));
 
         Assert.Equal(DnsProtectionState.NoInternet, withManualServers.State);
-        Assert.Equal("DNS is not judged without a connection", withManualServers.ProviderLine);
+        Assert.Equal("DNS cannot be checked without a connection", withManualServers.ProviderLine);
         Assert.False(withManualServers.OffersUseQuad9);
         Assert.True(withManualServers.OffersUseAutomaticDns);
         Assert.Equal(
@@ -337,16 +336,16 @@ public sealed class HomeDescriberTests
     public void EachStateWithItsOrdinaryCause_HasItsFixedSentence()
     {
         Assert.Equal(
-            "Lookups are set to be encrypted",
+            "Website lookups are set to be encrypted",
             Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).StateSentence);
         Assert.Equal(
             "Not fully private: Windows may fall back to unencrypted DNS",
             Describe(CreateWifi([CloudflareIpv4], [], WithFallback(CloudflareIpv4, CloudflareTemplate))).StateSentence);
         Assert.Equal(
-            "Lookups are not set to be encrypted",
+            "Website lookups are not set to be encrypted",
             Describe(CreateWifi([RouterAddress], [])).StateSentence);
         Assert.Equal(
-            "DNS is not judged without a connection",
+            "DNS cannot be checked without a connection",
             Describe(WindowsConnectivityLevel.ConstrainedInternetAccess, isOrganizationLikely: false, CreateWifi([RouterAddress], [])).StateSentence);
     }
 
@@ -381,7 +380,7 @@ public sealed class HomeDescriberTests
         HomeSummary notRecognized = Describe(CreateWifi([UnrecognizedAddress], []));
         Assert.Equal(HomeDestinationKind.Unknown, notRecognized.Line!.DestinationKind);
         Assert.Equal("Not recognized", notRecognized.Line.DestinationCaption);
-        Assert.Equal("Lookups are not set to be encrypted", notRecognized.StateSentence);
+        Assert.Equal("Website lookups are not set to be encrypted", notRecognized.StateSentence);
 
         // The fixed sentence would claim to know the setting, so the cause is named instead.
         HomeSummary notReported = Describe(CreateWifi([], []));
@@ -425,7 +424,7 @@ public sealed class HomeDescriberTests
             CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
 
         Assert.Equal("Your router", summary.Line!.DestinationCaption);
-        Assert.Equal("Lookups are not set to be encrypted", summary.StateSentence);
+        Assert.Equal("Website lookups are not set to be encrypted", summary.StateSentence);
     }
 
     [Fact]

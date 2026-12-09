@@ -19,6 +19,22 @@ One person in three moments. They install the app themselves.
 | The look | Occasional, after a trigger | What changed, and why? | Home |
 | The inspection | Rare | Which adapters and servers exactly? | Details |
 
+#### Two people (design session's text, approved by the owner, 2026-12-08)
+
+The three moments say where things go. These two people say how it must feel.
+
+| | The curious user | The investigator |
+|---|---|---|
+| Knows | Not what DNS is. Installed the app because someone recommended it. | What DNS and encrypted DNS are. May run a VPN or their own provider. |
+| Asks | "Am I fine? What should I do?" | "What exactly is set, and what will this app change?" |
+| Worries about | Breaking the Internet. Approving something they do not understand. | An app changing network settings without their say. Vague or overstated claims. |
+| Comfortable when | There is one clear action, it says what they gain, and it can be undone. | Every claim can be checked, nothing happens silently, and the wording is precise. |
+| Lives in | The glance and the look: tray and Home. | The look and the inspection: Details, History, Technical details. |
+
+Rule that follows: plain words and one action on Home, for the curious user;
+precise words and full detail one level down, for the investigator. Neither
+level may say something the other contradicts.
+
 ### Jobs
 
 1. Tell me the state of my DNS at a glance, in words I understand.
@@ -717,6 +733,67 @@ section holds.
     - "Servers differ: ..." is approved as written.
     - Text made in code takes its secondary color from a style, so that it follows
       the theme. Before, the brush was looked up once in code.
+
+31. **Ten fixes from a review against the two people of section 1** (owner,
+    2026-12-08; mock-up `artifacts/concepts/d-decision.png` for the first three).
+    Nothing here changes how DNS is modified; the helper's own checks stay as they
+    are and stay authoritative. Built so far: the first five and the last two below.
+    - **The decision on Home.** Under `Use Quad9`, two lines replace "Windows asks for
+      your approval first": "Sets encrypted DNS from Quad9, a non-profit." and "Windows
+      asks you first, and you can undo it." Where the first line had more to say it is
+      kept: "Replaces <provider> with Quad9, with encryption required.", "Replaces it
+      with Quad9, with encryption required.", "Sets Quad9 again with encryption
+      required, which turns the unencrypted fallback off." The second line is always
+      as written. Both are the button's help text for a screen reader.
+    - **The shield.** Every button that raises the Windows prompt carries a shield
+      before its label: `Use Quad9` (Home, Change DNS), the three buttons under "Other
+      options", `Restore previous settings` on a result card, `Use automatic DNS` on
+      Home. Accessible names are unchanged. Engineering note: the glyph is the plain
+      outline shield of the Windows icon font (EA18), as drawn in the mock-up, not the
+      multicolored shield image; the font's "Admin" glyph (E7EF) was tried first and
+      reads as a window with a badge.
+    - **Undo on the result card.** After a `Use Quad9`, `Use Quad9 without malware
+      blocking` or `Use automatic DNS` that was made and kept, the card has `Restore
+      previous settings` at the right, also when the change was made but could not be
+      confirmed. Not on the result of a restore, not on "Nothing was changed", not
+      after a change that was put back.
+    - **The change stays on Home.** A change no longer moves the window to Change DNS.
+      Wherever it starts, the window shows Home, and the place of `Use Quad9` shows:
+      "Waiting for your approval" / "Windows is asking whether DNS Guardian may change
+      DNS settings. Nothing changes until you choose Yes."; then "Checking that the
+      Internet still works" / "Up to 30 seconds. If it stops, your previous settings
+      are put back.", during which Home shows the state Windows reports (read once
+      when the watch begins; shown only, never recorded or notified about while a
+      change runs); then the result card. The earlier titles "<what was set>. Watching
+      your connection" are gone. The progress card on Change DNS is gone.
+    - **No prompt for nothing.** On Change DNS, "In use" stands in place of the button
+      of Quad9, Quad9 without malware blocking or Automatic DNS when the last check
+      shows exactly that on every connection DNS Guardian changes: for a Quad9 choice,
+      exactly its IPv4 and IPv6 servers, each with encryption required; for automatic
+      DNS, no servers set by hand and no encryption settings left on the connection.
+      Anything short of that keeps the button, and the helper decides. The row
+      "Previous settings" is shown when the newest entry of the history was made by
+      DNS Guardian and DNS Guardian has not restored since it was started, or when
+      the history is empty; it is hidden when something else changed the settings
+      last. Engineering notes: whether DNS Guardian's last change before a restart was
+      itself a restore cannot be told from the history, so the row is then offered;
+      and the row is hidden whole, because no wording was given for it.
+    - **Result cards.** No "Technical detail" line on a result that needs no
+      attention. Warnings and errors keep it.
+    - **Shorter dialogs and Settings.** `Use Quad9 without malware blocking?`: "Quad9
+      still encrypts your lookups, but no longer blocks websites known to spread
+      malware or steal passwords. Choose this only when Quad9 blocks a website you are
+      sure is safe." `Use automatic DNS?`: "Your Wi-Fi and Ethernet connections will
+      take their DNS servers from the network. Lookups are then usually not encrypted.
+      Your current settings are saved first." Settings, Notifications: "Tells you when
+      DNS stops being secured, becomes secured again, or changes provider.", with the
+      former text under a closed "More". Settings, Start with Windows: the switch and
+      "Starts in the notification area when you sign in. It only observes." A further
+      line shows only when Windows or an organization decides the switch.
+    - **Plain words on Home.** `DNS Secured`: "Website lookups are set to be
+      encrypted". `DNS Not Secured`: "Website lookups are not set to be encrypted". `No
+      Internet`: "DNS cannot be checked without a connection". The others are
+      unchanged.
 
 ### Wording from the mock-ups
 

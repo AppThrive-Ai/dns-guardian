@@ -4,6 +4,7 @@ using DnsGuardian.Core.Connectivity;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
 using Xunit;
@@ -784,9 +785,8 @@ public sealed class DnsChangeCoordinatorTests
     public void WithoutAConnectionToName_TheWordsFallBackToAllManagedConnections()
     {
         Assert.Equal("your Wi-Fi and Ethernet connections", DnsChangeResultDescriber.DescribeConnections(CreateObservation()));
-        Assert.Equal(
-            "Quad9 is set on Wi-Fi. Watching your connection",
-            DnsChangeResultDescriber.DescribeWatchingAfter(DnsProfile.Quad9Secure, CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))).Title);
+        Assert.Equal("Checking that the Internet still works", DnsChangeResultDescriber.CheckingInternetStillWorks.Title);
+        Assert.Equal("Up to 30 seconds. If it stops, your previous settings are put back.", DnsChangeResultDescriber.CheckingInternetStillWorks.Message);
     }
 
     // ---- FindProfileVerificationProblem ----------------------------------------------
@@ -960,6 +960,86 @@ public sealed class DnsChangeCoordinatorTests
                 UsesWindowsKnownServerTemplate: false,
                 allowsFallbackToPlaintext))
             .ToList();
+    }
+
+    // ---- DnsChangeOffers: nothing is offered that would change nothing ----------------
+
+    [Fact]
+    public void AProfileIsInUse_OnlyWhenEveryConnectionHasExactlyItsServersWithEncryptionRequired()
+    {
+        DnsObservation everywhere = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Ethernet", TestAdapters.HardwareEthernet));
+
+        Assert.True(DnsChangeOffers.IsProfileInUse(everywhere, DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(everywhere, DnsProfile.Quad9WithoutMalwareBlocking));
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(everywhere));
+    }
+
+    [Fact]
+    public void AProfileIsNotInUse_WithFallback_OnOneConnectionOnly_WithSomeOfItsServers_OrWithNoConnection()
+    {
+        NetworkAdapterDnsConfiguration adapterOnRouter = TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]);
+        NetworkAdapterDnsConfiguration adapterWithIpv4ServersOnly = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            "Wi-Fi",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false),
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured);
+
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi, allowsFallbackToPlaintext: true)), DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi), adapterOnRouter), DnsProfile.Quad9Secure));
+
+        // The helper would still add the IPv6 servers, so the button stays.
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(adapterWithIpv4ServersOnly), DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void AutomaticDnsIsInUse_OnlyWhenNoConnectionHasServersSetByHandOrEncryptionSettings()
+    {
+        NetworkAdapterDnsConfiguration adapterOnRouter = TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]);
+        NetworkAdapterDnsConfiguration adapterOnRouterWithLeftOverEncryptionSettings = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            "Wi-Fi",
+            ipv4DnsServers: [RouterAddress],
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false));
+
+        Assert.True(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation(adapterOnRouter)));
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation(adapterOnRouter, CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+
+        // The helper would still remove these settings, so the button stays.
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation(adapterOnRouterWithLeftOverEncryptionSettings)));
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation()));
+    }
+
+    [Fact]
+    public void RestoreIsOffered_WhenDnsGuardianMadeTheLastChangeAndHasNotRestoredSince_AndWhenThatCannotBeTold()
+    {
+        List<DnsConfigurationChangeEvent> lastChangeByDnsGuardian = [CreateChangeEvent(DnsChangeAttribution.Unknown), CreateChangeEvent(DnsChangeAttribution.DnsGuardian)];
+        List<DnsConfigurationChangeEvent> lastChangeBySomethingElse = [CreateChangeEvent(DnsChangeAttribution.DnsGuardian), CreateChangeEvent(DnsChangeAttribution.Unknown)];
+
+        Assert.True(DnsChangeOffers.ShouldOfferRestore(lastChangeByDnsGuardian, wasLastOwnChangeARestore: false));
+
+        // After a restart the history cannot say whether that last change was a restore.
+        Assert.True(DnsChangeOffers.ShouldOfferRestore(lastChangeByDnsGuardian, wasLastOwnChangeARestore: null));
+        Assert.False(DnsChangeOffers.ShouldOfferRestore(lastChangeByDnsGuardian, wasLastOwnChangeARestore: true));
+
+        Assert.False(DnsChangeOffers.ShouldOfferRestore(lastChangeBySomethingElse, wasLastOwnChangeARestore: null));
+        Assert.False(DnsChangeOffers.ShouldOfferRestore(lastChangeBySomethingElse, wasLastOwnChangeARestore: false));
+
+        // An empty history may have been cleared, so it says nothing.
+        Assert.True(DnsChangeOffers.ShouldOfferRestore([], wasLastOwnChangeARestore: null));
+        Assert.False(DnsChangeOffers.ShouldOfferRestore([], wasLastOwnChangeARestore: true));
+    }
+
+    private static DnsConfigurationChangeEvent CreateChangeEvent(DnsChangeAttribution attribution)
+    {
+        RecordedAdapterDnsConfiguration configuration = RecordedAdapterDnsConfiguration.FromObservedAdapter(
+            CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi)).Adapters[0]);
+        return new DnsConfigurationChangeEvent(ObservationTime, null, configuration, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
     }
 
     private static NetworkAdapterDnsConfiguration CreateAdapterSetToQuad9(

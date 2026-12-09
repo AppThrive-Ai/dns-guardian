@@ -102,6 +102,10 @@ public sealed partial class MainWindow : Window
     private bool isAwaitingStateAfterOwnChange;
     private DateTimeOffset lastWatchedObservationAtUtc = DateTimeOffset.MinValue;
     private bool isExiting;
+
+    // Whether the last change DNS Guardian made since it was started was a restore.
+    // Null until it has made one: the history alone cannot say which kind it was.
+    private bool? wasLastOwnChangeARestore;
     private bool isShowingStartupTaskState;
     private DnsObservation? lastObservationShown;
     private string currentStateIconName = GetStateIconName(DnsProtectionState.NoInternet);
@@ -524,27 +528,37 @@ public sealed partial class MainWindow : Window
             activityId);
     }
 
-    /// <summary>Shows, on the Change DNS page, where a running change stands, and has a screen reader say it.</summary>
+    /// <summary>
+    /// Shows on Home, where the change's button stood, where a running change stands,
+    /// and has a screen reader say it.
+    /// </summary>
     private void ShowDnsChangeProgress(DnsChangeProgress progress)
     {
         ChangeProgressTitleText.Text = progress.Title;
         ChangeProgressMessageText.Text = progress.Message;
         ChangeProgressRing.IsActive = true;
-        ChangeProgressCard.Visibility = Visibility.Visible;
+        UseQuad9HomeArea.Visibility = Visibility.Collapsed;
+        UseAutomaticDnsHomeArea.Visibility = Visibility.Collapsed;
+        HomeChangeProgressArea.Visibility = Visibility.Visible;
         AnnounceToScreenReader(ChangeProgressTitleText, $"{progress.Title}. {progress.Message}", "DnsGuardianDnsChange");
     }
 
     private void HideDnsChangeProgress()
     {
         ChangeProgressRing.IsActive = false;
-        ChangeProgressCard.Visibility = Visibility.Collapsed;
+        HomeChangeProgressArea.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
     /// Shows on Home what a DNS change came to. The card stays until it is closed or the
     /// next change starts. A screen reader reads an InfoBar when it opens.
     /// </summary>
-    private void ShowDnsChangeResult(DnsChangeResult changeResult)
+    /// <param name="changeResult">The result to show.</param>
+    /// <param name="offersRestore">
+    /// True after a change that was made and kept and can be undone: the card then
+    /// carries Restore previous settings.
+    /// </param>
+    private void ShowDnsChangeResult(DnsChangeResult changeResult, bool offersRestore = false)
     {
         ChangeResultInfoBar.IsOpen = false;
         ChangeResultInfoBar.Severity = changeResult.Severity switch
@@ -555,8 +569,13 @@ public sealed partial class MainWindow : Window
         };
         ChangeResultInfoBar.Title = changeResult.Title;
         ChangeResultInfoBar.Message = changeResult.Message;
-        ChangeResultDetailText.Text = changeResult.TechnicalDetail is null ? string.Empty : "Technical detail: " + changeResult.TechnicalDetail;
-        ChangeResultDetailText.Visibility = changeResult.TechnicalDetail is null ? Visibility.Collapsed : Visibility.Visible;
+
+        // The helper's own words are shown only when something needs attention. On a
+        // result that needs none they add nothing the title has not said.
+        bool isDetailShown = changeResult.TechnicalDetail is not null && changeResult.Severity != DnsChangeResultSeverity.Informational;
+        ChangeResultDetailText.Text = isDetailShown ? "Technical detail: " + changeResult.TechnicalDetail : string.Empty;
+        ChangeResultDetailText.Visibility = isDetailShown ? Visibility.Visible : Visibility.Collapsed;
+        RestoreFromResultButton.Visibility = offersRestore ? Visibility.Visible : Visibility.Collapsed;
 
         // A result that needs no attention is a plain card, as drawn; a warning or an
         // error keeps Windows' sign for it.
@@ -629,6 +648,7 @@ public sealed partial class MainWindow : Window
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;
         ShowCheckedAndLastChange();
+        ShowWhichChangesAreOffered();
 
         AdapterDiagnosticsText.Text = DnsObservationDescriber.DescribeAllAdapters(observation);
         ChangeNotificationText.Text = string.Create(
@@ -638,17 +658,30 @@ public sealed partial class MainWindow : Window
         ShowReapplyOffer(observation);
 
 #if DNSGUARDIAN_SCREENSHOT_STATES
-        if (ScreenshotStates.ShowsSampleResultCard(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path))
+        string screenshotExtra = ScreenshotStates.FindExtra(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
+        if (screenshotExtra == "ResultCard")
         {
-            ShowDnsChangeResult(DnsChangeResultDescriber.DescribeProfileAfterChange(
-                new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows still reports Internet access. Your previous settings are saved.", null),
-                DnsProfile.Quad9Secure,
-                lastObservationShown ?? observation));
+            ShowDnsChangeResult(
+                DnsChangeResultDescriber.DescribeProfileAfterChange(
+                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows still reports Internet access. Your previous settings are saved.", null),
+                    DnsProfile.Quad9Secure,
+                    lastObservationShown ?? observation),
+                offersRestore: true);
         }
         else
         {
             ChangeResultInfoBar.IsOpen = false;
             ShowOneHomeCard();
+        }
+
+        // The two steps of a running change, drawn without running one.
+        if (screenshotExtra is "WaitingForApproval" or "CheckingInternet")
+        {
+            ShowDnsChangeProgress(screenshotExtra == "WaitingForApproval" ? DnsChangeResultDescriber.WaitingForApproval : DnsChangeResultDescriber.CheckingInternetStillWorks);
+        }
+        else if (!isDnsChangeRunning)
+        {
+            HideDnsChangeProgress();
         }
 #endif
 
@@ -660,6 +693,7 @@ public sealed partial class MainWindow : Window
 
             // The latest change may be the one just recorded.
             ShowCheckedAndLastChange();
+            ShowWhichChangesAreOffered();
         }
     }
 
@@ -706,14 +740,17 @@ public sealed partial class MainWindow : Window
         // With signs of an organization or a VPN the change is confirmed first, so Use
         // Quad9 is not the button the eye is led to: it stays in its place as an
         // ordinary button, and the card in the slot below says why.
-        UseQuad9HomeArea.Visibility = homeSummary.OffersUseQuad9 ? Visibility.Visible : Visibility.Collapsed;
+        // While a change runs its progress stands in the place of these buttons.
+        UseQuad9HomeArea.Visibility = homeSummary.OffersUseQuad9 && !isDnsChangeRunning ? Visibility.Visible : Visibility.Collapsed;
+        UseQuad9HomeFirstLineText.Text = homeSummary.UseQuad9Note;
+        UseQuad9HomeSecondLineText.Text = HomeDescriber.UseQuad9SecondLine;
         UseQuad9HomeButton.Style = (Style)Application.Current.Resources[organizationCard is null ? "AccentButtonStyle" : "DefaultButtonStyle"];
 
-        // The fuller sentence, with what the change does, is the button's help text, so
-        // a screen reader reads it with the button.
-        AutomationProperties.SetHelpText(UseQuad9HomeButton, homeSummary.UseQuad9Note);
+        // The two lines under the button are also its help text, so a screen reader
+        // reads them with the button.
+        AutomationProperties.SetHelpText(UseQuad9HomeButton, $"{homeSummary.UseQuad9Note} {HomeDescriber.UseQuad9SecondLine}");
 
-        UseAutomaticDnsHomeArea.Visibility = homeSummary.OffersUseAutomaticDns ? Visibility.Visible : Visibility.Collapsed;
+        UseAutomaticDnsHomeArea.Visibility = homeSummary.OffersUseAutomaticDns && !isDnsChangeRunning ? Visibility.Visible : Visibility.Collapsed;
         UseAutomaticDnsHomeNoteText.Text = homeSummary.OffersUseAutomaticDns ? homeSummary.SecondaryLine : string.Empty;
 
         // Until the first check Verify now is unavailable and cannot take the keyboard
@@ -1271,6 +1308,7 @@ public sealed partial class MainWindow : Window
         monitoringState = monitoringState with { RecentChanges = [] };
         monitoringStateStore.TrySave(monitoringState);
         ShowRecentChanges();
+        ShowWhichChangesAreOffered();
     }
 
     private void OnSystemSuspendStatusChanged(object? sender, object eventArguments)
@@ -1430,7 +1468,7 @@ public sealed partial class MainWindow : Window
         }
 
         // The provider stays remembered, so that it is offered again at the next start.
-        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportAutomaticDnsAppliedAndWatched));
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: false);
         return changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded;
     }
 
@@ -1515,7 +1553,7 @@ public sealed partial class MainWindow : Window
             {
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
-                Text = "Your lookups are encrypted and go to Quad9. What you lose compared with Use Quad9: websites known to spread malware or steal passwords are no longer blocked. Choose this only when Quad9 blocks a website you are sure is safe. Use Quad9 turns the blocking back on.",
+                Text = "Quad9 still encrypts your lookups, but no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe.",
             },
             PrimaryButtonText = "Use without blocking",
             CloseButtonText = "Cancel",
@@ -1554,22 +1592,9 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        // The names of the connections do not change with their DNS settings, so the
-        // last observation shown can name them while the change is watched.
-        DnsObservation? observationBeforeChange = lastObservationShown;
-        void ReportChangeAppliedAndWatched()
-        {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (isDnsChangeRunning && observationBeforeChange is not null)
-                {
-                    ShowDnsChangeProgress(DnsChangeResultDescriber.DescribeWatchingAfter(profile, observationBeforeChange));
-                }
-            });
-        }
-
         DnsChangeResult? changeResult = await RunDnsChangeAsync(
             () => dnsChangeCoordinator.ApplyProfileAsync(profile, ReportChangeAppliedAndWatched),
+            offersRestoreOnResult: true,
             profileBeingApplied: profile);
         if (changeResult?.Outcome is not (DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded))
         {
@@ -1633,7 +1658,16 @@ public sealed partial class MainWindow : Window
 
     private async void OnRestorePreviousSettingsClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.RestorePreviousSettingsAsync());
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.RestorePreviousSettingsAsync(), offersRestoreOnResult: false);
+
+        // Restored, or the helper found nothing to restore: either way there is nothing
+        // more to restore until DNS Guardian makes another change.
+        if (changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded)
+        {
+            wasLastOwnChangeARestore = true;
+            ShowWhichChangesAreOffered();
+        }
+
         if (changeResult?.Outcome != DnsChangeOutcome.Completed)
         {
             return;
@@ -1675,7 +1709,7 @@ public sealed partial class MainWindow : Window
             {
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
-                Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted, and the status will show DNS Not Secured. Your current settings are saved first and can be restored.",
+                Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted. Your current settings are saved first.",
             },
             PrimaryButtonText = "Use automatic DNS",
             CloseButtonText = "Cancel",
@@ -1687,42 +1721,55 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportAutomaticDnsAppliedAndWatched));
+        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: true);
         ForgetLastAppliedProfileAfter(changeResult);
     }
 
-    /// <summary>Called by the coordinator, on any thread, when automatic DNS is applied and the watch begins.</summary>
-    private void ReportAutomaticDnsAppliedAndWatched()
+    /// <summary>
+    /// Called by the coordinator, on any thread, when a change has been applied and the
+    /// watch of the connection begins. Home then says so, and shows the state Windows
+    /// reports with the change in place. That reading is only shown: nothing is
+    /// compared, recorded or notified about while a change runs (WatchForChanges).
+    /// </summary>
+    private void ReportChangeAppliedAndWatched()
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (isDnsChangeRunning)
+            if (isDnsChangeRunning && !isExiting)
             {
-                ShowDnsChangeProgress(DnsChangeResultDescriber.WatchingAfterAutomaticDns);
+                ShowObservation(observationMonitor.ObserveNow(ObservationTrigger.UserRequested));
+                ShowDnsChangeProgress(DnsChangeResultDescriber.CheckingInternetStillWorks);
             }
         });
     }
 
     /// <summary>
-    /// Runs one DNS change the user chose. While it runs, the Change DNS page says where it
-    /// stands. Afterwards Windows is read again, so that Home shows what Windows reports,
-    /// whatever the helper said, and the result is shown on Home.
+    /// Runs one DNS change the user chose. Wherever it was started, the window shows Home
+    /// from then on: where the change stands is said in the place of Use Quad9.
+    /// Afterwards Windows is read again, so that Home shows what Windows reports,
+    /// whatever the helper said, and the result is shown as a card.
     /// </summary>
     /// <param name="runChangeAsync">Starts the change through the coordinator.</param>
+    /// <param name="offersRestoreOnResult">
+    /// True for a change that Restore previous settings would undo. The result card
+    /// carries that button when the change was made and kept.
+    /// </param>
     /// <param name="profileBeingApplied">
     /// The provider being set, or null for other changes. A provider reported as set is
     /// checked against what Windows shows before the result says so (PRD section 21).
     /// </param>
     /// <returns>The helper's result, or null when the change could not be run at all.</returns>
-    private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync, DnsProfile? profileBeingApplied = null)
+    private async Task<DnsChangeResult?> RunDnsChangeAsync(Func<Task<DnsChangeResult>> runChangeAsync, bool offersRestoreOnResult, DnsProfile? profileBeingApplied = null)
     {
         DnsChangeResult? changeResult = null;
         DnsChangeResult resultToShow;
 
-        // A change can start from Home, from the offer or on exit. Its progress is always
-        // shown on the Change DNS page, where the actions wait, unavailable.
+        // A change can start from Home, from Change DNS or from a card. The window
+        // does not leave Home while it runs: the state, the progress and then the
+        // result are all there. Buttons that would start another change are
+        // unavailable until it ends.
         pagesBehindCurrentPage.Clear();
-        ShowPage(AppPage.ChangeDns);
+        ShowPage(AppPage.Home);
 
         SetDnsChangeButtonsEnabled(false);
         ReapplyOfferInfoBar.IsOpen = false;
@@ -1766,9 +1813,47 @@ public sealed partial class MainWindow : Window
         // Home carries the state the change led to, with the result beside it. Keyboard
         // focus goes to Verify now, as whenever Home is shown.
         ShowPage(AppPage.Home);
-        ShowDnsChangeResult(resultToShow);
+        bool wasUndoableChangeMade = offersRestoreOnResult && changeResult?.Outcome == DnsChangeOutcome.Completed;
+        if (wasUndoableChangeMade)
+        {
+            wasLastOwnChangeARestore = false;
+            ShowWhichChangesAreOffered();
+        }
+
+        ShowDnsChangeResult(resultToShow, offersRestore: wasUndoableChangeMade);
 
         return changeResult;
+    }
+
+    /// <summary>
+    /// On Change DNS, puts "In use" in the place of the button of a choice that is
+    /// already what Windows holds, and shows Restore previous settings only when there
+    /// may be something to restore. Choosing such a button would raise the Windows
+    /// prompt and then change nothing.
+    /// </summary>
+    /// <remarks>
+    /// This decides what is offered and nothing else. The helper still reads the
+    /// settings itself and decides for itself whether anything is to be changed.
+    /// </remarks>
+    private void ShowWhichChangesAreOffered()
+    {
+        if (lastObservationShown is null)
+        {
+            return;
+        }
+
+        ShowButtonOrInUse(UseQuad9Button, UseQuad9InUseText, DnsChangeOffers.IsProfileInUse(lastObservationShown, DnsProfile.Quad9Secure));
+        ShowButtonOrInUse(UseQuad9WithoutMalwareBlockingButton, UseQuad9WithoutMalwareBlockingInUseText, DnsChangeOffers.IsProfileInUse(lastObservationShown, DnsProfile.Quad9WithoutMalwareBlocking));
+        ShowButtonOrInUse(UseAutomaticDnsButton, UseAutomaticDnsInUseText, DnsChangeOffers.IsAutomaticDnsInUse(lastObservationShown));
+        RestorePreviousSettingsRow.Visibility = DnsChangeOffers.ShouldOfferRestore(monitoringState.RecentChanges, wasLastOwnChangeARestore)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private static void ShowButtonOrInUse(Button button, TextBlock inUseText, bool isInUse)
+    {
+        button.Visibility = isInUse ? Visibility.Collapsed : Visibility.Visible;
+        inUseText.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SetDnsChangeButtonsEnabled(bool isEnabled)
@@ -1779,6 +1864,7 @@ public sealed partial class MainWindow : Window
         UseAutomaticDnsHomeButton.IsEnabled = isEnabled;
         UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
+        RestoreFromResultButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;
     }
 
@@ -1885,9 +1971,8 @@ public sealed partial class MainWindow : Window
         string stateDescription = startupTask?.State switch
         {
             null => "Not available: start with Windows needs an installed copy of DNS Guardian.",
-            // The switch itself says On or Off, so these lines do not repeat it.
-            StartupTaskState.Enabled => "DNS Guardian will start in the notification area when you sign in.",
-            StartupTaskState.Disabled => "DNS Guardian starts only when you open it.",
+            // The switch itself says On or Off, and the line under it what that means.
+            StartupTaskState.Enabled or StartupTaskState.Disabled => string.Empty,
 
             // Windows does not let an app undo a choice made in Task Manager or Windows
             // Settings, so the switch is disabled and the user is told where to go.
@@ -1898,7 +1983,8 @@ public sealed partial class MainWindow : Window
         };
 
         StartupTaskStateText.Text = stateDescription;
-        ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription);
+        StartupTaskStateText.Visibility = stateDescription.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription.Length > 0 ? stateDescription : null);
         OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
             ? Visibility.Visible
             : Visibility.Collapsed;

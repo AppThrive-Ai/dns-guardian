@@ -145,6 +145,19 @@ if ($originalManifestText -notmatch $versionPattern) {
 
 try {
     $stampedManifestText = [regex]::Replace($originalManifestText, $versionPattern, "`${1}$packageVersion`${2}")
+
+    # A build with the screenshot states (ScreenshotStates.cs) is a package of its own,
+    # named apart, so that it installs beside the ordinary package: it never replaces
+    # it, never shares its data, and is removed on its own. Its name says what it is
+    # wherever Windows lists it.
+    if ($env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
+        if ($stampedManifestText -notmatch 'Name="AppThrive\.DnsGuardian"' -or $stampedManifestText -notmatch '<DisplayName>DNS Guardian</DisplayName>') {
+            throw 'Could not find the package name or display name in Package.appxmanifest.'
+        }
+        $stampedManifestText = $stampedManifestText.Replace('Name="AppThrive.DnsGuardian"', 'Name="AppThrive.DnsGuardian.Screenshots"')
+        $stampedManifestText = $stampedManifestText.Replace('<DisplayName>DNS Guardian</DisplayName>', '<DisplayName>DNS Guardian (screenshots)</DisplayName>')
+        $stampedManifestText = $stampedManifestText.Replace('DisplayName="DNS Guardian"', 'DisplayName="DNS Guardian (screenshots)"')
+    }
     [System.IO.File]::WriteAllText($packageManifestPath, $stampedManifestText)
 
     $publishArguments = @(

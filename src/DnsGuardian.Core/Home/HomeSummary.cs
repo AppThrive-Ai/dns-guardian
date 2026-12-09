@@ -121,7 +121,7 @@ public sealed record HomeEvidenceRow(
 /// <param name="WhySentence">Why the state is what it is. Empty before the first read.</param>
 /// <param name="EvidenceRows">One row per active connection of the user.</param>
 /// <param name="OffersUseQuad9">True when Home shows <c>Use Quad9</c>: for DNS Not Secured and DNS Partly Secured.</param>
-/// <param name="UseQuad9Note">The sentence under <c>Use Quad9</c>. Empty when the button is not shown.</param>
+/// <param name="UseQuad9Note">The first of the two lines under <c>Use Quad9</c>: what the button does in this state. The second is <see cref="HomeDescriber.UseQuad9SecondLine"/>. Empty when the button is not shown.</param>
 /// <param name="OffersUseAutomaticDns">True when Home shows <c>Use automatic DNS</c>: without Internet access, when DNS servers are set by hand.</param>
 /// <param name="SecondaryLine">A further sentence under the buttons, or empty.</param>
 /// <param name="LinksToDetails">
@@ -159,10 +159,10 @@ public sealed record HomeSummary(
 
             return State switch
             {
-                DnsProtectionState.DnsSecured => "Lookups are set to be encrypted",
+                DnsProtectionState.DnsSecured => "Website lookups are set to be encrypted",
                 DnsProtectionState.DnsPartlySecured => "Not fully private: Windows may fall back to unencrypted DNS",
-                DnsProtectionState.DnsNotSecured => "Lookups are not set to be encrypted",
-                _ => "DNS is not judged without a connection",
+                DnsProtectionState.DnsNotSecured => "Website lookups are not set to be encrypted",
+                _ => "DNS cannot be checked without a connection",
             };
         }
     }
@@ -237,15 +237,19 @@ public static class HomeDescriber
     /// <summary>The note that these are settings, shown on Home in every state.</summary>
     public const string SettingsNote = "These are the settings Windows holds, not proof of how each lookup travels.";
 
-    private const string ApprovalSentence = " Windows asks for your approval first.";
+    /// <summary>
+    /// The second line under <c>Use Quad9</c> on Home, the same whatever the first says:
+    /// Windows shows its approval prompt before anything changes, and the previous
+    /// settings are saved, so the change can be undone with Restore previous settings.
+    /// </summary>
+    public const string UseQuad9SecondLine = "Windows asks you first, and you can undo it.";
+
+    private const string WhatUseQuad9UsuallyDoes = "Sets encrypted DNS from Quad9, a non-profit.";
 
     private const string OtherConnectionAlsoHasItsOwnDns =
         "A VPN or other connection also uses its own DNS. Setting Quad9 does not change that.";
 
     private const string NotManagedSentence = "Not managed by DNS Guardian.";
-
-    private const string ApprovalAndSafetySentence =
-        " Windows asks for your approval first. Your current settings are saved, and put back if the connection stops working.";
 
     /// <summary>Describes one observation for Home.</summary>
     /// <param name="observation">What was read from Windows.</param>
@@ -346,7 +350,7 @@ public static class HomeDescriber
             "Not fully private. Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
             evidenceRows,
             OffersUseQuad9: true,
-            UseQuad9Note: useQuad9Note + ApprovalSentence,
+            UseQuad9Note: useQuad9Note,
             OffersUseAutomaticDns: false,
             SecondaryLine: otherProviders.Count > 0 && connectionWithFallback is not null
                 ? $"To keep {JoinWithAnd(otherProviders)}, turn off fallback in Windows Settings: Network & internet, {connectionWithFallback}, DNS server assignment."
@@ -453,7 +457,7 @@ public static class HomeDescriber
                 whySentence = "Your router usually passes lookups to your Internet provider without encryption. This is how most home networks are set up.";
             }
 
-            whatUseQuad9Does = "Sets Quad9 with encryption required.";
+            whatUseQuad9Does = WhatUseQuad9UsuallyDoes;
         }
         else if (unencryptedProviders.Count > 0)
         {
@@ -465,7 +469,7 @@ public static class HomeDescriber
             whySentence = $"{providers} {(unencryptedProviders.Count == 1 ? "is" : "are")} set on this PC without encryption.";
             whatUseQuad9Does = otherProviders.Count > 0
                 ? $"Replaces {JoinWithAnd(otherProviders)} with Quad9, with encryption required."
-                : "Sets Quad9 with encryption required.";
+                : WhatUseQuad9UsuallyDoes;
             if (otherProviders.Count > 0 && firstConnection is not null)
             {
                 secondarySentences.Add($"To keep {JoinWithAnd(otherProviders)}, turn on encryption in Windows Settings: Network & internet, {firstConnection}, DNS server assignment.");
@@ -483,7 +487,7 @@ public static class HomeDescriber
         {
             providerLine = "DNS Guardian could not confirm how lookups are set up";
             whySentence = DnsProtectionDescriber.DescribeFinding(findingOnOwnConnectionThatCouldNotBeConfirmed!);
-            whatUseQuad9Does = "Sets Quad9 with encryption required.";
+            whatUseQuad9Does = WhatUseQuad9UsuallyDoes;
         }
 
         if (doesAnotherAdapterUseItsOwnDns)
@@ -498,7 +502,7 @@ public static class HomeDescriber
             whySentence,
             evidenceRows,
             OffersUseQuad9: true,
-            UseQuad9Note: whatUseQuad9Does + ApprovalAndSafetySentence,
+            UseQuad9Note: whatUseQuad9Does,
             OffersUseAutomaticDns: false,
             SecondaryLine: string.Join(" ", secondarySentences));
     }
@@ -540,7 +544,7 @@ public static class HomeDescriber
         return new HomeSummary(
             evaluation.State,
             DnsProtectionDescriber.DescribeState(evaluation.State),
-            "DNS is not judged without a connection",
+            "DNS cannot be checked without a connection",
             isLimited
                 ? "Windows does not report normal Internet access. This network may require you to sign in."
                 : DnsProtectionDescriber.DescribeFinding(new ProtectionFinding(ProtectionFindingKind.WindowsReportsNoInternet)),

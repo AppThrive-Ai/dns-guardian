@@ -26,19 +26,14 @@ public static class DnsChangeResultDescriber
         "Waiting for your approval",
         "Windows is asking whether DNS Guardian may change DNS settings. Nothing changes until you choose Yes.");
 
-    /// <summary>Shown while the connection is watched after going back to automatic DNS.</summary>
-    public static DnsChangeProgress WatchingAfterAutomaticDns { get; } = DescribeWatching("DNS now comes from the network");
-
-    /// <summary>Shown while the connection is watched after a provider was set.</summary>
-    /// <param name="profile">The profile that was set.</param>
-    /// <param name="observation">An observation made after the change was applied.</param>
-    public static DnsChangeProgress DescribeWatchingAfter(DnsProfile profile, DnsObservation observation)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-        ArgumentNullException.ThrowIfNull(observation);
-
-        return DescribeWatching($"{profile.DisplayName} is set on {DescribeConnections(observation)}");
-    }
+    /// <summary>
+    /// Shown after approval, while the helper watches whether Windows still reports
+    /// Internet access. What was set is not repeated here: Home shows, above these
+    /// words, the state Windows reports.
+    /// </summary>
+    public static DnsChangeProgress CheckingInternetStillWorks { get; } = new(
+        "Checking that the Internet still works",
+        "Up to 30 seconds. If it stops, your previous settings are put back.");
 
     /// <summary>
     /// The result of setting a provider, checked against what Windows reports afterwards
@@ -104,12 +99,5 @@ public static class DnsChangeResultDescriber
             1 => connectionNames[0],
             _ => $"{string.Join(", ", connectionNames.Take(connectionNames.Count - 1))} and {connectionNames[^1]}",
         };
-    }
-
-    private static DnsChangeProgress DescribeWatching(string whatWasSet)
-    {
-        return new DnsChangeProgress(
-            $"{whatWasSet}. Watching your connection",
-            "If Windows stops reporting Internet access, your previous settings are put back. This takes up to 30 seconds.");
     }
 }

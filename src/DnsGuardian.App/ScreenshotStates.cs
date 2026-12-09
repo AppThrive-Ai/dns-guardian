@@ -51,6 +51,16 @@ internal static class ScreenshotStates
 
         return stateName switch
         {
+            "Secured" => With(observation, connection, connection.Configuration with
+            {
+                EffectiveIpv4DnsServers = DnsGuardian.Core.Profiles.DnsProfile.Quad9Secure.Ipv4Resolvers.ToArray(),
+                EffectiveIpv6DnsServers = DnsGuardian.Core.Profiles.DnsProfile.Quad9Secure.Ipv6Resolvers.ToArray(),
+                Ipv4DnsServerSource = DnsServerSource.ManuallyConfigured,
+                Ipv6DnsServerSource = DnsServerSource.ManuallyConfigured,
+                DnsOverHttpsServerSettings = DnsGuardian.Core.Profiles.DnsProfile.Quad9Secure.AllResolvers
+                    .Select(serverAddress => new DnsOverHttpsServerSetting(serverAddress, Quad9Template, false, AllowsFallbackToPlaintext: false))
+                    .ToArray(),
+            }),
             "PartlySecured" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(cloudflare, CloudflareTemplate, false, AllowsFallbackToPlaintext: true))),
             "NotSecured" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)),
             "NotRecognized" => With(observation, connection, Servers(connection, [IPAddress.Parse("203.0.113.5")], DnsServerSource.ManuallyConfigured)),
@@ -88,11 +98,15 @@ internal static class ScreenshotStates
         };
     }
 
-    /// <summary>True when the file's fourth word is "ResultCard": Home then shows the card of a change that set Quad9.</summary>
-    internal static bool ShowsSampleResultCard(string folderPath)
+    /// <summary>
+    /// The file's fourth word, or nothing. "ResultCard": Home shows the card of a change
+    /// that set Quad9. "WaitingForApproval" or "CheckingInternet": Home shows that step
+    /// of a running change. No change is run for any of them.
+    /// </summary>
+    internal static string FindExtra(string folderPath)
     {
         string[] words = ReadWords(folderPath);
-        return words.Length > 3 && words[3] == "ResultCard";
+        return words.Length > 3 ? words[3] : string.Empty;
     }
 
     /// <summary>The file's text, or nothing when there is no file. The window reads again when it changes.</summary>
