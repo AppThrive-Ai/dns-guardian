@@ -104,6 +104,15 @@ public sealed partial class MainWindow : Window
     private bool isExiting;
     private readonly global::Windows.UI.ViewManagement.AccessibilitySettings accessibilitySettings = new();
     private Microsoft.UI.Windowing.TitleBarTheme? windowButtonsThemeSetLast;
+
+    // TEMPORARY, for finding the cause of issue 27 (the app ends when a contrast theme is
+    // switched). .github/workflows/contrast-rounds.yml builds one package per value and
+    // switches the contrast theme on a throwaway runner. Removed once the cause is known.
+    // 1: as in build 0.1.1088.0. 2: the title bar is never told a theme (as 0.1.1086.0).
+    // 3: told once at start only. 4: listens to theme changes and tells nothing.
+    // 5: sets the buttons' colors instead of a theme. 6: default while a contrast theme
+    // is on, light or dark otherwise, also on the contrast theme's own notification.
+    private static readonly int WindowButtonsVariant = 1;
     private bool isShowingStartupTaskState;
     private DnsObservation? lastObservationShown;
     private string currentStateIconName = GetStateIconName(DnsProtectionState.NoInternet);
@@ -115,12 +124,23 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
-        if (Content is FrameworkElement windowContent)
+        // TEMPORARY, for finding the cause of issue 27 in CI: see WindowButtonsVariant.
+        if (WindowButtonsVariant != 2 && Content is FrameworkElement windowContent)
         {
-            // Not done inside the notification itself: see MatchWindowButtonsToTheme.
-            windowContent.ActualThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(
-                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                MatchWindowButtonsToTheme);
+            if (WindowButtonsVariant != 3)
+            {
+                windowContent.ActualThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(
+                    Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                    MatchWindowButtonsToTheme);
+            }
+
+            if (WindowButtonsVariant == 6)
+            {
+                accessibilitySettings.HighContrastChanged += (_, _) => DispatcherQueue.TryEnqueue(
+                    Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                    MatchWindowButtonsToTheme);
+            }
+
             MatchWindowButtonsToTheme();
         }
 
@@ -892,14 +912,46 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void MatchWindowButtonsToTheme()
     {
-        if (isExiting || Content is not FrameworkElement windowContent || accessibilitySettings.HighContrast)
+        if (isExiting || Content is not FrameworkElement windowContent)
         {
             return;
         }
 
-        Microsoft.UI.Windowing.TitleBarTheme themeOfContent = windowContent.ActualTheme == ElementTheme.Dark
+        bool isDark = windowContent.ActualTheme == ElementTheme.Dark;
+        if (WindowButtonsVariant == 4)
+        {
+            return;
+        }
+
+        bool isContrastThemeOn = accessibilitySettings.HighContrast;
+        if (WindowButtonsVariant == 5)
+        {
+            if (!isContrastThemeOn)
+            {
+                global::Windows.UI.Color glyphColor = isDark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+                AppWindow.TitleBar.ButtonForegroundColor = glyphColor;
+                AppWindow.TitleBar.ButtonHoverForegroundColor = glyphColor;
+                AppWindow.TitleBar.ButtonPressedForegroundColor = glyphColor;
+            }
+
+            return;
+        }
+
+        Microsoft.UI.Windowing.TitleBarTheme themeOfContent = isDark
             ? Microsoft.UI.Windowing.TitleBarTheme.Dark
             : Microsoft.UI.Windowing.TitleBarTheme.Light;
+        if (WindowButtonsVariant == 6)
+        {
+            if (isContrastThemeOn)
+            {
+                themeOfContent = Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode;
+            }
+        }
+        else if (isContrastThemeOn)
+        {
+            return;
+        }
+
         if (themeOfContent != windowButtonsThemeSetLast)
         {
             AppWindow.TitleBar.PreferredTheme = themeOfContent;
