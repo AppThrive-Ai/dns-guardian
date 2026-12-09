@@ -1088,8 +1088,14 @@ section holds.
       bar. The owner tried build 0.1.1100.0 by hand on the development PC on
       2026-12-09: closed with the X and opened again, the Close button is not red
       with the pointer off the title bar. Whether that PC showed the fault on an
-      earlier build was not checked, so the acceptance guests, which did, still
-      have to confirm it.
+      earlier build was not checked. The acceptance guests, which did, show it
+      on build 0.1.1100.0 as before: red after 10 of 10 reopenings, at 100% and
+      at 150%, from the tray and from the Start menu, also with the pointer moved
+      in small steps, until the pointer has been on the Close button itself
+      (narrow replay of 2026-12-09). So this attempt does not work on the guests,
+      and whether it does anything on a real PC is not known. Open: the owner's
+      decision whether this is a matter of the guests or of pointer input sent by
+      the test harness.
 
 ### Wording from the mock-ups
 
