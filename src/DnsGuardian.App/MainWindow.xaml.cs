@@ -541,12 +541,13 @@ public sealed partial class MainWindow : Window
         }
 
         // A page opens with its sections closed, each time it is opened.
-        foreach (Expander section in (Expander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander])
+        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, NotificationsExpander])
         {
             section.IsExpanded = false;
         }
 
-        NotificationsExpander.IsExpanded = false;
+        // The one group that is open when its page opens: it is what the page is for.
+        DnsServersExpander.IsExpanded = true;
 
         foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
         {
@@ -1178,7 +1179,7 @@ public sealed partial class MainWindow : Window
         HomeConnectionCardsPanel.Children.Clear();
         foreach (HomeEvidenceRow evidenceRow in evidenceRows)
         {
-            CommunityToolkit.WinUI.Controls.SettingsCard connectionCard = new()
+            Controls.PageLinkCard connectionCard = new()
             {
                 Header = evidenceRow.ConnectionName,
                 Description = evidenceRow.HomeCardDescription,
@@ -1194,10 +1195,9 @@ public sealed partial class MainWindow : Window
                         _ => "\uE897",
                     },
                 },
-                IsClickEnabled = true,
                 Tag = nameof(AppPage.Details),
             };
-            connectionCard.Click += OnPageLinkClicked;
+            connectionCard.Chosen += OnPageLinkClicked;
             AutomationProperties.SetFullDescription(connectionCard, evidenceRow.SpokenSentence);
             HomeConnectionCardsPanel.Children.Add(connectionCard);
         }
@@ -1406,10 +1406,9 @@ public sealed partial class MainWindow : Window
             monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null,
             now,
             CultureInfo.CurrentCulture);
-        LastChangeText.Text = lastChangeText;
-
-        // The same sentence describes the History card on Home.
+        // The sentence describes the History card, on Home and on Details.
         HistoryHomeCard.Description = lastChangeText;
+        HistoryDetailsCard.Description = lastChangeText;
     }
 
     /// <summary>
@@ -2213,6 +2212,17 @@ public sealed partial class MainWindow : Window
         return folderPath is null
             ? string.Empty
             : $" The likely cause: the folder {folderPath}, where DNS Guardian keeps your previous settings, was not created by DNS Guardian or can be changed by someone who is not an administrator. DNS Guardian will not use it as it is. To recover, an administrator can look at what is in that folder, delete the folder, and try again. DNS Guardian then creates it protected.";
+    }
+
+    /// <summary>
+    /// Puts the text of the group "DNS servers and encryption settings" on the
+    /// clipboard, as it stands on the page. It goes nowhere else.
+    /// </summary>
+    private void OnCopyDnsServersClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        global::Windows.ApplicationModel.DataTransfer.DataPackage copiedText = new();
+        copiedText.SetText($"IPv4{Environment.NewLine}{Ipv4DnsText.Text}{Environment.NewLine}IPv6{Environment.NewLine}{Ipv6DnsText.Text}");
+        global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(copiedText);
     }
 
     private async void OnCheckElevatedHelperClicked(object sender, RoutedEventArgs routedEventArguments)

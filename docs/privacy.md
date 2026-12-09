@@ -120,6 +120,14 @@ name of the domain, of the organization, and of the account are not kept or show
 about this is written to disk, added to the change history, or sent anywhere. The result is
 shown as a card on Home when signs were found and, in full, on the Technical details page.
 
+
+## Copy on the Technical details page
+
+The `Copy` button beside "DNS servers and encryption settings" puts that group's text,
+the DNS server addresses and encryption settings shown there, on the Windows clipboard.
+It does so only when you choose it, and DNS Guardian sends the text nowhere; what you
+paste it into is up to you.
+
 ## Privacy review (Milestone 9)
 
 Done by reading the source in `src` at the end of Milestone 8. It records what was found,

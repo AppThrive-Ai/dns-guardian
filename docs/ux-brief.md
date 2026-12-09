@@ -1215,6 +1215,36 @@ section holds.
       `Use Quad9`, about 30% in `DNS Secured` and `No Internet` without a card, and
       nothing with a card in the slot, where the last card can need scrolling.
 
+41. **Details, Change DNS, Technical details and History as card pages** (owner,
+    2026-12-09; request 8, part D).
+    - **Details.** The lead sentence, the connection cards and the caption stay. The
+      three sections are expanders with an icon each. "Last change: …" is the
+      description of the `History` card; `Technical details` has the description
+      "Addresses, encryption settings and what stays on this PC".
+    - **Change DNS.** The lead sentence stays. `Quad9` with its `Recommended` tag is a
+      card with today's sentence as its description and `Use Quad9` as its control.
+      `Other options` is an expander with three rows. `Why DNS Guardian sets only
+      Quad9` is an ordinary expander header, no longer drawn as a link.
+    - **Technical details.** Every group is a card: its name, and under it what was
+      read, in the words it had. `DNS servers and encryption settings` is an expander
+      that is open when the page opens, with rows `IPv4` and `IPv6` and a `Copy`
+      button that puts the group's text on the clipboard and sends nothing anywhere.
+      The administrator helper check has its button on its card. Build is last.
+    - **History.** Its rows are four pixels apart, as cards are. They were Windows'
+      own expanders already, with the corners, padding and text styles of a card, so
+      nothing else was changed.
+    - **Where Settings wins over the request's text.** The request asks for a card's
+      button "under the text, at the right" in the narrow window. Windows Settings and
+      the toolkit put a wrapped control under the text at the left, and the request
+      says that Settings wins where the two disagree. So it is at the left on every
+      card. Home's status row is not a card and keeps its action at the right, as the
+      Windows Update page does.
+    - **Cards that lead somewhere.** The toolkit's card claims to UI Automation that it
+      can be invoked and does not provide the means (an Invoke failed on local build
+      0.1.715.0). `PageLinkCard` is that card with an automation peer of the app's own:
+      a button, named by the card's title, described by its description, that can be
+      invoked. No toolkit source is copied.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

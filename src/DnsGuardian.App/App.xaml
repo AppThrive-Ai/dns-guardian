@@ -160,12 +160,6 @@
                 <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianQuietButtonBorderBrush}" />
             </Style>
 
-            <!-- A row that opens a page: as wide as the page, its words at the left. -->
-            <Style x:Key="DnsGuardianPageRowButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-                <Setter Property="HorizontalAlignment" Value="Stretch" />
-                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                <Setter Property="Padding" Value="16,12" />
-            </Style>
 
             <!--
                 Every link is underlined and in the brand teal. A link leads to a page or
