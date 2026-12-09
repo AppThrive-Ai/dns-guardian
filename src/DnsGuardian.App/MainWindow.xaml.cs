@@ -305,39 +305,38 @@ public sealed partial class MainWindow : Window
         Activate();
         if (wasHidden)
         {
-            RedrawWindowButtonsAfterShowing();
+            TellWindowButtonsThePointerLeft();
         }
     }
 
     /// <summary>
-    /// Has Windows draw the title bar's buttons afresh after the window was hidden and
-    /// is shown again.
+    /// Tells the title bar's buttons that the pointer is no longer on them, when the
+    /// window is hidden and when it is shown again.
     /// </summary>
     /// <remarks>
     /// The window is hidden by a click on its Close button, so the pointer is on that
-    /// button when the window goes, and Windows is never told that it left. Shown
-    /// again, the button was still drawn as under the pointer: red with a white X,
-    /// until a contrast theme was switched (acceptance run on build 0.1.1092.0). This
-    /// tells the window the pointer has left its frame and asks for the frame to be
-    /// drawn again. It sets nothing on the title bar: the title bar's theme is left
-    /// alone here, as it must be while a contrast theme is switched (issue 27).
+    /// button when the window goes, and the button is never told that it left. Shown
+    /// again, it was still drawn as under the pointer, red with a white X, until the
+    /// pointer next passed over one of the three buttons (acceptance runs on builds
+    /// 0.1.1092.0 and 0.1.1099.0). The buttons are drawn by a child window of this
+    /// window that Windows creates, of the class named below; build 0.1.1099.0 told
+    /// the window itself and asked for its frame to be redrawn, which changed nothing.
+    /// This sets nothing on the title bar: its theme is left alone, as it must be
+    /// while a contrast theme is switched (issue 27). When the child window is not
+    /// found, nothing is done.
     /// </remarks>
-    private void RedrawWindowButtonsAfterShowing()
+    private void TellWindowButtonsThePointerLeft()
     {
         global::Windows.Win32.Foundation.HWND windowHandle = new(WinRT.Interop.WindowNative.GetWindowHandle(this));
-        global::Windows.Win32.PInvoke.PostMessage(windowHandle, global::Windows.Win32.PInvoke.WM_NCMOUSELEAVE, 0, 0);
-        global::Windows.Win32.PInvoke.SetWindowPos(
+        global::Windows.Win32.Foundation.HWND windowButtons = global::Windows.Win32.PInvoke.FindWindowEx(
             windowHandle,
             default,
-            0,
-            0,
-            0,
-            0,
-            global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOMOVE
-            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOSIZE
-            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOZORDER
-            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
-            | global::Windows.Win32.UI.WindowsAndMessaging.SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
+            "ReunionWindowingCaptionControls",
+            null);
+        if (!windowButtons.IsNull)
+        {
+            global::Windows.Win32.PInvoke.PostMessage(windowButtons, global::Windows.Win32.PInvoke.WM_MOUSELEAVE, 0, 0);
+        }
     }
 
     /// <summary>
@@ -506,6 +505,7 @@ public sealed partial class MainWindow : Window
 
         // The close button sends DNS Guardian to the tray instead of ending it.
         closingArguments.Cancel = true;
+        TellWindowButtonsThePointerLeft();
         sender.Hide();
 
         // Said once, the first time this happens, so that nobody is left with a
@@ -618,7 +618,13 @@ public sealed partial class MainWindow : Window
         // It never sits beside Use Quad9 or Use automatic DNS. Until it is made it
         // waits, and is not counted as made.
         bool isHomeOfferingAnAction = homeSummaryShown is null or { OffersUseQuad9: true } or { OffersUseAutomaticDns: true };
-        bool isNoOtherCardShown = !isResultShown && !isOrganizationCardShown && !isIntroductionShown && (!isHomeOfferingAnAction || isStartWithWindowsResultShown);
+        // Nor while a change runs: Home then shows the state the change led to, which
+        // may offer no action, with the change's progress in the action's place.
+        bool isNoOtherCardShown = !isResultShown
+            && !isOrganizationCardShown
+            && !isIntroductionShown
+            && !isDnsChangeRunning
+            && (!isHomeOfferingAnAction || isStartWithWindowsResultShown);
         if (isOnHome
             && isNoOtherCardShown
             && !isStartWithWindowsOfferOpen
@@ -1975,6 +1981,10 @@ public sealed partial class MainWindow : Window
         DnsChangeResult? changeResult = null;
         DnsChangeResult resultToShow;
 
+        // Names the connection in the history when the change is put back and the
+        // connection is gone by then, as with a cable pulled.
+        DnsObservation? observationBeforeChange = lastObservationShown;
+
         // A change can start from Home, from Change DNS or from a card. The window
         // does not leave Home while it runs: the state, the progress and then the
         // result are all there. Buttons that would start another change are
@@ -2038,7 +2048,7 @@ public sealed partial class MainWindow : Window
         // would show that it happened. It gets one entry in the history.
         if (changeResult?.Outcome == DnsChangeOutcome.RolledBack)
         {
-            monitoringState = monitoringState.WithChangeThatWasPutBack(observationAfterChange);
+            monitoringState = monitoringState.WithChangeThatWasPutBack(observationAfterChange, observationBeforeChange);
             monitoringStateStore.TrySave(monitoringState);
             ShowRecentChanges();
             ShowCheckedAndLastChange();

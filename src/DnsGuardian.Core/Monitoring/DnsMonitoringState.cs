@@ -40,11 +40,18 @@ public sealed record DnsMonitoringState(
     /// place again. Nothing else that is remembered changes.
     /// </summary>
     /// <param name="observationAfterPutBack">What Windows reported after the settings were put back.</param>
-    public DnsMonitoringState WithChangeThatWasPutBack(DnsObservation observationAfterPutBack)
+    /// <param name="observationBeforeChange">
+    /// What Windows reported before the change, or null. A change is often put back
+    /// because the connection went away, and Windows then reports no connection
+    /// afterwards (seen with a cable pulled, build 0.1.1099.0). The connection is then
+    /// taken from before the change: its settings then are the ones that were put back.
+    /// </param>
+    public DnsMonitoringState WithChangeThatWasPutBack(DnsObservation observationAfterPutBack, DnsObservation? observationBeforeChange = null)
     {
         ArgumentNullException.ThrowIfNull(observationAfterPutBack);
 
-        ObservedNetworkAdapter? connection = observationAfterPutBack.ManagementCandidates.FirstOrDefault();
+        ObservedNetworkAdapter? connection = observationAfterPutBack.ManagementCandidates.FirstOrDefault()
+            ?? observationBeforeChange?.ManagementCandidates.FirstOrDefault();
         if (connection is null)
         {
             return this;

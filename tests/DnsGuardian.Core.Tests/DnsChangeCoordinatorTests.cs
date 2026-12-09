@@ -1106,8 +1106,18 @@ public sealed class DnsChangeCoordinatorTests
             DnsGuardian.Core.Home.HomeDescriber.DescribeLastChange(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
             StringComparison.Ordinal);
 
-        // With no connection to name there is nothing to record.
+        // The connection went away, as with a cable pulled, which is often why the change
+        // was put back: the entry names it from before the change.
+        DnsObservation beforeChange = CreateObservation(TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]));
+        DnsConfigurationChangeEvent entryWithoutConnection = Assert.Single(
+            DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation(), beforeChange).RecentChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardianPutBack, entryWithoutConnection.Attribution);
+        Assert.Equal("Ethernet", entryWithoutConnection.NewConfiguration.AdapterDisplayName);
+        Assert.Equal(CreateObservation().ObservedAtUtc, entryWithoutConnection.ObservedAtUtc);
+
+        // With no connection to name, before or after, there is nothing to record.
         Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation()).RecentChanges);
+        Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation(), CreateObservation()).RecentChanges);
     }
 
     private static DnsConfigurationChangeEvent CreateChangeEvent(DnsChangeAttribution attribution)

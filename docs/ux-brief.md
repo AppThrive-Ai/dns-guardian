@@ -1072,6 +1072,21 @@ section holds.
       title bar at Text size 200% is left: the word is in every build until release
       and goes then.
 
+37. **From the acceptance run on build 0.1.1099.0** (2026-12-09). Three corrections
+    to decision 36 as built; no wording changes.
+    - The Start with Windows offer is not made while a change is running. Before, it
+      appeared under "Checking that the Internet still works", because Home then
+      shows the state the change led to, which offers no action.
+    - A change that was put back gets its History row also when Windows reports no
+      connection afterwards, as with a cable pulled: the row then names the
+      connection from before the change.
+    - The Close button after the window is closed with its X and opened again: the
+      pointer's leaving is now told to the child window that draws the title bar's
+      buttons, when the window is hidden and when it is shown. The first attempt
+      told the window itself and did nothing. Not confirmed: pointer input sent from
+      the developer's shell does not act on the app's title bar on the development
+      PC, so the fault could not be made there.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
