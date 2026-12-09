@@ -15,16 +15,14 @@ this build on it can change DNS settings, but only when you ask it to:
   - "Restore previous settings" and "Use automatic DNS" undo a change.
   - DNS Guardian sets Quad9 and no other provider. If you prefer another,
     set it in Windows Settings; DNS Guardian still reports on it.
-  - Settings stay in place when the app is closed. If you turn off "Keep
-    my DNS settings when DNS Guardian is closed", the app asks on exit
-    whether to go back to automatic DNS and offers your provider again
-    when it next starts.
+  - The settings you apply are Windows settings. They stay when the app
+    is closed or uninstalled.
 It also watches for changes while it runs:
   - A notification is shown when DNS stops being secured, when it is
     secured again, or when something else changes your secured DNS
     provider. Selecting it opens DNS Guardian. Turn notifications off
     under "Settings" if you prefer.
-  - "Recent DNS changes" lists the changes of DNS settings it has seen,
+  - "History" lists the changes of DNS settings it has seen,
     on this PC only. It holds settings, never your lookups or websites.
   - It reports a change. It never puts a setting back by itself.
 It is careful on work PCs and with VPNs:

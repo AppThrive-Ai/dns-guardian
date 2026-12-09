@@ -60,16 +60,13 @@ provider's servers. Both were removed.
 The app waits five minutes for your answer. If you answer later, the app reports that it
 could not confirm what happened, and any change is put back.
 
-## DNS Guardian asks a question when I exit, or offers a provider when it starts
+## DNS Guardian used to ask a question when I exit
 
-This happens only when `Keep my DNS settings when DNS Guardian is closed`, under `Change
-DNS`, is turned off. On exit the app asks whether to go back to automatic DNS. After the
-next start it offers to set your provider again. Nothing changes unless you accept, and
-Windows asks for approval each time. Turn the checkbox back on to keep your settings in
-place and not be asked.
-
-If the app was closed by a crash, by Windows, or by shutting down the PC, it could not
-ask, and your DNS settings are as they were.
+Builds before the redesign had a choice, `Keep my DNS settings when DNS Guardian is
+closed`. Turned off, the app asked on exit whether to go back to automatic DNS, and
+offered your provider again at the next start. That choice is gone. The settings you
+apply are Windows settings and stay when DNS Guardian is closed or uninstalled. To go back
+to automatic DNS, choose `Use automatic DNS` under `Change DNS`, `Other options`.
 
 ## DNS Guardian asks me to confirm every time I set a provider
 
@@ -114,7 +111,7 @@ Check these in order:
    same state as before, such as moving between networks that all supply ordinary DNS.
 
 The tray icon and the window always show the current state, with or without a notification.
-`Recent DNS changes` lists what was noticed.
+`History` lists what was noticed.
 
 The window and the tray icon follow a change within a moment. A notification is shown
 about one to four seconds after it, because DNS Guardian waits for Windows to finish

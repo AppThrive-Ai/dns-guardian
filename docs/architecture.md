@@ -202,9 +202,10 @@ Wording rules it keeps:
 - A PC under an organization's policy is pointed to its IT administrator.
 - It never suggests DNS Guardian changes anything by itself.
 
-In the window, the `Explain my DNS` row on the Details page opens the explanation as its own page. It
-is rewritten after every check, and its first line says which state it is for and when
-that was checked. Technical details are in an expander.
+In the window the explanation is part of the Details page: "What this means" and "What you
+can do" are closed sections under the connection cards, rewritten after every check. Who
+answers, the reasons and the observed facts are not repeated there: the connection cards
+and the Technical details page already hold them.
 
 ## Provider profiles (Milestone 4)
 
@@ -298,11 +299,11 @@ One change, in order:
 8. The helper keeps the change, or puts the snapshot back and confirms it, and exits.
 9. The app reads Windows again and shows the state it finds, with the result message.
 
-Between runs: by default applied settings simply stay. When the user turns off
-`Keep my DNS settings when DNS Guardian is closed`, `MainWindow.ConfirmExitAsync` asks on
-exit whether to go back to automatic DNS, and after the next start an info bar offers the
-last provider again. Both only ask (`BetweenRunsDnsOffer`); an accepted offer runs the
-same change as above. Nothing happens at start or exit without the user's answer.
+Between runs: applied settings stay. They are Windows settings, and nothing is asked at
+exit or offered at start (owner's revision of 2026-12-08, which removed the choice to go
+back to automatic DNS on exit, `BetweenRunsDnsOffer` and the offer card). Exit is refused
+only while a change is running (`MainWindow.MayExitNow`): the change is watched from the
+app's process and ends within about half a minute.
 
 The helper that ships is compiled to native code by the package script. An ordinary
 `dotnet build` produces a managed helper that answers the status check and refuses to
@@ -336,7 +337,7 @@ In `DnsGuardian.Core` (namespace `Monitoring`, no Windows calls):
 In `DnsGuardian.App`:
 
 - `MainWindow.WatchForChanges` calls `DnsProtectionWatch.Advance` after each observation is
-  shown, saves the state when it changed, refreshes `Recent DNS changes`, and raises
+  shown, saves the state when it changed, refreshes the History page, and raises
   `NotificationRequested`.
 - `NotificationAreaIcon.ShowNotification` shows the notification through the tray icon
   (`Shell_NotifyIcon`). Selecting it raises the same event as the first item of the tray
@@ -504,11 +505,12 @@ The design is in `docs/ux-brief.md`; its section 6 holds every decision and word
 while it was built. It changed presentation and flow only: when and how DNS is changed is
 as the sections above describe.
 
-One window, `MainWindow`, with Home and six pages. `Details`, `Change DNS` and `Settings`
-are reached from Home's footer (the Details button, and the More menu); `Explain my DNS`,
-`History` and `Technical details` from Details. There is no navigation pane: a page is left
+One window, `MainWindow`, with Home and five pages. `Details`, `Change DNS` and `Settings`
+are reached from Home's footer (the Details button, and the More menu); `History` and
+`Technical details` from Details. There is no navigation pane: a page is left
 with Back or Alt+Left, which returns to the page it was opened from. Only one is visible
-at a time. The tray icon and a notification always open Home, except while a change runs.
+at a time. The tray icon and a notification always open Home. A DNS change is followed on
+Home from the Windows prompt to its result, wherever it was started.
 
 Home (owner decision 89) is one centred column: a line from "This PC" to who answers
 lookups with the state mark in the middle, the state, and one sentence. The line is drawn
@@ -525,8 +527,10 @@ Where the words come from. Text that depends on what was observed is composed in
 | Home: state, the sentence under it, the line (`HomeSummary.Line`), which actions are offered, when DNS was checked | `HomeDescriber` and `HomeSummary` (`Home/HomeSummary.cs`) |
 | Details: why sentence, one card per connection, the last change | `HomeDescriber` (`HomeSummary.WhySentence`, `EvidenceRows`, `DescribeLastChange`) |
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
-| The result card and the progress card of a DNS change | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
-| The Explain my DNS page | `DnsExplainer`, `HomeDescriber.DescribeExplanationLead` |
+| The result card, and the progress shown on Home in the place of `Use Quad9` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
+| The sections "What this means" and "What you can do" on Details | `DnsExplainer` |
+| Which changes Change DNS offers ("In use", and whether Restore is shown) | `DnsChangeOffers` |
+| The card that offers Start with Windows once | `MainWindow.ShowOneHomeCard`, `AppPreferences.HasOfferedStartWithWindows` |
 | History rows and the day headings | `DnsConfigurationChangeDescriber.DescribeForList`, `HomeDescriber.DescribeDayHeading` |
 | Tray tooltip and the first item of the tray menu | `DnsProtectionDescriber.DescribeForTooltip`, `DescribeStateLine` |
 | Notifications | `ProtectionNotificationPolicy` |

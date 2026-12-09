@@ -56,7 +56,7 @@ DNS Guardian uses Windows network-change notifications to reevaluate protection 
 
 ## DNS change awareness
 
-DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `Recent DNS changes` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
+DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `History` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
 
 ## Organization and VPN awareness
 
@@ -66,4 +66,4 @@ Before it sets a DNS provider, DNS Guardian looks for signs that an organization
 
 When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access, it puts your previous settings back by itself. `Restore previous settings` and `Use automatic DNS` are always available. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
 
-Settings you apply stay in place when DNS Guardian is closed. If you turn off `Keep my DNS settings when DNS Guardian is closed`, the app instead asks on exit whether to go back to automatic DNS, and offers your provider again when it next starts. It only asks; Windows requests your approval for each change.
+Settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled.

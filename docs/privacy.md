@@ -53,12 +53,15 @@ second stays until an administrator deletes the folder.
 
 ## Preferences
 
-DNS Guardian keeps four values in `preferences.json` in its own data folder inside your
-user profile: whether to keep your DNS settings when the app is closed, the identifier
-of the provider you last set through the app, whether to show notifications
-(`ShowNotifications`), and whether the introduction on Home has been shown
-(`HasSeenIntroduction`). Nothing else. It never leaves the PC and is removed when DNS
-Guardian is uninstalled.
+DNS Guardian keeps three values in `preferences.json` in its own data folder inside your
+user profile: whether to show notifications (`ShowNotifications`), whether the
+introduction on Home has been shown (`HasSeenIntroduction`), and whether the offer to
+start with Windows has been shown (`HasOfferedStartWithWindows`). Nothing else. It never
+leaves the PC and is removed when DNS Guardian is uninstalled.
+
+Earlier builds also kept whether to keep your DNS settings when the app is closed and the
+identifier of the provider you last set through the app. Both are no longer used: a file
+that still has them is read, and they are left out the next time the file is written.
 
 ## DNS change history
 
@@ -84,7 +87,7 @@ supplied by a network, such as a router's address, is a setting and is recorded.
 
 The list is limited to the 100 most recent changes, and at most 32 adapters are remembered.
 The file never leaves the PC and is removed when DNS Guardian is uninstalled. `Clear this
-list` under `Recent DNS changes` removes the list of changes. It keeps the settings last
+list` on the `History` page removes the list of changes. It keeps the settings last
 seen, so that the next change is still noticed.
 
 Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.
@@ -113,7 +116,7 @@ not what is intended.
 
 | File | Where | Written by | What is in it | Leaves the PC | What removes it |
 |---|---|---|---|---|---|
-| `preferences.json` | The app's own data folder in your user profile | The app | Four values: keep DNS settings when the app is closed, the identifier of the provider last set through the app, show notifications, and whether DNS Guardian changed DNS settings and has not restored since | Never | Uninstalling DNS Guardian |
+| `preferences.json` | The app's own data folder in your user profile | The app | Three values: show notifications, whether the introduction has been shown, and whether the offer to start with Windows has been shown | Never | Uninstalling DNS Guardian |
 | `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
 | `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
 

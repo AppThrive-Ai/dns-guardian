@@ -82,8 +82,11 @@ public sealed partial class MainWindow : Window
     private AppPreferences appPreferences = AppPreferences.Default;
     private bool isShowingPreferences;
     private bool isDnsChangeRunning;
-    private bool wasReapplyOfferDismissed;
-    private DnsProfile? profileOfferedAfterStart;
+
+    // The offer to start with Windows waits for its turn in Home's card slot. It is
+    // recorded as made when it is first on screen, so it is made once.
+    private bool isStartWithWindowsOfferOpen;
+    private StartupTaskState? startupTaskStateShown;
 
     // What was last seen, and the history of DNS changes. Only ever compared and shown:
     // seeing a change never leads to changing DNS.
@@ -155,7 +158,6 @@ public sealed partial class MainWindow : Window
 
         appPreferences = appPreferencesStore.Load();
         isShowingPreferences = true;
-        KeepDnsSettingsCheckBox.IsChecked = appPreferences.KeepDnsSettingsBetweenRuns;
         ShowNotificationsCheckBox.IsChecked = appPreferences.ShowNotifications;
         isShowingPreferences = false;
 
@@ -267,12 +269,11 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// The window's pages. Home is the first. Details, Change DNS and Settings are reached
-    /// from Home; Explain my DNS, History and Technical details from Details.
+    /// from Home; History and Technical details from Details.
     /// </summary>
     private enum AppPage
     {
         Home,
-        Explain,
         ChangeDns,
         History,
         Settings,
@@ -284,7 +285,6 @@ public sealed partial class MainWindow : Window
     {
         return page switch
         {
-            AppPage.Explain => "Explain my DNS",
             AppPage.ChangeDns => "Change DNS",
             AppPage.History => "History",
             AppPage.Settings => "Settings",
@@ -304,7 +304,6 @@ public sealed partial class MainWindow : Window
     private void ShowPage(AppPage page)
     {
         HomePage.Visibility = page == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
-        ExplainPage.Visibility = page == AppPage.Explain ? Visibility.Visible : Visibility.Collapsed;
         ChangeDnsPage.Visibility = page == AppPage.ChangeDns ? Visibility.Visible : Visibility.Collapsed;
         HistoryPage.Visibility = page == AppPage.History ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = page == AppPage.Settings ? Visibility.Visible : Visibility.Collapsed;
@@ -433,6 +432,36 @@ public sealed partial class MainWindow : Window
         MoveFocusTo(VerifyNowButton);
     }
 
+    private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        isStartWithWindowsOfferOpen = false;
+        ShowOneHomeCard();
+        MoveFocusTo(VerifyNowButton);
+    }
+
+    /// <summary>
+    /// Turns on Start with Windows from the card on Home. It is the switch on Settings:
+    /// Windows is asked in the same way, and has the final say.
+    /// </summary>
+    private async void OnTurnOnStartWithWindowsClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        isStartWithWindowsOfferOpen = false;
+        ShowOneHomeCard();
+        MoveFocusTo(VerifyNowButton);
+
+        StartupTask? startupTask = await TryGetStartupTaskAsync();
+        if (startupTask is not null)
+        {
+            await startupTask.RequestEnableAsync();
+        }
+
+        await RefreshStartupTaskStateAsync();
+        if (startupTaskStateShown == StartupTaskState.Enabled)
+        {
+            AnnounceToScreenReader(StateTitleText, "Start with Windows is on.", "DnsGuardianStartWithWindows");
+        }
+    }
+
     private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
     {
         ShowOneHomeCard();
@@ -440,24 +469,40 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Home has room for one card above its footer. When several apply, the one that
-    /// matters most now is shown: the result of a change, then the offer to set the
-    /// provider again, then the organization or VPN card, then the introduction. The next
+    /// matters most now is shown: the result of a change, then the organization or VPN
+    /// card, then the introduction, then the offer to start with Windows. The next
     /// shows when the one before it is closed or no longer applies.
     /// </summary>
     private void ShowOneHomeCard()
     {
         bool isResultShown = ChangeResultInfoBar.IsOpen;
-        bool isOfferShown = !isResultShown && ReapplyOfferInfoBar.IsOpen;
-        bool isOrganizationCardShown = !isResultShown && !isOfferShown && organizationCardForHome is not null;
-        bool isIntroductionShown = !isResultShown && !isOfferShown && !isOrganizationCardShown && isIntroductionOpen;
+        bool isOrganizationCardShown = !isResultShown && organizationCardForHome is not null;
+        bool isIntroductionShown = !isResultShown && !isOrganizationCardShown && isIntroductionOpen;
+        bool isOnHome = currentPage == AppPage.Home;
+
+        // The offer is made the first time Home has no other card to show, and only
+        // while the switch is off and can be turned on here: not when it is on already,
+        // and not when Windows or an organization decides it.
+        bool isNoOtherCardShown = !isResultShown && !isOrganizationCardShown && !isIntroductionShown;
+        if (isOnHome
+            && isNoOtherCardShown
+            && !isStartWithWindowsOfferOpen
+            && !appPreferences.HasOfferedStartWithWindows
+            && startupTaskStateShown == StartupTaskState.Disabled
+            && AppWindow.IsVisible)
+        {
+            isStartWithWindowsOfferOpen = true;
+            SavePreferences(appPreferences with { HasOfferedStartWithWindows = true });
+        }
+
+        bool isStartWithWindowsOfferShown = isNoOtherCardShown && isStartWithWindowsOfferOpen && startupTaskStateShown == StartupTaskState.Disabled;
 
         ChangeResultInfoBar.Visibility = isResultShown ? Visibility.Visible : Visibility.Collapsed;
-        ReapplyOfferInfoBar.Visibility = isOfferShown ? Visibility.Visible : Visibility.Collapsed;
         OrganizationCard.Visibility = isOrganizationCardShown ? Visibility.Visible : Visibility.Collapsed;
         IntroductionCard.Visibility = isIntroductionShown ? Visibility.Visible : Visibility.Collapsed;
+        StartWithWindowsCard.Visibility = isStartWithWindowsOfferShown ? Visibility.Visible : Visibility.Collapsed;
 
-        bool isOnHome = currentPage == AppPage.Home;
-        HomeCardSlot.Visibility = isOnHome && (isResultShown || isOfferShown || isOrganizationCardShown || isIntroductionShown)
+        HomeCardSlot.Visibility = isOnHome && (isResultShown || isOrganizationCardShown || isIntroductionShown || isStartWithWindowsOfferShown)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -615,7 +660,7 @@ public sealed partial class MainWindow : Window
         FindingsText.Text = DnsProtectionDescriber.DescribeFindings(evaluation);
         FindingsPanel.Visibility = evaluation.Findings.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        ShowExplanation(DnsExplainer.Explain(observation, evaluation), observation.ObservedAtUtc);
+        ShowExplanation(DnsExplainer.Explain(observation, evaluation));
 
         ConnectivityText.Text = DnsObservationDescriber.DescribeConnectivity(observation.WindowsConnectivityState);
         ActiveConnectionText.Text = DnsObservationDescriber.DescribeActiveConnections(observation);
@@ -654,8 +699,6 @@ public sealed partial class MainWindow : Window
         ChangeNotificationText.Text = string.Create(
             CultureInfo.CurrentCulture,
             $"Windows network status changes: {observationMonitor.WindowsNetworkStatusChangeCount}. DNS configuration change signals: {observationMonitor.DnsConfigurationChangeSignalCount} (watching {dnsConfigurationChangeNotifier.WatchedKeyCount} places where Windows keeps DNS settings{(dnsConfigurationChangeNotifier.HasLostNotifications ? "; WARNING: some change notifications were lost" : string.Empty)}). Last check: {DnsObservationDescriber.DescribeTrigger(observation.Trigger)}.");
-
-        ShowReapplyOffer(observation);
 
 #if DNSGUARDIAN_SCREENSHOT_STATES
         string screenshotExtra = ScreenshotStates.FindExtra(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
@@ -1339,59 +1382,6 @@ public sealed partial class MainWindow : Window
             currentStateIconName));
     }
 
-    /// <summary>
-    /// Shows or hides the offer to set the last provider again. The offer is a button: DNS
-    /// is never changed because the app started (PRD section 26).
-    /// </summary>
-    private void ShowReapplyOffer(DnsObservation observation)
-    {
-        profileOfferedAfterStart = wasReapplyOfferDismissed || isDnsChangeRunning
-            ? null
-            : BetweenRunsDnsOffer.FindProfileToOfferAfterStart(appPreferences, DnsProfile.BuiltIn, observation);
-
-        if (profileOfferedAfterStart is null)
-        {
-            ReapplyOfferInfoBar.IsOpen = false;
-            ShowOneHomeCard();
-            return;
-        }
-
-        ReapplyOfferInfoBar.Message = $"You last set {profileOfferedAfterStart.DisplayName} through DNS Guardian, and Windows is not using it now. Nothing has been changed. Windows will ask for your approval if you choose to set it again.";
-        ReapplyOfferButton.Content = $"Use {profileOfferedAfterStart.DisplayName}";
-        ReapplyOfferInfoBar.IsOpen = true;
-        ShowOneHomeCard();
-    }
-
-    private async void OnReapplyOfferClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        DnsProfile? offeredProfile = profileOfferedAfterStart;
-        if (offeredProfile is not null)
-        {
-            await ApplyProfileChosenByUserAsync(offeredProfile);
-        }
-    }
-
-    private void OnReapplyOfferClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
-    {
-        // Closed by the user: not offered again until the app is started again.
-        if (closedEventArguments.Reason == InfoBarCloseReason.CloseButton)
-        {
-            wasReapplyOfferDismissed = true;
-        }
-
-        ShowOneHomeCard();
-    }
-
-    private void OnKeepDnsSettingsChanged(object sender, RoutedEventArgs routedEventArguments)
-    {
-        if (isShowingPreferences)
-        {
-            return;
-        }
-
-        SavePreferences(appPreferences with { KeepDnsSettingsBetweenRuns = KeepDnsSettingsCheckBox.IsChecked == true });
-    }
-
     private void SavePreferences(AppPreferences newPreferences)
     {
         appPreferences = newPreferences;
@@ -1402,74 +1392,25 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Called when the user chose Exit. Returns true when the app may end now.
+    /// Called when the user chose Exit. Returns true when the app may end now. Exiting
+    /// changes nothing in Windows and asks nothing: the settings applied through DNS
+    /// Guardian are Windows settings and stay.
     /// </summary>
     /// <remarks>
-    /// For a user who chose not to keep DNS settings between runs, and whose provider is in
-    /// use, this asks whether to go back to automatic DNS first. Exiting never changes DNS
-    /// without that answer and the Windows approval prompt that follows it.
+    /// The one time the app does not end at once is while a DNS change is running: the
+    /// change is watched from this process, and ends within about half a minute. The
+    /// window is then brought forward, where Home says where the change stands.
     /// </remarks>
-    public async Task<bool> ConfirmExitAsync()
+    public bool MayExitNow()
     {
-        if (isDnsChangeRunning)
-        {
-            ShowAndBringToFront();
-            AnnounceToScreenReader(ChangeProgressTitleText, "A DNS change is still running. Exit when it has finished.", "DnsGuardianDnsChange");
-            return false;
-        }
-
-        DnsObservation observation = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
-        IReadOnlyList<DnsProfile> availableProfiles = DnsProfile.BuiltIn;
-        if (!BetweenRunsDnsOffer.ShouldOfferAutomaticDnsOnExit(appPreferences, availableProfiles, observation))
+        if (!isDnsChangeRunning)
         {
             return true;
         }
 
-        DnsProfile profileInUse = BetweenRunsDnsOffer.FindLastAppliedProfile(appPreferences, availableProfiles)!;
         ShowAndBringToFront();
-
-        ContentDialog exitDialog = new()
-        {
-            XamlRoot = Content.XamlRoot,
-            Title = "Go back to automatic DNS before exiting?",
-            Content = new TextBlock
-            {
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                Text = $"Windows is set to use {profileInUse.DisplayName}. You chose not to keep your DNS settings when DNS Guardian is closed. Going back to automatic DNS needs your approval in a Windows prompt and takes about ten seconds. Lookups are then usually not encrypted. DNS Guardian will offer {profileInUse.DisplayName} again the next time it starts.",
-            },
-            // Three buttons share one row: labels of twenty characters were cut off on a
-            // 1280x800 screen (issue 15). These answer the question in the title.
-            PrimaryButtonText = "Yes, go back",
-            SecondaryButtonText = "No, just exit",
-            CloseButtonText = "Don't exit",
-            DefaultButton = ContentDialogButton.Close,
-        };
-
-        ContentDialogResult answer;
-        try
-        {
-            answer = await exitDialog.ShowAsync();
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            // Another dialog is already open in this window. The user answers that one first.
-            return false;
-        }
-
-        if (answer == ContentDialogResult.Secondary)
-        {
-            return true;
-        }
-
-        if (answer != ContentDialogResult.Primary)
-        {
-            return false;
-        }
-
-        // The provider stays remembered, so that it is offered again at the next start.
-        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: false);
-        return changeResult?.Outcome is DnsChangeOutcome.Completed or DnsChangeOutcome.NoChangeNeeded;
+        AnnounceToScreenReader(ChangeProgressTitleText, "A DNS change is still running. Exit when it has finished.", "DnsGuardianDnsChange");
+        return false;
     }
 
     /// <summary>Describes the two Quad9 services DNS Guardian sets. The list is fixed.</summary>
@@ -1503,15 +1444,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ShowExplanation(DnsExplanation explanation, DateTimeOffset checkedAtUtc)
+    /// <summary>
+    /// Fills the two sections of Details that are written from what was observed. What
+    /// else the explanation holds (who answers, the reasons, the observed facts) is
+    /// already on Details and on Technical details, and is not repeated.
+    /// </summary>
+    private void ShowExplanation(DnsExplanation explanation)
     {
-        ExplanationLeadText.Text = HomeDescriber.DescribeExplanationLead(explanation.StateName, checkedAtUtc, DateTimeOffset.Now, CultureInfo.CurrentCulture);
         ExplanationMeaningText.Text = explanation.WhatThisMeans;
-        ExplanationProviderText.Text = explanation.WhoAnswersYourLookups;
-        ExplanationReasonsText.Text = string.Join(Environment.NewLine, explanation.Reasons);
-        ExplanationReasonsPanel.Visibility = explanation.Reasons.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         ExplanationSuggestionsText.Text = string.Join(Environment.NewLine + Environment.NewLine, explanation.WhatYouCanDo);
-        ExplanationTechnicalDetailsText.Text = string.Join(Environment.NewLine, explanation.TechnicalDetails);
     }
 
     private static string DescribeBuild()
@@ -1601,7 +1542,6 @@ public sealed partial class MainWindow : Window
             return false;
         }
 
-        SavePreferences(appPreferences with { LastAppliedProfileId = profile.ProfileId });
         return true;
     }
 
@@ -1668,34 +1608,6 @@ public sealed partial class MainWindow : Window
             ShowWhichChangesAreOffered();
         }
 
-        if (changeResult?.Outcome != DnsChangeOutcome.Completed)
-        {
-            return;
-        }
-
-        // Restoring can put a provider back as well as take one away. The provider now in
-        // effect, if it is one from the list, is the one "last set through DNS Guardian":
-        // otherwise exiting with "keep my DNS settings" unticked asked nothing after a
-        // restore that brought Quad9 back (acceptance pre-check, Milestone 9 step f).
-        DnsObservation observationAfterRestore = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
-        DnsProfile? profileNowInEffect = DnsProfile.BuiltIn
-            .FirstOrDefault(profile => DnsChangeCoordinator.FindProfileVerificationProblem(observationAfterRestore, profile) is null);
-        if (appPreferences.LastAppliedProfileId != profileNowInEffect?.ProfileId)
-        {
-            SavePreferences(appPreferences with { LastAppliedProfileId = profileNowInEffect?.ProfileId });
-        }
-    }
-
-    /// <summary>
-    /// After the user deliberately went back to other settings, the provider they had set
-    /// is no longer offered again at the next start.
-    /// </summary>
-    private void ForgetLastAppliedProfileAfter(DnsChangeResult? changeResult)
-    {
-        if (changeResult?.Outcome == DnsChangeOutcome.Completed && appPreferences.LastAppliedProfileId is not null)
-        {
-            SavePreferences(appPreferences with { LastAppliedProfileId = null });
-        }
     }
 
     private async void OnUseAutomaticDnsClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -1721,8 +1633,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        DnsChangeResult? changeResult = await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: true);
-        ForgetLastAppliedProfileAfter(changeResult);
+        await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: true);
     }
 
     /// <summary>
@@ -1772,7 +1683,6 @@ public sealed partial class MainWindow : Window
         ShowPage(AppPage.Home);
 
         SetDnsChangeButtonsEnabled(false);
-        ReapplyOfferInfoBar.IsOpen = false;
         ChangeResultInfoBar.IsOpen = false;
         ShowDnsChangeProgress(DnsChangeResultDescriber.WaitingForApproval);
 
@@ -1799,9 +1709,9 @@ public sealed partial class MainWindow : Window
         SetDnsChangeButtonsEnabled(true);
         HideDnsChangeProgress();
 
-        // Shown and recorded at once rather than when the UI thread gets to it: after
-        // "Use automatic DNS and exit" the app ends before it would, and the change
-        // would then be found at the next start and reported as someone else's.
+        // Shown and recorded at once rather than when the UI thread gets to it: if the
+        // app were exited first, the change would be found at the next start and
+        // reported as someone else's.
         DnsObservation observationAfterChange = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
         ShowObservation(observationAfterChange);
 
@@ -1963,6 +1873,7 @@ public sealed partial class MainWindow : Window
         bool isOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
         bool canBeChangedHere = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
 
+        startupTaskStateShown = startupTask?.State;
         isShowingStartupTaskState = true;
         StartupTaskSwitch.IsOn = isOn;
         StartupTaskSwitch.IsEnabled = canBeChangedHere;
@@ -1988,6 +1899,9 @@ public sealed partial class MainWindow : Window
         OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        // The offer on Home depends on this state.
+        ShowOneHomeCard();
     }
 
     private static async Task<StartupTask?> TryGetStartupTaskAsync()

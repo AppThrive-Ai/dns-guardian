@@ -179,33 +179,19 @@ Further rules:
   the snapshot is kept so `Restore previous settings` can try again.
 - The snapshot holds, per adapter, only the settings from before the most recent change.
 
-### Offers at start and at exit
+### Nothing at start, nothing at exit
 
-By default, settings applied through DNS Guardian stay in place when the app is closed.
-A user can turn off `Keep my DNS settings when DNS Guardian is closed` (owner decision,
-2026-12-06). Then:
+Settings applied through DNS Guardian stay in place when the app is closed. Starting or
+exiting never changes DNS, and the app neither asks at exit nor offers a provider at
+start. The choice that allowed both (owner decision of 2026-12-06) was removed by the
+owner on 2026-12-08, and with it one path that could lead to a DNS change. The app may
+offer once, on Home, to turn on Start with Windows; that starts the observer and nothing
+else.
 
-- On exit, if the provider last set through DNS Guardian is in use, the app asks whether
-  to go back to automatic DNS first. The choices are to do that and exit, to exit and keep
-  the provider, or not to exit.
-- After the next start, if Windows reports normal Internet access and that provider is not
-  in use, the app shows an offer with a `Use <name>` button. It can be closed.
-
-Both are questions. Starting or exiting never changes DNS by itself. An accepted offer is
-an ordinary change: the same helper, the same Windows approval prompt, the same snapshot,
-watch and rollback. The offer is worked out again after every observation, so a network
-change can make it appear (for example once a network's sign-in is complete) or go away,
-but a network change never accepts it. The offer to set a provider is not shown while
-Windows reports anything other than normal Internet access, so secure DNS is not offered
-on a network that still needs sign-in.
-
-The choice and the identifier of the last provider are kept in `preferences.json` in the
-app's own data folder. Any program running as the user can edit that file. It only decides
-what the app offers; nothing privileged reads it, and it cannot cause a change without the
-user's click and the Windows prompt. Nothing changes if the app crashes, is ended by
-Windows, or the PC shuts down: the settings then stay as they were. A permanently running
-administrator service that would make these changes without prompts was declined by the
-owner.
+What the window offers is decided from the last observation (`DnsChangeOffers`): a choice
+that is already set is not offered, so that Windows is not asked to approve a change of
+nothing. That is a matter of presentation. It is not a check the change relies on: the
+helper reads the settings itself, and decides for itself whether anything is changed.
 
 ## Monitoring, the change history and notifications (Milestone 6)
 

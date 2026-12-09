@@ -215,7 +215,7 @@ One step away, on the Details page: why, in one sentence, and every connection w
 Primary actions:
 
 - Verify now
-- Explain my DNS
+- Details, which holds the explanation (owner's revision, 2026-12-08: the explanation is no longer a page or an action of its own)
 - Change DNS provider
 - Restore previous settings
 - Settings
@@ -227,6 +227,8 @@ Provide deterministic, local, plain-language explanations derived from observed 
 No cloud AI is required. No DNS configuration details are sent to AppThrive.
 
 Advanced technical details should be expandable.
+
+Owner's revision, 2026-12-08: the explanation is part of the Details page, as closed sections ("What this means", "What you can do", "When settings change") under the settings it explains. The technical details are a page behind Details.
 
 ## 12. DNS provider model
 
@@ -461,7 +463,7 @@ Prefer understandable application data formats over registry-heavy configuration
 
 Start-with-Windows is optional. On startup, observe and evaluate first. Do not mutate DNS merely because the app launched.
 
-Owner decision, 2026-12-06: a user who turned off "Keep my DNS settings when DNS Guardian is closed" may be offered, never forced, two changes: to set the last provider again after the app starts, and to return to automatic DNS when they exit. The app only asks. DNS changes only when the user accepts, through the normal transactional path with its Windows approval prompt.
+Owner's revision, 2026-12-08 (replaces the decision of 2026-12-06): there is no choice to undo DNS settings when the app is closed, and nothing is offered at start or asked at exit. Settings applied through DNS Guardian are Windows settings: they stay when the app is closed or uninstalled. Exit from the notification-area menu exits. The app may offer once, as a card on Home, to turn on Start-with-Windows; that only starts the observer.
 
 ## 27. Microsoft Store goal
 

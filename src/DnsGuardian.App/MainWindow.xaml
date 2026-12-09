@@ -171,7 +171,8 @@
                 <!--
                     What Home no longer spells out: why the state is what it is, every
                     connection with its setting and addresses, and the latest change.
-                    From here the explanation, the history and the technical details.
+                    The explanation is here too, in closed sections; the history and
+                    the technical details are pages behind it.
                 -->
                 <StackPanel x:Name="DetailsPage" Spacing="12" Visibility="Collapsed">
                     <TextBlock x:Name="WhySentenceText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
@@ -183,6 +184,24 @@
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
+
+                    <!--
+                        What the Explain my DNS page said, as three closed sections. The
+                        first two are written on this PC from what was observed, and
+                        rewritten after every check; the third is the same in every state.
+                    -->
+                    <StackPanel Spacing="4">
+                        <Expander Header="What this means" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                            <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </Expander>
+                        <Expander Header="What you can do" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                            <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </Expander>
+                        <Expander Header="When settings change" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
+                            <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin." />
+                        </Expander>
+                    </StackPanel>
+
                     <TextBlock
                         x:Name="LastChangeText"
                         Style="{StaticResource CaptionTextBlockStyle}"
@@ -192,18 +211,6 @@
 
                     <!-- The pages behind Details. Opening a page changes nothing in Windows. -->
                     <StackPanel Spacing="4" Margin="0,4,0,0">
-                        <Button Click="OnPageLinkClicked" Tag="Explain" Style="{StaticResource DnsGuardianPageRowButtonStyle}" AutomationProperties.Name="Explain my DNS">
-                            <Grid ColumnSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE946;" FontSize="16" />
-                                <TextBlock Grid.Column="1" Text="Explain my DNS" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                                <FontIcon Grid.Column="2" Glyph="&#xE76C;" FontSize="12" />
-                            </Grid>
-                        </Button>
                         <Button Click="OnPageLinkClicked" Tag="History" Style="{StaticResource DnsGuardianPageRowButtonStyle}" AutomationProperties.Name="History">
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions>
@@ -229,39 +236,7 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                </StackPanel>
 
-                <!--
-                    The explanation is written on this PC from what was observed. It is
-                    rewritten after every check while it is open, so it never describes an
-                    older state than the one shown above.
-                -->
-                <StackPanel x:Name="ExplainPage" Spacing="12" Visibility="Collapsed">
-                    <TextBlock x:Name="ExplanationLeadText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="What this means" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Who answers your lookups" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="ExplanationProviderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel x:Name="ExplanationReasonsPanel" Spacing="4">
-                        <TextBlock Text="Why" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="ExplanationReasonsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="What you can do" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Expander Header="Technical details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                        <TextBlock x:Name="ExplanationTechnicalDetailsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </Expander>
-                    <!-- The same in every state: what DNS Guardian does when settings change, and what it never does. -->
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="When settings change" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin." />
-                    </StackPanel>
                     <TextBlock
                         Text="This explanation is written on this PC from your current settings. Nothing about your DNS is sent anywhere."
                         Style="{StaticResource CaptionTextBlockStyle}"
@@ -415,9 +390,12 @@
                             Visibility="Collapsed"
                             Click="OnOpenWindowsStartupSettingsClicked" />
 
-                        <TextBlock Text="When DNS Guardian is closed" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" Margin="0,12,0,0" />
-                            <CheckBox x:Name="KeepDnsSettingsCheckBox" Content="Keep my DNS settings when DNS Guardian is closed" Checked="OnKeepDnsSettingsChanged" Unchecked="OnKeepDnsSettingsChanged" />
-                            <TextBlock TextWrapping="Wrap" Text="On (recommended): the settings you apply are Windows settings. They stay in place when you exit DNS Guardian, across restarts, and if you uninstall it, and you are not asked again. Off: when you exit, DNS Guardian asks whether to go back to automatic DNS, and when you start it again it offers to set your provider again. Windows asks for approval each time." />
+                        <!--
+                            In place of the former choice to go back to automatic DNS on
+                            exit (removed, owner's revision of 2026-12-08): what is true
+                            of every setting applied through DNS Guardian.
+                        -->
+                        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="The settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled." />
 
                         <!-- There is no Exit in the window: the notification-area menu is the one way to exit. -->
                         <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="Closing the window keeps DNS Guardian running in the notification area. To exit, right-click its icon there and choose Exit." />
@@ -504,10 +482,10 @@
         </ScrollViewer>
 
         <!--
-            One card above Home's footer, never more: the result of a change, the offer
-            to set the provider again, the organization or VPN card, or the introduction,
-            in that order of precedence (ShowOneHomeCard). The next one shows when the
-            one before it is closed.
+            One card above Home's footer, never more: the result of a change, the
+            organization or VPN card, the introduction, or the offer to start with
+            Windows, in that order of precedence (ShowOneHomeCard). The next one shows
+            when the one before it is closed.
         -->
         <StackPanel x:Name="HomeCardSlot" Grid.Row="2" Margin="24,0,24,12">
             <!--
@@ -533,12 +511,6 @@
                 </StackPanel>
             </InfoBar>
 
-            <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" IsIconVisible="False" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
-                <InfoBar.ActionButton>
-                    <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
-                </InfoBar.ActionButton>
-            </InfoBar>
-
             <Border x:Name="OrganizationCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
                 <StackPanel Spacing="4">
                     <TextBlock x:Name="OrganizationCardTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
@@ -561,6 +533,32 @@
                     <Button Grid.Column="1" Click="OnCloseIntroductionClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this introduction" ToolTipService.ToolTip="Close this introduction" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                         <FontIcon Glyph="&#xE711;" FontSize="12" />
                     </Button>
+                </Grid>
+            </Border>
+
+            <!--
+                Offered once, the first time Home has no other card to show, and only
+                while the switch on Settings is off and can be turned on here. Turn on
+                is that same switch. Starting with Windows only observes.
+            -->
+            <Border x:Name="StartWithWindowsCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
+                <Grid ColumnSpacing="8" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Start with Windows?" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian then watches from the notification area and tells you when your DNS protection changes. It only observes." />
+                    </StackPanel>
+                    <Button Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" ToolTipService.ToolTip="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
+                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                    </Button>
+                    <Button x:Name="TurnOnStartWithWindowsButton" Grid.Row="1" Grid.ColumnSpan="2" Content="Turn on" Click="OnTurnOnStartWithWindowsClicked" HorizontalAlignment="Right" />
                 </Grid>
             </Border>
         </StackPanel>

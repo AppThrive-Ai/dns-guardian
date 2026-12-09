@@ -30,9 +30,9 @@ As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Win
 
 ## Between runs
 
-By default, settings applied through DNS Guardian are Windows settings: they stay in place when the app is closed, across restarts, and after uninstalling, and the app does not ask about them.
+Settings applied through DNS Guardian are Windows settings: they stay in place when the app is closed, across restarts, and after uninstalling. The app does not ask about them at exit and offers nothing at start (owner's revision of 2026-12-08; before it, a user could choose to be asked on exit whether to go back to automatic DNS). Starting or exiting the app never changes DNS. If the app crashes or the PC shuts down, nothing changes.
 
-The user can turn off `Keep my DNS settings when DNS Guardian is closed`. Then the app asks on exit whether to go back to automatic DNS, and after the next start it offers to set the last provider again. These are offers. Starting or exiting the app never changes DNS by itself, and each accepted offer shows a Windows approval prompt. If the app crashes or the PC shuts down, nothing changes. The provider is offered only while Windows reports normal Internet access.
+The window does not offer a change that would change nothing: on Change DNS a choice that is already set on every connection DNS Guardian changes says "In use", and `Restore previous settings` is offered only when the app's own history says DNS Guardian made the last change and has not restored since, or cannot say. This only decides what is offered. The helper reads the settings itself and decides for itself.
 
 ## Automatic behavior
 
@@ -82,7 +82,7 @@ No notification is shown:
 Selecting a notification opens DNS Guardian. A notification never changes DNS, and neither
 does a change that was noticed: DNS Guardian does not put settings back by itself.
 
-`Recent DNS changes` in the window lists the changes of DNS settings that were seen,
+The History page in the window lists the changes of DNS settings that were seen,
 newest first: the connection, the servers and encryption settings before and after, the
 time, and what is known about who made the change. There are three answers to that:
 

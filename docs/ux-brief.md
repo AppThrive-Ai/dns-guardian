@@ -737,7 +737,8 @@ section holds.
 31. **Ten fixes from a review against the two people of section 1** (owner,
     2026-12-08; mock-up `artifacts/concepts/d-decision.png` for the first three).
     Nothing here changes how DNS is modified; the helper's own checks stay as they
-    are and stay authoritative. Built so far: the first five and the last two below.
+    are and stay authoritative. The sixth item below removes one path that modified
+    DNS.
     - **The decision on Home.** Under `Use Quad9`, two lines replace "Windows asks for
       your approval first": "Sets encrypted DNS from Quad9, a non-profit." and "Windows
       asks you first, and you can undo it." Where the first line had more to say it is
@@ -794,6 +795,38 @@ section holds.
       encrypted". `DNS Not Secured`: "Website lookups are not set to be encrypted". `No
       Internet`: "DNS cannot be checked without a connection". The others are
       unchanged.
+    - **"Keep my DNS settings when DNS Guardian is closed" is removed** (the owner's
+      revision of the decision of 2026-12-06): the setting, the dialog on exit, going
+      back to automatic DNS on exit, and the card "Set your DNS provider again?". Exit
+      from the tray exits. On Settings, in its place: "The settings you apply are
+      Windows settings. They stay when DNS Guardian is closed or uninstalled." The two
+      stored values that only this needed (the setting, and the provider last set
+      through the app) are no longer kept; a file that has them is still read. Kept,
+      as told to the owner beforehand: Exit is refused while a DNS change is running,
+      and the window comes forward instead.
+    - **One explanation.** The Explain my DNS page is gone. Details has, in order: its
+      sentence, the connection cards, the settings note; three closed sections, "What
+      this means", "What you can do" and "When settings change", with the page's texts
+      unchanged; the last change; the rows `History` and `Technical details`; and the
+      closing note "This explanation is written on this PC from your current settings.
+      Nothing about your DNS is sent anywhere." Not moved, because Details or Technical
+      details already says it: "Who answers your lookups" (the connection cards name
+      who answers each connection), the reasons (the sentence at the top of Details,
+      and "Why this status" on Technical details), and the expander "Technical
+      details" (the Technical details page). Also not moved, and not strictly a
+      duplicate: the page's first line, "For <state>, as checked today at <time>.";
+      the state is in the window's title and the time in Home's footer, and the
+      sections are rewritten with every check.
+    - **Start with Windows, offered once.** A card, the first time Home has no other
+      card to show: "Start with Windows?" / "DNS Guardian then watches from the
+      notification area and tells you when your DNS protection changes. It only
+      observes.", with `Turn on` at the right and a close button named "Close this
+      offer". `Turn on` is the switch on Settings. Engineering notes: the card is
+      offered only while that switch is off and can be turned on here, so not when it
+      is on already or when Windows or an organization decides it; it is recorded as
+      offered when it is first on screen (`HasOfferedStartWithWindows`), and stays
+      until it is closed or the app ends. Order of Home's cards: the result of a
+      change, the organization or VPN card, the introduction, this offer.
 
 ### Wording from the mock-ups
 

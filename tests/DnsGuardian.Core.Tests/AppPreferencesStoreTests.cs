@@ -9,7 +9,7 @@ namespace DnsGuardian.Core.Tests;
 /// <summary>
 /// Preferences are read from a file any program running as the user can edit. Whatever is
 /// in it, loading must not throw, and anything unreadable must give the defaults, which
-/// offer nothing and change nothing.
+/// change nothing.
 /// </summary>
 public sealed class AppPreferencesStoreTests : IDisposable
 {
@@ -28,14 +28,6 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
-    public void Default_KeepsDnsSettingsBetweenRuns_AndRemembersNoProvider()
-    {
-        // The default is the behavior the PRD describes: settings stay, nothing is asked.
-        Assert.True(AppPreferences.Default.KeepDnsSettingsBetweenRuns);
-        Assert.Null(AppPreferences.Default.LastAppliedProfileId);
-    }
-
-    [Fact]
     public void Default_ShowsNotifications()
     {
         Assert.True(AppPreferences.Default.ShowNotifications);
@@ -46,11 +38,7 @@ public sealed class AppPreferencesStoreTests : IDisposable
     {
         File.WriteAllText(FilePath, "{ \"KeepDnsSettingsBetweenRuns\": false, \"LastAppliedProfileId\": \"quad9-secure\" }");
 
-        AppPreferences loaded = new AppPreferencesStore(FilePath).Load();
-
-        Assert.False(loaded.KeepDnsSettingsBetweenRuns);
-        Assert.Equal("quad9-secure", loaded.LastAppliedProfileId);
-        Assert.True(loaded.ShowNotifications);
+        Assert.True(new AppPreferencesStore(FilePath).Load().ShowNotifications);
     }
 
     [Fact]
@@ -73,11 +61,43 @@ public sealed class AppPreferencesStoreTests : IDisposable
     public void SavedPreferences_AreLoadedBackUnchanged()
     {
         AppPreferencesStore store = new(FilePath);
-        AppPreferences preferences = new(KeepDnsSettingsBetweenRuns: false, LastAppliedProfileId: "user-home-provider");
+        AppPreferences preferences = new() { ShowNotifications = false, HasSeenIntroduction = true, HasOfferedStartWithWindows = true };
 
         Assert.True(store.TrySave(preferences));
 
         Assert.Equal(preferences, new AppPreferencesStore(FilePath).Load());
+    }
+
+    [Fact]
+    public void TheOfferToStartWithWindows_IsNotYetMade_OnANewInstallationOrAfterAnUpgrade()
+    {
+        Assert.False(AppPreferences.Default.HasOfferedStartWithWindows);
+
+        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": true, "LastAppliedProfileId": null, "ShowNotifications": true, "HasSeenIntroduction": true }""");
+        Assert.False(new AppPreferencesStore(FilePath).Load().HasOfferedStartWithWindows);
+    }
+
+    [Fact]
+    public void AFileFromABuildThatHadTheChoiceToKeepDnsSettings_IsStillRead_AndTheRetiredValuesAreDropped()
+    {
+        // The choice was removed on 2026-12-08. A person who had turned it off keeps
+        // their other choices, and the next save no longer writes the retired values.
+        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": false, "LastAppliedProfileId": "quad9-secure", "ShowNotifications": false, "HasPreviousSettingsToRestore": true, "HasSeenIntroduction": true }""");
+        AppPreferencesStore store = new(FilePath);
+
+        AppPreferences preferences = store.Load();
+
+        Assert.False(preferences.ShowNotifications);
+        Assert.True(preferences.HasSeenIntroduction);
+        Assert.Null(preferences.KeepDnsSettingsBetweenRuns);
+        Assert.Null(preferences.LastAppliedProfileId);
+        Assert.Null(preferences.HasPreviousSettingsToRestore);
+
+        Assert.True(store.TrySave(preferences));
+        string savedText = File.ReadAllText(FilePath);
+        Assert.DoesNotContain("KeepDnsSettingsBetweenRuns", savedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("LastAppliedProfileId", savedText, StringComparison.Ordinal);
+        Assert.DoesNotContain("HasPreviousSettingsToRestore", savedText, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -85,21 +105,12 @@ public sealed class AppPreferencesStoreTests : IDisposable
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("""{"KeepDnsSettingsBetweenRuns":false}""")]
+    [InlineData("""{"ShowNotifications":"no"}""")]
     [InlineData("""{"KeepDnsSettingsBetweenRuns":"no","LastAppliedProfileId":null}""")]
-    [InlineData("""{"KeepDnsSettingsBetweenRuns":false,"LastAppliedProfileId":""}""")]
-    [InlineData("""{"KeepDnsSettingsBetweenRuns":false,"LastAppliedProfileId":null,"Extra":1}""")]
+    [InlineData("""{"ShowNotifications":false,"Extra":1}""")]
     public void DamagedOrUnexpectedFile_GivesTheDefaults(string fileText)
     {
         File.WriteAllText(FilePath, fileText);
-
-        Assert.Equal(AppPreferences.Default, new AppPreferencesStore(FilePath).Load());
-    }
-
-    [Fact]
-    public void OverlongProviderIdentifier_GivesTheDefaults()
-    {
-        File.WriteAllText(FilePath, $$"""{"KeepDnsSettingsBetweenRuns":false,"LastAppliedProfileId":"{{new string('a', 65)}}"}""");
 
         Assert.Equal(AppPreferences.Default, new AppPreferencesStore(FilePath).Load());
     }
@@ -124,22 +135,5 @@ public sealed class AppPreferencesStoreTests : IDisposable
 
         Assert.True(store.TrySave(store.Load() with { HasSeenIntroduction = true }));
         Assert.True(new AppPreferencesStore(FilePath).Load().HasSeenIntroduction);
-    }
-
-    [Fact]
-    public void AFileFromAPreviewBuildThatKeptARestoreRecord_IsStillRead_AndTheRecordIsDropped()
-    {
-        File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": false, "LastAppliedProfileId": "quad9-secure", "ShowNotifications": true, "HasPreviousSettingsToRestore": true, "HasSeenIntroduction": true }""");
-        AppPreferencesStore store = new(FilePath);
-
-        AppPreferences preferences = store.Load();
-
-        Assert.False(preferences.KeepDnsSettingsBetweenRuns);
-        Assert.Equal("quad9-secure", preferences.LastAppliedProfileId);
-        Assert.True(preferences.HasSeenIntroduction);
-        Assert.Null(preferences.HasPreviousSettingsToRestore);
-
-        Assert.True(store.TrySave(preferences));
-        Assert.DoesNotContain("HasPreviousSettingsToRestore", File.ReadAllText(FilePath), StringComparison.Ordinal);
     }
 }

@@ -37,19 +37,18 @@ public partial class App : Application
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
         notificationAreaIcon.VerifyRequested += (_, _) => mainWindow.VerifyNow();
 
-        // Exit is offered in the notification-area menu and in the window, and is the same
-        // either way. The window may ask whether to go back to automatic DNS first, when
-        // the user chose not to keep DNS settings between runs. "Don't exit" keeps the app
-        // running.
-        async void ExitAfterConfirmation(object? sender, EventArgs eventArguments)
+        // Exit is in the notification-area menu only, and it just exits: nothing is asked
+        // and nothing is changed in Windows. The one exception is while a DNS change is
+        // still running, when the window comes forward instead (MainWindow.MayExitNow).
+        void ExitUnlessAChangeIsRunning(object? sender, EventArgs eventArguments)
         {
-            if (await mainWindow.ConfirmExitAsync())
+            if (mainWindow.MayExitNow())
             {
                 ExitApplication();
             }
         }
 
-        notificationAreaIcon.ExitRequested += ExitAfterConfirmation;
+        notificationAreaIcon.ExitRequested += ExitUnlessAChangeIsRunning;
 
         // The tray shows the state by icon (color and symbol) and always as tooltip text.
         mainWindow.EvaluationShown += (_, evaluation) =>
