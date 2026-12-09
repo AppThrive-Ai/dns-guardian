@@ -279,13 +279,14 @@ Rules:
 
 - Teal text on a light ground is 600 or darker; on Ink it is 300 or lighter. White text
   sits on 600 or darker. Teal 500 carries no small text on any ground.
-- Teal means `DNS Secured`, and nothing else. Amber, orange and grey keep their meaning
+- Teal means `DNS Secured` and the action that leads to it, and nothing else. Amber, orange and grey keep their meaning
   wherever a state is shown. All pass on both grounds: the light-theme set is at least 4.7:1 on Mist, the
   dark-theme set at least 6.6:1 on Ink.
-- Inside the app, teal appears in the app icon and as the `DNS Secured` color. Actions
-  keep the Windows system accent, as the owner's brief requires. Reasons: a teal action
-  button would blur what teal means, and a fixed accent would override the color the
-  person chose in Windows.
+- Inside the app, teal is the color of `DNS Secured`, of the one recommended action, and
+  of links: secured, and the way to it (owner, 2026-12-08). The Windows accent color is
+  not used inside the window, because it can be grey or can collide with a state color.
+  Contrast themes use Windows' colors. The recommended action is never shown in teal
+  where it would lower protection.
 - Type for brand surfaces is Segoe UI Variable, as in the app.
 
 Ratios are computed from the hex values.
@@ -381,9 +382,9 @@ This is why no state relies on color: each has its own shape and its own words. 
 | Window background | `MicaBackdrop` |
 | Card | `CardBackgroundFillColorDefaultBrush`, `CardStrokeColorDefaultBrush`, `OverlayCornerRadius` |
 | Text, secondary text | `TextFillColorPrimaryBrush`, `TextFillColorSecondaryBrush` |
-| Accent action | `AccentButtonStyle` |
+| Accent action (primary) | `AccentButtonStyle`, filled in the brand teal (section 6, decision 35) |
 | Other buttons | `DefaultButtonStyle` |
-| Links | `HyperlinkButton` |
+| Links | `HyperlinkButton`, teal and underlined (section 6, decision 35) |
 | Page title | `SubtitleTextBlockStyle` (20/28) |
 | Label | `BodyStrongTextBlockStyle` (14/20) |
 | Body | `BodyTextBlockStyle` (14/20) |
@@ -585,7 +586,8 @@ section holds.
     color. The Partly Secured evidence line is dashed, in the Partly Secured brush. The
     tray set and the notification image follow the taskbar's and the notification's theme.
 20. **Links are underlined** (owner, 2026-12-08), on Home and on every page. Link color
-    follows the Windows accent color, which can be close to the color of plain text.
+    is the brand teal (decision 35); before, it followed the Windows accent color,
+    which can be close to the color of plain text. Links stay underlined.
 21. **One action row on Home** (owner, 2026-12-08): `Verify now`, the quiet action when
     shown, then `Explain my DNS`, wrapping to a second row in a narrow window. The page
     links wrap the same way.
@@ -976,6 +978,45 @@ section holds.
       script of its own, on the release checklist, to be the first step of that script.
     - "open source" is removed where the documents said it of DNS Guardian as a fact:
       the README's first sentence, the draft letter to Microsoft and the listing draft.
+
+35. **Button and link levels, in the brand teal** (owner, 2026-12-08; drawing
+    `artifacts/concepts/d-cta.png`). No control does anything different and no wording
+    changes.
+    - **Four levels.** Primary, filled teal: `Use Quad9` on Home and on Change DNS,
+      and only when the app recommends it; at most one on a screen. Secondary, the
+      ordinary button: `Restore`, `Restore previous settings`, `Use` (both), `Turn
+      on`, `Dismiss`, `Show a test notification`, `Clear this list`, the helper check,
+      and every dialog button. Quiet: `Check again`, `Details`, More, Back, closing a
+      card. Link, teal and underlined: navigation and explanation only ("See what was
+      found", the heading "Why DNS Guardian sets only Quad9", the About links); a link
+      never changes a setting.
+    - **Rules.** Color points only to the more protective choice: a button that
+      lowers protection is never primary. `Turn on` stays secondary. With signs of an
+      organization or a VPN, `Use Quad9` is secondary on Change DNS as well as on
+      Home. Teal means secured and the way to it, and nothing else.
+    - **Side by side, the preferred choice is on the right.** In the dialogs that is
+      `Cancel`, which is also the default button. No other place has two buttons, or
+      a button and a link, in one row, so nothing moved.
+    - **Colors.** The window's accent is the teal ramp, defined once in `App.xaml`
+      (800 `#0B4C54`, 700 `#0A626B`, 600 `#0B7880`, 500 `#0F9194`, 400 `#2BB1B1`, 300
+      `#5FD3CF`, 200 `#95DFDB`) under the names the Windows controls look up, so the
+      switch, the progress ring and links take it too. Primary button: light theme
+      600 with white text (5.2:1), under the pointer 700 (7.1:1), pressed 800 (9.7:1);
+      dark theme 300 with black text (11.7:1), under the pointer 200 (13.9:1), pressed
+      400 (8.0:1). The standard Windows treatment under the pointer and pressed was
+      not kept: it gives 4.4:1 and 2.6:1 in the light theme and 3.1:1 pressed in the
+      dark theme. Links: 700 in the light theme (6.4:1 on the page), 200 in the dark
+      theme (10.8:1). Contrast themes have no such entries and keep Windows' colors.
+    - **Engineering notes.** "Why DNS Guardian sets only Quad9" stays an expander,
+      because nothing a control does was to change; its heading is drawn as a link.
+      The drawing shows it as a bare link. Windows fills a dialog's default button
+      with the accent color, which would have made `Cancel` teal; inside the app's
+      dialogs the default button is drawn as an ordinary one
+      (`DialogButtonResources.xaml`) and keeps the focus. A future dialog whose
+      preferred answer confirms: `ContentDialog` puts its primary button on the left,
+      so the confirming action would be given as the dialog's secondary button, which
+      is drawn to the right of the primary, with `Cancel` as the primary on the left;
+      not built.
 
 ### Wording from the mock-ups
 

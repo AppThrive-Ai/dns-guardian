@@ -338,7 +338,8 @@
                 <!-- The heading is a text block so that it wraps: as plain text it was cut off after "only" at Text size 200% (issue 24). -->
                 <Expander AutomationProperties.Name="Why DNS Guardian sets only Quad9" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
                     <Expander.Header>
-                        <TextBlock Text="Why DNS Guardian sets only Quad9" TextWrapping="Wrap" />
+                        <!-- An explanation, so its heading is drawn as a link: teal and underlined. -->
+                        <TextBlock Text="Why DNS Guardian sets only Quad9" TextWrapping="Wrap" TextDecorations="Underline" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                     </Expander.Header>
                     <StackPanel Spacing="12">
                         <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it. After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers. DNS Guardian is not connected with Quad9." />

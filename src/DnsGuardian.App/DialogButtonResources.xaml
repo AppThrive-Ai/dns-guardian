@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Merged into each question the app asks (MainWindow.ShowWithCancelFocusedAsync).
+    Windows fills a dialog's default button with the accent color. Here the default
+    button is always Cancel, and the filled look is kept for the one action the app
+    recommends (docs/ux-brief.md, section 6, decision 35), so inside a dialog the
+    default button is drawn as an ordinary one. It keeps the keyboard focus and Enter.
+    A contrast theme has no entry and keeps Windows' own look.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <StaticResource x:Key="AccentButtonBackground" ResourceKey="ButtonBackground" />
+            <StaticResource x:Key="AccentButtonBackgroundPointerOver" ResourceKey="ButtonBackgroundPointerOver" />
+            <StaticResource x:Key="AccentButtonBackgroundPressed" ResourceKey="ButtonBackgroundPressed" />
+            <StaticResource x:Key="AccentButtonBackgroundDisabled" ResourceKey="ButtonBackgroundDisabled" />
+            <StaticResource x:Key="AccentButtonForeground" ResourceKey="ButtonForeground" />
+            <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="ButtonForegroundPointerOver" />
+            <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="ButtonForegroundPressed" />
+            <StaticResource x:Key="AccentButtonForegroundDisabled" ResourceKey="ButtonForegroundDisabled" />
+            <StaticResource x:Key="AccentButtonBorderBrush" ResourceKey="ButtonBorderBrush" />
+            <StaticResource x:Key="AccentButtonBorderBrushPointerOver" ResourceKey="ButtonBorderBrushPointerOver" />
+            <StaticResource x:Key="AccentButtonBorderBrushPressed" ResourceKey="ButtonBorderBrushPressed" />
+            <StaticResource x:Key="AccentButtonBorderBrushDisabled" ResourceKey="ButtonBorderBrushDisabled" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <StaticResource x:Key="AccentButtonBackground" ResourceKey="ButtonBackground" />
+            <StaticResource x:Key="AccentButtonBackgroundPointerOver" ResourceKey="ButtonBackgroundPointerOver" />
+            <StaticResource x:Key="AccentButtonBackgroundPressed" ResourceKey="ButtonBackgroundPressed" />
+            <StaticResource x:Key="AccentButtonBackgroundDisabled" ResourceKey="ButtonBackgroundDisabled" />
+            <StaticResource x:Key="AccentButtonForeground" ResourceKey="ButtonForeground" />
+            <StaticResource x:Key="AccentButtonForegroundPointerOver" ResourceKey="ButtonForegroundPointerOver" />
+            <StaticResource x:Key="AccentButtonForegroundPressed" ResourceKey="ButtonForegroundPressed" />
+            <StaticResource x:Key="AccentButtonForegroundDisabled" ResourceKey="ButtonForegroundDisabled" />
+            <StaticResource x:Key="AccentButtonBorderBrush" ResourceKey="ButtonBorderBrush" />
+            <StaticResource x:Key="AccentButtonBorderBrushPointerOver" ResourceKey="ButtonBorderBrushPointerOver" />
+            <StaticResource x:Key="AccentButtonBorderBrushPressed" ResourceKey="ButtonBorderBrushPressed" />
+            <StaticResource x:Key="AccentButtonBorderBrushDisabled" ResourceKey="ButtonBorderBrushDisabled" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

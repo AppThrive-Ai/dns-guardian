@@ -563,7 +563,7 @@ have new names:
 
 Home was reduced after the first round of this section (owner decision 89), and ten fixes
 from a review followed (owner decisions 91 and 92). The steps below are for the window as
-it is now. Every button that leads to the Windows prompt has a shield before its label.
+it is now. Every button that leads to the Windows prompt has a shield before its label. Inside the window the accent is the brand teal whatever accent color is set in Windows (check with a grey and an orange accent): `Use Quad9` is the only filled button, links are teal and underlined, the `Start with Windows` switch and the progress ring are teal, and in each dialog neither button is filled and `Cancel`, at the right, has the keyboard focus. With signs of an organization or a VPN, `Use Quad9` is an ordinary button on Home and on Change DNS. In a contrast theme Windows' own colors apply.
 
 Steps a to j change nothing on the PC, except that d asks you to change DNS in Windows
 Settings yourself. Steps k to p show a Windows prompt. Use a test PC or the acceptance

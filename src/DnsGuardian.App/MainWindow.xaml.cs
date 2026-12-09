@@ -109,6 +109,13 @@ public sealed partial class MainWindow : Window
     private bool isAwaitingStateAfterOwnChange;
     private DateTimeOffset lastWatchedObservationAtUtc = DateTimeOffset.MinValue;
     private bool isExiting;
+#if DNSGUARDIAN_SCREENSHOT_STATES
+    private bool isScreenshotDialogShown;
+#endif
+
+    // True when signs of an organization or a VPN were found, so that Use Quad9 is
+    // confirmed in the app before the Windows prompt. The button is then an ordinary one.
+    private bool isUseQuad9ConfirmedFirst;
 
     // Whether the last change DNS Guardian made since it was started was a restore.
     // Null until it has made one: the history alone cannot say which kind it was.
@@ -734,6 +741,7 @@ public sealed partial class MainWindow : Window
             $"Domain: {managedEnvironmentSignals.DomainJoinState}. Microsoft Entra ID: {managedEnvironmentSignals.EntraJoinState}. Device management: {(managedEnvironmentSignals.IsEnrolledInDeviceManagement is null ? "Unknown" : managedEnvironmentSignals.IsEnrolledInDeviceManagement.Value ? "Enrolled" : "NotEnrolled")}. Name-resolution rules set by policy: {managedEnvironmentSignals.PolicyNameResolutionRuleCount}; set on this PC: {managedEnvironmentSignals.LocalNameResolutionRuleCount}. DNS servers or suffixes set by policy: {(managedEnvironmentSignals.HasPolicyDnsClientSettings ? "yes" : "no")}. Assessment: {organizationAssessment.Likelihood}.");
 
         isOrganizationLikely = organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely;
+        isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication;
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely);
         ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment, homeSummary.OffersUseQuad9));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
@@ -761,6 +769,18 @@ public sealed partial class MainWindow : Window
         {
             ChangeResultInfoBar.IsOpen = false;
             ShowOneHomeCard();
+        }
+
+        // The dialog before Use automatic DNS, drawn without its button being chosen.
+        // Whatever is answered, nothing follows.
+        if (screenshotExtra == "AutomaticDnsDialog" && !isScreenshotDialogShown)
+        {
+            isScreenshotDialogShown = true;
+            _ = ShowWithCancelFocusedAsync(CreateUseAutomaticDnsDialog());
+        }
+        else if (screenshotExtra != "AutomaticDnsDialog")
+        {
+            isScreenshotDialogShown = false;
         }
 
         // The two steps of a running change, drawn without running one.
@@ -833,7 +853,11 @@ public sealed partial class MainWindow : Window
         UseQuad9HomeArea.Visibility = homeSummary.OffersUseQuad9 && !isDnsChangeRunning ? Visibility.Visible : Visibility.Collapsed;
         UseQuad9HomeFirstLineText.Text = homeSummary.UseQuad9Note;
         UseQuad9HomeSecondLineText.Text = HomeDescriber.UseQuad9SecondLine;
-        UseQuad9HomeButton.Style = (Style)Application.Current.Resources[organizationCard is null ? "AccentButtonStyle" : "DefaultButtonStyle"];
+        // The same holds on Change DNS: the filled look marks the one action the app
+        // recommends, and it does not recommend a change it will first question.
+        Style useQuad9Style = (Style)Application.Current.Resources[isUseQuad9ConfirmedFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
+        UseQuad9HomeButton.Style = useQuad9Style;
+        UseQuad9Button.Style = useQuad9Style;
 
         // The two lines under the button are also its help text, so a screen reader
         // reads them with the button.
@@ -1594,12 +1618,11 @@ public sealed partial class MainWindow : Window
             },
             PrimaryButtonText = "Use without blocking",
             CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
         };
 
         try
         {
-            if (await confirmationDialog.ShowAsync() != ContentDialogResult.Primary)
+            if (await ShowWithCancelFocusedAsync(confirmationDialog) != ContentDialogResult.Primary)
             {
                 return;
             }
@@ -1678,12 +1701,11 @@ public sealed partial class MainWindow : Window
             },
             PrimaryButtonText = "Change anyway",
             CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
         };
 
         try
         {
-            return await warningDialog.ShowAsync() == ContentDialogResult.Primary;
+            return await ShowWithCancelFocusedAsync(warningDialog) == ContentDialogResult.Primary;
         }
         catch (System.Runtime.InteropServices.COMException)
         {
@@ -1709,7 +1731,46 @@ public sealed partial class MainWindow : Window
     private async void OnUseAutomaticDnsClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         // This lowers protection, so it is confirmed before Windows shows its own prompt.
-        ContentDialog confirmationDialog = new()
+        if (await ShowWithCancelFocusedAsync(CreateUseAutomaticDnsDialog()) != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: true);
+    }
+
+    /// <summary>
+    /// Shows one of the app's questions with Cancel as the default button, so that it
+    /// has the keyboard focus and a stray Enter changes nothing, and with no button filled.
+    /// </summary>
+    /// <remarks>
+    /// Windows fills a dialog's default button with the accent color. Every question
+    /// the app asks is about a choice that lowers protection or may break something,
+    /// and the filled look is kept for the one action the app recommends
+    /// (docs/ux-brief.md, section 6, decision 35). DialogButtonResources.xaml draws the
+    /// default button as an ordinary one. Cancel stays the default button, because
+    /// that is what makes Windows put the focus on it reliably: giving it the focus
+    /// from code after the dialog opened did not always hold (local build of 2026-12-08).
+    /// </remarks>
+    private async Task<ContentDialogResult> ShowWithCancelFocusedAsync(ContentDialog dialog)
+    {
+        dialog.DefaultButton = ContentDialogButton.Close;
+        dialog.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///DialogButtonResources.xaml") });
+        if (Content is FrameworkElement windowContent)
+        {
+            dialog.RequestedTheme = windowContent.ActualTheme;
+        }
+
+        return await dialog.ShowAsync();
+    }
+
+    /// <summary>
+    /// The question asked before going back to automatic DNS. The choice that lowers
+    /// protection is never the filled button, and Cancel has the keyboard focus.
+    /// </summary>
+    private ContentDialog CreateUseAutomaticDnsDialog()
+    {
+        return new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
             Title = "Use automatic DNS?",
@@ -1721,15 +1782,7 @@ public sealed partial class MainWindow : Window
             },
             PrimaryButtonText = "Use automatic DNS",
             CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
         };
-
-        if (await confirmationDialog.ShowAsync() != ContentDialogResult.Primary)
-        {
-            return;
-        }
-
-        await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), offersRestoreOnResult: true);
     }
 
     /// <summary>

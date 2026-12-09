@@ -7,6 +7,20 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <!--
+                    The brand's teal ramp. Each value is written here once and used by
+                    name. In a merged dictionary so that the theme dictionaries below
+                    can refer to it.
+                -->
+                <ResourceDictionary>
+                    <Color x:Key="DnsGuardianTeal800">#0B4C54</Color>
+                    <Color x:Key="DnsGuardianTeal700">#0A626B</Color>
+                    <Color x:Key="DnsGuardianTeal600">#0B7880</Color>
+                    <Color x:Key="DnsGuardianTeal500">#0F9194</Color>
+                    <Color x:Key="DnsGuardianTeal400">#2BB1B1</Color>
+                    <Color x:Key="DnsGuardianTeal300">#5FD3CF</Color>
+                    <Color x:Key="DnsGuardianTeal200">#95DFDB</Color>
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
 
             <!--
@@ -20,13 +34,59 @@
             -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="#0B7880" />
+                    <!--
+                        The window's accent is the brand teal, not the color chosen in
+                        Windows: that one can be grey, or the color of a state
+                        (docs/ux-brief.md, section 6, decision 35). The names are the
+                        ones the Windows controls look up, so the filled button, links,
+                        the switch and the progress ring all take it. A contrast theme
+                        has no such entries and keeps Windows' own colors.
+                    -->
+                    <StaticResource x:Key="SystemAccentColor" ResourceKey="DnsGuardianTeal500" />
+                    <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="DnsGuardianTeal600" />
+                    <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="DnsGuardianTeal700" />
+                    <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="DnsGuardianTeal800" />
+                    <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="DnsGuardianTeal400" />
+                    <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="DnsGuardianTeal300" />
+                    <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="DnsGuardianTeal200" />
+
+                    <!--
+                        The filled button under the pointer and pressed. Windows would
+                        draw both by letting the ground show through, which leaves white
+                        text at 4.4:1 and then 2.6:1. These keep it at 7.1:1 and 9.7:1.
+                    -->
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource DnsGuardianTeal700}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource DnsGuardianTeal800}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
+
+                    <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="{StaticResource DnsGuardianTeal600}" />
                     <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemFillColorCautionBrush" />
                     <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#A8452F" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
+                    <!--
+                        The window's accent is the brand teal, not the color chosen in
+                        Windows: that one can be grey, or the color of a state
+                        (docs/ux-brief.md, section 6, decision 35). The names are the
+                        ones the Windows controls look up, so the filled button, links,
+                        the switch and the progress ring all take it. A contrast theme
+                        has no such entries and keeps Windows' own colors.
+                    -->
+                    <StaticResource x:Key="SystemAccentColor" ResourceKey="DnsGuardianTeal500" />
+                    <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="DnsGuardianTeal600" />
+                    <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="DnsGuardianTeal700" />
+                    <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="DnsGuardianTeal800" />
+                    <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="DnsGuardianTeal400" />
+                    <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="DnsGuardianTeal300" />
+                    <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="DnsGuardianTeal200" />
+
+                    <!-- As in the light theme: pressed, Windows would leave the text at 3.1:1. These give 13.9:1 and 8.0:1 with black text. -->
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource DnsGuardianTeal200}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource DnsGuardianTeal400}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="Black" />
+
                     <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="#00CCCC" />
                     <SolidColorBrush x:Key="DnsGuardianStatePartlySecuredBrush" Color="#FFC107" />
                     <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#D77757" />
@@ -109,8 +169,8 @@
             </Style>
 
             <!--
-                Every link is underlined. A link's color follows the accent color the
-                person chose in Windows, which can be close to the color of plain text, so
+                Every link is underlined and in the brand teal. A link leads to a page or
+                an explanation; it never changes a setting. The underline stays because
                 color alone must not be what marks a link.
             -->
             <Style TargetType="HyperlinkButton" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}">
