@@ -1,9 +1,25 @@
 name: Build, test, and package
 
+# A commit that changes documents only starts no run: it cannot change what is built,
+# tested or packaged. "Documents" are the files listed under paths-ignore, and nothing
+# else; a commit that touches any other file runs everything. The README of the test
+# package (build/test-package/README.txt) is not in the list, because it ships inside
+# the package. Consequences: the newest commit of a branch may have no run and no
+# package of its own (use the newest run before it), and a build number is used up only
+# by a commit that is built. A run can still be started by hand (workflow_dispatch).
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
+    # The same list as for push. Keep the two alike.
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
+      - 'LICENSE'
   workflow_dispatch:
 
 # The workflow only reads the repository. It publishes nothing and holds no secrets.

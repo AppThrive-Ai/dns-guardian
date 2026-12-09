@@ -61,7 +61,14 @@ harmless for test packages.
 
 ## Continuous integration
 
-`.github/workflows/build.yml` runs on every push to `main` and every pull request, as two
+A commit that changes documents only starts no run: the Markdown files at the root of the
+repository, everything under `docs`, and `LICENSE`. Such a commit has no package of its
+own; the package to use is the one from the newest run before it. A commit that touches
+any other file runs everything, and a run can always be started by hand from the Actions
+page. `build/test-package/README.txt` is not counted as a document, because it ships
+inside the package.
+
+`.github/workflows/build.yml` runs on every other push to `main` and every other push to a pull request, as two
 jobs at the same time: `build` restores, builds and tests; `package` runs the same
 packaging script. The installable package is uploaded as a workflow artifact named with
 its version, also when a test fails, so use a package only from a run in which both jobs
