@@ -118,7 +118,7 @@ Home with drill-in pages and a back button. No permanent navigation pane.
 
 | Screen | Holds | Reached from |
 |---|---|---|
-| Home | State mark, state, provider line, one sentence of why, evidence rows, settings note, accent action when needed, `Verify now`, `Restore previous settings` when a snapshot exists, `Explain my DNS`, last check and latest change, links to the four pages. Also: introduction card (first run), result card (after a change), organization or VPN card (only when signs are found), the existing offer to set the provider again. | Tray left click, tray menu first item, notification |
+| Home | State mark, state, provider line, one sentence of why, evidence rows, settings note, accent action when needed, `Check again`, `Restore previous settings` when a snapshot exists, `Explain my DNS`, last check and latest change, links to the four pages. Also: introduction card (first run), result card (after a change), organization or VPN card (only when signs are found), the existing offer to set the provider again. | Tray left click, tray menu first item, notification |
 | Explain my DNS | The full explanation, with technical details in an expander. | Link on Home |
 | Change DNS | The four actions, each with its sentence. Progress and result. "Why DNS Guardian sets only Quad9" (today's `DNS providers` section). | Home link; `Use Quad9` on Home starts the change directly |
 | History | Recent DNS changes, `Clear this list`. | Home link |
@@ -143,7 +143,7 @@ Outside the window:
 - **Tray icon:** the state mark. Tooltip "DNS Guardian: DNS Secured by Quad9".
 - **Left click:** opens the window on Home.
 - **Right click:** native menu. First item is the state ("DNS Secured by Quad9"), enabled
-  and default, and opens the window. Then `Verify now`, a separator, `Exit`.
+  and default, and opens the window. Then `Check again`, a separator, `Exit`.
 - **Notification:** title is the state name, body says what changed, one button,
   `Open DNS Guardian`.
 
@@ -407,7 +407,7 @@ Token names are resource keys for `App.xaml`. `DnsGuardian` prefix throughout.
 | Evidence row | Encryption required; fallback allowed; not encrypted; limited access; could not be read. One per active connection | `DnsGuardianEvidenceCardStyle` (A) or `DnsGuardianEvidenceLineStyle` (B). Text selectable. |
 | Settings note | Always shown | `CaptionTextBlockStyle` |
 | Accent action | Shown (Not Secured, Partly Secured); default style (organization or VPN signs); hidden (Secured, No Internet); unavailable during a change | `AccentButtonStyle`, with one sentence under it |
-| Quiet actions | `Verify now`: idle, checking. `Restore previous settings`: only with a snapshot. `Use automatic DNS`: on Home only for No Internet | `DefaultButtonStyle`, `DnsGuardianButtonSpacing` |
+| Quiet actions | `Check again`: idle, checking. `Restore previous settings`: only with a snapshot. `Use automatic DNS`: on Home only for No Internet | `DefaultButtonStyle`, `DnsGuardianButtonSpacing` |
 | Introduction card | Shown once on first run; closed | Card, close button named "Close this introduction" |
 | Result card | Waiting for approval; applied and watching; kept; undone; declined; rollback not verified (error severity) | `InfoBar`. Assertive live region, as `DnsChangeResultText` today. |
 | Organization or VPN card | Possible; Likely; absent | Card, link to Details |
@@ -417,7 +417,7 @@ Token names are resource keys for `App.xaml`. `DnsGuardian` prefix throughout.
 | Page header | Title with back button | `SubtitleTextBlockStyle`; back button named "Back to Home" |
 | Action card (Change DNS) | Four actions; available, unavailable during a change | `DnsGuardianActionCardStyle` |
 | History row | Made by DNS Guardian; from the network; origin unknown | Card row, text selectable |
-| Tray menu | State line (default item), `Verify now`, `Exit` | Native menu |
+| Tray menu | State line (default item), `Check again`, `Exit` | Native menu |
 | Notification | Not Secured; Partly Secured; Secured again; provider changed | Title, body, `Open DNS Guardian` |
 
 Layout tokens: `DnsGuardianPagePadding` (24), `DnsGuardianBlockSpacing` (16),
@@ -431,7 +431,7 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
 
 | Need | Design |
 |---|---|
-| Keyboard | Tab follows reading order: accent action when shown, `Verify now`, the quiet action, `Explain my DNS`, then the page links. On opening, focus goes to `Verify now`, never to an action that changes DNS, so a stray Enter cannot start a change. Each page has a Back button first; Alt+Left also returns to Home. Access keys: `Use Quad9` U, `Verify now` V, `Restore previous settings` R. The tray menu keeps its `&` keys. |
+| Keyboard | Tab follows reading order: accent action when shown, `Check again`, the quiet action, `Explain my DNS`, then the page links. On opening, focus goes to `Check again`, never to an action that changes DNS, so a stray Enter cannot start a change. Each page has a Back button first; Alt+Left also returns to Home. Access keys: `Use Quad9` U, `Check again` V, `Restore previous settings` R. The tray menu keeps its `&` keys. |
 | Narrator | The state title is a level 1 heading and a polite live region, as `StateInfoBar` is today. The state mark is hidden from Narrator, because the title already says the state. Each evidence row is read as one sentence ("This PC to Quad9, Wi-Fi, encryption required"); the line and its icon are hidden. The sentence under the accent action is its help text, so Narrator reads it with the button. The result card is an assertive live region, as `DnsChangeResultText` is today. The tray tooltip and the notification title carry the state in words. |
 | Contrast themes | State brushes become `SystemColorWindowTextColorBrush`; the mark's shape and the words carry the state. The evidence line's style (solid, dashed, dotted) repeats the encryption setting without color. Mica gives way to the solid contrast background on its own. |
 | 200% text | All text uses the WinUI text styles, so it scales. One column that scrolls; buttons wrap. When an evidence line no longer fits beside its two labels, the line and icon are dropped and the row is text only; the words already say everything the line does. |
@@ -476,7 +476,7 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
 11. **`Preview` in the title bar:** decided 2026-12-07: keep until release.
 
 Decided in the interview, for the record: evidence on the first screen in every state; no
-flyout; state line in the tray menu replaces `Open DNS Guardian`; `Verify now` in the tray
+flyout; state line in the tray menu replaces `Open DNS Guardian`; `Check again` in the tray
 menu; first run leads with `Use Quad9` after the introduction; no `Use Quad9` on Home when
 secured by another provider; History as its own page; Diagnostics renamed Details; own
 identity, AppThrive as publisher only; the four tray icons are redrawn; notification has
@@ -895,8 +895,9 @@ section holds.
     - **`Verify now` is `Check again`** everywhere: Home's footer button (name and
       tooltip; access key Alt+C), the tray menu (`&Check again`), "Choose Check
       again." under "What you can do", "requested with Check again" on Technical
-      details. Text in sections 1 to 5 and in earlier items that says `Verify now`
-      means this button.
+      details. Sections 1 to 5 were changed to say `Check again` at the owner's
+      request (2026-12-08); earlier items of this section that say `Verify now`
+      mean this button.
     - **DNS Partly Secured.** Home: "Encrypted, but Windows may fall back to
       unencrypted DNS" (was "Not fully private: ..."). Details, first line: "Lookups
       are set up to be encrypted, but Windows may fall back to unencrypted DNS." (the
@@ -964,8 +965,10 @@ section holds.
       (the package's own publisher display name, not typed a second time) and the four
       documents "Privacy policy", "Terms of use", "License agreement", "Source code",
       separated by a middle dot. A document with an address is a link that opens in the
-      default browser; one without is followed by "(not published yet)". Today none
-      has an address. The addresses are fixed values in `PublishedAddresses`; only an
+      default browser; one without is followed by "(not published yet)". While none
+      has an address, which is so today, the line is one sentence instead (owner,
+      2026-12-08): "Privacy policy, Terms of use, License agreement and Source code:
+      not published yet." The addresses are fixed values in `PublishedAddresses`; only an
       https address counts as one.
     - A Store release must not ship with a placeholder:
       `build/Assert-PublishedAddresses.ps1` fails while an address is empty.

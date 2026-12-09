@@ -10,9 +10,11 @@
 
 ## 1. North Star
 
-> DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
+> DNS Guardian is an independent Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 Trust and truthful status reporting take precedence over a reassuring green icon.
+
+(Owner's revision, 2026-12-08: "open-source" is removed from this sentence until a licence is chosen and the repository is public. The business model above and section 29 are unchanged until then.)
 
 ## 2. Product vision
 
@@ -130,7 +132,7 @@ Requirements:
 - Never interfere with the Windows captive-portal experience or attempt to replace Windows' portal UI.
 - Preserve enough pre-change DNS state to restore DHCP/network-provided DNS safely.
 - Recognize that a guest network may require its network-provided DNS behavior for portal discovery or authentication. When Internet access is constrained after joining a new network, DNS Guardian must favor compatibility and user recovery over enforcing the preferred public resolver.
-- When policy and implementation can do so safely, provide a user action such as `Temporarily use network DNS` that restores automatic/network-provided DNS for the active network so the user can complete the portal. This action is a DNS mutation and follows the normal snapshot/elevation/verification rules.
+- When policy and implementation can do so safely, provide a user action that restores automatic/network-provided DNS for the active network so the user can complete the portal (owner's revision, 2026-12-08: as built this is `Use automatic DNS`; it is not temporary, and the settings stay until the user changes them again; the earlier working name was `Temporarily use network DNS`). This action is a DNS mutation and follows the normal snapshot/elevation/verification rules.
 - After Windows reports a transition to normal Internet access, trigger a debounced DNS-security reevaluation. Do not silently reapply the preferred secure DNS profile.
 - If the resulting DNS is not secure, report `DNS Not Secured` and let the user explicitly re-enable the preferred secure profile.
 
@@ -148,7 +150,7 @@ Example flow:
 6. Windows handles the captive-portal experience.
 7. When Windows signals the network-state change and reports normal Internet access, DNS Guardian reevaluates DNS security.
 8. If secure DNS is not active, DNS Guardian transitions to `DNS Not Secured` and may notify the user once.
-9. The user can explicitly select `Secure my DNS` to run the normal transactional provider-switch workflow.
+9. The user can explicitly select `Use Quad9` to run the normal transactional provider-switch workflow. (Owner's revision, 2026-12-08: the action's name as built; the earlier working name was `Secure my DNS`.)
 
 ## 7. Platform requirements
 
@@ -168,7 +170,7 @@ Use:
 - async/await for I/O
 - nullable reference types
 - solution-wide analyzers
-- structured local logging
+- no log file (owner's revision, 2026-12-08: replaces "structured local logging"; the app writes no log, and adding one would add stored data and need a privacy review)
 - dependency injection only where it materially improves boundaries or testability
 
 Prefer Microsoft-supported Windows APIs over shelling out or adding dependencies when practical.
@@ -385,7 +387,7 @@ Use two privilege zones.
 Runs unelevated and owns UI, tray interaction, monitoring, evaluation, diagnostics, provider metadata, explanations, preferences, and orchestration.
 
 ### Elevated configuration helper
-Runs only when a DNS mutation is required and exposes only validated operations such as:
+Runs only when a DNS mutation is required, or when the user asks for the administrator helper check, which changes nothing (owner's revision, 2026-12-08: the check is added here), and exposes only validated operations such as:
 
 - `ApplyApprovedDnsProfile`
 - `RestorePreviousDnsConfiguration`
@@ -449,7 +451,7 @@ Logs may record configuration/application events necessary for support, but not 
 
 ## 24. Telemetry
 
-Default: no application telemetry.
+No application telemetry. (Owner's revision, 2026-12-08: "Default:" is removed; there is no telemetry and no switch for it.)
 
 Any future crash reporting or optional diagnostics require a separate privacy review and explicit design decision.
 
@@ -610,7 +612,7 @@ A normal Windows 11 user can:
 1. install DNS Guardian;
 2. immediately see one of four understandable states;
 3. understand which resolver Windows is configured to use;
-4. understand whether DNS meets the selected privacy/security policy;
+4. understand whether DNS is set to be encrypted (owner's revision, 2026-12-08: replaces "meets the selected privacy/security policy"; there is no selectable policy);
 5. see why a state is not secured;
 6. safely select an approved provider;
 7. approve elevation only when required;

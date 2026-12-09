@@ -1520,6 +1520,16 @@ public sealed partial class MainWindow : Window
         }
 
         PublishedAddressesText.Inlines.Clear();
+
+        // While no document is published, one sentence says so for all four, which
+        // keeps the block to two lines.
+        IReadOnlyList<DnsGuardian.Core.About.PublishedAddress> documents = DnsGuardian.Core.About.PublishedAddresses.All;
+        if (DnsGuardian.Core.About.PublishedAddresses.FindNotPublished(documents).Count == documents.Count)
+        {
+            PublishedAddressesText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = DnsGuardian.Core.About.PublishedAddresses.NoneIsPublishedSentence });
+            return;
+        }
+
         foreach (DnsGuardian.Core.About.PublishedAddress publishedAddress in DnsGuardian.Core.About.PublishedAddresses.All)
         {
             if (PublishedAddressesText.Inlines.Count > 0)

@@ -37,6 +37,9 @@ public static class PublishedAddresses
     /// <summary>The source code. Empty while the repository is private.</summary>
     public static string SourceCode { get; } = "";
 
+    /// <summary>What the About block says in place of the four names while none has an address.</summary>
+    public const string NoneIsPublishedSentence = "Privacy policy, Terms of use, License agreement and Source code: not published yet.";
+
     /// <summary>The four documents, in the order the About block shows them.</summary>
     public static IReadOnlyList<PublishedAddress> All { get; } =
     [
