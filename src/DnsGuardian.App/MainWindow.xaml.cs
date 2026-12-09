@@ -132,6 +132,9 @@ public sealed partial class MainWindow : Window
     // confirmed in the app before the Windows prompt. The button is then an ordinary one.
     private bool isUseQuad9ConfirmedFirst;
 
+    // Who answers lookups, in the few words that begin the caption under Home's sentence.
+    private string providerCaptionShown = string.Empty;
+
     // True while one of the app's own questions is on screen.
     private bool isQuestionShown;
 
@@ -225,12 +228,7 @@ public sealed partial class MainWindow : Window
         }
 
         CheckAgainButton.Loaded += (_, _) => FocusCheckAgainWhenHomeIsShown();
-        ThisPcCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
-        DestinationCaptionText.SizeChanged += (_, _) => PlaceHomeLineCaptions();
-        HomeLineGrid.SizeChanged += (_, _) => PlaceHomeLineCaptions();
-        PageScrollViewer.SizeChanged += (_, _) => PlaceHomeColumn();
-        textScaleSettings.TextScaleFactorChanged += (_, _) => DispatcherQueue.TryEnqueue(PlaceHomeColumn);
-        HomePage.SizeChanged += (_, _) => FitStateTitleOnOneLine();
+        HomeStatusRow.SizeChanged += (_, _) => PlaceHomeAction();
         AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
         AppTitleBar.Loaded += (_, _) => TrimTitleBarText();
 
@@ -555,11 +553,6 @@ public sealed partial class MainWindow : Window
             changeRow.IsExpanded = false;
         }
 
-        // Home is one column in the middle of the space above its footer; a page starts
-        // at the top left and is read downward.
-        PagesPanel.HorizontalAlignment = isHome ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        HomeFooter.Visibility = isHome ? Visibility.Visible : Visibility.Collapsed;
-
         PageHeader.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
         PageTitleText.Text = isHome ? string.Empty : DescribePageTitle(page);
         string backName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
@@ -578,7 +571,6 @@ public sealed partial class MainWindow : Window
 
         currentPage = page;
         ShowOneHomeCard();
-        PlaceHomeColumn();
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
         MoveFocusTo(page == AppPage.Home ? CheckAgainButton : BackButton);
@@ -751,12 +743,18 @@ public sealed partial class MainWindow : Window
     private void ShowHomeActions()
     {
         bool isActionShown = !isDnsChangeRunning && !isActionHeldBackByResult;
-        UseQuad9HomeArea.Visibility = isActionShown && homeSummaryShown is { OffersUseQuad9: true } ? Visibility.Visible : Visibility.Collapsed;
-        UseAutomaticDnsHomeArea.Visibility = isActionShown && homeSummaryShown is { OffersUseAutomaticDns: true } ? Visibility.Visible : Visibility.Collapsed;
+        Visibility useQuad9Visibility = isActionShown && homeSummaryShown is { OffersUseQuad9: true } ? Visibility.Visible : Visibility.Collapsed;
+        Visibility useAutomaticDnsVisibility = isActionShown && homeSummaryShown is { OffersUseAutomaticDns: true } ? Visibility.Visible : Visibility.Collapsed;
+
+        // Each action is a button in the status row and its lines under the row.
+        UseQuad9HomeButton.Visibility = useQuad9Visibility;
+        UseQuad9HomeArea.Visibility = useQuad9Visibility;
+        UseAutomaticDnsHomeButton.Visibility = useAutomaticDnsVisibility;
+        UseAutomaticDnsHomeArea.Visibility = useAutomaticDnsVisibility;
     }
 
     /// <summary>
-    /// Home has room for one card above its footer. When several apply, the one that
+    /// Home shows one card under its status row. When several apply, the one that
     /// matters most now is shown: the result of a change, then the organization or VPN
     /// card, then the introduction, then the offer to start with Windows. The next
     /// shows when the one before it is closed or no longer applies.
@@ -1090,9 +1088,13 @@ public sealed partial class MainWindow : Window
         StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
 
         StateTitleText.Text = homeSummary.StateTitle;
-        FitStateTitleOnOneLine();
         StateSentenceText.Text = homeSummary.StateSentence;
-        ShowHomeLine(homeSummary.Line);
+
+        // The caption under the sentence begins with who answers lookups, as the far
+        // end of Home's line named it before decision 40.
+        providerCaptionShown = homeSummary.Line?.DestinationCaption ?? string.Empty;
+        ShowCheckedAndLastChange();
+        ShowHomeConnectionCards(homeSummary.EvidenceRows);
 
         // The state is in the window title too, so the taskbar and Alt+Tab carry it, and a
         // screen reader hears it when the window opens.
@@ -1166,123 +1168,72 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Draws Home's line for the connection that decides the state. The line's style
-    /// repeats the encryption setting, so it does not rely on color; the far icon says
-    /// what kind of thing answers. A screen reader gets the whole line as one sentence.
+    /// Fills Home's connection cards: one per active connection, with the icon of what
+    /// answers its lookups, its name, and who answers with the encryption setting in
+    /// plain words. Each opens Details. A screen reader gets the connection's whole
+    /// sentence as the card's description.
     /// </summary>
-    private void ShowHomeLine(HomeLine? line)
+    private void ShowHomeConnectionCards(IReadOnlyList<HomeEvidenceRow> evidenceRows)
     {
-        // Before the first read there is nothing to draw. The space is kept, so that
-        // the words do not jump when the line appears.
-        if (line is null)
+        HomeConnectionCardsPanel.Children.Clear();
+        foreach (HomeEvidenceRow evidenceRow in evidenceRows)
         {
-            HomeLineGrid.Opacity = 0;
-            return;
+            CommunityToolkit.WinUI.Controls.SettingsCard connectionCard = new()
+            {
+                Header = evidenceRow.ConnectionName,
+                Description = evidenceRow.HomeCardDescription,
+                HeaderIcon = new FontIcon
+                {
+                    Glyph = evidenceRow.DestinationKind switch
+                    {
+                        HomeDestinationKind.DnsProvider => "\uE753",
+                        HomeDestinationKind.LocalNetwork => "\uE8CE",
+                        HomeDestinationKind.NotReached => "\uE774",
+                        HomeDestinationKind.VpnOrVirtualAdapter => "\uE705",
+                        HomeDestinationKind.OtherConnection => "\uE839",
+                        _ => "\uE897",
+                    },
+                },
+                IsClickEnabled = true,
+                Tag = nameof(AppPage.Details),
+            };
+            connectionCard.Click += OnPageLinkClicked;
+            AutomationProperties.SetFullDescription(connectionCard, evidenceRow.SpokenSentence);
+            HomeConnectionCardsPanel.Children.Add(connectionCard);
         }
 
-        HomeLineGrid.Opacity = 1;
-
-        ApplyLineStyle(HomeLineBeforeMark, line.LineKind);
-        ApplyLineStyle(HomeLineAfterMark, line.LineKind);
-
-        DestinationIcon.Glyph = line.DestinationKind switch
-        {
-            HomeDestinationKind.DnsProvider => "\uE753",
-            HomeDestinationKind.LocalNetwork => "\uE8CE",
-            HomeDestinationKind.NotReached => "\uE774",
-            HomeDestinationKind.VpnOrVirtualAdapter => "\uE705",
-            HomeDestinationKind.OtherConnection => "\uE839",
-            _ => "\uE897",
-        };
-        DestinationCaptionText.Text = line.DestinationCaption;
-        ToolTipService.SetToolTip(DestinationIconBorder, line.DestinationTooltip);
-
-        // This one sentence is what a screen reader reads for the whole line.
-        AutomationProperties.SetName(ThisPcCaptionText, line.SpokenSentence);
+        // Details, and Technical details behind it, are reached through a connection's
+        // card. Without a connection there is none, so a card named Details stands in.
+        DetailsHomeCard.Visibility = evidenceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
-    /// Puts Home's line at one distance from the top, whatever the state and whether or
-    /// not a card is shown, so that the mark does not move when the state changes. The
-    /// rest of the column flows down from it.
+    /// Puts Home's action at the right end of the status row when the row is wide
+    /// enough for the state's words beside it, and under the words, at the right,
+    /// when it is not: the ordinary case in this app's narrow window.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// The distance depends on the window's height and on Windows' Text size, and on
-    /// nothing else, so the line is at the same place in every state, with or without a
-    /// card. It is where a column of the usual height (the line, the title on one line,
-    /// the sentence on one line, and Use Quad9 with its two lines) would sit if it were
-    /// centred in the space between the title bar and the footer, but never so far down
-    /// that a card of the usual height would no longer fit under that column. The empty
-    /// band above the line is thus the first thing to give way: in a short window, or
-    /// with large text, it shrinks to a small minimum before anything scrolls.
-    /// </para>
-    /// <para>
-    /// The card is part of the scrolling column (MainWindow.xaml, HomePage). When
-    /// column and card do not both fit, Home scrolls as one, and nothing is drawn over
-    /// the state, the action or its lines. The footer is outside the scrolling area.
-    /// </para>
-    /// <para>
-    /// It is a margin, not vertical centring: content that is centred in a scrolling
-    /// area and taller than it is cut off at the top, out of reach of scrolling (seen
-    /// on a local build of 2026-12-08 at the minimum window size).
-    /// </para>
-    /// </remarks>
-    private void PlaceHomeColumn()
+    private void PlaceHomeAction()
     {
-        const double UsualColumnHeight = 300;
-        const double RoomKeptForACard = 150;
-        const double SmallestBand = 8;
+        const double NarrowestTextBesideTheAction = 260;
 
-        double textScale = textScaleSettings.TextScaleFactor;
-        double spaceAboveFooter = PageScrollViewer.ActualHeight - PageScrollViewer.Padding.Top - PageScrollViewer.Padding.Bottom;
-        if (spaceAboveFooter <= 0)
+        double widthOfMark = (double)Application.Current.Resources["DnsGuardianStateMarkSize"];
+        double widthLeftForText = HomeStatusRow.ActualWidth - widthOfMark - HomeActionPanel.ActualWidth - (2 * HomeStatusRow.ColumnSpacing);
+        bool isBesideTheText = HomeActionPanel.ActualWidth > 0 && widthLeftForText >= NarrowestTextBesideTheAction * textScaleSettings.TextScaleFactor;
+
+        int row = isBesideTheText ? 0 : 1;
+        int column = isBesideTheText ? 2 : 1;
+        if (Grid.GetRow(HomeActionPanel) != row || Grid.GetColumn(HomeActionPanel) != column)
         {
-            return;
+            Grid.SetRow(HomeActionPanel, row);
+            Grid.SetColumn(HomeActionPanel, column);
+            Grid.SetColumnSpan(HomeActionPanel, isBesideTheText ? 1 : 2);
         }
 
-        // The grid is at least as tall as the space, so that the card rests at its
-        // bottom when everything fits.
-        HomePage.MinHeight = spaceAboveFooter;
-
-        double bandWhenCentred = Math.Floor((spaceAboveFooter - (UsualColumnHeight * textScale)) / 2);
-        double bandThatLeavesRoomForACard = Math.Floor(spaceAboveFooter - (UsualColumnHeight * textScale) - (RoomKeptForACard * textScale));
-        double bandAbove = Math.Max(SmallestBand, Math.Min(bandWhenCentred, bandThatLeavesRoomForACard));
-        if (HomeColumn.Margin.Top != bandAbove)
-        {
-            HomeColumn.Margin = new Thickness(0, bandAbove, 0, 0);
-        }
-    }
-
-    /// <summary>
-    /// Keeps the state title on one line in a narrow window by drawing it at 32 instead
-    /// of 40. When even that does not fit, with large text, it wraps.
-    /// </summary>
-    private void FitStateTitleOnOneLine()
-    {
-        const double UsualFontSize = 40;
-        const double UsualLineHeight = 52;
-        const double NarrowFontSize = 32;
-        const double NarrowLineHeight = 40;
-
-        if (HomePage.ActualWidth <= 0)
-        {
-            return;
-        }
-
-        // Measured apart from the title itself, so that changing the title's size
-        // cannot change the answer and flip it back and forth.
-        TextBlock titleAtUsualSize = new()
-        {
-            Text = StateTitleText.Text,
-            Style = StateTitleText.Style,
-            FontSize = UsualFontSize,
-        };
-        titleAtUsualSize.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-
-        bool fitsAtUsualSize = titleAtUsualSize.DesiredSize.Width <= HomePage.ActualWidth;
-        StateTitleText.FontSize = fitsAtUsualSize ? UsualFontSize : NarrowFontSize;
-        StateTitleText.LineHeight = fitsAtUsualSize ? UsualLineHeight : NarrowLineHeight;
+        // Beside the text the button is centred on it; under the text it keeps the
+        // distance its lines keep from it.
+        Thickness buttonMargin = new(0, isBesideTheText ? 0 : 12, 0, 0);
+        UseQuad9HomeButton.Margin = buttonMargin;
+        UseAutomaticDnsHomeButton.Margin = buttonMargin;
     }
 
     /// <summary>
@@ -1344,53 +1295,6 @@ public sealed partial class MainWindow : Window
             }
 
             CollectTextBlocks(child, textBlocks);
-        }
-    }
-
-    /// <summary>
-    /// Centres each caption under its icon. A caption wider than its icon would reach
-    /// into the page margin, so it is then kept flush with the icon's outer edge, which
-    /// pulls it inward. It may reach from its icon's outer edge to just short of the
-    /// mark, and wraps beyond that, so that it never runs under the mark.
-    /// </summary>
-    private void PlaceHomeLineCaptions()
-    {
-        const double HalfOfEndIcon = 24;
-        // 78 from the top of the line, counted from the end of the line's row of 96.
-        const double TopOfCaption = -18;
-        const double GapBeforeMark = 4;
-        double widestCaption = (2 * HalfOfEndIcon) + HomeLineGrid.ColumnSpacing + Math.Max(HomeLineAfterMark.ActualWidth, 0) + HomeLineGrid.ColumnSpacing - GapBeforeMark;
-        ThisPcCaptionText.MaxWidth = widestCaption;
-        DestinationCaptionText.MaxWidth = widestCaption;
-        ThisPcCaptionText.Margin = new Thickness(Math.Max(HalfOfEndIcon - (ThisPcCaptionText.ActualWidth / 2), 0), TopOfCaption, 0, 0);
-        DestinationCaptionText.Margin = new Thickness(0, TopOfCaption, Math.Max(HalfOfEndIcon - (DestinationCaptionText.ActualWidth / 2), 0), 0);
-    }
-
-    /// <summary>
-    /// Gives a line its state's color and thickness from the style, and its dashes here.
-    /// </summary>
-    /// <remarks>
-    /// The dashes cannot come from the style: a style holds one list of dash lengths, and
-    /// a list can belong to one line only. On a local build of 2026-12-08 the second of
-    /// two lines that shared a style was drawn solid.
-    /// </remarks>
-    private static void ApplyLineStyle(Microsoft.UI.Xaml.Shapes.Line line, EvidenceLineKind lineKind)
-    {
-        line.Style = (Style)Application.Current.Resources[$"DnsGuardianState{GetLineStyleName(lineKind)}LineStyle"];
-        switch (lineKind)
-        {
-            case EvidenceLineKind.FallbackAllowed:
-                line.StrokeDashArray = [4, 3];
-                line.StrokeDashCap = Microsoft.UI.Xaml.Media.PenLineCap.Flat;
-                break;
-            case EvidenceLineKind.NotEncrypted or EvidenceLineKind.NotConfirmed:
-                line.StrokeDashArray = [0.5, 3];
-                line.StrokeDashCap = Microsoft.UI.Xaml.Media.PenLineCap.Round;
-                break;
-            default:
-                line.StrokeDashArray = null;
-                line.StrokeDashCap = Microsoft.UI.Xaml.Media.PenLineCap.Flat;
-                break;
         }
     }
 
@@ -1496,11 +1400,16 @@ public sealed partial class MainWindow : Window
         }
 
         DateTimeOffset now = DateTimeOffset.Now;
-        CheckedText.Text = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
-        LastChangeText.Text = HomeDescriber.DescribeLastChange(
+        string checkedText = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
+        CheckedText.Text = providerCaptionShown.Length > 0 ? $"{providerCaptionShown} · {checkedText}" : checkedText;
+        string lastChangeText = HomeDescriber.DescribeLastChange(
             monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null,
             now,
             CultureInfo.CurrentCulture);
+        LastChangeText.Text = lastChangeText;
+
+        // The same sentence describes the History card on Home.
+        HistoryHomeCard.Description = lastChangeText;
     }
 
     /// <summary>

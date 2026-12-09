@@ -97,6 +97,30 @@ public sealed record HomeEvidenceRow(
     private const string ProtocolName = "DNS over HTTPS";
 
     /// <summary>
+    /// The description of the connection's card on Home, under the connection's name:
+    /// who answers and the encryption setting in Home's plain words, without the
+    /// protocol's name. "Your router · not encrypted" for "Wi-Fi, not encrypted".
+    /// </summary>
+    public string HomeCardDescription => $"{ProviderLabel} · {PlainSettingWithoutConnectionName}";
+
+    /// <summary>The setting sentence without the connection's name in front, in Home's own words.</summary>
+    private string PlainSettingWithoutConnectionName
+    {
+        get
+        {
+            foreach (string separator in (string[])[", ", ": "])
+            {
+                if (SettingSentence.StartsWith(ConnectionName + separator, StringComparison.Ordinal))
+                {
+                    return SettingSentence[(ConnectionName.Length + separator.Length)..];
+                }
+            }
+
+            return SettingSentence;
+        }
+    }
+
+    /// <summary>
     /// The encryption setting alone, for a card that already carries the connection's
     /// name: "Not encrypted" for "Wi-Fi, not encrypted". The two settings that encrypt
     /// are followed by the protocol's name, which Home's own sentence leaves out.
@@ -105,15 +129,7 @@ public sealed record HomeEvidenceRow(
     {
         get
         {
-            string setting = SettingSentence;
-            foreach (string separator in (string[])[", ", ": "])
-            {
-                if (setting.StartsWith(ConnectionName + separator, StringComparison.Ordinal))
-                {
-                    setting = setting[(ConnectionName.Length + separator.Length)..];
-                    break;
-                }
-            }
+            string setting = PlainSettingWithoutConnectionName;
 
             // One step down from Home the setting is given its precise name as well.
             // "Not encrypted" and "encryption not confirmed" name no protocol.

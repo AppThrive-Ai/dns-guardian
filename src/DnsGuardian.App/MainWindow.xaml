@@ -38,7 +38,16 @@
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
             </ScrollViewer.KeyboardAccelerators>
-            <StackPanel x:Name="PagesPanel" Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+            <!--
+                The column is as wide as the window lets it be, up to a largest width,
+                and stays at the left, as a page of Windows Settings does. A panel that
+                is merely left-aligned is only as wide as its widest text.
+            -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="900" />
+                </Grid.ColumnDefinitions>
+            <StackPanel x:Name="PagesPanel" Spacing="16">
 
                 <StackPanel x:Name="PageHeader" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                     <Button x:Name="BackButton" Click="OnBackClicked" AutomationProperties.Name="Back to Home" ToolTipService.ToolTip="Back to Home (Alt+Left)">
@@ -48,148 +57,129 @@
                 </StackPanel>
 
                 <!--
-                    Home says three things: the line from this PC to who answers lookups,
-                    the state in words, and one sentence. The state is always given in
-                    words; the mark, the line's style and their color are an addition to
-                    the words, never a replacement. Everything else is on Details.
+                    Home, built as the Windows Update page of Windows Settings is
+                    (docs/ux-brief.md, section 6, decision 40): a status row with at most
+                    one action, then cards, in one column that scrolls when it has to.
+                    The state is always given in words; the mark and its color are an
+                    addition to the words, never a replacement.
                 -->
-                <!--
-                    The column, then free space, then one card. The grid is at least
-                    as tall as the space above the footer, so that the card rests at
-                    the bottom when everything fits. When it does not, the card
-                    follows the column and Home scrolls as one: nothing is ever drawn
-                    over the state, the action or its lines (MainWindow.PlaceHomeColumn).
-                -->
-                <Grid x:Name="HomePage" HorizontalAlignment="Stretch">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                <StackPanel x:Name="HomeColumn" HorizontalAlignment="Stretch">
+                <StackPanel x:Name="HomePage" Spacing="{StaticResource DnsGuardianCardSpacing}">
 
                     <!--
-                        The line for the connection that decides the state. Its style
-                        repeats the encryption setting: solid, dashed or dotted. A screen
-                        reader gets the whole line as one sentence, on the caption "This
-                        PC"; the icons, the mark and the other caption are skipped.
+                        The status row: the mark, the state with its sentence and a
+                        caption, and the action at the right end. In a narrow window
+                        the action goes under the text, at the right (PlaceHomeAction).
+                        The lines that belong to the action, or the progress of a
+                        change, follow under the row, aligned with the text.
                     -->
-                    <Grid x:Name="HomeLineGrid" MaxWidth="420" ColumnSpacing="8" Opacity="0">
+                    <Grid x:Name="HomeStatusRow" ColumnSpacing="16" Margin="0,4,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" MinWidth="12" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" MinWidth="12" />
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <!--
-                            The line has a row of its own, as tall as the mark, so that
-                            a caption of two or more lines cannot move it: in one shared
-                            row a taller caption made the row taller, and the mark and
-                            icons, centred in it, moved down (issues 22 and 24).
-                        -->
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="{StaticResource DnsGuardianStateMarkGridLength}" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Border x:Name="ThisPcIconBorder" Style="{StaticResource DnsGuardianEndIconBorderStyle}" ToolTipService.ToolTip="This PC">
-                            <FontIcon Glyph="&#xE7F4;" FontSize="20" AutomationProperties.AccessibilityView="Raw" />
-                        </Border>
-                        <Line x:Name="HomeLineBeforeMark" Grid.Column="1" X1="0" X2="1" Stretch="Fill" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                        <Grid Grid.Column="2" Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}">
+                        <Grid Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" VerticalAlignment="Top">
                             <BitmapIcon x:Name="StateMarkIcon" ShowAsMonochrome="True" AutomationProperties.AccessibilityView="Raw" />
                         </Grid>
-                        <Line x:Name="HomeLineAfterMark" Grid.Column="3" X1="0" X2="1" Stretch="Fill" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                        <Border x:Name="DestinationIconBorder" Grid.Column="4" Style="{StaticResource DnsGuardianEndIconBorderStyle}">
-                            <FontIcon x:Name="DestinationIcon" Glyph="&#xE753;" FontSize="20" AutomationProperties.AccessibilityView="Raw" />
-                        </Border>
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="StateTitleText"
+                                Text="Checking"
+                                Style="{StaticResource SubtitleTextBlockStyle}"
+                                TextWrapping="Wrap"
+                                AutomationProperties.HeadingLevel="Level1"
+                                AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock x:Name="StateSentenceText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            <!--
+                                Who answers lookups and when that was read, then Check again,
+                                which reads Windows again and changes nothing. It is where the
+                                keyboard focus starts, never on a button that changes DNS.
+                            -->
+                            <!-- Left-aligned with a text column that takes what is left: the button then follows the text, and the text wraps before the button is pushed out of the window. -->
+                            <Grid ColumnSpacing="4" HorizontalAlignment="Left">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="CheckedText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" IsEnabled="False" AutomationProperties.Name="Check again" ToolTipService.ToolTip="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="6" VerticalAlignment="Center">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="12" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
 
                         <!--
-                            Each caption starts 6 under its icon, which is centred on
-                            the mark: 78 from the top of the line, which is 18 above
-                            the end of the line's row. It is centred under the icon by
-                            a side margin set in code, and pulled inward when it is too
-                            long to stay inside the page margin.
-                        -->
-                        <TextBlock x:Name="ThisPcCaptionText" Grid.Row="1" Grid.ColumnSpan="5" Text="This PC" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,-18,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" />
-                        <TextBlock x:Name="DestinationCaptionText" Grid.Row="1" Grid.ColumnSpan="5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-18,0,0" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
-                    </Grid>
+                            The one action, shown only when it would change the state. Windows
+                            asks for approval before anything changes. Use Quad9 is the filled
+                            button when it is recommended; with signs of an organization or a
+                            VPN the change is confirmed first, and the button is an ordinary one.
+                            Use automatic DNS shows without Internet access, only when DNS
+                            servers are set by hand: a network's sign-in page often needs the
+                            network's own DNS.
 
-                    <TextBlock
-                        x:Name="StateTitleText"
-                        Text="Checking"
-                        Style="{StaticResource DnsGuardianStateTitleTextBlockStyle}"
-                        HorizontalAlignment="Center"
-                        TextAlignment="Center"
-                        TextWrapping="Wrap"
-                        Margin="0,20,0,0"
-                        AutomationProperties.HeadingLevel="Level1"
-                        AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock x:Name="StateSentenceText" Text="Reading the DNS settings Windows holds." FontSize="16" LineHeight="22" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" Margin="0,4,0,0" IsTextSelectionEnabled="True" />
-
-                    <!--
-                        The one accent action, shown only when it would change the state.
-                        Windows asks for approval before anything changes. With signs of
-                        an organization or a VPN the change is confirmed first, and the
-                        button is then an ordinary one.
-                    -->
-                    <StackPanel x:Name="UseQuad9HomeArea" Spacing="12" Margin="0,24,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <!--
                             The shield is Windows' sign that a prompt for approval follows. It is on every button that leads to one.
                             In a contrast theme Windows draws a box of the window's ground behind each piece of text, which
                             put the shield and the label in two separate boxes inside the button. With the adjustment off
                             for the button's content, both stand on the button's own ground, in the button's own text color.
                         -->
-                        <Button x:Name="UseQuad9HomeButton" AutomationProperties.Name="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" HorizontalAlignment="Center" Padding="24,8" FontWeight="SemiBold">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
-                                <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
+                        <Grid x:Name="HomeActionPanel" Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <Button x:Name="UseQuad9HomeButton" AutomationProperties.Name="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" Visibility="Collapsed" Margin="0,12,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                    <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use automatic DNS" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed" Margin="0,12,0,0">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                    <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="Use automatic DNS" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <StackPanel x:Name="HomeActionLinesPanel" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2">
+                            <!-- What Use Quad9 does in this state, then what is true of it in every state. -->
+                            <StackPanel x:Name="UseQuad9HomeArea" Spacing="2" Margin="0,12,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="UseQuad9HomeFirstLineText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="UseQuad9HomeSecondLineText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
-                        </Button>
-                        <!-- What the button does in this state, then what is true of it in every state. -->
-                        <StackPanel Spacing="2" MaxWidth="340">
-                            <TextBlock x:Name="UseQuad9HomeFirstLineText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                            <TextBlock x:Name="UseQuad9HomeSecondLineText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <!--
-                        Without Internet access, only when DNS servers are set by hand: a
-                        network's sign-in page often needs the network's own DNS.
-                    -->
-                    <StackPanel x:Name="UseAutomaticDnsHomeArea" Spacing="12" Margin="0,24,0,0" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use automatic DNS" Click="OnUseAutomaticDnsClicked" HorizontalAlignment="Center" Padding="20,8">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
-                                <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Text="Use automatic DNS" AutomationProperties.AccessibilityView="Raw" />
+                            <StackPanel x:Name="UseAutomaticDnsHomeArea" Margin="0,12,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="UseAutomaticDnsHomeNoteText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                             </StackPanel>
-                        </Button>
-                        <TextBlock x:Name="UseAutomaticDnsHomeNoteText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="340" />
-                    </StackPanel>
 
-                    <!--
-                        While a DNS change runs, this stands where its button stood: the
-                        window stays on Home from the Windows prompt to the result. A
-                        screen reader is told each step when it begins.
-                    -->
-                    <StackPanel x:Name="HomeChangeProgressArea" Spacing="8" Margin="0,24,0,0" HorizontalAlignment="Center" MaxWidth="340" Visibility="Collapsed">
-                        <ProgressRing x:Name="ChangeProgressRing" IsActive="False" Width="24" Height="24" HorizontalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
-                        <StackPanel Spacing="2">
-                            <TextBlock x:Name="ChangeProgressTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
-                            <TextBlock x:Name="ChangeProgressMessageText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                            <!--
+                                While a DNS change runs, this stands where the action and its
+                                lines stood: the window stays on Home from the Windows prompt
+                                to the result. A screen reader is told each step when it begins.
+                            -->
+                            <Grid x:Name="HomeChangeProgressArea" ColumnSpacing="12" Margin="0,12,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ProgressRing x:Name="ChangeProgressRing" IsActive="False" Width="24" Height="24" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock x:Name="ChangeProgressTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="ChangeProgressMessageText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
                         </StackPanel>
-                    </StackPanel>
-
-                </StackPanel>
+                    </Grid>
 
             <!--
-                One card under Home's column, never more: the result of a change, the
+                One card under the status row, never more: the result of a change, the
                 organization or VPN card, the introduction, or the offer to start with
                 Windows, in that order of precedence (ShowOneHomeCard). The next one
                 shows when the one before it is closed.
             -->
-                    <StackPanel x:Name="HomeCardSlot" Grid.Row="2" Margin="0,12,0,0">
+                    <StackPanel x:Name="HomeCardSlot" Margin="0,0,0,8">
                         <!--
                             What the last DNS change came to. It stays until it is closed or the next
                             change starts. An InfoBar is read to a screen reader when it opens. No
@@ -265,7 +255,38 @@
                             </Grid>
                         </Border>
                     </StackPanel>
-                </Grid>
+
+                    <!--
+                        One card per active connection: what answers its lookups, its
+                        name, and who answers with the encryption setting in plain words.
+                        Its arrow opens Details. Filled in code. Without a connection
+                        there is no such card, and a card named Details stands in, so
+                        that Details and Technical details can still be reached.
+                    -->
+                    <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
+                    <toolkit:SettingsCard x:Name="DetailsHomeCard" Header="Details" IsClickEnabled="True" Tag="Details" Click="OnPageLinkClicked" Visibility="Collapsed">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE946;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                    </toolkit:SettingsCard>
+
+                    <!-- The three cards that lead on. -->
+                    <toolkit:SettingsCard Header="Change DNS" Description="Quad9, previous settings, automatic DNS" IsClickEnabled="True" Tag="ChangeDns" Click="OnPageLinkClicked">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8AB;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard x:Name="HistoryHomeCard" Header="History" Description="No changes seen yet." IsClickEnabled="True" Tag="History" Click="OnPageLinkClicked">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE81C;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Settings" Description="Notifications, Start with Windows, About" IsClickEnabled="True" Tag="Settings" Click="OnPageLinkClicked">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE713;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                    </toolkit:SettingsCard>
+                </StackPanel>
 
                 <!--
                     What Home no longer spells out: why the state is what it is, every
@@ -663,43 +684,8 @@
                 </StackPanel>
 
             </StackPanel>
+            </Grid>
         </ScrollViewer>
 
-        <!--
-            Home's footer. Check again reads Windows again and changes nothing; it is
-            where the keyboard focus starts, never on a button that changes DNS.
-        -->
-        <Border x:Name="HomeFooter" Grid.Row="3" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Padding="12,6,12,6">
-            <Grid ColumnSpacing="4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Button x:Name="CheckAgainButton" Click="OnCheckAgainClicked" AccessKey="C" IsEnabled="False" AutomationProperties.Name="Check again" ToolTipService.ToolTip="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
-                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                </Button>
-                <TextBlock x:Name="CheckedText" Grid.Column="1" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="4,0,0,0" />
-                <Button x:Name="DetailsButton" Grid.Column="2" Content="Details" Click="OnPageLinkClicked" Tag="Details" Style="{StaticResource DnsGuardianQuietButtonStyle}" />
-                <Button x:Name="MoreButton" Grid.Column="3" AutomationProperties.Name="More" ToolTipService.ToolTip="More" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
-                    <FontIcon Glyph="&#xE712;" FontSize="14" />
-                    <Button.Flyout>
-                        <MenuFlyout Placement="TopEdgeAlignedRight">
-                            <MenuFlyoutItem Text="Change DNS" Click="OnPageLinkClicked" Tag="ChangeDns">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xE8AB;" />
-                                </MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                            <MenuFlyoutItem Text="Settings" Click="OnPageLinkClicked" Tag="Settings">
-                                <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xE713;" />
-                                </MenuFlyoutItem.Icon>
-                            </MenuFlyoutItem>
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-            </Grid>
-        </Border>
     </Grid>
 </Window>

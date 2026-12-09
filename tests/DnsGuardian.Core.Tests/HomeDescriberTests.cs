@@ -483,6 +483,17 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
+    public void AConnectionsCardOnHome_SaysWhoAnswersAndTheSettingInPlainWords_WithoutTheProtocolsName()
+    {
+        Assert.Equal(
+            "Your router · not encrypted",
+            Describe(CreateWifi([RouterAddress], [])).EvidenceRows[0].HomeCardDescription);
+        Assert.Equal(
+            "Quad9 · encryption required",
+            Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).EvidenceRows[0].HomeCardDescription);
+    }
+
+    [Fact]
     public void ACardOnDetails_SaysTheSettingWithoutRepeatingTheConnectionsName()
     {
         Assert.Equal(

@@ -1182,6 +1182,39 @@ section holds.
       window`; under `About`, one card `DNS Guardian`. The check box `Notify me when
       DNS protection changes` and the expander `More` are gone.
 
+40. **Home as a status row and cards** (owner, 2026-12-09; request 8 of the design
+    session, part D; the model is the Windows Update page). This replaces the centred
+    Home with its line (decisions 26 to 29 and the layout rules of decision 36): the
+    line from This PC through the lock to the provider, its end icons and captions,
+    the footer, the `Details` button and the More menu are gone.
+    - **The status row.** The state mark at the left, 64 units. Beside it the state
+      name (the level 1 heading, a polite live region), the state's sentence, and a
+      caption: who answers as the far end of the line named it, "·", "Checked today at
+      <time>", and `Check again` as a quiet icon button (Alt+C; the focus goes there
+      on opening). At the right end the action when Home has one: `Use Quad9` filled
+      when it is recommended, ordinary with signs of an organization or a VPN;
+      `Use automatic DNS` ordinary. When fewer than 260 units would be left for the
+      words beside it, the action goes under them, at the right: the ordinary case
+      in the default window. Under the row, aligned with the words, the action's
+      lines; while a change runs, the ring with its two lines in their place.
+    - **The card slot**, one card at a time, with the rules it had.
+    - **One card per connection**: the icon of what answers, the connection's name,
+      and "<who answers> · <setting in plain words>", for example "Your router · not
+      encrypted". Its arrow opens Details. Added by the developer, because Details
+      and Technical details would otherwise be out of reach: when there is no
+      connection to show, one card named `Details` stands in.
+    - **Three cards that lead on**: `Change DNS` ("Quad9, previous settings, automatic
+      DNS"), `History` (the "Last change: …" sentence, or "No changes seen yet."),
+      `Settings` ("Notifications, Start with Windows, About"). No heading over them:
+      the request's text names none, and its drawing's "More" is not in its list of
+      new words.
+    - It is one column that scrolls; nothing covers anything. The column is as wide as
+      the window, up to 900 units, at the left.
+    - In the default window (460 by 640 units) Home leaves empty, measured on local
+      build 0.1.714.0 at 125%: about 17% of the height in `DNS Not Secured` with
+      `Use Quad9`, about 30% in `DNS Secured` and `No Internet` without a card, and
+      nothing with a card in the slot, where the last card can need scrolling.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

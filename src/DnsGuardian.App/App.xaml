@@ -122,11 +122,8 @@
                 <Setter Property="Margin" Value="1,26,0,2" />
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
             </Style>
-            <x:Double x:Key="DnsGuardianStateMarkSize">96</x:Double>
-            <GridLength x:Key="DnsGuardianStateMarkGridLength">96</GridLength>
-            <x:Double x:Key="DnsGuardianLineIconSize">24</x:Double>
+            <x:Double x:Key="DnsGuardianStateMarkSize">64</x:Double>
 
-            <Style x:Key="DnsGuardianStateTitleTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource TitleLargeTextBlockStyle}" />
 
             <!--
                 A state mark or line icon is an image painted in its state's brush, and the
@@ -156,16 +153,6 @@
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
 
-            <!-- The circle at each end of Home's line, with a glyph in it. -->
-            <Style x:Key="DnsGuardianEndIconBorderStyle" TargetType="Border">
-                <Setter Property="Width" Value="48" />
-                <Setter Property="Height" Value="48" />
-                <Setter Property="CornerRadius" Value="24" />
-                <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
-                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-            </Style>
 
             <!-- A button that looks like text or an icon until the pointer or the keyboard reaches it: the footer of Home. -->
             <Style x:Key="DnsGuardianQuietButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
@@ -207,24 +194,6 @@
             </Style>
             <Style x:Key="DnsGuardianStateNoInternetIconStyle" TargetType="IconElement">
                 <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
-            </Style>
-            <Style x:Key="DnsGuardianStateSecuredLineStyle" TargetType="Line">
-                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
-            </Style>
-            <!-- Dashed for DNS Partly Secured and dotted for DNS Not Secured: set in code (MainWindow.ApplyLineStyle), because lines cannot share a list of dash lengths. -->
-            <Style x:Key="DnsGuardianStatePartlySecuredLineStyle" TargetType="Line">
-                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
-            </Style>
-            <Style x:Key="DnsGuardianStateNotSecuredLineStyle" TargetType="Line">
-                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
-            </Style>
-            <!-- Without Internet access nothing is judged: a thin line, with no style that would claim a setting. -->
-            <Style x:Key="DnsGuardianStateNoInternetLineStyle" TargetType="Line">
-                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
-                <Setter Property="StrokeThickness" Value="1" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>
