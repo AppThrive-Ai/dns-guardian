@@ -26,7 +26,7 @@ namespace DnsGuardian.App.Tray;
 /// Interaction: a left click opens the window at once, at the corner of the screen where
 /// the icon is, and so do Enter and Space when the icon has the keyboard focus. A
 /// double-click is two left clicks: the second finds the window open and only brings it
-/// forward. A right click, the context-menu key and Shift+F10 show the menu. Before build
+/// forward. A right click, the context-menu key and Shift+F10 show the menu. Until 2026-12-09
 /// a left click waited for a possible double-click and then showed the menu,
 /// which on the owner's PC looked like nothing happening.
 /// </para>
