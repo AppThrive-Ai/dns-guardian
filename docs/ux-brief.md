@@ -1083,9 +1083,13 @@ section holds.
     - The Close button after the window is closed with its X and opened again: the
       pointer's leaving is now told to the child window that draws the title bar's
       buttons, when the window is hidden and when it is shown. The first attempt
-      told the window itself and did nothing. Not confirmed: pointer input sent from
-      the developer's shell does not act on the app's title bar on the development
-      PC, so the fault could not be made there.
+      told the window itself and did nothing. The fault could not be made from the
+      developer's shell, where sent pointer input does not act on the app's title
+      bar. The owner tried build 0.1.1100.0 by hand on the development PC on
+      2026-12-09: closed with the X and opened again, the Close button is not red
+      with the pointer off the title bar. Whether that PC showed the fault on an
+      earlier build was not checked, so the acceptance guests, which did, still
+      have to confirm it.
 
 ### Wording from the mock-ups
 
