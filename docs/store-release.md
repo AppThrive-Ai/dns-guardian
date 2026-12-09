@@ -79,7 +79,7 @@ submission. The owner sends it; a draft follows.
 
 > **Subject: Pre-submission question: packaged desktop app that starts an elevated helper only on user request**
 >
-> We are preparing a free, open-source Windows 11 desktop app for the Microsoft Store and
+> We are preparing a free Windows 11 desktop app for the Microsoft Store and
 > would like to confirm that its design is acceptable before we submit.
 >
 > **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
@@ -136,6 +136,13 @@ Owner actions unless marked otherwise.
       yet.
 - [ ] Choose the license. Not yet chosen; the Store listing and the repository both need it.
 - [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
+- [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
+- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block.
+- [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
+- [ ] Terms of use written and published; address set.
+- [ ] License agreement (EULA) written and published; address set in the app and in the listing.
+- [ ] Source code: licence chosen, licence file in the repository, repository public; address set.
+- [ ] `build/Assert-PublishedAddresses.ps1` passes. It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. No script builds the Store package yet; when one is written, this is its first step. Test packages do not run it.
 - [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
       communication between users and no advertising.
 - [ ] Screenshots: the main window in each of the four states where practical, `Details`,
@@ -164,7 +171,7 @@ Description:
 > Secured, DNS Not Secured, and No Internet.
 >
 > If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
-> required. Your previous settings are saved first. If Windows loses Internet access right
+> required. DNS Guardian is not connected with Quad9. Your previous settings are saved first. If Windows loses Internet access right
 > after the change, DNS Guardian puts them back by itself. You can put them back yourself,
 > or go back to automatic DNS. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
 > still tells you whether your DNS is secured.
@@ -182,7 +189,7 @@ Description:
 > Changing DNS settings needs administrator approval; Windows asks you each time.
 > Settings you apply stay in place after the app is closed or uninstalled.
 >
-> Free and open source.
+> Free.
 
 ### Still unknown
 

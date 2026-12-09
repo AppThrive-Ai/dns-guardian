@@ -229,6 +229,8 @@ public sealed partial class MainWindow : Window
 
         BuildInformationText.Text = DescribeBuild();
 
+        ShowAbout();
+
         // The path is the helper's own, so the text cannot name a folder the helper does not use.
         SavedSettingsFolderText.Text = $"Your saved previous settings are kept in {DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.DataFolderPath} until an administrator deletes that folder.";
         _ = RefreshStartupTaskStateAsync();
@@ -1497,6 +1499,46 @@ public sealed partial class MainWindow : Window
     {
         ExplanationMeaningText.Text = explanation.WhatThisMeans;
         ExplanationSuggestionsText.Text = string.Join(Environment.NewLine + Environment.NewLine, explanation.WhatYouCanDo);
+    }
+
+    /// <summary>
+    /// Fills the About block on Settings: the publisher, in the package's own words, and
+    /// the four documents. A document with an address is a link, which Windows opens in
+    /// the default browser when the user selects it; nothing is contacted otherwise.
+    /// </summary>
+    private void ShowAbout()
+    {
+        try
+        {
+            string publisherName = global::Windows.ApplicationModel.Package.Current.PublisherDisplayName;
+            PublisherText.Text = $"Published by {publisherName}.";
+        }
+        catch (InvalidOperationException)
+        {
+            // Not running from an installed package: there is no publisher to name.
+            PublisherText.Visibility = Visibility.Collapsed;
+        }
+
+        PublishedAddressesText.Inlines.Clear();
+        foreach (DnsGuardian.Core.About.PublishedAddress publishedAddress in DnsGuardian.Core.About.PublishedAddresses.All)
+        {
+            if (PublishedAddressesText.Inlines.Count > 0)
+            {
+                PublishedAddressesText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " · " });
+            }
+
+            Uri? link = DnsGuardian.Core.About.PublishedAddresses.FindLink(publishedAddress);
+            if (link is null)
+            {
+                PublishedAddressesText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"{publishedAddress.Name} (not published yet)" });
+            }
+            else
+            {
+                Microsoft.UI.Xaml.Documents.Hyperlink hyperlink = new() { NavigateUri = link };
+                hyperlink.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = publishedAddress.Name });
+                PublishedAddressesText.Inlines.Add(hyperlink);
+            }
+        }
     }
 
     private static string DescribeBuild()

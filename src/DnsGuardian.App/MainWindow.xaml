@@ -341,7 +341,7 @@
                         <TextBlock Text="Why DNS Guardian sets only Quad9" TextWrapping="Wrap" />
                     </Expander.Header>
                     <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it. After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers." />
+                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it. After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers. DNS Guardian is not connected with Quad9." />
                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                     </StackPanel>
                 </Expander>
@@ -399,6 +399,16 @@
 
                         <!-- There is no Exit in the window: the notification-area menu is the one way to exit. -->
                         <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="Closing the window keeps DNS Guardian running in the notification area. To exit, right-click its icon there and choose Exit." />
+
+                        <!--
+                            Who publishes the app, and its documents. The publisher's name
+                            is the package's own. A document is a link once it has an
+                            address (PublishedAddresses); until then it is named, with
+                            "(not published yet)". Filled in code.
+                        -->
+                        <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" Margin="0,12,0,0" />
+                        <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <StackPanel x:Name="TechnicalDetailsPage" Spacing="12" Visibility="Collapsed">

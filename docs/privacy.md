@@ -183,6 +183,12 @@ What was found that could look like one, and is not:
   as text. They are compared with what Windows reports and, for a provider being set,
   handed to Windows as a setting. DNS Guardian does not connect to them.
 - Quad9's documentation address is stored with the built-in profiles as text.
+- The About block on the Settings page names four documents: the privacy policy, the terms
+  of use, the license agreement and the source code. Their addresses are fixed values
+  compiled into the app (`PublishedAddresses`); none is read from a file, a setting or
+  anything a user can type. Today all four are empty, and the app shows "(not published
+  yet)". Once one is set, it is a link: Windows opens it in your default browser when you
+  select it. DNS Guardian itself contacts none of them.
 - The button that opens Windows' startup settings opens the Windows Settings page
   `ms-settings:startupapps` on this PC.
 - The app starts one other program: its own elevated helper, installed beside it.
@@ -195,6 +201,7 @@ Consequences worth stating plainly:
   updates.
 - After you set a provider, Windows sends your lookups to that provider. That is the
   purpose of the setting, and it is Windows doing it, not DNS Guardian.
+- Quad9 is the one provider DNS Guardian sets. DNS Guardian is not connected with Quad9.
 
 The packages the product is built with are the Windows App SDK, the Windows SDK build
 tools, and CsWin32 (which generates the declarations for Windows functions). None is an

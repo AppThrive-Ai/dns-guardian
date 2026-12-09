@@ -955,6 +955,25 @@ section holds.
     - The package description Windows shows: "Shows whether your PC's DNS lookups are
       set to be encrypted."
 
+34. **Quad9, an About block, and "open source"** (owner, 2026-12-08; the design
+    session's third request).
+    - "Why DNS Guardian sets only Quad9" on Change DNS ends: "DNS Guardian is not
+      connected with Quad9." The same sentence is in `docs/privacy.md` and in the Store
+      listing draft, and the release checklist asks whether it is still true.
+    - Settings ends with a heading "About" and two lines: "Published by <publisher>."
+      (the package's own publisher display name, not typed a second time) and the four
+      documents "Privacy policy", "Terms of use", "License agreement", "Source code",
+      separated by a middle dot. A document with an address is a link that opens in the
+      default browser; one without is followed by "(not published yet)". Today none
+      has an address. The addresses are fixed values in `PublishedAddresses`; only an
+      https address counts as one.
+    - A Store release must not ship with a placeholder:
+      `build/Assert-PublishedAddresses.ps1` fails while an address is empty.
+      Engineering note: no script builds the Store package yet, so the check is a
+      script of its own, on the release checklist, to be the first step of that script.
+    - "open source" is removed where the documents said it of DNS Guardian as a fact:
+      the README's first sentence, the draft letter to Microsoft and the listing draft.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
