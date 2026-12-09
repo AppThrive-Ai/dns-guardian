@@ -126,7 +126,7 @@ internal sealed class NotificationAreaIcon : IDisposable
     internal event EventHandler<OpenAtIconEventArgs>? OpenAtIconRequested;
 
     /// <summary>
-    /// The user chose <c>Use automatic DNS…</c> in the menu. The window opens and asks its
+    /// The user chose <c>Use automatic DNSâ€¦</c> in the menu. The window opens and asks its
     /// question; this changes nothing by itself.
     /// </summary>
     internal event EventHandler? UseAutomaticDnsQuestionRequested;

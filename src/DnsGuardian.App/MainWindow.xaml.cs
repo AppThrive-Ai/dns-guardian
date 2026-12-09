@@ -189,7 +189,7 @@ public sealed partial class MainWindow : Window
 
         appPreferences = appPreferencesStore.Load();
         isShowingPreferences = true;
-        ShowNotificationsCheckBox.IsChecked = appPreferences.ShowNotifications;
+        ShowNotificationsSwitch.IsOn = appPreferences.ShowNotifications;
         isShowingPreferences = false;
 
         monitoringState = monitoringStateStore.Load();
@@ -357,7 +357,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Opens the window from the tray menu's <c>Use automatic DNS…</c> and asks the
+    /// Opens the window from the tray menu's <c>Use automatic DNSâ€¦</c> and asks the
     /// question that Change DNS asks, with Cancel as the default. From there on it is the
     /// same flow: nothing changes unless the person confirms here and then approves the
     /// Windows prompt.
@@ -543,10 +543,12 @@ public sealed partial class MainWindow : Window
         }
 
         // A page opens with its sections closed, each time it is opened.
-        foreach (Expander section in (Expander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, MoreAboutNotificationsExpander])
+        foreach (Expander section in (Expander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander])
         {
             section.IsExpanded = false;
         }
+
+        NotificationsExpander.IsExpanded = false;
 
         foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
         {
@@ -1750,7 +1752,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        SavePreferences(appPreferences with { ShowNotifications = ShowNotificationsCheckBox.IsChecked == true });
+        SavePreferences(appPreferences with { ShowNotifications = ShowNotificationsSwitch.IsOn });
     }
 
     private void OnShowTestNotificationClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -2407,8 +2409,11 @@ public sealed partial class MainWindow : Window
         };
 
         startupTaskStateDescription = stateDescription;
-        StartupTaskStateText.Text = stateDescription;
-        StartupTaskStateText.Visibility = stateDescription.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // The card's description: what the switch does, or, when Windows or an
+        // organization decides it, where to change it or why it cannot be changed.
+        StartupTaskStateText.Text = stateDescription.Length > 0
+            ? stateDescription
+            : "Starts in the notification area when you sign in. It only observes.";
         ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription.Length > 0 ? stateDescription : null);
         OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
             ? Visibility.Visible

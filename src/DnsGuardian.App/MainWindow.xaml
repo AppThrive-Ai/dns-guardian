@@ -3,6 +3,7 @@
     x:Class="DnsGuardian.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
     Title="DNS Guardian">
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -461,47 +462,101 @@
                         <Button x:Name="ClearChangeHistoryButton" Content="Clear this list" Click="OnClearChangeHistoryClicked" />
                 </StackPanel>
 
-                <StackPanel x:Name="SettingsPage" Spacing="8" Visibility="Collapsed">
+                <!--
+                    Built the way Windows Settings builds a page (docs/ux-brief.md, section 6,
+                    decision 39): a stack of cards, each with a title, a description and at
+                    most one control. The cards are the Windows Community Toolkit's, which
+                    also move the control under the text in a narrow window.
+                -->
+                <StackPanel x:Name="SettingsPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed">
                         <InfoBar x:Name="PreferencesProblemInfoBar" IsOpen="False" Visibility="{x:Bind PreferencesProblemInfoBar.IsOpen, Mode=OneWay}" Severity="Warning" IsClosable="False" Message="Your choice could not be saved, so it lasts only until DNS Guardian is closed." />
-                        <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
-                        <TextBlock TextWrapping="Wrap" Text="Tells you when DNS stops being secured, becomes secured again, or changes provider." />
-                        <Expander x:Name="MoreAboutNotificationsExpander" Header="More" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                            <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
-                        </Expander>
-                        <Button x:Name="ShowTestNotificationButton" Content="Show a test notification" Click="OnShowTestNotificationClicked" Margin="0,0,0,12" />
 
-                        <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                        <!--
-                            The tooltip is on this wrapper, not on the switch: a disabled control
-                            shows no tooltip, and disabled is exactly when the explanation matters.
-                        -->
-                        <Grid x:Name="StartupTaskSwitchArea" Background="Transparent" HorizontalAlignment="Left">
+                        <toolkit:SettingsExpander
+                            x:Name="NotificationsExpander"
+                            Header="Notifications"
+                            Description="Tells you when DNS stops being secured, becomes secured again, or changes provider.">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xEA8F;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
                             <ToggleSwitch
-                                x:Name="StartupTaskSwitch"
-                                AutomationProperties.Name="Start with Windows"
+                                x:Name="ShowNotificationsSwitch"
+                                AutomationProperties.Name="Notifications"
                                 OnContent="On"
                                 OffContent="Off"
-                                Toggled="OnStartupTaskSwitchToggled" />
-                        </Grid>
-                        <TextBlock TextWrapping="Wrap" Text="Starts in the notification area when you sign in. It only observes." />
-                        <!-- Only when Windows or an organization decides the switch: where to change it, or why it cannot be. Never a repeat of the switch. -->
-                        <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
-                        <Button
-                            x:Name="OpenWindowsStartupSettingsButton"
-                            Content="Open Windows startup settings"
-                            Visibility="Collapsed"
-                            Click="OnOpenWindowsStartupSettingsClicked" />
+                                Toggled="OnShowNotificationsChanged" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="Show a test notification">
+                                    <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
 
                         <!--
-                            In place of the former choice to go back to automatic DNS on
-                            exit (removed, owner's revision of 2026-12-08): what is true
-                            of every setting applied through DNS Guardian.
+                            The description is the ordinary sentence, or, when Windows or an
+                            organization decides the switch, where to change it or why it
+                            cannot be changed. Filled in code.
                         -->
-                        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="The settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use automatic DNS." />
+                        <toolkit:SettingsCard Header="Start with Windows">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7E8;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <toolkit:SettingsCard.Description>
+                                <TextBlock x:Name="StartupTaskStateText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="Starts in the notification area when you sign in. It only observes." />
+                            </toolkit:SettingsCard.Description>
+                            <!--
+                                The tooltip is on this wrapper, not on the switch: a disabled control
+                                shows no tooltip, and disabled is exactly when the explanation matters.
+                            -->
+                            <Grid x:Name="StartupTaskSwitchArea" Background="Transparent">
+                                <ToggleSwitch
+                                    x:Name="StartupTaskSwitch"
+                                    AutomationProperties.Name="Start with Windows"
+                                    OnContent="On"
+                                    OffContent="Off"
+                                    Toggled="OnStartupTaskSwitchToggled" />
+                            </Grid>
+                        </toolkit:SettingsCard>
+                        <!-- Only when the person turned the switch off in Windows itself, which is then the one place to turn it on. -->
+                        <toolkit:SettingsCard
+                            x:Name="OpenWindowsStartupSettingsButton"
+                            Header="Open Windows startup settings"
+                            IsClickEnabled="True"
+                            Visibility="Collapsed"
+                            Click="OnOpenWindowsStartupSettingsClicked">
+                            <toolkit:SettingsCard.ActionIcon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </toolkit:SettingsCard.ActionIcon>
+                        </toolkit:SettingsCard>
 
-                        <!-- There is no Exit in the window: the notification-area menu is the one way to exit. -->
-                        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Text="Closing the window keeps DNS Guardian running in the notification area. To exit, right-click its icon there and choose Exit." />
+                        <!--
+                            Two things a person should know without opening anything: what is
+                            true of every setting applied through DNS Guardian (in place of the
+                            former choice to go back to automatic DNS on exit, removed by the
+                            owner's revision of 2026-12-08), and that there is no Exit in the
+                            window: the notification-area menu is the one way to exit.
+                        -->
+                        <TextBlock Text="Good to know" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
+                        <toolkit:SettingsCard
+                            x:Name="DnsSettingsStayCard"
+                            Header="Your DNS settings stay in Windows"
+                            Description="They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use automatic DNS."
+                            IsClickEnabled="True"
+                            Tag="ChangeDns"
+                            Click="OnPageLinkClicked">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE774;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsCard>
+                        <toolkit:SettingsCard
+                            Header="DNS Guardian keeps running when you close the window"
+                            Description="It stays in the notification area. To exit, right-click its icon there and choose Exit.">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE946;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsCard>
 
                         <!--
                             Who publishes the app, and its documents. The publisher's name
@@ -509,9 +564,18 @@
                             address (PublishedAddresses); until then it is named, with
                             "(not published yet)". Filled in code.
                         -->
-                        <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" Margin="0,12,0,0" />
-                        <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="About" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
+                        <toolkit:SettingsCard Header="DNS Guardian">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <toolkit:SettingsCard.Description>
+                                <StackPanel>
+                                    <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </toolkit:SettingsCard.Description>
+                        </toolkit:SettingsCard>
                 </StackPanel>
 
                 <StackPanel x:Name="TechnicalDetailsPage" Spacing="12" Visibility="Collapsed">

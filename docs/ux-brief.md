@@ -1153,6 +1153,35 @@ section holds.
       pointer input is not used: a second monitor, 150%, a real double-click with the
       icon in the overflow, and whether the window takes the keyboard focus when opened.
 
+39. **Pages built the way Windows Settings builds them** (owner, 2026-12-09; request 8
+    of the design session). The owner's priority: "familiarity, ease of use and minimal
+    friction come before distinctiveness."
+    - **The pattern.** A page is a large, left-aligned title and a stack of cards.
+      Every card has an optional icon, a title, an optional description of one or two
+      lines in the secondary text color, and at most one control at its right end: a
+      switch with its On or Off word, a button, or an arrow. Cards of a group sit four
+      pixels apart; a group has a small heading. An expander is a card with an arrow,
+      its rows inside the same surface. Almost no loose text. Switches, not check
+      boxes. In a narrow window, which is this app's ordinary window, the control
+      moves under the text of its card.
+    - **How it is built.** The cards are the Windows Community Toolkit's `SettingsCard`
+      and `SettingsExpander` (package `CommunityToolkit.WinUI.Controls.SettingsControls`
+      8.3.261208, MIT), referenced as a package with no source copied. It was built
+      against Windows App SDK 1.8 and runs on 2.7 as it is. It brings `Triggers`,
+      `Helpers`, `Extensions` and `CommunityToolkit.Common`; none of the five names a
+      network or process type. The teal accent of decision 35 reaches the switches
+      through the app's accent colors. One spacing and one group-heading style, in
+      `App.xaml`, serve every page.
+    - **Settings** (the pilot): `Notifications` is an expander with the switch, the
+      long explanation as a row and `Show a test notification` as a row with the button
+      `Show`; `Start with Windows` is a card with the switch, whose description is the
+      ordinary sentence or, when Windows or an organization decides the switch, the
+      sentence for that case, and `Open Windows startup settings` is a card of its own
+      when it applies; under `Good to know`, `Your DNS settings stay in Windows` (its
+      arrow opens Change DNS) and `DNS Guardian keeps running when you close the
+      window`; under `About`, one card `DNS Guardian`. The check box `Notify me when
+      DNS protection changes` and the expander `More` are gone.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
