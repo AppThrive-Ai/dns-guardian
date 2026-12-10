@@ -11,6 +11,7 @@ using DnsGuardian.Core.NotificationArea;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Preferences;
 using DnsGuardian.Core.Profiles;
+using DnsGuardian.Core.Windowing;
 using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.ElevatedHelper;
@@ -64,6 +65,11 @@ public sealed partial class MainWindow : Window
     // shows one only when the last thing the person used was the keyboard.
     private bool wasLastInputFromKeyboard;
 
+    // The title bar's two texts, found once, and the widths they need when whole.
+    private TextBlock? titleBarTitleTextBlock;
+    private TextBlock? titleBarSubtitleTextBlock;
+    private readonly Dictionary<(string Text, double FontSize, double TextScaleFactor), double> titleBarTextWidths = [];
+
 #if DNSGUARDIAN_SCREENSHOT_STATES
     // Held here so that it lives as long as the window: a timer nothing refers to stops.
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? screenshotStateTimer;
@@ -72,8 +78,6 @@ public sealed partial class MainWindow : Window
     // In the units a person sees (docs/ux-brief.md, section 3).
     private const int InitialWindowWidth = 460;
     private const int InitialWindowHeight = 640;
-    private const int MinimumWindowWidth = 360;
-    private const int MinimumWindowHeight = 480;
 
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
@@ -229,18 +233,42 @@ public sealed partial class MainWindow : Window
         // so they are multiplied by the display scale of the screen the window is on.
         double displayScale = global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96.0;
         AppWindow.Resize(new global::Windows.Graphics.SizeInt32((int)(InitialWindowWidth * displayScale), (int)(InitialWindowHeight * displayScale)));
-        if (AppWindow.Presenter is OverlappedPresenter overlappedPresenter)
+
+        // The smallest size depends on the display scale, on Windows' Text size and on
+        // the screen the window is on, and each of them can change while the app runs
+        // (issue 29). The content's scale changes after the window has arrived on a
+        // screen with another scale; Text size is reported on another thread.
+        SetSmallestWindowSize();
+        AppWindow.Changed += (_, changeArguments) =>
         {
-            // These are pixels as well: on build 0.1.1077.0 at 125% the window could be
-            // made 360 pixels wide, which is 288 of the units a person sees.
-            overlappedPresenter.PreferredMinimumWidth = (int)(MinimumWindowWidth * displayScale);
-            overlappedPresenter.PreferredMinimumHeight = (int)(MinimumWindowHeight * displayScale);
+            if (changeArguments.DidPositionChange)
+            {
+                SetSmallestWindowSize();
+            }
+        };
+        textScaleSettings.TextScaleFactorChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            SetSmallestWindowSize();
+            TrimTitleBarText();
+        });
+        if (Content is FrameworkElement contentForScaleChanges)
+        {
+            contentForScaleChanges.Loaded += (_, _) =>
+            {
+                contentForScaleChanges.XamlRoot.Changed += (_, _) => SetSmallestWindowSize();
+            };
         }
 
         CheckAgainButton.Loaded += (_, _) => FocusCheckAgainWhenHomeIsShown();
+        SetToolTipForThePointerOnly(CheckAgainButton, "Check again");
+        SetToolTipForThePointerOnly(CloseIntroductionButton, "Close this introduction");
+        SetToolTipForThePointerOnly(CloseStartWithWindowsOfferButton, "Close this offer");
         HomeStatusRow.SizeChanged += (_, _) => PlaceHomeAction();
         AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
         AppTitleBar.Loaded += (_, _) => TrimTitleBarText();
+
+        // Back appears and goes without the title bar changing size, and it moves the text.
+        AppTitleBar.LayoutUpdated += (_, _) => TrimTitleBarText();
 
         // Handled events too: a button marks its own key and pointer events as handled.
         Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) => wasLastInputFromKeyboard = true), handledEventsToo: true);
@@ -661,8 +689,51 @@ public sealed partial class MainWindow : Window
         }
 
         AutomationProperties.SetName(titleBarBackButton, backButtonName);
-        ToolTipService.SetToolTip(titleBarBackButton, $"{backButtonName} (Alt+Left)");
+        SetToolTipForThePointerOnly(titleBarBackButton, $"{backButtonName} (Alt+Left)");
         MoveFocusTo(titleBarBackButton);
+    }
+
+    /// <summary>
+    /// Gives a button a tooltip that is shown under the pointer and not when the
+    /// keyboard focus arrives.
+    /// </summary>
+    /// <remarks>
+    /// Windows opens a tooltip beside a button that takes the keyboard focus. Back takes
+    /// the focus whenever a page opens, and its tooltip lay over the page's title;
+    /// Check again's lay over the state's sentence (build 0.1.1107.0, issue 30). There
+    /// is no place beside either button that holds no text at every window size, so
+    /// the tooltip is closed again when it opens without the pointer on the button.
+    /// The X of a card on Home is treated the same: its tooltip would lie over
+    /// whatever is above the card.
+    /// The button's name is still given to a screen reader, and Alt+Left and Alt+C
+    /// still work.
+    /// </remarks>
+    private static void SetToolTipForThePointerOnly(Button button, string text)
+    {
+        if (ToolTipService.GetToolTip(button) is ToolTip existingToolTip && existingToolTip.Tag is string)
+        {
+            existingToolTip.Content = text;
+            return;
+        }
+
+        // The tag marks the tooltip as one made here, with its handler already attached.
+        // It starts out transparent, because Windows has already opened it by the time
+        // it can be closed: without that it was on the screen for about 15 to 30
+        // thousandths of a second (measured on local build 0.1.720.0).
+        ToolTip toolTip = new() { Content = text, Tag = nameof(SetToolTipForThePointerOnly), Opacity = 0 };
+        toolTip.Opened += (_, _) =>
+        {
+            if (button.IsPointerOver)
+            {
+                toolTip.Opacity = 1;
+            }
+            else
+            {
+                toolTip.IsOpen = false;
+            }
+        };
+        toolTip.Closed += (_, _) => toolTip.Opacity = 0;
+        ToolTipService.SetToolTip(button, toolTip);
     }
 
     /// <summary>Finds the Back button inside the title bar control, by the name Windows gives that part.</summary>
@@ -1364,6 +1435,50 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Tells Windows the smallest size the window may be given, for the display scale,
+    /// the Text size and the screen as they are now, and makes the window that large
+    /// when it is smaller. See <see cref="SmallestWindowSize"/> for the rule.
+    /// </summary>
+    private void SetSmallestWindowSize()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter overlappedPresenter)
+        {
+            return;
+        }
+
+        double displayScale = global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96.0;
+        Microsoft.UI.Windowing.DisplayArea? displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+        WindowSizeInPixels smallestSize = SmallestWindowSize.Choose(
+            displayScale,
+            textScaleSettings.TextScaleFactor,
+            displayArea?.WorkArea.Width ?? 0,
+            displayArea?.WorkArea.Height ?? 0);
+
+        // Set only when it differs: this runs on every move of the window.
+        if (overlappedPresenter.PreferredMinimumWidth != smallestSize.Width)
+        {
+            overlappedPresenter.PreferredMinimumWidth = smallestSize.Width;
+        }
+
+        if (overlappedPresenter.PreferredMinimumHeight != smallestSize.Height)
+        {
+            overlappedPresenter.PreferredMinimumHeight = smallestSize.Height;
+        }
+
+        // Windows applies the smallest size when the window is next resized. A window
+        // that is already smaller, because Text size was just raised, is widened now.
+        // A maximized or minimized window is left as it is.
+        if (overlappedPresenter.State == OverlappedPresenterState.Restored
+            && AppWindow.IsVisible
+            && (AppWindow.Size.Width < smallestSize.Width || AppWindow.Size.Height < smallestSize.Height))
+        {
+            AppWindow.Resize(new global::Windows.Graphics.SizeInt32(
+                Math.Max(AppWindow.Size.Width, smallestSize.Width),
+                Math.Max(AppWindow.Size.Height, smallestSize.Height)));
+        }
+    }
+
+    /// <summary>
     /// Ends the title-bar text with an ellipsis before it would reach the window
     /// buttons. The title bar control does not trim its text itself: at the minimum
     /// width "DNS Guardian - DNS Not Secured" ran under the buttons (local build of
@@ -1371,10 +1486,18 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void TrimTitleBarText()
     {
-        List<TextBlock> textBlocks = [];
-        CollectTextBlocks(AppTitleBar, textBlocks);
-        TextBlock? titleTextBlock = textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Title);
-        TextBlock? subtitleTextBlock = textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Subtitle);
+        // Found once and kept: a collapsed text is no longer among the title bar's
+        // visible parts, and this runs on every layout pass.
+        if (titleBarTitleTextBlock is null || titleBarSubtitleTextBlock is null)
+        {
+            List<TextBlock> textBlocks = [];
+            CollectTextBlocks(AppTitleBar, textBlocks);
+            titleBarTitleTextBlock ??= textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Title);
+            titleBarSubtitleTextBlock ??= textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Subtitle);
+        }
+
+        TextBlock? titleTextBlock = titleBarTitleTextBlock;
+        TextBlock? subtitleTextBlock = titleBarSubtitleTextBlock;
         if (titleTextBlock is null || AppTitleBar.ActualWidth <= 0)
         {
             return;
@@ -1384,11 +1507,63 @@ public sealed partial class MainWindow : Window
         double displayScale = Content.XamlRoot?.RasterizationScale ?? 1;
         double widthOfWindowButtons = AppWindow.TitleBar.RightInset / displayScale;
         double leftEdgeOfTitle = titleTextBlock.TransformToVisual(AppTitleBar).TransformPoint(default).X;
-        double widthOfSubtitle = subtitleTextBlock is null ? 0 : subtitleTextBlock.ActualWidth + 12;
         const double GapBeforeWindowButtons = 4;
+        const double GapBeforeSubtitle = 12;
+        double widthForText = AppTitleBar.ActualWidth - widthOfWindowButtons - leftEdgeOfTitle - GapBeforeWindowButtons;
 
-        titleTextBlock.TextTrimming = TextTrimming.CharacterEllipsis;
-        titleTextBlock.MaxWidth = Math.Max(40, AppTitleBar.ActualWidth - widthOfWindowButtons - leftEdgeOfTitle - widthOfSubtitle - GapBeforeWindowButtons);
+        // The app's name comes first. "Preview" is shown only where both fit whole: at
+        // Text size 200% on a page with Back its rectangle reached into Minimize, and
+        // the name was cut to "DN..." to make room for it (build 0.1.1107.0, issue 29).
+        double widthOfSubtitle = 0;
+        if (subtitleTextBlock is not null)
+        {
+            double widthOfWholeSubtitle = MeasureWholeTitleBarText(subtitleTextBlock) + GapBeforeSubtitle;
+            bool isThereRoomForBoth = MeasureWholeTitleBarText(titleTextBlock) + widthOfWholeSubtitle <= widthForText;
+            Visibility visibilityWanted = isThereRoomForBoth ? Visibility.Visible : Visibility.Collapsed;
+            if (subtitleTextBlock.Visibility != visibilityWanted)
+            {
+                subtitleTextBlock.Visibility = visibilityWanted;
+            }
+
+            widthOfSubtitle = isThereRoomForBoth ? widthOfWholeSubtitle : 0;
+        }
+
+        double maxWidthWanted = Math.Max(40, widthForText - widthOfSubtitle);
+        if (titleTextBlock.TextTrimming != TextTrimming.CharacterEllipsis)
+        {
+            titleTextBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+
+        // Set only when it differs: this runs on every layout pass of the title bar.
+        if (Math.Abs(titleTextBlock.MaxWidth - maxWidthWanted) > 0.5)
+        {
+            titleTextBlock.MaxWidth = maxWidthWanted;
+        }
+    }
+
+    /// <summary>
+    /// The width a title-bar text needs to be shown whole, at the Text size in use.
+    /// Measured on a copy, because the text itself is held to a largest width.
+    /// </summary>
+    private double MeasureWholeTitleBarText(TextBlock titleBarText)
+    {
+        (string, double, double) measuredFor = (titleBarText.Text, titleBarText.FontSize, textScaleSettings.TextScaleFactor);
+        if (titleBarTextWidths.TryGetValue(measuredFor, out double knownWidth))
+        {
+            return knownWidth;
+        }
+
+        TextBlock copy = new()
+        {
+            Text = titleBarText.Text,
+            FontSize = titleBarText.FontSize,
+            FontFamily = titleBarText.FontFamily,
+            FontWeight = titleBarText.FontWeight,
+        };
+        copy.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        double width = Math.Ceiling(copy.DesiredSize.Width);
+        titleBarTextWidths[measuredFor] = width;
+        return width;
     }
 
     /// <summary>
@@ -2540,6 +2715,11 @@ public sealed partial class MainWindow : Window
         StartupTaskStateText.Text = stateDescription.Length > 0
             ? stateDescription
             : "Starts in the notification area when you sign in. It only observes.";
+
+        // The card's description is a text of its own beside the switch. Given to the
+        // switch as well, a screen reader has title, description and state in one place
+        // (acceptance report on 0.1.1107.0, step y8).
+        AutomationProperties.SetFullDescription(StartupTaskSwitch, StartupTaskStateText.Text);
         ToolTipService.SetToolTip(StartupTaskSwitchArea, stateDescription.Length > 0 ? stateDescription : null);
         OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
             ? Visibility.Visible

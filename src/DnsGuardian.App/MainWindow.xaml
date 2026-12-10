@@ -112,7 +112,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="CheckedText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" IsEnabled="False" AutomationProperties.Name="Check again" ToolTipService.ToolTip="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="6" VerticalAlignment="Center">
+                                <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="6" VerticalAlignment="Center">
                                     <FontIcon Glyph="&#xE72C;" FontSize="12" />
                                 </Button>
                             </Grid>
@@ -225,7 +225,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="DNS Guardian checks how Windows is set up to look up website names. It changes nothing unless you ask." />
-                                <Button Grid.Column="1" Click="OnCloseIntroductionClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this introduction" ToolTipService.ToolTip="Close this introduction" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
+                                <Button x:Name="CloseIntroductionButton" Grid.Column="1" Click="OnCloseIntroductionClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this introduction" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                                     <FontIcon Glyph="&#xE711;" FontSize="12" />
                                 </Button>
                             </Grid>
@@ -251,7 +251,7 @@
                                     <!-- After Turn on, this text is replaced by what came of it, and the button becomes Dismiss. -->
                                     <TextBlock x:Name="StartWithWindowsCardMessageText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="DNS Guardian then watches from the notification area and tells you when your DNS protection changes. It only observes." />
                                 </StackPanel>
-                                <Button x:Name="CloseStartWithWindowsOfferButton" Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" ToolTipService.ToolTip="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
+                                <Button x:Name="CloseStartWithWindowsOfferButton" Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                                     <FontIcon Glyph="&#xE711;" FontSize="12" />
                                 </Button>
                                 <Button x:Name="TurnOnStartWithWindowsButton" Grid.Row="1" Grid.ColumnSpan="2" Content="Turn on" Click="OnTurnOnStartWithWindowsClicked" HorizontalAlignment="Right" />
@@ -504,6 +504,7 @@
                             <ToggleSwitch
                                 x:Name="ShowNotificationsSwitch"
                                 AutomationProperties.Name="Notifications"
+                                AutomationProperties.FullDescription="Tells you when DNS stops being secured, becomes secured again, or changes provider."
                                 OnContent="On"
                                 OffContent="Off"
                                 Toggled="OnShowNotificationsChanged" />

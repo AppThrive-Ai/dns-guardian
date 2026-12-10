@@ -1330,6 +1330,38 @@ section holds.
       real click cannot be sent and a window could not be staged behind another by
       script; the owner's own click is the check.
 
+44. **After the acceptance pre-check of build 0.1.1107.0** (owner, 2026-12-10; issues
+    29 and 30).
+    - **The smallest window (issue 29).** The rule is the owner's: at the smallest
+      size the window allows, at every display scale and every Text size, no text or
+      control is cut off or covers another, and that size fits the screen's work
+      area. The numbers: 360 by 480 in the units a person sees at every display
+      scale; the width grows with Windows' Text size by 100 units for each whole
+      step (410 at 150%, 460 at 200%, 485 at 225%) and the height does not, since
+      every page scrolls; neither is ever more than the work area of the screen the
+      window is on. It is worked out again when the display scale changes, when Text
+      size changes and when the window moves, and a window that is then too small is
+      made larger at once. Before, it was worked out once, when the window was made.
+    - **The title bar.** The app's name comes first and is shown whole. "Preview" is
+      shown only where both fit whole; where they do not, it is left out, not
+      shortened and never under the window buttons.
+    - **Tooltips (issue 30).** The tooltips of Back, of `Check again` and of the X
+      of a card on Home are shown under the pointer only, not when the keyboard
+      focus arrives. Back takes the focus whenever a page opens, and no place beside
+      these buttons is free of text at every window size. The developer's choice
+      among three: the others were a tooltip to the right of Back, over the app's
+      name, and no tooltip at all. What a person using only the keyboard loses is
+      the written name of an icon and the hint "Alt+Left"; the names are still given
+      to a screen reader.
+    - **Settings and a screen reader.** The switches `Notifications` and `Start with
+      Windows` carry their card's description, so that title, description and state
+      are in one place. The header of the `Notifications` card still has the same
+      name as its switch: that is how the toolkit's expander is built, and renaming
+      either is a wording decision that was not asked for.
+    - Not confirmed on the development PC, where Windows settings are not changed:
+      Text size above 100%, a change of display scale while the app runs, and the
+      tooltips under a real pointer.
+
 
 ### Wording from the mock-ups
 
