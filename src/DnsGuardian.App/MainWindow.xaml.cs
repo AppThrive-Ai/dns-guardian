@@ -1090,7 +1090,9 @@ public sealed partial class MainWindow : Window
             DnsProtectionState.DnsSecured => "StateSecured",
             DnsProtectionState.DnsPartlySecured => "StatePartlySecured",
             DnsProtectionState.DnsNotSecured => "StateNotSecured",
-            DnsProtectionState.DnsViaVpn => "StateViaVpn",
+            // DNS via Rule shares the mark of DNS via VPN: in both, something other than
+            // the person's own connections is asked first and nothing is judged.
+            DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule => "StateViaVpn",
             _ => "StateNoInternet",
         };
     }
@@ -1239,7 +1241,10 @@ public sealed partial class MainWindow : Window
             $"Domain: {managedEnvironmentSignals.DomainJoinState}. Microsoft Entra ID: {managedEnvironmentSignals.EntraJoinState}. Device management: {(managedEnvironmentSignals.IsEnrolledInDeviceManagement is null ? "Unknown" : managedEnvironmentSignals.IsEnrolledInDeviceManagement.Value ? "Enrolled" : "NotEnrolled")}. Name-resolution rules set by policy: {managedEnvironmentSignals.PolicyNameResolutionRuleCount}; set on this PC: {managedEnvironmentSignals.LocalNameResolutionRuleCount}. DNS servers or suffixes set by policy: {(managedEnvironmentSignals.HasPolicyDnsClientSettings ? "yes" : "no")}. Assessment: {organizationAssessment.Likelihood}.");
 
         isOrganizationLikely = organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely;
-        isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication;
+        // Also while a rule for every name is in effect: setting Quad9 on the connections
+        // would not change who is asked first, so it is never the recommended action then.
+        isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication
+            || evaluation.RuleForEveryName is not null;
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely);
         ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment, homeSummary.OffersUseQuad9));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
@@ -1399,6 +1404,22 @@ public sealed partial class MainWindow : Window
         // Details carries what Home does not spell out.
         WhySentenceText.Text = homeSummary.WhySentence;
         ConnectionCardsPanel.Children.Clear();
+
+        // A rule for every name is asked before any connection, so its card stands
+        // above them, with a pointer to the test that looks behind it.
+        if (homeSummary.RuleForEveryNameCard is HomeRuleCard ruleForEveryNameCard)
+        {
+            ConnectionCardsPanel.Children.Add(CreateRuleCard(ruleForEveryNameCard));
+            ConnectionCardsPanel.Children.Add(new TextBlock
+            {
+                Text = HomeRuleCard.AskQuad9Caption,
+                // A style, not a brush: a style's color follows the theme (App.xaml).
+                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 0, 0, 8),
+            });
+        }
+
         HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
         {
@@ -1410,6 +1431,16 @@ public sealed partial class MainWindow : Window
 
             groupOfCardBefore = evidenceRow.Group;
             ConnectionCardsPanel.Children.Add(CreateConnectionCard(evidenceRow));
+        }
+
+        // Rules for particular names that lead to no VPN: listed here, and nowhere else.
+        if (homeSummary.OtherNameResolutionRules.Count > 0)
+        {
+            ConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(HomeRuleCard.OtherRulesHeading));
+            foreach (HomeRuleCard ruleCard in homeSummary.OtherNameResolutionRules)
+            {
+                ConnectionCardsPanel.Children.Add(CreateRuleCard(ruleCard));
+            }
         }
 
         // On Home this sentence is the note under Use automatic DNS, so it is not said twice.
@@ -1436,6 +1467,37 @@ public sealed partial class MainWindow : Window
     {
         IReadOnlyList<HomeEvidenceRow> evidenceRows = homeSummary.EvidenceRows;
         HomeConnectionCardsPanel.Children.Clear();
+
+        // A rule for every name is asked before any connection: its card comes first.
+        if (homeSummary.RuleForEveryNameCard is HomeRuleCard ruleCard)
+        {
+            Controls.WrappingRowPanel ruleTitle = new();
+            ruleTitle.Children.Add(new TextBlock { Text = ruleCard.Title, TextWrapping = TextWrapping.Wrap });
+            ruleTitle.Children.Add(CreateTag(ruleCard.Tag));
+            StackPanel ruleWords = new();
+            ruleWords.Children.Add(ruleTitle);
+            ruleWords.Children.Add(new TextBlock
+            {
+                Text = ruleCard.Description,
+                // A style, not a brush: a style's color follows the theme (App.xaml).
+                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap,
+            });
+
+            Controls.PageLinkCard ruleLinkCard = new()
+            {
+                Header = ruleWords,
+                // The sign for a list of rules, from Segoe Fluent Icons.
+                HeaderIcon = new FontIcon { Glyph = "\uE8FD" },
+                Tag = nameof(AppPage.Details),
+                Margin = new Thickness(0, 0, 0, 8),
+            };
+            ruleLinkCard.Chosen += OnPageLinkClicked;
+            AutomationProperties.SetName(ruleLinkCard, ruleCard.Title);
+            AutomationProperties.SetFullDescription(ruleLinkCard, ruleCard.SpokenSentence);
+            HomeConnectionCardsPanel.Children.Add(ruleLinkCard);
+        }
+
         bool hasTwoGroups = evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
         HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in evidenceRows)
@@ -1968,6 +2030,57 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Draws one name-resolution rule for the Details page: its title, its tag when it
+    /// has one, and its facts as rows, in the form of a connection's card. A screen
+    /// reader gets the whole card as one sentence.
+    /// </summary>
+    private static Border CreateRuleCard(HomeRuleCard ruleCard)
+    {
+        // Styles, not brushes: a style's color follows the theme (App.xaml).
+        Style secondaryTextStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryTextBlockStyle"];
+
+        TextBlock titleText = new()
+        {
+            Text = ruleCard.Title,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+        };
+        AutomationProperties.SetName(titleText, $"{ruleCard.SpokenSentence} {string.Join(". ", ruleCard.Facts.Select(fact => $"{fact.Label}: {fact.Value}"))}.");
+
+        Controls.WrappingRowPanel titleRow = new();
+        titleRow.Children.Add(titleText);
+        if (ruleCard.Tag.Length > 0)
+        {
+            titleRow.Children.Add(CreateTag(ruleCard.Tag));
+        }
+
+        Grid factsGrid = new() { ColumnSpacing = 12, RowSpacing = 4 };
+        factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 88 });
+        factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (HomeConnectionFact fact in ruleCard.Facts)
+        {
+            int rowIndex = factsGrid.RowDefinitions.Count;
+            factsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            TextBlock labelText = new() { Text = fact.Label, Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetAccessibilityView(labelText, AccessibilityView.Raw);
+            Grid.SetRow(labelText, rowIndex);
+            factsGrid.Children.Add(labelText);
+
+            TextBlock valueText = new() { Text = fact.Value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            AutomationProperties.SetAccessibilityView(valueText, AccessibilityView.Raw);
+            Grid.SetRow(valueText, rowIndex);
+            Grid.SetColumn(valueText, 1);
+            factsGrid.Children.Add(valueText);
+        }
+
+        StackPanel cardPanel = new() { Spacing = 8 };
+        cardPanel.Children.Add(titleRow);
+        cardPanel.Children.Add(factsGrid);
+        return new Border { Style = (Style)Application.Current.Resources["DnsGuardianCardStyle"], Child = cardPanel };
+    }
+
+    /// <summary>
     /// When DNS was last checked, beside Check again on Home, and the latest change DNS
     /// Guardian saw, on Details.
     /// </summary>
@@ -2059,7 +2172,7 @@ public sealed partial class MainWindow : Window
             {
                 // A warning only when a VPN is no longer asked first and the person's
                 // own connections, which come first again, are not secured.
-                bool isWarning = vpnNotification.Kind == ProtectionNotificationKind.VpnNoLongerAskedFirst
+                bool isWarning = vpnNotification.Kind is ProtectionNotificationKind.VpnNoLongerAskedFirst or ProtectionNotificationKind.RuleForEveryNameGone
                     && evaluation.State is DnsProtectionState.DnsNotSecured or DnsProtectionState.DnsPartlySecured;
                 NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, isWarning, GetStateIconName(evaluation.StateAtTheTop)));
             }

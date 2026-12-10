@@ -20,6 +20,7 @@ public static class DnsProtectionDescriber
             DnsProtectionState.DnsPartlySecured => "DNS Partly Secured",
             DnsProtectionState.DnsNotSecured => "DNS Not Secured",
             DnsProtectionState.DnsViaVpn => "DNS via VPN",
+            DnsProtectionState.DnsViaRule => "DNS via Rule",
             _ => "No Internet",
         };
     }
@@ -119,6 +120,11 @@ public static class DnsProtectionDescriber
         if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn)
         {
             return $"{DescribeState(DnsProtectionState.DnsViaVpn)} \"{evaluation.NameOfVpnAskedFirst}\"";
+        }
+
+        if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaRule)
+        {
+            return DescribeState(DnsProtectionState.DnsViaRule);
         }
 
         string stateText = DescribeState(evaluation.State);

@@ -294,6 +294,27 @@ public sealed record HomeEvidenceRow(
     }
 }
 
+/// <summary>
+/// A name-resolution rule as a card: the rule for every name on Home and Details, and
+/// rules for particular names that lead to no VPN on Details (request 12).
+/// </summary>
+/// <param name="Title">"Rule for every name", or "Rule for 3 names".</param>
+/// <param name="Tag">"Asked first" for the rule for every name, otherwise empty.</param>
+/// <param name="Description">What the rule does and where Windows keeps it, for the card on Home.</param>
+/// <param name="Facts">The rule's facts as rows, for Details: Names, DNS servers, Set, Set by.</param>
+/// <param name="SpokenSentence">The whole card as one sentence, for a screen reader.</param>
+public sealed record HomeRuleCard(string Title, string Tag, string Description, IReadOnlyList<HomeConnectionFact> Facts, string SpokenSentence)
+{
+    /// <summary>The title of the card of a rule for every name, and the caption under the state.</summary>
+    public const string RuleForEveryNameTitle = "Rule for every name";
+
+    /// <summary>The heading over the rules for particular names on Details.</summary>
+    public const string OtherRulesHeading = "Name-resolution rules";
+
+    /// <summary>The caption under the rule card on Details.</summary>
+    public const string AskQuad9Caption = "Ask Quad9, below, shows whether Quad9 answers behind this rule.";
+}
+
 /// <summary>Everything Home says about one observation, in words (docs/ux-brief.md).</summary>
 /// <param name="State">The state shown, or null before the first read.</param>
 /// <param name="StateTitle">The state's name, or "Checking" before the first read.</param>
@@ -345,6 +366,11 @@ public sealed record HomeSummary(
                 return ViaVpnSentence;
             }
 
+            if (StateAtTheTop == DnsProtectionState.DnsViaRule)
+            {
+                return ViaRuleSentence;
+            }
+
             string sentence = isCauseNamedByProviderLine
                 ? ProviderLine
                 : State switch
@@ -384,18 +410,46 @@ public sealed record HomeSummary(
     /// connections and decides what Home offers.
     /// </summary>
     public DnsProtectionState? StateAtTheTop =>
-        State is not null && State != DnsProtectionState.NoInternet && NameOfVpnAskedFirst is not null
-            ? DnsProtectionState.DnsViaVpn
-            : State;
+        State is null || State == DnsProtectionState.NoInternet ? State
+        : NameOfVpnAskedFirst is not null ? DnsProtectionState.DnsViaVpn
+        : WhereTheRuleForEveryNameSends is not null ? DnsProtectionState.DnsViaRule
+        : State;
+
+    /// <summary>
+    /// Where the rule for every name sends lookups, in Home's words, or null when
+    /// there is no such rule that leads elsewhere than to a VPN. While it is set, and
+    /// no VPN is asked first, the state at the top is DNS via Rule.
+    /// </summary>
+    public string? WhereTheRuleForEveryNameSends { get; init; }
+
+    /// <summary>The sentence under the state DNS via Rule, and the first on Details.</summary>
+    public string ViaRuleSentence =>
+        $"A rule on this PC sends every lookup to {WhereTheRuleForEveryNameSends} first. DNS Guardian cannot see how they are handled there.";
+
+    /// <summary>
+    /// What Details adds to that sentence. It says only what Microsoft documents: the
+    /// rules are looked at before a connection's own DNS servers. What Windows does
+    /// when a rule's servers do not answer is not documented there, and is not said.
+    /// </summary>
+    public const string ViaRuleDetailsAddition = "Windows looks at such rules before your connections' own DNS servers, and this one is for every name.";
+
+    /// <summary>The card of the rule for every name, shown above the connections, or null.</summary>
+    public HomeRuleCard? RuleForEveryNameCard { get; init; }
+
+    /// <summary>The rules for particular names that lead to no VPN or virtual network, for Details.</summary>
+    public IReadOnlyList<HomeRuleCard> OtherNameResolutionRules { get; init; } = [];
 
     /// <summary>
     /// The beginning of the caption under the sentence, before "Checked today at ...":
     /// who answers, or in the state DNS via VPN the VPN's name in quotation marks,
     /// because a tunnel can be named like a provider. Empty before the first read.
     /// </summary>
-    public string CheckedCaption => StateAtTheTop == DnsProtectionState.DnsViaVpn
-        ? $"VPN \"{NameOfVpnAskedFirst}\""
-        : Line?.DestinationCaption ?? string.Empty;
+    public string CheckedCaption => StateAtTheTop switch
+    {
+        DnsProtectionState.DnsViaVpn => $"VPN \"{NameOfVpnAskedFirst}\"",
+        DnsProtectionState.DnsViaRule => HomeRuleCard.RuleForEveryNameTitle,
+        _ => Line?.DestinationCaption ?? string.Empty,
+    };
 
     /// <summary>The second sentence under the state when a VPN or virtual network with its own DNS is active.</summary>
     public const string VpnAlsoUsesItsOwnDns = "A VPN or virtual network also uses its own DNS.";
@@ -597,7 +651,72 @@ public static class HomeDescriber
             };
         }
 
+        // Name-resolution rules that lead to no VPN. The rule for every name has its
+        // card whatever the state; the others are listed on Details only.
+        NameResolutionRule? ruleForEveryName = observation.RuleForEveryNameNotThroughAVpn;
+        summary = summary with
+        {
+            RuleForEveryNameCard = ruleForEveryName is null ? null : DescribeRule(ruleForEveryName),
+            OtherNameResolutionRules = observation.RulesForSomeNamesNotThroughAVpn.Select(DescribeRule).ToList(),
+            WhereTheRuleForEveryNameSends = ruleForEveryName?.DescribeWhereItSendsLookups(),
+        };
+
+        // DNS via Rule is not a verdict either, and gives way in the same manner.
+        if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaRule)
+        {
+            summary = summary with
+            {
+                StateTitle = DnsProtectionDescriber.DescribeState(DnsProtectionState.DnsViaRule),
+                WhySentence = $"{summary.ViaRuleSentence} {HomeSummary.ViaRuleDetailsAddition}",
+            };
+        }
+
         return summary;
+    }
+
+    /// <summary>
+    /// Describes one name-resolution rule. Where Windows keeps it is said; who made it
+    /// is not known and is never guessed (AGENTS.md, attribution rule).
+    /// </summary>
+    private static HomeRuleCard DescribeRule(NameResolutionRule rule)
+    {
+        string whereItIsSet = rule.IsSetByPolicy ? "Set by policy" : "Set on this PC";
+        string servers = JoinWithAnd(rule.DnsServers.Select(serverAddress => serverAddress.ToString()).ToList());
+        List<string> names = rule.Names.Select(name => name.TrimStart('.')).Where(name => name.Length > 0).ToList();
+
+        string title;
+        string namesFact;
+        string description;
+        if (rule.AppliesToEveryName)
+        {
+            title = HomeRuleCard.RuleForEveryNameTitle;
+            namesFact = "Every name";
+            description = $"Sends every lookup to {rule.DescribeWhereItSendsLookups()}. {whereItIsSet}. {NotManagedSentence}";
+        }
+        else
+        {
+            const int MostNamesShown = 5;
+            title = names.Count == 1 ? "Rule for 1 name" : $"Rule for {names.Count} names";
+            namesFact = names.Count <= MostNamesShown
+                ? JoinWithAnd(names)
+                : $"{string.Join(", ", names.Take(MostNamesShown))} and {names.Count - MostNamesShown} more";
+            description = $"Sends lookups of {namesFact} to {rule.DescribeWhereItSendsLookups()}. {whereItIsSet}. {NotManagedSentence}";
+        }
+
+        List<HomeConnectionFact> facts =
+        [
+            new("Names", namesFact),
+            new("DNS servers", servers),
+            new("Set", rule.IsSetByPolicy ? "By policy" : "On this PC"),
+            new("Set by", "Not identified"),
+        ];
+
+        return new HomeRuleCard(
+            title,
+            rule.AppliesToEveryName ? HomeEvidenceRow.AskedFirstTag : string.Empty,
+            description,
+            facts,
+            $"{title}. {description}{(rule.AppliesToEveryName ? $" {HomeEvidenceRow.AskedFirstTag}." : string.Empty)}");
     }
 
     private const string EveryServerIsEncrypted = "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.";

@@ -85,7 +85,7 @@ The three moments say where things go. These two people say how it must feel, an
 
 ### Principles
 
-1. **Same layout in all four states** (five since 2026-12-10: `DNS via VPN`, section 6, decision 47)**.** Only the mark, the words, the evidence and the
+1. **Same layout in all four states** (six since 2026-12-10: `DNS via VPN` and `DNS via Rule`, section 6, decisions 47 and 49)**.** Only the mark, the words, the evidence and the
    presence of one accent action change.
 2. **Evidence on the first screen.** One row per active connection: provider, encryption
    setting, addresses. Quieter than the state, never hidden.
@@ -1568,6 +1568,38 @@ section holds.
       a change is kept, and the rule, are untouched (part B2, the second way).
     - It does not decide the state, and a result that does not fit what Windows
       holds is shown beside it as it is, without alarm.
+49. **A rule for every name that does not lead to a VPN: `DNS via Rule` (owner,
+    2026-12-10, request 12).**
+    - **The state,** after `No Internet` and `DNS via VPN`: `DNS via Rule`, "A rule
+      on this PC sends every lookup to <where> first. DNS Guardian cannot see how
+      they are handled there.", caption `Rule for every name · Checked today at
+      ...`, tray tooltip `DNS Guardian: DNS via Rule`, the mark of `DNS via VPN`.
+      <where> is "a program on this PC (127.0.0.1)" for a loopback address,
+      otherwise the address, with "and 2 more" for further servers.
+    - **Details** opens with the same sentence and "Windows looks at such rules
+      before your connections' own DNS servers, and this one is for every name."
+      The request's wording ("... asked only for what the rule does not cover or
+      when its servers do not answer") was not used: Microsoft's page says the rules
+      are looked at first and a resolution is tried on a match, and says nothing
+      about what happens when a rule's servers do not answer.
+    - **The card,** above the connections on Home: `Rule for every name`, tag `Asked
+      first`, "Sends every lookup to <where>. Set on this PC. Not managed by DNS
+      Guardian." (or "Set by policy."). On Details its rows are `Names` ("Every
+      name"), `DNS servers`, `Set` ("On this PC" or "By policy") and `Set by` ("Not
+      identified"), with the caption "Ask Quad9, below, shows whether Quad9 answers
+      behind this rule." Rules for particular names that lead to no VPN are listed
+      on Details under `Name-resolution rules`, titled "Rule for 2 names".
+    - **Not a verdict.** The connections keep their state and marks. `Use Quad9` is
+      offered only as an ordinary button, with the question before it.
+    - **Told and recorded.** Appears: `DNS via Rule`, "A rule on this PC now sends
+      every lookup to <where> first. DNS Guardian did not set it." Servers change:
+      `DNS via Rule`, "The rule for every name now sends lookups to <where>." Gone:
+      the name of the state that follows, "The rule that sent every lookup to
+      <where> is gone. <who answers> on <your connection> comes first again." Each
+      is a row in History in those words (the row for "gone" holds its first
+      sentence), with the neutral mark and "Rule for every name · origin unknown".
+    - Not confirmed on any PC: all of it. No such rule was created on the
+      development PC; tests and a simulated rule in the screenshot build cover it.
 
 ### Wording from the mock-ups
 

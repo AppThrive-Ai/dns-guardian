@@ -41,6 +41,14 @@ public enum DnsProtectionState
     /// a neutral color, with a mark that is not a lock.
     /// </summary>
     DnsViaVpn = 4,
+
+    /// <summary>
+    /// A name-resolution rule for every name sends lookups to DNS servers that are not
+    /// reached through a VPN or virtual network (owner, 2026-12-10, request 12). Not a
+    /// verdict: DNS Guardian cannot see how lookups are handled there. Shown with the
+    /// same neutral mark as <see cref="DnsViaVpn"/>, which comes before it.
+    /// </summary>
+    DnsViaRule = 5,
 }
 
 /// <summary>One reason the state is not <see cref="DnsProtectionState.DnsSecured"/>.</summary>
@@ -164,8 +172,9 @@ public sealed record DnsProtectionEvaluation(
     /// <summary>
     /// The state shown at the top of Home, in the notification area and in the window's
     /// title: <see cref="DnsProtectionState.DnsViaVpn"/> while a VPN or virtual network
-    /// is asked first, whatever the state of the person's own connections, and
-    /// otherwise <see cref="State"/>. No Internet comes before it.
+    /// is asked first, whatever the state of the person's own connections;
+    /// <see cref="DnsProtectionState.DnsViaRule"/> while a rule for every name sends
+    /// lookups elsewhere; and otherwise <see cref="State"/>. No Internet comes first.
     /// </summary>
     /// <remarks>
     /// <see cref="State"/> stays the verdict on the person's own connections. Everything
@@ -173,7 +182,15 @@ public sealed record DnsProtectionEvaluation(
     /// notified) goes by <see cref="State"/>; this one only names what is shown.
     /// </remarks>
     public DnsProtectionState StateAtTheTop =>
-        NameOfVpnAskedFirst is not null && State != DnsProtectionState.NoInternet
-            ? DnsProtectionState.DnsViaVpn
-            : State;
+        State == DnsProtectionState.NoInternet ? State
+        : NameOfVpnAskedFirst is not null ? DnsProtectionState.DnsViaVpn
+        : RuleForEveryName is not null ? DnsProtectionState.DnsViaRule
+        : State;
+
+    /// <summary>
+    /// The name-resolution rule for every name that does not lead to a VPN or virtual
+    /// network (<see cref="Observation.DnsObservation.RuleForEveryNameNotThroughAVpn"/>),
+    /// or null when there is none.
+    /// </summary>
+    public Observation.NameResolutionRule? RuleForEveryName { get; init; }
 }

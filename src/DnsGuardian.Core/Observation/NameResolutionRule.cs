@@ -34,4 +34,28 @@ public sealed record NameResolutionRule(
 
     /// <summary>True when the rule is for every name, not for particular ones.</summary>
     public bool AppliesToEveryName => Names.Contains(EveryName, StringComparer.Ordinal);
+
+    /// <summary>
+    /// True when the rule comes from the place Windows keeps rules set by policy, false
+    /// when from the place it keeps rules set on this PC. This is where the rule is
+    /// kept, not who made it: which program set a rule is not known and never guessed.
+    /// </summary>
+    public bool IsSetByPolicy { get; init; }
+
+    /// <summary>
+    /// Where the rule sends lookups, in the words Home uses: "a program on this PC
+    /// (127.0.0.1)" for a loopback address, otherwise the address, and "and 2 more"
+    /// for further servers.
+    /// </summary>
+    public string DescribeWhereItSendsLookups()
+    {
+        if (DnsServers.Count == 0)
+        {
+            return "no DNS server";
+        }
+
+        IPAddress first = DnsServers[0];
+        string where = IPAddress.IsLoopback(first) ? $"a program on this PC ({first})" : first.ToString();
+        return DnsServers.Count == 1 ? where : $"{where} and {DnsServers.Count - 1} more";
+    }
 }

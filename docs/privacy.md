@@ -132,6 +132,13 @@ on the Details page, behind a closed list) and are kept only in memory while the
 They are not written to disk, not added to the change history, never put in a
 notification, and not sent anywhere.
 
+Changed on 2026-12-10, later the same day: one kind of rule is told and recorded. A rule
+for every name sends every lookup to its DNS servers first, whatever your connections are
+set to. No new reading was added for this. When such a rule appears, when its DNS servers
+change and when it is gone, a notification says so and the change history gets an entry.
+Both hold the rule's DNS server addresses and nothing else of it; "every name" is not a
+name of yours. Rules for particular names are still shown in the window only.
+
 For everything else here, only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
@@ -201,11 +208,14 @@ written:
   the values `Name` (the names a rule is for) and `GenericDNSServers` (the DNS servers it
   sends them to). Before that date nothing of their content was read.
 
-Three keys under `HKEY_LOCAL_MACHINE` are watched for changes, so that a change of DNS
-settings is noticed without polling. No value is read from them; Windows only signals
-that something under them changed: `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces`,
-`SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces` and
-`SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters`. The DNS
+Five keys under `HKEY_LOCAL_MACHINE` are watched for changes (three until 2026-12-10), so
+that a change of DNS settings or of name-resolution rules is noticed without polling. No
+value is read from them through the watch; Windows only signals that something under them
+changed: `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces`,
+`SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces`,
+`SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters`, and, added on
+2026-12-10 for the rules, `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters` and
+`SOFTWARE\Policies\Microsoft\Windows NT\DNSClient` (when it exists). The DNS
 settings themselves are read through Windows functions, not from the registry.
 
 The `Start with Windows` choice is kept by Windows as the state of the package's startup task,

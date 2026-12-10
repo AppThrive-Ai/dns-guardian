@@ -134,6 +134,25 @@ public static class DnsConfigurationChangeDescriber
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(recognizedProviders);
 
+        // The rule for every name appeared, changed or is gone: the row says so in the
+        // notification's words. Its mark judges nothing, and its origin is never known.
+        if (change.RuleNote is not null)
+        {
+            return new DnsChangeListRow(
+                AnsweredBefore: string.Empty,
+                AnswersAfter: string.Empty,
+                $"{change.NewConfiguration.AdapterDisplayName} · origin unknown",
+                RecordedEncryptionLevel.NotEncrypted,
+                change.PreviousConfiguration is null ? null : DescribeAddresses(change.PreviousConfiguration),
+                change.PreviousConfiguration is null ? null : "The rule's DNS servers",
+                DescribeAddresses(change.NewConfiguration),
+                change.NewConfiguration.HasDnsServers ? "The rule's DNS servers" : "No rule for every name")
+            {
+                Headline = change.RuleNote,
+                IsMarkNeutral = true,
+            };
+        }
+
         // A change DNS Guardian made and put back: the settings are as before, so the row
         // says what happened in the result card's words, and shows the settings in place.
         if (change.Attribution == DnsChangeAttribution.DnsGuardianPutBack)

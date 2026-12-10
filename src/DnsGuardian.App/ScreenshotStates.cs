@@ -242,6 +242,18 @@ internal static class ScreenshotStates
             withOneConnection = WithVirtualNetworkAskedForSomeNames(withOneConnection);
         }
 
+        // "Rule": a rule for every name that sends lookups to a program on this PC,
+        // and a rule for two names that leads to no VPN ("EthernetRule").
+        if (connectionsShown.Contains("Rule", StringComparison.Ordinal))
+        {
+            List<NameResolutionRule> rules = new(withOneConnection.NameResolutionRules)
+            {
+                new(new List<string> { "." }, new List<IPAddress> { IPAddress.Parse("127.0.0.1") }, null),
+                new(new List<string> { ".corp.example", ".intranet.example" }, new List<IPAddress> { IPAddress.Parse("10.20.0.53") }, null),
+            };
+            withOneConnection = withOneConnection with { NameResolutionRules = rules };
+        }
+
         if (!connectionsShown.Contains("Vpn", StringComparison.Ordinal))
         {
             return withOneConnection;

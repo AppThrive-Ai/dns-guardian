@@ -185,4 +185,100 @@ public sealed record DnsConfigurationChangeEvent(
     RecordedAdapterDnsConfiguration? PreviousConfiguration,
     RecordedAdapterDnsConfiguration NewConfiguration,
     ObservationTrigger Trigger,
-    DnsChangeAttribution Attribution);
+    DnsChangeAttribution Attribution)
+{
+    /// <summary>The identity that stands for "the rule for every name" in an entry about it. It is no adapter's.</summary>
+    public static readonly Guid RuleForEveryNameId = Guid.Parse("52756c65-466f-7245-7665-72794e616d65");
+
+    /// <summary>The longest note kept.</summary>
+    public const int MaximumRuleNoteLength = 512;
+
+    /// <summary>
+    /// Set for an entry that is not about an adapter but about the name-resolution rule
+    /// for every name: what happened, in the words of the notification (request 12).
+    /// Null for every other entry. The rule's DNS servers stand where an adapter's
+    /// would; no rule's names are ever kept. The origin of such a change is always
+    /// unknown: which program sets a rule is not known and never guessed.
+    /// </summary>
+    public string? RuleNote { get; init; }
+
+    /// <summary>
+    /// Compares the rule for every name now with what was last seen and gives the
+    /// history entry for its appearing, changing or going, or null when it is as before.
+    /// This only records. Finding a change never causes one.
+    /// </summary>
+    /// <param name="serversBefore">The rule's DNS servers as last seen, joined with "|", or null when there was no such rule.</param>
+    /// <param name="whereItSentBefore">Where it sent lookups then, in Home's words, or null.</param>
+    /// <param name="observation">What Windows reports now.</param>
+    public static DnsConfigurationChangeEvent? ForRuleForEveryName(string? serversBefore, string? whereItSentBefore, DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+
+        NameResolutionRule? ruleNow = observation.RuleForEveryNameNotThroughAVpn;
+        string? serversNow = ComposeRuleServersKey(ruleNow);
+        if (string.Equals(serversBefore, serversNow, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string note = ruleNow is null ? DescribeRuleGone(whereItSentBefore)
+            : serversBefore is null ? DescribeRuleAppeared(ruleNow.DescribeWhereItSendsLookups())
+            : DescribeRuleChanged(ruleNow.DescribeWhereItSendsLookups());
+
+        return new DnsConfigurationChangeEvent(
+            observation.ObservedAtUtc,
+            serversBefore is null ? null : RecordRuleServers(serversBefore.Split('|')),
+            RecordRuleServers(ruleNow?.DnsServers.Select(serverAddress => serverAddress.ToString()) ?? []),
+            observation.Trigger,
+            DnsChangeAttribution.Unknown)
+        {
+            RuleNote = note,
+        };
+    }
+
+    /// <summary>The rule's DNS servers as one text to compare, or null without a rule.</summary>
+    public static string? ComposeRuleServersKey(NameResolutionRule? rule)
+    {
+        return rule is null ? null : string.Join("|", rule.DnsServers.Take(MaximumRuleServerCount).Select(serverAddress => serverAddress.ToString()));
+    }
+
+    /// <summary>What is said when a rule for every name appears.</summary>
+    public static string DescribeRuleAppeared(string whereItSends) =>
+        $"A rule on this PC now sends every lookup to {whereItSends} first. DNS Guardian did not set it.";
+
+    /// <summary>What is said when its DNS servers change.</summary>
+    public static string DescribeRuleChanged(string whereItSends) =>
+        $"The rule for every name now sends lookups to {whereItSends}.";
+
+    /// <summary>What is said when it is gone.</summary>
+    public static string DescribeRuleGone(string? whereItSent) =>
+        whereItSent is null ? "The rule for every name is gone." : $"The rule that sent every lookup to {whereItSent} is gone.";
+
+    private const int MaximumRuleServerCount = 8;
+
+    private static RecordedAdapterDnsConfiguration RecordRuleServers(IEnumerable<string> serverAddresses)
+    {
+        List<System.Net.IPAddress> addresses = [];
+        foreach (string serverAddress in serverAddresses.Take(MaximumRuleServerCount))
+        {
+            if (System.Net.IPAddress.TryParse(serverAddress, out System.Net.IPAddress? address))
+            {
+                addresses.Add(address);
+            }
+        }
+
+        // No encryption setting is read for a rule's servers, so none is recorded.
+        List<RecordedDnsServer> Record(AddressFamily family) => addresses
+            .Where(address => address.AddressFamily == family)
+            .Select(address => new RecordedDnsServer(address.ToString(), DnsServerEncryptionConfiguration.NotConfigured, null))
+            .ToList();
+
+        return new RecordedAdapterDnsConfiguration(
+            RuleForEveryNameId,
+            Home.HomeRuleCard.RuleForEveryNameTitle,
+            Record(AddressFamily.InterNetwork),
+            Record(AddressFamily.InterNetworkV6),
+            DnsServerSource.Unknown,
+            DnsServerSource.Unknown);
+    }
+}

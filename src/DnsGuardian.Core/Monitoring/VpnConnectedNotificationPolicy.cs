@@ -18,6 +18,24 @@ public sealed record VpnLookupRoles(
     string? SourceAskedFirst,
     IReadOnlySet<Guid> AdapterIdsAskedForSomeNames)
 {
+    /// <summary>
+    /// The DNS servers of the name-resolution rule for every name that leads to no VPN,
+    /// joined with "|", or null when there is no such rule. Like a VPN that is asked
+    /// first, such a rule decides who is asked first.
+    /// </summary>
+    public string? RuleForEveryNameServers { get; init; }
+
+    /// <summary>Where that rule sends lookups, in Home's words, kept for when it is gone.</summary>
+    public string? WhereTheRuleSends { get; init; }
+
+    /// <summary>True when the same VPN, or the same rule, or neither, is asked first in both.</summary>
+    public bool HasTheSameAskedFirstAs(VpnLookupRoles other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return AdapterIdAskedFirst == other.AdapterIdAskedFirst
+            && string.Equals(RuleForEveryNameServers, other.RuleForEveryNameServers, StringComparison.Ordinal);
+    }
+
     /// <summary>Reads the roles from one observation.</summary>
     public static VpnLookupRoles From(DnsObservation observation)
     {
@@ -27,7 +45,11 @@ public sealed record VpnLookupRoles(
             askedFirst?.Configuration.AdapterId,
             askedFirst?.Configuration.AdapterDisplayName,
             askedFirst is null ? null : Adapters.AdapterSourceDescriber.Describe(askedFirst.Configuration),
-            observation.VpnOrVirtualNetworksAskedForSomeNames.Select(adapter => adapter.Configuration.AdapterId).ToHashSet());
+            observation.VpnOrVirtualNetworksAskedForSomeNames.Select(adapter => adapter.Configuration.AdapterId).ToHashSet())
+        {
+            RuleForEveryNameServers = DnsConfigurationChangeEvent.ComposeRuleServersKey(observation.RuleForEveryNameNotThroughAVpn),
+            WhereTheRuleSends = observation.RuleForEveryNameNotThroughAVpn?.DescribeWhereItSendsLookups(),
+        };
     }
 }
 
@@ -161,6 +183,12 @@ public static class VpnConnectedNotificationPolicy
             notifications.Add(endNotification);
         }
 
+        if (mayAnnounceWhoIsAskedFirst
+            && DescribeRuleForEveryName(rolesBefore, rolesNow, homeSummary, evaluation) is ProtectionNotification ruleNotification)
+        {
+            notifications.Add(ruleNotification);
+        }
+
         return notifications;
     }
 
@@ -192,6 +220,46 @@ public static class VpnConnectedNotificationPolicy
             ProtectionNotificationKind.VpnDnsServersComeFirst,
             DnsProtectionDescriber.DescribeState(DnsProtectionState.DnsViaVpn),
             $"\"{vpnCard.ConnectionName}\" ({vpnCard.Source}) connected, and Windows now puts its DNS servers first, before {ownDns}. Your settings are unchanged and come first again when it disconnects.");
+    }
+
+    /// <summary>
+    /// The notification for the name-resolution rule for every name: it appeared, its
+    /// DNS servers changed, or it is gone. The words are those of the History entry.
+    /// DNS Guardian never sets such a rule, and says so when one appears.
+    /// </summary>
+    private static ProtectionNotification? DescribeRuleForEveryName(
+        VpnLookupRoles? rolesBefore,
+        VpnLookupRoles rolesNow,
+        HomeSummary homeSummary,
+        DnsProtectionEvaluation evaluation)
+    {
+        if (rolesBefore is null || string.Equals(rolesBefore.RuleForEveryNameServers, rolesNow.RuleForEveryNameServers, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        string titleOfTheState = DnsProtectionDescriber.DescribeState(DnsProtectionState.DnsViaRule);
+        if (rolesNow.RuleForEveryNameServers is not null)
+        {
+            return new ProtectionNotification(
+                ProtectionNotificationKind.RuleForEveryNameSet,
+                titleOfTheState,
+                rolesBefore.RuleForEveryNameServers is null
+                    ? DnsConfigurationChangeEvent.DescribeRuleAppeared(rolesNow.WhereTheRuleSends!)
+                    : DnsConfigurationChangeEvent.DescribeRuleChanged(rolesNow.WhereTheRuleSends!));
+        }
+
+        // Gone. The title is the state that follows. The person's own connection comes
+        // first again unless a VPN is asked first now, which its own notification says.
+        string gone = DnsConfigurationChangeEvent.DescribeRuleGone(rolesBefore.WhereTheRuleSends);
+        HomeEvidenceRow? ownCard = homeSummary.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
+        string whoComesFirst = rolesNow.AdapterIdAskedFirst is not null || ownCard is null ? string.Empty
+            : ownCard.ProviderLabel.StartsWith("Not ", StringComparison.Ordinal) ? $" The DNS servers of {ownCard.ConnectionName} come first again."
+            : $" {ownCard.ProviderLabel} on {ownCard.ConnectionName} comes first again.";
+        return new ProtectionNotification(
+            ProtectionNotificationKind.RuleForEveryNameGone,
+            DnsProtectionDescriber.DescribeState(evaluation.StateAtTheTop),
+            $"{gone}{whoComesFirst}");
     }
 
     /// <summary>
@@ -316,8 +384,11 @@ public sealed class VpnNotificationTracker
             mayAnnounceWhoIsAskedFirst);
 
         int announcementsAboutWhoIsAskedFirst = notifications.Count(notification =>
-            notification.Kind is ProtectionNotificationKind.VpnDnsServersComeFirst or ProtectionNotificationKind.VpnNoLongerAskedFirst);
-        bool isWhoIsAskedFirstAsLastAnnounced = rolesLastAnnounced is not null && rolesLastAnnounced.AdapterIdAskedFirst == rolesNow.AdapterIdAskedFirst;
+            notification.Kind is ProtectionNotificationKind.VpnDnsServersComeFirst
+                or ProtectionNotificationKind.VpnNoLongerAskedFirst
+                or ProtectionNotificationKind.RuleForEveryNameSet
+                or ProtectionNotificationKind.RuleForEveryNameGone);
+        bool isWhoIsAskedFirstAsLastAnnounced = rolesLastAnnounced is not null && rolesLastAnnounced.HasTheSameAskedFirstAs(rolesNow);
 
         HeldBackUntilUtc = null;
         if (rolesLastAnnounced is null || announcementsAboutWhoIsAskedFirst > 0 || isWhoIsAskedFirstAsLastAnnounced || mayAnnounceWhoIsAskedFirst)

@@ -31,6 +31,19 @@ public sealed record DnsMonitoringState(
     /// <summary>The most changes kept. Older ones are dropped.</summary>
     public const int MaximumChangeCount = 100;
 
+    /// <summary>
+    /// False until an observation has been compared for a name-resolution rule for
+    /// every name: in a file written before this was kept, and on a new PC. The first
+    /// comparison then records nothing, because there is nothing to compare with.
+    /// </summary>
+    public bool HasLookedForARuleForEveryName { get; init; }
+
+    /// <summary>The DNS servers of the rule for every name as last seen, joined with "|", or null when there was none.</summary>
+    public string? LastRuleForEveryNameServers { get; init; }
+
+    /// <summary>Where that rule sent lookups, in Home's words, for the entry written when it is gone. Null when there was none.</summary>
+    public string? LastRuleForEveryNameDescription { get; init; }
+
     /// <summary>Nothing seen yet.</summary>
     public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, null, []);
 
@@ -146,6 +159,7 @@ public static class DnsProtectionWatch
                 // A VPN or virtual network does not count towards the state, so it is
                 // never the cause of a change of state. A connection seen for the
                 // first time has not changed: it is new.
+                // An entry about the rule for every name is not about a connection.
                 List<DnsConfigurationChangeEvent> changesByOthersOnOwnConnections = drift.Changes
                     .Where(change => change.Attribution != DnsChangeAttribution.DnsGuardian && !change.NewConfiguration.IsVpnOrVirtualNetwork)
                     .ToList();
@@ -178,7 +192,16 @@ public static class DnsProtectionWatch
             providerDescription = isEncrypted ? DnsProtectionDescriber.DescribeProviders(evaluation) : null;
         }
 
-        List<DnsConfigurationChangeEvent> recentChanges = [.. state.RecentChanges, .. drift.Changes];
+        // The rule for every name: its appearing, changing and going are configuration
+        // drift too, recorded like a connection's and never repaired.
+        NameResolutionRule? ruleForEveryName = observation.RuleForEveryNameNotThroughAVpn;
+        DnsConfigurationChangeEvent? ruleChange = state.HasLookedForARuleForEveryName
+            ? DnsConfigurationChangeEvent.ForRuleForEveryName(state.LastRuleForEveryNameServers, state.LastRuleForEveryNameDescription, observation)
+            : null;
+        List<DnsConfigurationChangeEvent> newChanges = ruleChange is null ? [.. drift.Changes] : [.. drift.Changes, ruleChange];
+        string? ruleServers = DnsConfigurationChangeEvent.ComposeRuleServersKey(ruleForEveryName);
+
+        List<DnsConfigurationChangeEvent> recentChanges = [.. state.RecentChanges, .. newChanges];
         if (recentChanges.Count > DnsMonitoringState.MaximumChangeCount)
         {
             recentChanges.RemoveRange(0, recentChanges.Count - DnsMonitoringState.MaximumChangeCount);
@@ -191,16 +214,23 @@ public static class DnsProtectionWatch
             providerKey,
             providerDescription,
             dnsServerKey,
-            recentChanges);
+            recentChanges)
+        {
+            HasLookedForARuleForEveryName = true,
+            LastRuleForEveryNameServers = ruleServers,
+            LastRuleForEveryNameDescription = ruleForEveryName?.DescribeWhereItSendsLookups(),
+        };
 
         bool shouldSave = !state.HasObservedBefore
-            || drift.Changes.Count > 0
+            || !state.HasLookedForARuleForEveryName
+            || ruleServers != state.LastRuleForEveryNameServers
+            || newChanges.Count > 0
             || stateWithInternet != state.LastStateWithInternet
             || providerKey != state.LastProviderKey
             || dnsServerKey != state.LastDnsServerKey
             || !drift.LastObservedAdapters.SequenceEqual(state.LastObservedAdapters);
 
-        return new DnsMonitoringStep(newState, drift.Changes, notification, shouldSave);
+        return new DnsMonitoringStep(newState, newChanges, notification, shouldSave);
     }
 
     /// <summary>

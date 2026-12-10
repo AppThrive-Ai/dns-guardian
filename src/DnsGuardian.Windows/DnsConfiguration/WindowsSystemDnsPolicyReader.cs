@@ -67,8 +67,8 @@ public sealed class WindowsSystemDnsPolicyReader : ISystemDnsPolicyReader
     {
         try
         {
-            List<NameResolutionRule> rulesFromPolicy = ReadRules(PolicyNameResolutionRulesKeyPath, out bool doesPolicySetRules);
-            return doesPolicySetRules ? rulesFromPolicy : ReadRules(LocalNameResolutionRulesKeyPath, out _);
+            List<NameResolutionRule> rulesFromPolicy = ReadRules(PolicyNameResolutionRulesKeyPath, isSetByPolicy: true, out bool doesPolicySetRules);
+            return doesPolicySetRules ? rulesFromPolicy : ReadRules(LocalNameResolutionRulesKeyPath, isSetByPolicy: false, out _);
         }
         catch (Exception exception) when (exception is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
@@ -77,7 +77,7 @@ public sealed class WindowsSystemDnsPolicyReader : ISystemDnsPolicyReader
         }
     }
 
-    private static List<NameResolutionRule> ReadRules(string rulesKeyPath, out bool hasAnyRule)
+    private static List<NameResolutionRule> ReadRules(string rulesKeyPath, bool isSetByPolicy, out bool hasAnyRule)
     {
         List<NameResolutionRule> rules = [];
         using RegistryKey? rulesKey = Registry.LocalMachine.OpenSubKey(rulesKeyPath, writable: false);
@@ -90,7 +90,7 @@ public sealed class WindowsSystemDnsPolicyReader : ISystemDnsPolicyReader
             NameResolutionRule? rule = InterpretRule(ruleKey?.GetValue(RuleNamesValueName), ruleKey?.GetValue(RuleDnsServersValueName), BestInterfaceReader.TryFindAdapterId);
             if (rule is not null)
             {
-                rules.Add(rule);
+                rules.Add(rule with { IsSetByPolicy = isSetByPolicy });
             }
         }
 

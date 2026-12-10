@@ -39,6 +39,15 @@ public enum ProtectionNotificationKind
     /// state follows (owner, 2026-12-10).
     /// </summary>
     VpnNoLongerAskedFirst = 7,
+
+    /// <summary>
+    /// A name-resolution rule for every name that leads to no VPN appeared, or its DNS
+    /// servers changed: every lookup is now sent there first (request 12).
+    /// </summary>
+    RuleForEveryNameSet = 8,
+
+    /// <summary>That rule is gone: the person's own connection comes first again.</summary>
+    RuleForEveryNameGone = 9,
 }
 
 /// <summary>One notification to show the user.</summary>

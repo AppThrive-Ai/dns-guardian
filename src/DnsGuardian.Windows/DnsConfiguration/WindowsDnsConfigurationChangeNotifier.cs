@@ -23,12 +23,21 @@ namespace DnsGuardian.Windows.DnsConfiguration;
 /// </remarks>
 public sealed class WindowsDnsConfigurationChangeNotifier : DnsGuardian.Core.Observation.IDnsConfigurationChangeNotifier, IDisposable
 {
-    /// <summary>Registry keys (under HKEY_LOCAL_MACHINE) where Windows stores per-adapter DNS configuration.</summary>
+    /// <summary>Registry keys (under HKEY_LOCAL_MACHINE) where Windows stores per-adapter DNS configuration and name-resolution rules.</summary>
     internal static readonly IReadOnlyList<string> WatchedRegistryKeyPaths =
     [
         @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces",
         @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces",
         @"SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters",
+
+        // The two places Windows keeps name-resolution rules, set on this PC and set by
+        // policy, each watched at the key above its "DnsPolicyConfig": that key is absent
+        // until a first rule exists, and a rule for every name changes who is asked
+        // first, so its appearing must be noticed without Check again (request 12). The
+        // policy key is itself absent on a PC without DNS policy; rules set by policy
+        // are then noticed at the next network change, Check again or start.
+        @"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters",
+        @"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient",
     ];
 
     private readonly List<RegistryKeyChangeWatcher> registryWatchers = [];

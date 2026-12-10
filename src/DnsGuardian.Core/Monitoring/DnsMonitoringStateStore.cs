@@ -79,11 +79,14 @@ public sealed class DnsMonitoringStateStore
             && state.LastProviderKey is null or { Length: <= MaximumProviderTextLength }
             && state.LastProviderDescription is null or { Length: <= MaximumProviderTextLength }
             && state.LastDnsServerKey is null or { Length: <= MaximumProviderTextLength }
+            && state.LastRuleForEveryNameServers is null or { Length: <= MaximumProviderTextLength }
+            && state.LastRuleForEveryNameDescription is null or { Length: <= MaximumProviderTextLength }
             && state.LastObservedAdapters.All(IsUsable)
             && state.RecentChanges.All(change =>
                 change is not null
                 && Enum.IsDefined(change.Trigger)
                 && Enum.IsDefined(change.Attribution)
+                && change.RuleNote is null or { Length: <= DnsConfigurationChangeEvent.MaximumRuleNoteLength }
                 && (change.PreviousConfiguration is null || IsUsable(change.PreviousConfiguration))
                 && IsUsable(change.NewConfiguration));
     }

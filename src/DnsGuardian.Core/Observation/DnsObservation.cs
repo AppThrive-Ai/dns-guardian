@@ -233,6 +233,40 @@ public sealed record DnsObservation(
     }
 
     /// <summary>
+    /// The name-resolution rule for every name whose DNS servers are not reached through
+    /// a VPN or virtual network, or null when there is none (request 12).
+    /// </summary>
+    /// <remarks>
+    /// Windows looks at its name-resolution rules before any connection's own DNS
+    /// servers, and a rule for every name matches every name. So while such a rule is in
+    /// effect the settings of the person's own connections are not the ones used first,
+    /// and no verdict on them is shown at the top. Such a rule is made by a program on
+    /// this PC (a DNS filter, an encrypting DNS program), by an organization's policy,
+    /// or by something unwanted. DNS Guardian cannot tell which, and says only what
+    /// Windows holds.
+    /// </remarks>
+    public NameResolutionRule? RuleForEveryNameNotThroughAVpn
+    {
+        get
+        {
+            NameResolutionRule? ruleForEveryName = NameResolutionRules.FirstOrDefault(rule => rule.AppliesToEveryName && rule.DnsServers.Count > 0);
+            return ruleForEveryName is not null && FindConnectedVpnOrVirtualNetwork(ruleForEveryName.AdapterIdThatReachesItsServers) is null
+                ? ruleForEveryName
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// The rules for particular names whose DNS servers are not reached through a VPN or
+    /// virtual network. They are listed on Details and change nothing else.
+    /// </summary>
+    public IEnumerable<NameResolutionRule> RulesForSomeNamesNotThroughAVpn =>
+        NameResolutionRules.Where(rule =>
+            !rule.AppliesToEveryName
+            && rule.DnsServers.Count > 0
+            && FindConnectedVpnOrVirtualNetwork(rule.AdapterIdThatReachesItsServers) is null);
+
+    /// <summary>
     /// The names that rules send to DNS servers reached through this adapter, without
     /// the rules for every name. Ordinary names come first, the shortest first, and
     /// reverse-lookup zones last, so that the first one is a name a person knows.
