@@ -43,14 +43,6 @@ is Microsoft's, under the Windows App SDK terms named above.
 | `Microsoft.Windows.SDK.BuildTools` 10.0.28000.3231, `Microsoft.Windows.SDK.Win32Docs` 0.1.42-alpha | Given only as the address `https://aka.ms/WinSDKLicenseURL`. The text behind it was not read. | Each package's licence address |
 | `Microsoft.DotNet.ILCompiler` 11.0.0, `Microsoft.NET.ILLink.Tasks` 11.0.0 (the ahead-of-time compiler for the helper) | MIT | Each package's licence field (`MIT`) |
 
-## A drawing, not a component
-
-The mark of the state `DNS via VPN` (the files `StateViaVpn*` in the app's Assets folder
-and in `artwork`) is the "Virtual Network" icon of Microsoft's Fluent UI System Icons,
-filled variant. Licence: MIT, "Copyright (c) 2020 Microsoft Corporation", read on
-2026-12-10 from the file `LICENSE` of `github.com/microsoft/fluentui-system-icons`. The
-icon is not copied as a file: `build/New-StateIcons.ps1` draws it from its measures.
-
 ## Used only by the tests, not shipped
 
 | Component | Licence, as its package states it | Where it was read |

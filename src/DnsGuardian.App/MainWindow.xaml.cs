@@ -1744,8 +1744,9 @@ public sealed partial class MainWindow : Window
     /// The mark at the end of a row: the app's own DNS lock, earned by how the lookup
     /// arrives, whoever the provider is. The state marks, in the shapes and colors of
     /// the states and, in a contrast theme, in Windows' colors as the state at the top
-    /// is. Where the app has judged nothing there is no lock shape: a plate with the
-    /// letters DNS, filled inside a VPN, a dashed outline when not known.
+    /// is. Where the app has judged nothing there is no lock shape: inside a VPN or
+    /// behind a rule the DNS square, and when not known a plate with the letters DNS
+    /// as a dashed outline.
     /// </summary>
     private static FrameworkElement CreatePathEndMark(PathEndMark endMark)
     {
@@ -1754,6 +1755,10 @@ public sealed partial class MainWindow : Window
             PathEndMark.Encrypted => "Secured",
             PathEndMark.EncryptedWithFallback => "PartlySecured",
             PathEndMark.PlainDns => "NotSecured",
+
+            // Where the app cannot see: the DNS square, the same mark as the state DNS
+            // via VPN has at the top, so the two are one mark (owner, 2026-12-10).
+            PathEndMark.NotSeenInto => "ViaVpn",
             _ => null,
         };
         if (stateName is not null)
@@ -1769,28 +1774,17 @@ public sealed partial class MainWindow : Window
             };
         }
 
+        // Not known: a plate with the letters DNS as a dashed outline.
         const double PlateWidth = 46;
         const double PlateHeight = 26;
-        bool isFilled = endMark == PathEndMark.NotSeenInto;
         TextBlock letters = new()
         {
             Text = "DNS",
-            Style = (Style)Application.Current.Resources[isFilled ? "DnsGuardianPathOnFilledShapeTextStyle" : "DnsGuardianPathUnknownPlateTextStyle"],
+            Style = (Style)Application.Current.Resources["DnsGuardianPathUnknownPlateTextStyle"],
             FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        if (isFilled)
-        {
-            return new Border
-            {
-                Style = (Style)Application.Current.Resources["DnsGuardianPathFilledShapeStyle"],
-                Width = PlateWidth,
-                Height = PlateHeight,
-                CornerRadius = new CornerRadius(5),
-                Child = letters,
-            };
-        }
 
         Grid plate = new() { Width = PlateWidth, Height = PlateHeight };
         Microsoft.UI.Xaml.Shapes.Rectangle outline = new()

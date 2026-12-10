@@ -1813,6 +1813,33 @@ section holds.
       names it as Home does, with the adapter's name beside it: `It went through
       WireGuard Tunnel "Quad9", which encrypts what goes through it.` The
       explainer's four lines on Home stay as they are.
+57. **The DNS square is the mark of the "via" states (owner, 2026-12-10; replaces the
+    Virtual Network symbol of decision 46).**
+    - **The mark.** A full square tile with rounded corners and the letters DNS cut
+      out of it, at their natural shape, filling the width with almost no padding.
+      No lock shape: in these states the app has judged nothing.
+    - **Where.** Everywhere the Virtual Network symbol was: Home's top mark, the
+      notification-area icon on dark and light taskbars, the notification's image
+      and the line icon. `DNS via Rule` uses the same files and changes with them.
+    - **Colors,** the app's neutral ones: `#FFFFFF` on a dark taskbar or theme,
+      `#1B1B1B` on a light one, the letters cut out. In the window the mark is
+      painted in the state's brush like the other marks, so a contrast theme gives
+      it Windows' text color.
+    - **One mark at the top and at the end of a row.** The same square ends a row
+      of the strip wherever the filled DNS plate ended one (inside a VPN, behind a
+      rule). The dashed plate for "not known" is unchanged.
+    - **Sizes.** The letters stay at every size and are Segoe UI Bold, scaled to
+      the tile's width. Letters placed on the pixel grid by hand were drawn for 16
+      pixels (4 wide, 6 tall, as first asked) and for 20 pixels and shown beside
+      the scaled ones; the owner found scaled better at both sizes.
+    - **The rule for the top mark.** The top mark is the state's mark and follows
+      the weakest stretch of the first row; it is not a copy of the row's end mark.
+      A router that forwards encrypted still shows the open lock at the top,
+      because the first stretch, from this PC to the router, is readable, while
+      the row ends in the closed lock. Only the "via" states have one mark in both
+      places, because there the app judges neither the way nor the end.
+    - The Fluent icon's notice is removed from `THIRD-PARTY-NOTICES.md`: nothing of
+      it is in the app any more.
 
 ### Wording from the mock-ups
 

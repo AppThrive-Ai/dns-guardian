@@ -9,12 +9,15 @@
         StatePartlySecured.ico  closed lock, solid body, in amber, with a "!" in a round badge
         StateNotSecured.ico     open lock, empty body
         StateNoInternet.ico     closed lock, solid body, in grey, with a cross in a round badge
-        StateViaVpn.ico         no lock: two angle brackets with three dots between them
+        StateViaVpn.ico         no lock: a square tile with the letters DNS cut out of it
 
     DNS via VPN (owner, 2026-12-10, request 10) is not a verdict, so it has no lock shape
     and none of the four state colors: white on a dark taskbar and near-black on a light
-    one. The owner chose the "Virtual Network" icon of Microsoft's Fluent UI System Icons
-    over a plate with the letters VPN, which could not be read at 16 and 20 pixels.
+    one. Its mark is the DNS square (owner, 2026-12-10): a full square tile with rounded
+    corners and the letters DNS cut out, the same mark that ends a row of the strip on
+    Home where the app cannot see. It replaced the "Virtual Network" icon of Microsoft's
+    Fluent UI System Icons. The letters stay at every size, scaled. DNS via Rule uses the
+    same files.
 
     Each state has its own shape as well as its own color, so the state can be told apart
     without relying on color (PRD section 10). The tooltip always carries the state as text.
@@ -151,7 +154,7 @@ function New-StateIconList {
         [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $amber; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
         [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $orange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
         [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross' }
-        [pscustomobject]@{ FileName = "StateViaVpn$FileNameSuffix.ico"; Color = [System.Drawing.ColorTranslator]::FromHtml($Colors.Neutral); Body = 'VirtualNetwork'; IsShackleOpen = $false; Badge = $null }
+        [pscustomobject]@{ FileName = "StateViaVpn$FileNameSuffix.ico"; Color = [System.Drawing.ColorTranslator]::FromHtml($Colors.Neutral); Body = 'DnsSquare'; IsShackleOpen = $false; Badge = $null }
     )
 }
 
@@ -465,48 +468,65 @@ function Add-BadgeToBitmap {
     $signPen.Dispose()
 }
 
-function New-VirtualNetworkBitmap {
-    # The mark of DNS via VPN (owner, 2026-12-10): two angle brackets with three dots
-    # between them, the "Virtual Network" icon of Microsoft's Fluent UI System Icons
-    # (MIT License, Copyright (c) 2020 Microsoft Corporation; see
-    # THIRD-PARTY-NOTICES.md), filled variant. It is drawn here from its measures on the
-    # icon's 20-unit grid, not copied as an image, so that it stays sharp at every size.
-    # Its proportions are Microsoft's: a bolder and a wider drawing were tried and the
-    # owner found the original best.
+function New-DnsSquareBitmap {
+    # The mark of DNS via VPN and DNS via Rule (owner, 2026-12-10; it replaces the
+    # Virtual Network symbol): a full square tile with rounded corners and the letters
+    # DNS cut out of it, at their natural shape, filling the width with almost no
+    # padding. No lock shape, because in these states the app has judged nothing. The
+    # same mark ends a row of the strip on Home where the app cannot see.
+    #
+    # The letters stay at every size and are Segoe UI Bold, scaled to the tile's width.
+    # Letters placed on the pixel grid by hand were drawn for 16 and 20 pixels and shown
+    # to the owner beside the scaled ones; the owner found scaled better at both sizes.
     param([int] $Size, [System.Drawing.Color] $Color)
 
-    $unit = $Size / 20.0
     $bitmap = New-TransparentBitmap -Size $Size
     $graphics = New-SmoothGraphics -Bitmap $bitmap
-
-    $pen = [System.Drawing.Pen]::new($Color, [single][Math]::Max(1.6, 1.5 * $unit))
-    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-    foreach ($bracket in @(@(4.25, 1.75), @(15.75, 18.25))) {
-        $points = [System.Drawing.PointF[]]@(
-            [System.Drawing.PointF]::new($bracket[0] * $unit, 6.75 * $unit),
-            [System.Drawing.PointF]::new($bracket[1] * $unit, 10 * $unit),
-            [System.Drawing.PointF]::new($bracket[0] * $unit, 13.25 * $unit))
-        $graphics.DrawLines($pen, $points)
-    }
-    $pen.Dispose()
-
+    $cornerRadius = [Math]::Max(2.0, [Math]::Round($Size * 0.14))
+    $tilePath = New-RoundedRectanglePath -Left 0 -Top 0 -Width $Size -Height $Size -CornerRadius $cornerRadius
     $brush = [System.Drawing.SolidBrush]::new($Color)
-    $dotRadius = [Math]::Max(1.0, $unit)
-    foreach ($dotCenterX in 6, 10, 14) {
-        $graphics.FillEllipse($brush, [single](($dotCenterX * $unit) - $dotRadius), [single]((10 * $unit) - $dotRadius), [single](2 * $dotRadius), [single](2 * $dotRadius))
-    }
+    $graphics.FillPath($brush, $tilePath)
     $brush.Dispose()
+    $tilePath.Dispose()
     $graphics.Dispose()
+
+    # One sixteenth of the size is left free on each side: almost no padding.
+    $padding = $Size / 16.0
+    $fontFamily = [System.Drawing.FontFamily]::new('Segoe UI')
+    $lettersPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $lettersPath.AddString(
+        'DNS',
+        $fontFamily,
+        [int][System.Drawing.FontStyle]::Bold,
+        [single]100,
+        [System.Drawing.PointF]::new(0, 0),
+        [System.Drawing.StringFormat]::GenericTypographic)
+    $fontFamily.Dispose()
+
+    # The same scale across and down, so the letters keep their natural shape.
+    $lettersBounds = $lettersPath.GetBounds()
+    $scale = ($Size - (2 * $padding)) / $lettersBounds.Width
+    $scaledHeight = $lettersBounds.Height * $scale
+
+    # Matrix steps are applied last to first: move the letters to the origin, scale
+    # them, then centre them in the tile.
+    $matrix = [System.Drawing.Drawing2D.Matrix]::new()
+    $matrix.Translate([single]$padding, [single](($Size - $scaledHeight) / 2))
+    $matrix.Scale([single]$scale, [single]$scale)
+    $matrix.Translate([single](-$lettersBounds.X), [single](-$lettersBounds.Y))
+    $lettersPath.Transform($matrix)
+    $matrix.Dispose()
+
+    Remove-PathFromBitmap -Bitmap $bitmap -Path $lettersPath
+    $lettersPath.Dispose()
     return $bitmap
 }
 
 function New-StateBitmap {
     param([int] $Size, [pscustomobject] $StateIcon, [int] $LogicalSize = $Size)
 
-    if ($StateIcon.Body -eq 'VirtualNetwork') {
-        return New-VirtualNetworkBitmap -Size $Size -Color $StateIcon.Color
+    if ($StateIcon.Body -eq 'DnsSquare') {
+        return New-DnsSquareBitmap -Size $Size -Color $StateIcon.Color
     }
 
     return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge -LogicalSize $LogicalSize
