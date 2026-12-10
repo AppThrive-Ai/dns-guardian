@@ -65,11 +65,10 @@ public sealed partial class MainWindow : Window
     // shows one only when the last thing the person used was the keyboard.
     private bool wasLastInputFromKeyboard;
 
-    // The adapter whose DNS servers Windows put first at the last observation
-    // compared, to notice when a VPN takes that place. Nothing to compare with before
-    // the first such observation since the app started.
-    private bool hasDnsOrderToCompareWith;
-    private Guid? adapterIdWhoseDnsServersWindowsPutFirst;
+    // Which VPNs or virtual networks Windows asked first or for some names at the last
+    // observation compared, to notice when that begins or ends. Null before the first
+    // such observation since the app started.
+    private VpnLookupRoles? vpnLookupRolesAtLastWatch;
 
     // The title bar's two texts, found once, and the widths they need when whole.
     private TextBlock? titleBarTitleTextBlock;
@@ -1070,6 +1069,7 @@ public sealed partial class MainWindow : Window
             DnsProtectionState.DnsSecured => "StateSecured",
             DnsProtectionState.DnsPartlySecured => "StatePartlySecured",
             DnsProtectionState.DnsNotSecured => "StateNotSecured",
+            DnsProtectionState.DnsViaVpn => "StateViaVpn",
             _ => "StateNoInternet",
         };
     }
@@ -1306,7 +1306,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowHome(HomeSummary homeSummary, OrganizationHomeCard? organizationCard)
     {
-        currentStateIconName = GetStateIconName(homeSummary.State ?? DnsProtectionState.NoInternet);
+        currentStateIconName = GetStateIconName(homeSummary.StateAtTheTop ?? DnsProtectionState.NoInternet);
 
         StateMarkIcon.UriSource = new Uri($"ms-appx:///Assets/{currentStateIconName}Mark.png");
         StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
@@ -1316,7 +1316,7 @@ public sealed partial class MainWindow : Window
 
         // The caption under the sentence begins with who answers lookups, as the far
         // end of Home's line named it before decision 40.
-        providerCaptionShown = homeSummary.Line?.DestinationCaption ?? string.Empty;
+        providerCaptionShown = homeSummary.CheckedCaption;
         ShowCheckedAndLastChange();
         ShowHomeConnectionCards(homeSummary);
 
@@ -1436,7 +1436,7 @@ public sealed partial class MainWindow : Window
             headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             StackPanel cardWords = new();
-            cardWords.Children.Add(new TextBlock { Text = evidenceRow.ConnectionName, TextWrapping = TextWrapping.Wrap });
+            cardWords.Children.Add(CreateConnectionTitle(evidenceRow, titleStyle: null));
             cardWords.Children.Add(new TextBlock
             {
                 Text = evidenceRow.HomeCardDescription,
@@ -1480,6 +1480,41 @@ public sealed partial class MainWindow : Window
         // Under two headings, the cards that lead on (Change DNS, History, Settings)
         // follow after a gap, so that they are not read as part of the second group.
         HomeConnectionCardsPanel.Margin = new Thickness(0, 0, 0, hasTwoGroups ? 16 : 0);
+    }
+
+    /// <summary>
+    /// A connection's name for its card, with its tag beside it when it has one
+    /// ("Asked first", "Asked for some names"). The tag moves under the name when the
+    /// two do not fit beside each other.
+    /// </summary>
+    private static FrameworkElement CreateConnectionTitle(HomeEvidenceRow evidenceRow, Style? titleStyle)
+    {
+        TextBlock nameText = new() { Text = evidenceRow.ConnectionName, TextWrapping = TextWrapping.Wrap };
+        if (titleStyle is not null)
+        {
+            nameText.Style = titleStyle;
+        }
+
+        if (evidenceRow.LookupsTag.Length == 0)
+        {
+            return nameText;
+        }
+
+        Controls.WrappingRowPanel titleRow = new();
+        titleRow.Children.Add(nameText);
+        titleRow.Children.Add(CreateTag(evidenceRow.LookupsTag));
+        return titleRow;
+    }
+
+    /// <summary>A small outlined tag, as "Recommended" on Change DNS is drawn.</summary>
+    private static Border CreateTag(string tagText)
+    {
+        return new Border
+        {
+            // A style, not a brush: a style's color follows the theme (App.xaml).
+            Style = (Style)Application.Current.Resources["DnsGuardianTagStyle"],
+            Child = new TextBlock { Text = tagText, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] },
+        };
     }
 
     /// <summary>The heading over one of the two groups of connection cards.</summary>
@@ -1824,8 +1859,17 @@ public sealed partial class MainWindow : Window
             TextWrapping = TextWrapping.Wrap,
         };
         AutomationProperties.SetName(connectionNameText, evidenceRow.SpokenSentence);
-        Grid.SetColumn(connectionNameText, 1);
-        headerGrid.Children.Add(connectionNameText);
+        FrameworkElement connectionTitle = connectionNameText;
+        if (evidenceRow.LookupsTag.Length > 0)
+        {
+            Controls.WrappingRowPanel titleRow = new();
+            titleRow.Children.Add(connectionNameText);
+            titleRow.Children.Add(CreateTag(evidenceRow.LookupsTag));
+            connectionTitle = titleRow;
+        }
+
+        Grid.SetColumn(connectionTitle, 1);
+        headerGrid.Children.Add(connectionTitle);
 
         TextBlock providerLabelText = new()
         {
@@ -1869,6 +1913,28 @@ public sealed partial class MainWindow : Window
         }
 
         cardPanel.Children.Add(factsGrid);
+
+        if (evidenceRow.NamesAskedFor.Count > 0)
+        {
+            // The names the rules are for, closed until asked for. They are settings
+            // of this PC, shown here and nowhere else.
+            string namesHeader = evidenceRow.NamesAskedFor.Count == 1 ? "The name" : $"The {evidenceRow.NamesAskedFor.Count} names";
+            Expander namesExpander = new()
+            {
+                Header = namesHeader,
+                Content = new TextBlock
+                {
+                    Text = string.Join("\n", evidenceRow.NamesAskedFor),
+                    Style = secondaryCaptionStyle,
+                    TextWrapping = TextWrapping.Wrap,
+                    IsTextSelectionEnabled = true,
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+            };
+            AutomationProperties.SetName(namesExpander, $"{namesHeader} {evidenceRow.ConnectionName} is asked for");
+            cardPanel.Children.Add(namesExpander);
+        }
 
         if (evidenceRow.Note.Length > 0)
         {
@@ -1954,24 +2020,26 @@ public sealed partial class MainWindow : Window
             NotificationRequested?.Invoke(this, new UserNotification(monitoringStep.Notification.Title, monitoringStep.Notification.Message, isWarning, GetStateIconName(evaluation.State)));
         }
 
-        // A VPN or virtual network with its own DNS does not change the state at the
-        // top, so it is said by a notification of its own: every time its DNS servers
-        // take the first place in Windows' order from the person's own connection,
-        // and otherwise once, the first time it is seen.
-        // This only informs: nothing is changed or put back because a VPN connected.
+        // What a VPN or virtual network does to lookups is said by notifications of
+        // its own: when one starts to be asked first, when one starts to be asked for
+        // some names, and once when one with its own DNS is seen for the first time.
+        // These only inform: nothing is changed or put back because a VPN connected.
         IReadOnlyList<ProtectionNotification> vpnNotifications = VpnConnectedNotificationPolicy.Decide(
             monitoringStep.NewChanges,
             homeSummary,
             observation,
-            hasDnsOrderToCompareWith,
-            adapterIdWhoseDnsServersWindowsPutFirst);
-        hasDnsOrderToCompareWith = true;
-        adapterIdWhoseDnsServersWindowsPutFirst = observation.AdapterWhoseDnsServersWindowsPutsFirst?.Configuration.AdapterId;
+            evaluation,
+            vpnLookupRolesAtLastWatch,
+            isStateAlreadyAnnounced: monitoringStep.Notification is not null);
+        vpnLookupRolesAtLastWatch = VpnLookupRoles.From(observation);
         if (appPreferences.ShowNotifications)
         {
             foreach (ProtectionNotification vpnNotification in vpnNotifications)
             {
-                NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, IsWarning: false, GetStateIconName(evaluation.State)));
+                // Only the state of the person's own connections, said again when DNS
+                // via VPN ends, is a warning. The rest informs.
+                bool isWarning = vpnNotification.Kind is ProtectionNotificationKind.DnsNoLongerSecured or ProtectionNotificationKind.ProtectionReduced;
+                NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, isWarning, GetStateIconName(evaluation.StateAtTheTop)));
             }
         }
     }

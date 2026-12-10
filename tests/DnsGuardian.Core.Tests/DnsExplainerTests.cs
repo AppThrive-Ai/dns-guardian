@@ -186,7 +186,9 @@ public sealed class DnsExplainerTests
             .Select(finding => finding.Kind)
             .ToHashSet();
 
-        Assert.Equal(Enum.GetValues<DnsProtectionState>().ToHashSet(), statesReached);
+        // DNS via VPN is never the state of the person's own connections: it is only
+        // ever the state at the top (VpnLookupsTests).
+        Assert.Equal(Enum.GetValues<DnsProtectionState>().Where(state => state != DnsProtectionState.DnsViaVpn).ToHashSet(), statesReached);
         Assert.Equal(Enum.GetValues<ProtectionFindingKind>().ToHashSet(), findingKindsReached);
     }
 

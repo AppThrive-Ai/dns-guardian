@@ -25,6 +25,13 @@ public interface ISystemDnsPolicyReader
 {
     /// <summary>Reads the computer-wide policy setting for DNS over HTTPS.</summary>
     DnsOverHttpsSystemPolicy ReadDnsOverHttpsSystemPolicy();
+
+    /// <summary>
+    /// Reads the name-resolution rules in effect that send names to DNS servers, from
+    /// policy or, when policy sets none, from this PC. A reader that cannot tell
+    /// returns none: nothing is then said about rules.
+    /// </summary>
+    IReadOnlyList<NameResolutionRule> ReadNameResolutionRules() => [];
 }
 
 /// <summary>
@@ -186,7 +193,10 @@ public sealed class DnsObservationMonitor : IDisposable
                 trigger,
                 connectivityState,
                 observedAdapters,
-                systemDnsPolicyReader.ReadDnsOverHttpsSystemPolicy());
+                systemDnsPolicyReader.ReadDnsOverHttpsSystemPolicy())
+            {
+                NameResolutionRules = systemDnsPolicyReader.ReadNameResolutionRules(),
+            };
         }
 
         return observation;

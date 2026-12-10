@@ -50,7 +50,12 @@ public static class DnsExplainer
 
         return new DnsExplanation(
             DnsProtectionDescriber.DescribeState(evaluation.State),
-            ExplainWhatThisMeans(evaluation.State, evaluation.VpnOrVirtualAdapterFindings.Count > 0),
+            ExplainWhatThisMeans(
+                evaluation.State,
+                // Also for one that rules send some names to: those lookups too go
+                // to DNS servers of its own.
+                evaluation.VpnOrVirtualAdapterFindings.Count > 0 || observation.VpnOrVirtualNetworksAskedForSomeNames.Any(),
+                evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn ? evaluation.NameOfVpnAskedFirst : null),
             ExplainWhoAnswers(observation, evaluation),
             evaluation.Findings.Select(DnsProtectionDescriber.DescribeFinding).ToList(),
             SuggestWhatToDo(evaluation),
@@ -93,6 +98,19 @@ public static class DnsExplainer
     /// connections, so "Windows on this PC is set up to send them encrypted" would then
     /// say more than is true: the sentence names those connections, and the VPN is said.
     /// </param>
+    /// <param name="nameOfVpnAskedFirst">
+    /// The VPN or virtual network Windows asks first, while the state at the top is DNS
+    /// via VPN, or null. A paragraph then says what "first" means for the other
+    /// connections.
+    /// </param>
+    private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption, string? nameOfVpnAskedFirst)
+    {
+        string explanation = ExplainWhatThisMeans(state, isAVpnNotSetToRequireEncryption);
+        return nameOfVpnAskedFirst is null
+            ? explanation
+            : $"{explanation}{ParagraphBreak}Windows asks the connection it prefers first. While \"{nameOfVpnAskedFirst}\" is connected that is its DNS server, and your other connections are asked when it does not answer in time.";
+    }
+
     private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption)
     {
         string where = isAVpnNotSetToRequireEncryption ? "On your own connections, Windows" : "Windows on this PC";

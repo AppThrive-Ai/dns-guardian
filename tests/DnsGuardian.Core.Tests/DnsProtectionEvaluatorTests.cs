@@ -1612,7 +1612,7 @@ public sealed class DnsProtectionEvaluatorTests
     }
 
     [Fact]
-    public void ThereAreExactlyFourStates_InOrderOfProtection()
+    public void ThereAreFourStatesInOrderOfProtection_AndDnsViaVpn_WhichJudgesNothing()
     {
         Assert.Equal(
             new[]
@@ -1621,6 +1621,7 @@ public sealed class DnsProtectionEvaluatorTests
                 DnsProtectionState.DnsNotSecured,
                 DnsProtectionState.DnsPartlySecured,
                 DnsProtectionState.DnsSecured,
+                DnsProtectionState.DnsViaVpn,
             },
             Enum.GetValues<DnsProtectionState>());
     }

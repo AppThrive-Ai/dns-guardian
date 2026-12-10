@@ -153,6 +153,30 @@ public sealed record HomeEvidenceRow(
     /// <summary>A sentence under the facts on Details, or empty.</summary>
     public string Note { get; init; } = string.Empty;
 
+    /// <summary>The tag of a VPN or virtual network that Windows asks first.</summary>
+    public const string AskedFirstTag = "Asked first";
+
+    /// <summary>The tag of a VPN or virtual network that rules send particular names to.</summary>
+    public const string AskedForSomeNamesTag = "Asked for some names";
+
+    /// <summary>
+    /// The tag beside the card's title: <see cref="AskedFirstTag"/>,
+    /// <see cref="AskedForSomeNamesTag"/>, or empty. Only a VPN or virtual network
+    /// carries one (request 10, part B). It states the order Windows holds, not where
+    /// a lookup went.
+    /// </summary>
+    public string LookupsTag { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The names that name-resolution rules send to DNS servers reached through this
+    /// connection, ordinary names first. Shown in the window only: never written to
+    /// the history and never put in a notification.
+    /// </summary>
+    public IReadOnlyList<string> NamesAskedFor { get; init; } = [];
+
+    /// <summary>False for a VPN or virtual network that has a card only because rules point to it.</summary>
+    public bool HasItsOwnDnsServers { get; init; } = true;
+
     /// <summary>
     /// True when the card's small state mark is drawn without a state's color: for a VPN
     /// or virtual network unless Windows holds required encryption for it. Lookups to a
@@ -202,6 +226,18 @@ public sealed record HomeEvidenceRow(
     {
         get
         {
+            if (Group == HomeConnectionGroup.VpnOrVirtualNetwork && !HasItsOwnDnsServers)
+            {
+                // Asked for some names, by rule: the first name stands for the rest.
+                string names = NamesAskedFor.Count switch
+                {
+                    0 => "all names",
+                    1 => NamesAskedFor[0],
+                    _ => $"{NamesAskedFor[0]} and {NamesAskedFor.Count - 1} more",
+                };
+                return $"{Source} · {names}. Not managed by DNS Guardian.";
+            }
+
             if (Group == HomeConnectionGroup.VpnOrVirtualNetwork)
             {
                 return $"{Source}\n{ProviderLabel} · {PlainSettingWithoutConnectionName.TrimEnd('.')}. {VpnNoteOnHome}";
@@ -304,6 +340,11 @@ public sealed record HomeSummary(
                 return ProviderLine;
             }
 
+            if (StateAtTheTop == DnsProtectionState.DnsViaVpn)
+            {
+                return ViaVpnSentence;
+            }
+
             string sentence = isCauseNamedByProviderLine
                 ? ProviderLine
                 : State switch
@@ -316,11 +357,45 @@ public sealed record HomeSummary(
 
             // The state is that of the person's own connections. A VPN or virtual
             // network with its own DNS is said beside it, never folded into it.
-            return HasVpnOrVirtualNetwork
+            // Not said for one that rules send some names to: its card says that.
+            bool doesAVpnOnlyUseItsOwnDns = EvidenceRows.Any(row =>
+                row.Group == HomeConnectionGroup.VpnOrVirtualNetwork && row.LookupsTag.Length == 0);
+            return doesAVpnOnlyUseItsOwnDns
                 ? $"{sentence.TrimEnd('.')}. {VpnAlsoUsesItsOwnDns}"
                 : sentence;
         }
     }
+
+    /// <summary>The sentence under the state DNS via VPN.</summary>
+    public const string ViaVpnSentence = "Windows asks a VPN or virtual network first for your lookups. DNS Guardian cannot see inside it.";
+
+    /// <summary>The sentence Details opens with in the state DNS via VPN.</summary>
+    public const string ViaVpnDetailsSentence = "Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.";
+
+    /// <summary>
+    /// The VPN or virtual network Windows asks first, or null. While it is set and
+    /// Windows reports Internet access, the state at the top is DNS via VPN.
+    /// </summary>
+    public string? NameOfVpnAskedFirst { get; init; }
+
+    /// <summary>
+    /// The state shown at the top: DNS via VPN while a VPN or virtual network is asked
+    /// first, otherwise <see cref="State"/>, which stays the state of the person's own
+    /// connections and decides what Home offers.
+    /// </summary>
+    public DnsProtectionState? StateAtTheTop =>
+        State is not null && State != DnsProtectionState.NoInternet && NameOfVpnAskedFirst is not null
+            ? DnsProtectionState.DnsViaVpn
+            : State;
+
+    /// <summary>
+    /// The beginning of the caption under the sentence, before "Checked today at ...":
+    /// who answers, or in the state DNS via VPN the VPN's name in quotation marks,
+    /// because a tunnel can be named like a provider. Empty before the first read.
+    /// </summary>
+    public string CheckedCaption => StateAtTheTop == DnsProtectionState.DnsViaVpn
+        ? $"VPN \"{NameOfVpnAskedFirst}\""
+        : Line?.DestinationCaption ?? string.Empty;
 
     /// <summary>The second sentence under the state when a VPN or virtual network with its own DNS is active.</summary>
     public const string VpnAlsoUsesItsOwnDns = "A VPN or virtual network also uses its own DNS.";
@@ -485,6 +560,14 @@ public static class HomeDescriber
         evidenceRows = evidenceRows
             .Select((row, index) => (row, index))
             .OrderBy(entry => entry.row.Group)
+            // Among VPNs and virtual networks: the one asked first, then those that
+            // only use their own DNS, then those asked for some names.
+            .ThenBy(entry => entry.row.LookupsTag switch
+            {
+                HomeEvidenceRow.AskedFirstTag => 0,
+                HomeEvidenceRow.AskedForSomeNamesTag => 2,
+                _ => 1,
+            })
             .ThenByDescending(entry => IsPreferredByWindows(entry.row, observation))
             .ThenByDescending(entry => entry.row.InternetAccess == AdapterInternetAccess.InternetAccess)
             .ThenBy(entry => entry.index)
@@ -499,7 +582,22 @@ public static class HomeDescriber
             _ => DescribeNoInternet(evaluation, connections, evidenceRows),
         };
 
-        return summary with { WhySentence = ScopeToOwnConnections(summary.WhySentence, summary) };
+        summary = summary with { WhySentence = ScopeToOwnConnections(summary.WhySentence, summary) };
+
+        // DNS via VPN is not a verdict. Everything above was worked out for the
+        // person's own connections and stays: what Home offers, and each card's mark.
+        // Only the name at the top and the two sentences give way.
+        if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn)
+        {
+            summary = summary with
+            {
+                StateTitle = DnsProtectionDescriber.DescribeState(DnsProtectionState.DnsViaVpn),
+                NameOfVpnAskedFirst = evaluation.NameOfVpnAskedFirst,
+                WhySentence = HomeSummary.ViaVpnDetailsSentence,
+            };
+        }
+
+        return summary;
     }
 
     private const string EveryServerIsEncrypted = "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.";
@@ -935,9 +1033,12 @@ public static class HomeDescriber
     private static List<HomeEvidenceRow> DescribeUnmanagedAdapters(DnsObservation observation, DnsProtectionEvaluation evaluation)
     {
         List<HomeEvidenceRow> rows = [];
-        foreach (ObservedNetworkAdapter adapter in observation.ActiveVpnOrVirtualAdaptersWithDns)
+        foreach (ObservedNetworkAdapter adapter in observation.VpnOrVirtualNetworksWithACard)
         {
-            rows.Add(DescribeUnmanagedAdapter(adapter, evaluation.VpnOrVirtualAdapterFindings, evaluation, HomeConnectionGroup.VpnOrVirtualNetwork));
+            HomeEvidenceRow row = DnsObservation.HasConfiguredDnsServer(adapter)
+                ? DescribeUnmanagedAdapter(adapter, evaluation.VpnOrVirtualAdapterFindings, evaluation, HomeConnectionGroup.VpnOrVirtualNetwork)
+                : DescribeVpnThatOnlyRulesPointTo(adapter, observation);
+            rows.Add(WithLookups(row, adapter, observation));
         }
 
         foreach (ObservedNetworkAdapter adapter in observation.OtherActiveAdaptersWithDns)
@@ -1008,6 +1109,122 @@ public static class HomeDescriber
         };
 
         return WithConnectionFacts(row, adapter, group);
+    }
+
+    /// <summary>
+    /// The row of a VPN or virtual network that has no DNS servers of its own and is
+    /// there because name-resolution rules send names to servers reached through it.
+    /// </summary>
+    private static HomeEvidenceRow DescribeVpnThatOnlyRulesPointTo(ObservedNetworkAdapter adapter, DnsObservation observation)
+    {
+        string adapterName = adapter.Configuration.AdapterDisplayName;
+        string source = AdapterSourceDescriber.Describe(adapter.Configuration);
+        List<string> ruleServers = observation.NameResolutionRules
+            .Where(rule => rule.AdapterIdThatReachesItsServers == adapter.Configuration.AdapterId)
+            .SelectMany(rule => rule.DnsServers)
+            .Select(serverAddress => serverAddress.ToString())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        string addressLine = JoinWithAnd(ruleServers);
+
+        // Windows holds no encryption setting DNS Guardian reads for a rule's servers,
+        // so nothing is said about encryption, and the mark judges nothing.
+        HomeEvidenceRow row = new(
+            adapterName,
+            "Its own DNS",
+            $"{adapterName}, asked by name-resolution rules",
+            addressLine,
+            EvidenceLineKind.NotConfirmed,
+            $"The VPN or virtual network \"{adapterName}\", from {source}, is asked for some names by name-resolution rules. {NotManagedSentence}",
+            HomeDestinationKind.VpnOrVirtualAdapter)
+        {
+            Source = source,
+            HasItsOwnDnsServers = false,
+        };
+
+        HomeEvidenceRow rowWithFacts = WithConnectionFacts(row, adapter, HomeConnectionGroup.VpnOrVirtualNetwork);
+        return rowWithFacts with
+        {
+            // Its DNS servers are the rules', and there is no encryption setting to report.
+            Facts = rowWithFacts.Facts
+                .Where(fact => fact.Label != "Encryption")
+                .Select(fact => fact.Label == "DNS servers" ? new HomeConnectionFact("DNS servers", $"{addressLine}. Named by the rules; the connection has none of its own.") : fact)
+                .ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Adds to a VPN or virtual network's row whether Windows asks it first or for some
+    /// names: the tag, the names, and the row "Lookups" for Details with the evidence.
+    /// </summary>
+    private static HomeEvidenceRow WithLookups(HomeEvidenceRow row, ObservedNetworkAdapter adapter, DnsObservation observation)
+    {
+        Guid adapterId = adapter.Configuration.AdapterId;
+        IReadOnlyList<string> names = observation.GetNamesAskedThrough(adapter);
+        bool isAskedFirst = observation.VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterId == adapterId;
+
+        string? lookupsFact = null;
+        string tag = string.Empty;
+        if (isAskedFirst)
+        {
+            tag = HomeEvidenceRow.AskedFirstTag;
+            bool isByRule = observation.NameResolutionRules.Any(rule =>
+                rule.AppliesToEveryName && rule.DnsServers.Count > 0 && rule.AdapterIdThatReachesItsServers == adapterId);
+            lookupsFact = isByRule
+                ? "Asked first: a name-resolution rule sends every name to DNS servers reached through this connection."
+                : DescribePreferenceByMetric(adapter, observation);
+        }
+        else if (names.Count > 0)
+        {
+            tag = HomeEvidenceRow.AskedForSomeNamesTag;
+            lookupsFact = names.Count == 1
+                ? "Asked for 1 name, by a name-resolution rule on this PC."
+                : $"Asked for {names.Count} names, by name-resolution rules on this PC.";
+        }
+
+        if (lookupsFact is null)
+        {
+            return row;
+        }
+
+        return row with
+        {
+            LookupsTag = tag,
+            NamesAskedFor = names,
+            Facts = [.. row.Facts, new HomeConnectionFact("Lookups", lookupsFact)],
+            SpokenSentence = $"{row.SpokenSentence.TrimEnd('.')}. {tag}.",
+        };
+    }
+
+    /// <summary>
+    /// The evidence for "asked first" by interface metric: this connection's metric and
+    /// the next lowest among the other connections that have DNS servers.
+    /// </summary>
+    private static string DescribePreferenceByMetric(ObservedNetworkAdapter adapter, DnsObservation observation)
+    {
+        uint? ownMetric = FindMetric(adapter);
+        var nextPreferred = observation.Adapters
+            .Where(other => other.Configuration.AdapterId != adapter.Configuration.AdapterId
+                && other.Configuration.IsOperational
+                && other.Assessment.Category != AdapterCategory.Loopback
+                && DnsObservation.HasConfiguredDnsServer(other))
+            .Select(other => (Name: other.Configuration.AdapterDisplayName, Metric: FindMetric(other)))
+            .Where(other => other.Metric is not null)
+            .OrderBy(other => other.Metric)
+            .FirstOrDefault();
+
+        return ownMetric is not null && nextPreferred.Name is not null
+            ? $"Asked first: Windows prefers this connection. Its interface metric is {ownMetric}, against {nextPreferred.Metric} for {nextPreferred.Name}; the lowest comes first."
+            : "Asked first: Windows prefers this connection, by its interface metric.";
+    }
+
+    private static uint? FindMetric(ObservedNetworkAdapter adapter)
+    {
+        bool hasIpv4Servers = adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress);
+        bool hasIpv6Servers = adapter.GetDnsServers(AddressFamily.InterNetworkV6).Any(server => !server.IsWindowsPlaceholderAddress);
+        uint? ipv4Metric = hasIpv4Servers ? adapter.Configuration.Ipv4InterfaceMetric : null;
+        uint? ipv6Metric = hasIpv6Servers ? adapter.Configuration.Ipv6InterfaceMetric : null;
+        return ipv4Metric is not null && ipv6Metric is not null ? Math.Min(ipv4Metric.Value, ipv6Metric.Value) : ipv4Metric ?? ipv6Metric;
     }
 
     /// <summary>

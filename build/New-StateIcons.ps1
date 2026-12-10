@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Draws the four notification-area state icons and writes them to the app's Assets folder.
+    Draws the five notification-area state icons and writes them to the app's Assets folder.
 
 .DESCRIPTION
     The state mark is a padlock (docs/ux-brief.md, section 3):
@@ -9,6 +9,12 @@
         StatePartlySecured.ico  closed lock, solid body, in amber, with a "!" in a round badge
         StateNotSecured.ico     open lock, empty body
         StateNoInternet.ico     closed lock, solid body, in grey, with a cross in a round badge
+        StateViaVpn.ico         no lock: two angle brackets with three dots between them
+
+    DNS via VPN (owner, 2026-12-10, request 10) is not a verdict, so it has no lock shape
+    and none of the four state colors: white on a dark taskbar and near-black on a light
+    one. The owner chose the "Virtual Network" icon of Microsoft's Fluent UI System Icons
+    over a plate with the letters VPN, which could not be read at 16 and 20 pixels.
 
     Each state has its own shape as well as its own color, so the state can be told apart
     without relying on color (PRD section 10). The tooltip always carries the state as text.
@@ -120,6 +126,7 @@ function Write-WindowImages {
     $markBitmap.Dispose()
     Write-Host "Wrote $markPath"
 
+    # The plate's small form goes with DNS via VPN in a list, as the locks' do.
     if ($stateName -ne 'StateNotSecured') {
         $lineIconBitmap = New-StateBitmap -Size $lineIconSize -StateIcon $whiteStateIcon -LogicalSize $lineIconLogicalSize
         $lineIconPath = Join-Path $assetsDirectory "${stateName}LineIcon.png"
@@ -144,13 +151,14 @@ function New-StateIconList {
         [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $amber; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
         [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $orange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
         [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross' }
+        [pscustomobject]@{ FileName = "StateViaVpn$FileNameSuffix.ico"; Color = [System.Drawing.ColorTranslator]::FromHtml($Colors.Neutral); Body = 'VirtualNetwork'; IsShackleOpen = $false; Badge = $null }
     )
 }
 
 # For a dark taskbar: bright. The owner chose these three colors on a real taskbar.
-$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; Orange = '#D77757'; Grey = '#C8C8C8' }
+$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; Orange = '#D77757'; Grey = '#C8C8C8'; Neutral = '#FFFFFF' }
 # For a light taskbar: the same hues, darkened until they show on a light ground.
-$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; Orange = '#A8452F'; Grey = '#5C5C5C' }
+$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; Orange = '#A8452F'; Grey = '#5C5C5C'; Neutral = '#1B1B1B' }
 
 function New-TransparentBitmap {
     param([int] $Size)
@@ -457,8 +465,49 @@ function Add-BadgeToBitmap {
     $signPen.Dispose()
 }
 
+function New-VirtualNetworkBitmap {
+    # The mark of DNS via VPN (owner, 2026-12-10): two angle brackets with three dots
+    # between them, the "Virtual Network" icon of Microsoft's Fluent UI System Icons
+    # (MIT License, Copyright (c) 2020 Microsoft Corporation; see
+    # THIRD-PARTY-NOTICES.md), filled variant. It is drawn here from its measures on the
+    # icon's 20-unit grid, not copied as an image, so that it stays sharp at every size.
+    # Its proportions are Microsoft's: a bolder and a wider drawing were tried and the
+    # owner found the original best.
+    param([int] $Size, [System.Drawing.Color] $Color)
+
+    $unit = $Size / 20.0
+    $bitmap = New-TransparentBitmap -Size $Size
+    $graphics = New-SmoothGraphics -Bitmap $bitmap
+
+    $pen = [System.Drawing.Pen]::new($Color, [single][Math]::Max(1.6, 1.5 * $unit))
+    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    foreach ($bracket in @(@(4.25, 1.75), @(15.75, 18.25))) {
+        $points = [System.Drawing.PointF[]]@(
+            [System.Drawing.PointF]::new($bracket[0] * $unit, 6.75 * $unit),
+            [System.Drawing.PointF]::new($bracket[1] * $unit, 10 * $unit),
+            [System.Drawing.PointF]::new($bracket[0] * $unit, 13.25 * $unit))
+        $graphics.DrawLines($pen, $points)
+    }
+    $pen.Dispose()
+
+    $brush = [System.Drawing.SolidBrush]::new($Color)
+    $dotRadius = [Math]::Max(1.0, $unit)
+    foreach ($dotCenterX in 6, 10, 14) {
+        $graphics.FillEllipse($brush, [single](($dotCenterX * $unit) - $dotRadius), [single]((10 * $unit) - $dotRadius), [single](2 * $dotRadius), [single](2 * $dotRadius))
+    }
+    $brush.Dispose()
+    $graphics.Dispose()
+    return $bitmap
+}
+
 function New-StateBitmap {
     param([int] $Size, [pscustomobject] $StateIcon, [int] $LogicalSize = $Size)
+
+    if ($StateIcon.Body -eq 'VirtualNetwork') {
+        return New-VirtualNetworkBitmap -Size $Size -Color $StateIcon.Color
+    }
 
     return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge -LogicalSize $LogicalSize
 }

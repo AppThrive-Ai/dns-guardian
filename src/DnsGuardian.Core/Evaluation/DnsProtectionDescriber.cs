@@ -19,6 +19,7 @@ public static class DnsProtectionDescriber
             DnsProtectionState.DnsSecured => "DNS Secured",
             DnsProtectionState.DnsPartlySecured => "DNS Partly Secured",
             DnsProtectionState.DnsNotSecured => "DNS Not Secured",
+            DnsProtectionState.DnsViaVpn => "DNS via VPN",
             _ => "No Internet",
         };
     }
@@ -113,6 +114,12 @@ public static class DnsProtectionDescriber
     public static string DescribeStateLine(DnsProtectionEvaluation evaluation)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
+
+        // The VPN's name is in quotation marks: a tunnel can be named like a provider.
+        if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn)
+        {
+            return $"{DescribeState(DnsProtectionState.DnsViaVpn)} \"{evaluation.NameOfVpnAskedFirst}\"";
+        }
 
         string stateText = DescribeState(evaluation.State);
         bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;

@@ -82,7 +82,7 @@ The three moments say where things go. These two people say how it must feel, an
 
 ### Principles
 
-1. **Same layout in all four states.** Only the mark, the words, the evidence and the
+1. **Same layout in all four states** (five since 2026-12-10: `DNS via VPN`, section 6, decision 47)**.** Only the mark, the words, the evidence and the
    presence of one accent action change.
 2. **Evidence on the first screen.** One row per active connection: provider, encryption
    setting, addresses. Quieter than the state, never hidden.
@@ -1483,12 +1483,59 @@ section holds.
       with DNS servers, as Windows holds it. Not at the start of the app, not when
       the order goes back, and not when the order cannot be told. Title and wording
       are the developer's proposal.
+    - (The title of that notification is `DNS via VPN` since decision 47.)
     - **Tooltips under the pointer only** now also on the X of every result card
       (issue 30). On the card "Start with Windows?" Tab reaches `Turn on` before the
       X (issue 31). On Technical details all rows of "All network adapters" are
       drawn, so that the mouse wheel reaches the end of the page in the smallest
       window (issue 32).
 
+47. **Which connection is asked first; a fifth state, `DNS via VPN` (owner, 2026-12-10,
+    request 10).**
+    - **Three cases for a VPN or virtual network.** *Asked first*: it has DNS servers
+      and the lowest interface metric of all connected adapters with DNS servers,
+      alone, or a name-resolution rule for every name sends lookups to servers
+      reached through it. *Asked for some names*: rules send particular names to
+      servers reached through it. *Neither*: as before. A tie in the metrics is not
+      "first". One wording everywhere: "asked first" and "asked for some names".
+    - **Cards.** A connected VPN or virtual network gets a card when it has DNS
+      servers or rules point to it, so Tailscale now has one. The tag stands beside
+      the card's title, drawn like `Recommended` on Change DNS, and moves under the
+      title when both do not fit. A some-names card reads "<its device> · <first
+      name> and <n> more. Not managed by DNS Guardian."; the first name is the
+      shortest ordinary name, reverse-lookup zones come last. On Details the card
+      has a row `Lookups` ("Asked first: Windows prefers this connection. Its
+      interface metric is 5, against 25 for Ethernet 2; the lowest comes first.",
+      or "Asked for 67 names, by name-resolution rules on this PC.") and the names
+      in a closed expander. Among the VPN cards the one asked first comes first.
+    - **The state.** `DNS via VPN`, with "Windows asks a VPN or virtual network
+      first for your lookups. DNS Guardian cannot see inside it.", the caption
+      `VPN "<name>" · Checked today at ...`, and the tray tooltip `DNS Guardian: DNS
+      via VPN "<name>"`. Details opens with "Windows asks a VPN or virtual network
+      first for your lookups, so its DNS servers see them. DNS Guardian cannot see
+      how it protects them." It is not a verdict: your own connections keep their
+      state and marks, `Use Quad9` is still offered when they are not secured, and
+      `No Internet` comes before it. The sentence "A VPN or virtual network also
+      uses its own DNS." stays for a VPN that is neither first nor rule-bound.
+    - **The mark.** Not the plate with the letters VPN of the request: at 16 and 20
+      pixels its letters could not be read on the taskbar. The owner chose the
+      "Virtual Network" icon of Microsoft's Fluent UI System Icons (MIT), two angle
+      brackets with three dots, in Microsoft's proportions, after a bolder and a
+      wider drawing were tried. White on a dark taskbar, near-black on a light one,
+      the color of text in the window, Windows' colors in a contrast theme. The
+      state is carried by the shape and by the name in the tooltip and the window.
+    - **Notifications.** Starts to be asked first: title `DNS via VPN`, the sentence
+      of decision 46. Starts to be asked for some names: "A VPN is now asked for
+      some names", ""<name>" (<its device>). Your other lookups are unchanged. Not
+      managed by DNS Guardian.", no names. `DNS via VPN` ends: nothing when the
+      state is `DNS Secured` again; otherwise that state's name with "Windows no
+      longer asks a VPN or virtual network first. Lookups on your own connections
+      are not set to be encrypted." (or "... On your own connections Windows may
+      fall back to unencrypted DNS."), the developer's wording for "the ordinary
+      notification of that state".
+    - Not confirmed on the development PC: every notification here (the tunnel was
+      not connected or disconnected there), a rule for every name, rules set by
+      policy, the tray icon under the pointer.
 
 ### Wording from the mock-ups
 

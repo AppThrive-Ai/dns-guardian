@@ -63,6 +63,8 @@
                     <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemFillColorCautionBrush" />
                     <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#A8452F" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                    <!-- DNS via VPN judges nothing: the color of ordinary text, none of the four state colors. -->
+                    <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
@@ -91,6 +93,8 @@
                     <SolidColorBrush x:Key="DnsGuardianStatePartlySecuredBrush" Color="#FFC107" />
                     <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#D77757" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                    <!-- DNS via VPN judges nothing: the color of ordinary text, none of the four state colors. -->
+                    <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
@@ -98,6 +102,7 @@
                     <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <StaticResource x:Key="DnsGuardianStateNotSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <!-- In a contrast theme a button without an outline cannot be told from text. -->
                     <StaticResource x:Key="DnsGuardianQuietButtonBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
                 </ResourceDictionary>
@@ -177,6 +182,19 @@
                 </Setter>
             </Style>
 
+            <!--
+                A small outlined tag beside a card's title: "Recommended" on Change DNS,
+                "Asked first" and "Asked for some names" on a VPN's card. A style, so
+                that its outline follows the theme also where the tag is made in code.
+            -->
+            <Style x:Key="DnsGuardianTagStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="6,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
             <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">
                 <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
             </Style>
@@ -188,6 +206,9 @@
             </Style>
             <Style x:Key="DnsGuardianStateNoInternetIconStyle" TargetType="IconElement">
                 <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateViaVpnIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

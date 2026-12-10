@@ -190,7 +190,10 @@ internal static class ScreenshotStates
     /// Leaves one of the person's own connections, shown as Ethernet or as Wi-Fi, takes
     /// away every VPN or virtual network the PC really has, and adds one when the word
     /// asks for it: "Ethernet", "Wifi", "EthernetVpn", "WifiVpn", and "EthernetVpnQuad9"
-    /// or "WifiVpnQuad9" for a tunnel named like a provider. Any other word changes nothing.
+    /// or "WifiVpnQuad9" for a tunnel named like a provider. "First" in the word makes
+    /// Windows prefer the tunnel ("EthernetVpnFirstQuad9"), so that the state is DNS via
+    /// VPN; "Names" adds a virtual network that rules send some names to
+    /// ("EthernetNames", "EthernetVpnFirstNamesQuad9"). Any other word changes nothing.
     /// </summary>
     private static DnsObservation ShowConnections(DnsObservation observation, string connectionsShown)
     {
@@ -208,6 +211,8 @@ internal static class ScreenshotStates
         bool isWifi = connectionsShown.StartsWith("Wifi", StringComparison.Ordinal);
         NetworkAdapterDnsConfiguration configurationShown = connection.Configuration with
         {
+            Ipv4InterfaceMetric = 25,
+            Ipv6InterfaceMetric = 25,
             AdapterDisplayName = isWifi ? "Wi-Fi" : "Ethernet",
             HardwareFacts = new NetworkAdapterHardwareFacts(
                 isWifi ? AdapterInterfaceKind.Wifi : AdapterInterfaceKind.Ethernet,
@@ -228,18 +233,69 @@ internal static class ScreenshotStates
                     IsPreferredByWindows = true,
                 },
             },
+            // The PC's real rules point to adapters that were just taken away.
+            NameResolutionRules = new List<NameResolutionRule>(),
         };
+
+        if (connectionsShown.Contains("Names", StringComparison.Ordinal))
+        {
+            withOneConnection = WithVirtualNetworkAskedForSomeNames(withOneConnection);
+        }
 
         if (!connectionsShown.Contains("Vpn", StringComparison.Ordinal))
         {
             return withOneConnection;
         }
 
-        return WithVirtualAdapter(withOneConnection, connectionsShown.EndsWith("Quad9", StringComparison.Ordinal) ? "Quad9" : "Work VPN");
+        return WithVirtualAdapter(
+            withOneConnection,
+            connectionsShown.EndsWith("Quad9", StringComparison.Ordinal) ? "Quad9" : "Work VPN",
+            interfaceMetric: connectionsShown.Contains("First", StringComparison.Ordinal) ? 5u : 50u);
+    }
+
+    /// <summary>
+    /// Adds a virtual network without DNS servers of its own and rules that send 67
+    /// names to servers reached through it, as Tailscale does on the development PC.
+    /// </summary>
+    private static DnsObservation WithVirtualNetworkAskedForSomeNames(DnsObservation observation)
+    {
+        NetworkAdapterDnsConfiguration virtualNetwork = new(
+            Guid.Parse("88888888-8888-8888-8888-888888888888"),
+            "Tailscale",
+            "Tailscale Tunnel",
+            "Ethernet",
+            IsOperational: true,
+            Array.Empty<IPAddress>(),
+            Array.Empty<IPAddress>(),
+            DnsServerSource.Unknown,
+            DnsServerSource.Unknown,
+            Array.Empty<DnsOverHttpsServerSetting>(),
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Ethernet, IsHardwareInterface: false, HasPhysicalConnector: false, UsesBluetoothMedium: false))
+        {
+            Ipv4InterfaceMetric = 5,
+            Ipv6InterfaceMetric = 5,
+        };
+
+        List<string> names = new() { ".ts.net", ".tail0a1b2c.ts.net" };
+        for (int zone = 64; zone < 129; zone++)
+        {
+            names.Add($".{zone}.100.in-addr.arpa");
+        }
+
+        return observation with
+        {
+            Adapters = observation.Adapters
+                .Append(new ObservedNetworkAdapter(virtualNetwork, AdapterPolicy.Assess(virtualNetwork), AdapterInternetAccess.NoInternetAccess))
+                .ToList(),
+            NameResolutionRules = new List<NameResolutionRule>
+            {
+                new(names, new List<IPAddress> { IPAddress.Parse("100.100.100.100"), IPAddress.Parse("fd7a:115c:a1e0::53") }, virtualNetwork.AdapterId),
+            },
+        };
     }
 
     /// <summary>Adds a virtual adapter with an unencrypted DNS server of its own.</summary>
-    private static DnsObservation WithVirtualAdapter(DnsObservation observation, string adapterName)
+    private static DnsObservation WithVirtualAdapter(DnsObservation observation, string adapterName, uint interfaceMetric = 50)
     {
         // Described as Windows describes a VPN's adapter: Ethernet in kind, without
         // hardware behind it.
@@ -254,7 +310,11 @@ internal static class ScreenshotStates
             DnsServerSource.ManuallyConfigured,
             DnsServerSource.Unknown,
             Array.Empty<DnsOverHttpsServerSetting>(),
-            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Ethernet, IsHardwareInterface: false, HasPhysicalConnector: false, UsesBluetoothMedium: false));
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Ethernet, IsHardwareInterface: false, HasPhysicalConnector: false, UsesBluetoothMedium: false))
+        {
+            Ipv4InterfaceMetric = interfaceMetric,
+            Ipv6InterfaceMetric = interfaceMetric,
+        };
 
         return observation with
         {

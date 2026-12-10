@@ -117,6 +117,7 @@ public static class DnsProtectionEvaluator
         {
             VpnOrVirtualAdapterFindings = vpnOrVirtualAdapterFindings,
             VpnOrVirtualAdapterProviderNames = vpnOrVirtualAdapterProviderNames,
+            NameOfVpnAskedFirst = observation.VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterDisplayName,
         };
     }
 

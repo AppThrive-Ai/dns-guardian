@@ -26,6 +26,12 @@ public enum ProtectionNotificationKind
     /// not change.
     /// </summary>
     VpnDnsServersComeFirst = 5,
+
+    /// <summary>
+    /// Name-resolution rules now send particular names to DNS servers reached through a
+    /// VPN or virtual network. The names are not in the notification.
+    /// </summary>
+    VpnAskedForSomeNames = 6,
 }
 
 /// <summary>One notification to show the user.</summary>

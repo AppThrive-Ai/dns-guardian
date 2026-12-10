@@ -2,8 +2,15 @@ using System.Net;
 
 namespace DnsGuardian.Core.Evaluation;
 
-/// <summary>The four states the product shows (PRD section 4). There are exactly four.</summary>
-/// <remarks>The numeric order is the order of protection, lowest first.</remarks>
+/// <summary>
+/// The states the product shows (PRD section 4): four that judge the person's own
+/// connections, and <see cref="DnsViaVpn"/>, which judges nothing.
+/// </summary>
+/// <remarks>
+/// The numeric order of the first four is the order of protection, lowest first.
+/// <see cref="DnsViaVpn"/> has no place in that order and is never compared with them:
+/// it is only ever <see cref="DnsProtectionEvaluation.StateAtTheTop"/>.
+/// </remarks>
 public enum DnsProtectionState
 {
     /// <summary>Windows does not report normal Internet access. Shown gray.</summary>
@@ -26,6 +33,14 @@ public enum DnsProtectionState
     /// lookups with no unencrypted fallback. Shown green.
     /// </summary>
     DnsSecured = 3,
+
+    /// <summary>
+    /// Windows asks a VPN or virtual network first for lookups (owner, 2026-12-10,
+    /// request 10). Not a verdict: DNS Guardian cannot see inside it. The state of the
+    /// person's own connections is still worked out, and shown on their cards. Shown in
+    /// a neutral color, with a mark that is not a lock.
+    /// </summary>
+    DnsViaVpn = 4,
 }
 
 /// <summary>One reason the state is not <see cref="DnsProtectionState.DnsSecured"/>.</summary>
@@ -138,4 +153,27 @@ public sealed record DnsProtectionEvaluation(
 
     /// <summary>The recognized providers of the DNS servers on those adapters, without duplicates.</summary>
     public IReadOnlyList<string> VpnOrVirtualAdapterProviderNames { get; init; } = [];
+
+    /// <summary>
+    /// The name of the VPN or virtual network Windows asks first for lookups
+    /// (<see cref="Observation.DnsObservation.VpnOrVirtualNetworkAskedFirst"/>), or null
+    /// when there is none.
+    /// </summary>
+    public string? NameOfVpnAskedFirst { get; init; }
+
+    /// <summary>
+    /// The state shown at the top of Home, in the notification area and in the window's
+    /// title: <see cref="DnsProtectionState.DnsViaVpn"/> while a VPN or virtual network
+    /// is asked first, whatever the state of the person's own connections, and
+    /// otherwise <see cref="State"/>. No Internet comes before it.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="State"/> stays the verdict on the person's own connections. Everything
+    /// that decides something from the state (what is offered, what is compared and
+    /// notified) goes by <see cref="State"/>; this one only names what is shown.
+    /// </remarks>
+    public DnsProtectionState StateAtTheTop =>
+        NameOfVpnAskedFirst is not null && State != DnsProtectionState.NoInternet
+            ? DnsProtectionState.DnsViaVpn
+            : State;
 }

@@ -63,7 +63,7 @@ public partial class App : Application
         {
             notificationAreaIcon.SetTooltipText(DnsProtectionDescriber.DescribeForTooltip(evaluation));
             notificationAreaIcon.SetStateLine(DnsProtectionDescriber.DescribeStateLine(evaluation));
-            notificationAreaIcon.SetIcon(MainWindow.GetStateIconName(evaluation.State));
+            notificationAreaIcon.SetIcon(MainWindow.GetStateIconName(evaluation.StateAtTheTop));
         };
 
         // A notification only informs, and selecting it only opens the window. It is shown

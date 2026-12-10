@@ -104,9 +104,10 @@ Notifications are shown by Windows on this PC. Nothing is sent anywhere to produ
 Windows keeps a notification in its notification center, for up to three days or until you
 clear it. Its text is the state and, where they apply, the DNS provider and the name of a
 connection whose DNS settings changed or that is new. The first time DNS Guardian sees
-a VPN or virtual network with its own DNS servers, and every time one connects and
-Windows puts its DNS servers ahead of your own connection's (then also with the name of
-your connection and who answers there), one notification says so: it holds that
+a VPN or virtual network with its own DNS servers, every time one starts to be asked
+first by Windows (then also with the name of your connection and who answers there), and
+every time one starts to be asked for some names by name-resolution rules (never with
+any of those names), one notification says so: it holds that
 adapter's name, the description of its device as Windows gives it (for example "WireGuard
 Tunnel"), and whether Windows holds an encryption setting for its DNS servers. One further notification is shown once, the first
 time you close the window while the app stays in the notification area: "DNS Guardian is
@@ -121,7 +122,17 @@ domain or to Microsoft Entra ID, whether a work or school account was added, whe
 PC is enrolled in device management, and whether policy or local rules set DNS servers,
 DNS suffixes, or name-resolution rules.
 
-Only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
+Changed on 2026-12-10: the name-resolution rules are now read with their content. Until
+then only their number was read. A rule holds names, such as `example.net`, and the DNS
+servers Windows sends lookups for those names to; a VPN often sets such rules for its own
+names. DNS Guardian reads them to say which connection is asked for which names, and asks
+Windows which connection it would reach each rule's DNS server through. These are settings
+of this PC, not a record of what you looked up. They are shown in the window (the names
+on the Details page, behind a closed list) and are kept only in memory while the app runs.
+They are not written to disk, not added to the change history, never put in a
+notification, and not sent anywhere.
+
+For everything else here, only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
 shown as a card on Home when signs were found and, in full, on the Technical details page.
@@ -184,9 +195,11 @@ written:
   value `DoHPolicy` (whether a policy turns DNS over HTTPS off, on or required), and
   whether the values `NameServer`, `SearchList` and `PrimaryDnsSuffix` are set. What those
   three hold is not kept or shown;
-- the number of entries, and nothing of their content, under that key's `DnsPolicyConfig`
-  and under `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`
-  (name-resolution rules set by policy or on this PC).
+- the entries under that key's `DnsPolicyConfig` and under
+  `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters\DnsPolicyConfig`
+  (name-resolution rules set by policy or on this PC): their number, and since 2026-12-10
+  the values `Name` (the names a rule is for) and `GenericDNSServers` (the DNS servers it
+  sends them to). Before that date nothing of their content was read.
 
 Three keys under `HKEY_LOCAL_MACHINE` are watched for changes, so that a change of DNS
 settings is noticed without polling. No value is read from them; Windows only signals
