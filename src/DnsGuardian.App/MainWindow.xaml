@@ -260,9 +260,11 @@
                     </StackPanel>
 
                     <!--
-                        One card per active connection: what answers its lookups, its
-                        name, and who answers with the encryption setting in plain words.
-                        Its arrow opens Details. Filled in code. Without a connection
+                        One card per connection that is connected and has DNS servers:
+                        the icon of its kind, its name, whether it has Internet access,
+                        who answers with the encryption setting in plain words, and a
+                        mark of its own state. Under two headings when a VPN or virtual
+                        network is active. Its arrow opens Details. Filled in code. Without a connection
                         there is no such card, and a card named Details stands in, so
                         that Details and Technical details can still be reached.
                     -->
@@ -510,7 +512,7 @@
                                 Toggled="OnShowNotificationsChanged" />
                             <toolkit:SettingsExpander.Items>
                                 <toolkit:SettingsCard ContentAlignment="Left">
-                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, and when a VPN or virtual network with its own DNS connects. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
                                 </toolkit:SettingsCard>
                                 <toolkit:SettingsCard Header="Show a test notification">
                                     <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />

@@ -28,6 +28,57 @@ public sealed class DnsConfigurationChangeDescriberTests
         DnsServerSource.AutomaticFromNetwork,
         DnsServerSource.Unknown);
 
+    [Fact]
+    public void TheDnsServerOfAVpnOrVirtualNetwork_IsNeverCalledYourRouter()
+    {
+        // Seen on the acceptance PC: a WireGuard tunnel's DNS server at a private
+        // address was listed as "Your router" (request 9, part E1).
+        RecordedAdapterDnsConfiguration tunnel = new(
+            Guid.Parse("22533fa3-c98d-9fcb-aa1e-37f0c88bb150"),
+            "Quad9",
+            [new RecordedDnsServer("10.2.0.1", DnsServerEncryptionConfiguration.NotConfigured, null)],
+            [],
+            DnsServerSource.ManuallyConfigured,
+            DnsServerSource.Unknown)
+        {
+            IsVpnOrVirtualNetwork = true,
+        };
+
+        DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(
+            CreateChange(null, tunnel, DnsChangeAttribution.Unknown),
+            DnsProvider.BuiltIn,
+            isOrganizationLikely: false);
+
+        Assert.Equal("Its own DNS", row.AnswersAfter);
+
+        // The same server recorded before this was kept, or on a hardware adapter, reads as before.
+        DnsChangeListRow rowOfAHardwareAdapter = DnsConfigurationChangeDescriber.DescribeForList(
+            CreateChange(null, tunnel with { IsVpnOrVirtualNetwork = false }, DnsChangeAttribution.Unknown),
+            DnsProvider.BuiltIn,
+            isOrganizationLikely: false);
+        Assert.Equal("Your router", rowOfAHardwareAdapter.AnswersAfter);
+    }
+
+    [Fact]
+    public void WhetherAnAdapterIsAVpn_IsRecordedFromWhatWindowsReports_AndIsNotADnsChange()
+    {
+        ObservedNetworkAdapter virtualAdapter = Observe(TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, ipv4DnsServers: [System.Net.IPAddress.Parse("10.2.0.1")]));
+        ObservedNetworkAdapter hardwareAdapter = Observe(TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, ipv4DnsServers: [System.Net.IPAddress.Parse("10.2.0.1")]));
+
+        RecordedAdapterDnsConfiguration recordedVirtual = RecordedAdapterDnsConfiguration.FromObservedAdapter(virtualAdapter);
+        Assert.True(recordedVirtual.IsVpnOrVirtualNetwork);
+        Assert.False(RecordedAdapterDnsConfiguration.FromObservedAdapter(hardwareAdapter).IsVpnOrVirtualNetwork);
+
+        // An entry kept by an earlier build has it false. That alone is no change.
+        Assert.True(recordedVirtual.HasSameDnsConfigurationAs(recordedVirtual with { IsVpnOrVirtualNetwork = false }));
+        Assert.Equal(recordedVirtual, recordedVirtual with { IsVpnOrVirtualNetwork = false });
+    }
+
+    private static ObservedNetworkAdapter Observe(NetworkAdapterDnsConfiguration adapter)
+    {
+        return new ObservedNetworkAdapter(adapter, DnsGuardian.Core.Adapters.AdapterPolicy.Assess(adapter));
+    }
+
     private static DnsConfigurationChangeEvent CreateChange(
         RecordedAdapterDnsConfiguration? previous,
         RecordedAdapterDnsConfiguration current,

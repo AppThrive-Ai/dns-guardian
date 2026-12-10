@@ -855,23 +855,25 @@ public sealed class DnsProtectionEvaluatorTests
     // ---- VPN and virtual adapters with their own DNS --------------------------------
 
     [Fact]
-    public void VirtualAdapterWithUnencryptedDns_IsNotSecured_EvenWhenEthernetIsFullyEncrypted()
+    public void VirtualAdapterWithUnencryptedDns_DoesNotLowerTheState_AndIsReportedApart()
     {
-        // The VPN's servers may be answering lookups instead of Ethernet's.
+        // Owner's decision of 2026-12-09: the state is that of the person's own connections.
+        // What is found about the VPN is reported for its card and lowers nothing.
         DnsObservation observation = CreateObservationWithInternet(
             CreateFullyEncryptedEthernet(),
             CreateVirtualAdapter(ipv4DnsServers: [VpnDnsAddress]));
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
         Assert.Equal(
             new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName),
-            Assert.Single(evaluation.Findings));
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
-    public void TunnelAdapterWithUnencryptedDns_IsNotSecured_EvenWhenEthernetIsFullyEncrypted()
+    public void TunnelAdapterWithUnencryptedDns_DoesNotLowerTheState_AndIsReportedApart()
     {
         NetworkAdapterHardwareFacts tunnel =
             new(AdapterInterfaceKind.Tunnel, IsHardwareInterface: false, HasPhysicalConnector: false, UsesBluetoothMedium: false);
@@ -882,30 +884,32 @@ public sealed class DnsProtectionEvaluatorTests
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
         Assert.Equal(
             new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName),
-            Assert.Single(evaluation.Findings));
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
-    public void VirtualAdapterUsingARecognizedProviderWithoutEncryption_IsNotSecured()
+    public void VirtualAdapterUsingARecognizedProviderWithoutEncryption_IsReportedApartAsUnencrypted()
     {
-        // A well-known provider's address is not enough: the adapter's servers must be encrypted.
+        // A well-known provider's address is not enough to call the adapter's DNS encrypted.
         DnsObservation observation = CreateObservationWithInternet(
             CreateFullyEncryptedEthernet(),
             CreateVirtualAdapter(ipv4DnsServers: Quad9Ipv4Servers));
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
         Assert.Equal(
             new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName),
-            Assert.Single(evaluation.Findings));
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
-    public void VirtualAdapterWhoseOnlyProblemIsFallback_IsPartlySecured()
+    public void VirtualAdapterWhoseOnlyProblemIsFallback_IsReportedApartAsFallback()
     {
         DnsObservation observation = CreateObservationWithInternet(
             CreateFullyEncryptedEthernet(),
@@ -915,14 +919,15 @@ public sealed class DnsProtectionEvaluatorTests
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsPartlySecured, evaluation.State);
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
         Assert.Equal(
             new ProtectionFinding(ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback, VpnName),
-            Assert.Single(evaluation.Findings));
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
-    public void VirtualAdapterWithFallbackOnOneServerAndNoEncryptionOnAnother_IsNotSecured()
+    public void VirtualAdapterWithFallbackOnOneServerAndNoEncryptionOnAnother_IsReportedApartAsUnencrypted()
     {
         DnsObservation observation = CreateObservationWithInternet(
             CreateFullyEncryptedEthernet(),
@@ -932,10 +937,11 @@ public sealed class DnsProtectionEvaluatorTests
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
         Assert.Equal(
             new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName),
-            Assert.Single(evaluation.Findings));
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
@@ -947,12 +953,13 @@ public sealed class DnsProtectionEvaluatorTests
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
-        Assert.Equal(new ProtectionFinding(ProtectionFindingKind.DnsSettingsUnreadable, VpnName), Assert.Single(evaluation.Findings));
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
+        Assert.Equal(new ProtectionFinding(ProtectionFindingKind.DnsSettingsUnreadable, VpnName), Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
-    public void VirtualAdapterWhoseSettingsCouldNotBeRead_IsNotSecured_EvenWhenItsServersLookFullyEncrypted()
+    public void VirtualAdapterWhoseSettingsCouldNotBeRead_IsReportedAsUnreadable_EvenWhenItsServersLookFullyEncrypted()
     {
         DnsObservation observation = CreateObservationWithInternet(
             CreateFullyEncryptedEthernet(),
@@ -963,8 +970,9 @@ public sealed class DnsProtectionEvaluatorTests
 
         DnsProtectionEvaluation evaluation = Evaluate(observation);
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
-        Assert.Equal(new ProtectionFinding(ProtectionFindingKind.DnsSettingsUnreadable, VpnName), Assert.Single(evaluation.Findings));
+        Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
+        Assert.Empty(evaluation.Findings);
+        Assert.Equal(new ProtectionFinding(ProtectionFindingKind.DnsSettingsUnreadable, VpnName), Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
@@ -978,11 +986,11 @@ public sealed class DnsProtectionEvaluatorTests
 
         Assert.Equal(
             new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName),
-            Assert.Single(evaluation.Findings));
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
-    public void VirtualAdapterFinding_IsAddedToTheConnectionFindings_NotInsteadOfThem()
+    public void VirtualAdapterFinding_IsKeptApartFromTheConnectionFindings()
     {
         DnsObservation observation = CreateObservationWithInternet(
             CreateEthernet(ipv4DnsServers: [RouterAddress]),
@@ -993,8 +1001,10 @@ public sealed class DnsProtectionEvaluatorTests
         Assert.Equal(DnsProtectionState.DnsNotSecured, evaluation.State);
         AssertFindings(
             evaluation,
-            new ProtectionFinding(ProtectionFindingKind.EncryptionNotConfigured, EthernetName, RouterAddress),
-            new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName));
+            new ProtectionFinding(ProtectionFindingKind.EncryptionNotConfigured, EthernetName, RouterAddress));
+        Assert.Equal(
+            new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, VpnName),
+            Assert.Single(evaluation.VpnOrVirtualAdapterFindings));
     }
 
     [Fact]
@@ -1409,7 +1419,7 @@ public sealed class DnsProtectionEvaluatorTests
     }
 
     [Fact]
-    public void Providers_IncludeThoseOfAVpnAdapter_BecauseLookupsMayGoThroughIt()
+    public void Providers_OfAVpnAdapter_AreKeptApart_SoThatTheStateLineNamesWhoAnswersOnTheOwnConnections()
     {
         // The VPN uses Cloudflare and an unrecognized server, both fully encrypted.
         IPAddress[] vpnDnsServers = [CloudflarePrimaryIpv4, UnrecognizedProviderAddress];
@@ -1428,9 +1438,10 @@ public sealed class DnsProtectionEvaluatorTests
         AssertSecured(evaluation);
         AssertProvidersReported(
             evaluation,
-            expectedProviderNames: [Quad9Name, CloudflareName],
-            expectedUnrecognizedServerAddresses: [UnrecognizedProviderAddress]);
-        Assert.Equal("DNS Guardian: DNS Secured", DnsProtectionDescriber.DescribeForTooltip(evaluation));
+            expectedProviderNames: [Quad9Name],
+            expectedUnrecognizedServerAddresses: []);
+        Assert.Equal([CloudflareName], evaluation.VpnOrVirtualAdapterProviderNames);
+        Assert.Equal("DNS Guardian: DNS Secured by Quad9", DnsProtectionDescriber.DescribeForTooltip(evaluation));
     }
 
     [Fact]

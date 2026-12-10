@@ -153,8 +153,17 @@ public static class DnsExplainer
         List<IPAddress> localNetworkServers = evaluation.UnrecognizedServerAddresses
             .Where(address => IsLocalNetworkAddress(address) && serversOfUsersConnections.Contains(address))
             .ToList();
+        // A VPN or virtual network's servers are not part of the evaluation's own list:
+        // they do not count towards the state. They are still said here.
         List<IPAddress> serversOfOtherConnections = evaluation.UnrecognizedServerAddresses
             .Where(address => !serversOfUsersConnections.Contains(address))
+            .Concat(observation.ActiveVpnOrVirtualAdaptersWithDns
+                .SelectMany(adapter => adapter.GetDnsServers(AddressFamily.InterNetwork)
+                    .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6)))
+                .Where(server => !server.IsWindowsPlaceholderAddress)
+                .Select(server => server.ServerAddress)
+                .Where(address => !serversOfUsersConnections.Contains(address)))
+            .Distinct()
             .ToList();
         List<IPAddress> otherUnrecognizedServers = evaluation.UnrecognizedServerAddresses
             .Except(localNetworkServers)
@@ -182,14 +191,27 @@ public static class DnsExplainer
         return string.Join(" ", sentences);
     }
 
+    private const string VpnUsesItsOwnDnsSuggestion =
+        "A VPN or virtual network on this PC uses its own DNS. That is normal, especially for a work VPN, and its DNS is decided by whoever provides it. A VPN may protect those lookups in its own way, which DNS Guardian cannot see. Nothing here needs changing because of it.";
+
     private static List<string> SuggestWhatToDo(DnsProtectionEvaluation evaluation)
     {
         HashSet<ProtectionFindingKind> findingKinds = evaluation.Findings.Select(finding => finding.Kind).ToHashSet();
         List<string> suggestions = [];
 
+        // A VPN or virtual network does not lower the state, so this is said in every
+        // state, also when nothing needs doing.
+        bool isVpnWithoutEncryptionSettingActive = evaluation.VpnOrVirtualAdapterFindings
+            .Any(finding => finding.Kind == ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns);
+
         if (evaluation.State == DnsProtectionState.DnsSecured)
         {
             suggestions.Add("Nothing needs doing. DNS Guardian keeps watching and will show here if this changes.");
+            if (isVpnWithoutEncryptionSettingActive)
+            {
+                suggestions.Add(VpnUsesItsOwnDnsSuggestion);
+            }
+
             return suggestions;
         }
 
@@ -236,9 +258,9 @@ public static class DnsExplainer
             suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open Change DNS and choose Use automatic DNS, sign in, and check again.");
         }
 
-        if (findingKinds.Contains(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns))
+        if (isVpnWithoutEncryptionSettingActive)
         {
-            suggestions.Add("A VPN or virtual network on this PC uses its own DNS. That is normal, especially for a work VPN, and its DNS is decided by whoever provides it. A VPN may protect those lookups in its own way, which DNS Guardian cannot see. Nothing here needs changing because of it.");
+            suggestions.Add(VpnUsesItsOwnDnsSuggestion);
         }
 
         if (findingKinds.Contains(ProtectionFindingKind.OtherConnectionUsesUnencryptedDns)

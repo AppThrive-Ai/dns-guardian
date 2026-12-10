@@ -16,6 +16,9 @@ public enum ProtectionNotificationKind
 
     /// <summary>The state is the same, but something other than DNS Guardian changed who provides DNS.</summary>
     DnsProviderChanged = 3,
+
+    /// <summary>A VPN or virtual network with its own DNS servers connected. The state did not change.</summary>
+    VpnOrVirtualNetworkConnected = 4,
 }
 
 /// <summary>One notification to show the user.</summary>

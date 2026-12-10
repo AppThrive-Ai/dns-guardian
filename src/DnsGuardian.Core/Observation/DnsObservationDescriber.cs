@@ -89,13 +89,15 @@ public static class DnsObservationDescriber
     {
         ArgumentNullException.ThrowIfNull(observation);
 
+        // An adapter can carry any name, also a provider's. In a sentence it is introduced
+        // by its kind and set in quotation marks, so that it is not read as anything else.
         List<string> adapterNames = observation.ActiveVpnOrVirtualAdaptersWithDns
-            .Select(adapter => adapter.Configuration.AdapterDisplayName)
+            .Select(adapter => $"\"{adapter.Configuration.AdapterDisplayName}\"")
             .ToList();
 
         return adapterNames.Count == 0
             ? "No VPN or virtual network adapter with its own DNS servers was found. A VPN that directs DNS another way is not detected in this version."
-            : $"Possibly in use: {string.Join(", ", adapterNames)}. A VPN or virtual network with its own DNS servers is active, so some DNS may be handled by it rather than by the connections above.";
+            : $"Possibly in use: the VPN or virtual network {string.Join(" and ", adapterNames)}. A VPN or virtual network with its own DNS servers is active, so some DNS may be handled by it rather than by the connections above.";
     }
 
     /// <summary>Describes every adapter Windows reported, for the diagnostics section.</summary>
@@ -119,6 +121,11 @@ public static class DnsObservationDescriber
 
             description.AppendLine(CultureInfo.CurrentCulture, $"{configuration.AdapterDisplayName}  [{DescribeCategory(adapter)}, {(configuration.IsOperational ? "active" : "not active")}]");
             description.AppendLine(CultureInfo.CurrentCulture, $"  {adapter.Assessment.Reason}");
+            if (HasSource(adapter))
+            {
+                description.AppendLine(CultureInfo.CurrentCulture, $"  From: {Adapters.AdapterSourceDescriber.Describe(configuration)}");
+            }
+
             description.AppendLine(CultureInfo.CurrentCulture, $"  Device: {configuration.AdapterDescription}");
             description.AppendLine(CultureInfo.CurrentCulture, $"  Adapter ID: {configuration.AdapterId}");
             description.AppendLine(CultureInfo.CurrentCulture, $"  IPv4 DNS: {DescribeAdapterDnsServers(adapter, AddressFamily.InterNetwork)}");
@@ -160,6 +167,11 @@ public static class DnsObservationDescriber
                     : new AdapterFact("Reason", reason));
             }
 
+            if (HasSource(adapter))
+            {
+                facts.Add(new AdapterFact("From", Adapters.AdapterSourceDescriber.Describe(configuration)));
+            }
+
             facts.Add(new AdapterFact("Device", configuration.AdapterDescription));
             if (configuration.IsOperational)
             {
@@ -172,6 +184,16 @@ public static class DnsObservationDescriber
         }
 
         return adapters;
+    }
+
+    /// <summary>
+    /// Where an adapter comes from is said for an active VPN or virtual network: for a
+    /// hardware adapter the question does not arise.
+    /// </summary>
+    private static bool HasSource(ObservedNetworkAdapter adapter)
+    {
+        return adapter.Configuration.IsOperational
+            && adapter.Assessment.Category is Adapters.AdapterCategory.VpnOrTunnel or Adapters.AdapterCategory.Virtual;
     }
 
     // Candidates first, then other active adapters, then the rest: the order a reader cares about.
@@ -217,7 +239,7 @@ public static class DnsObservationDescriber
         };
     }
 
-    private static string DescribeSource(DnsServerSource serverSource)
+    internal static string DescribeSource(DnsServerSource serverSource)
     {
         return serverSource switch
         {
@@ -227,7 +249,7 @@ public static class DnsObservationDescriber
         };
     }
 
-    private static string DescribeCategory(ObservedNetworkAdapter adapter)
+    internal static string DescribeCategory(ObservedNetworkAdapter adapter)
     {
         return adapter.Assessment.Category switch
         {

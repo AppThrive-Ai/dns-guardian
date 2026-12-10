@@ -123,8 +123,8 @@ antivirus suites, consumer VPN apps, Cloudflare WARP's single toggle.
 >
 > | Screen | Holds | Reached from |
 > |---|---|---|
-> | Home | The status row (state mark, state, sentence, who answers and when it was checked, `Check again`, the one action); one card from the card slot; one card per connection; the cards `Change DNS`, `History`, `Settings` | Opening the window; Back |
-> | Details | Why, the connection cards, three expanders, the cards `History` and `Technical details` | A connection's card on Home |
+> | Home | The status row (state mark, state, sentence, who answers and when it was checked, `Check again`, the one action); one card from the card slot; one card per connection that is connected and has DNS servers, under the headings `Wi-Fi and Ethernet` and `VPN or virtual network` when a VPN or virtual network is active (decision 45); the cards `Change DNS`, `History`, `Settings` | Opening the window; Back |
+> | Details | Why, the connection cards with their facts as labelled rows, under the same two headings (decision 45), three expanders, the cards `History` and `Technical details` | A connection's card on Home |
 > | Change DNS | The `Quad9` card, `Other options`, `Why DNS Guardian sets only Quad9` | Its card on Home; the card `Your DNS settings stay in Windows` on Settings |
 > | History | One row per change, `Clear this list` | Its card on Home or on Details |
 > | Settings | `Notifications`, `Start with Windows`, `Good to know`, `About` | Its card on Home |
@@ -1222,7 +1222,7 @@ section holds.
       in the default window. Under the row, aligned with the words, the action's
       lines; while a change runs, the ring with its two lines in their place.
     - **The card slot**, one card at a time, with the rules it had.
-    - **One card per connection**: the icon of what answers, the connection's name,
+    - **One card per connection** (icon and description replaced by decision 45): the icon of what answers, the connection's name,
       and "<who answers> · <setting in plain words>", for example "Your router · not
       encrypted". Its arrow opens Details. Added by the developer, because Details
       and Technical details would otherwise be out of reach: when there is no
@@ -1361,6 +1361,66 @@ section holds.
     - Not confirmed on the development PC, where Windows settings are not changed:
       Text size above 100%, a change of display scale while the app runs, and the
       tooltips under a real pointer.
+
+45. **A VPN is told from your own connection** (owner, 2026-12-09, request 9; amended
+    2026-12-10). This replaces, for connection cards, what decisions 40 and 43 say about
+    their icon and description.
+    - **Icons.** A connection card's icon is the kind of connection, with the glyph
+      Windows uses (Segoe Fluent Icons): Ethernet `E839`, Wi-Fi `E701`, VPN or virtual
+      network `E705`, cellular `EC3B`, Bluetooth `E702`, anything else `E968`. It no
+      longer shows where lookups go.
+    - **Which connections get a card.** Every adapter Windows reports as connected that
+      has DNS servers, because that is where lookups can go. Not only those with
+      Internet access.
+    - **Two groups,** only when a VPN or virtual network with its own DNS servers is
+      active: `Wi-Fi and Ethernet`, then `VPN or virtual network`, on Home and on
+      Details. On Home the cards that lead on follow after a gap of 16 units. Within a
+      group the connection Windows prefers for the Internet comes first (the one
+      Windows names as its Internet connection), then those with Internet access, then
+      Windows' own order. Windows names one preferred connection, not a full order.
+    - **Internet access on every card.** The description begins `Internet access`,
+      `No Internet access` or `Internet access not reported`, from Windows' own report
+      for that connection; never a guess, never a test. "Limited", as on a network that
+      asks for sign-in, counts as `No Internet access`. While Windows reports no
+      Internet access for the PC as a whole the card keeps the sentence it had, which
+      already says so. On Details it is the row `Internet`.
+    - **A card's own mark.** On Home at the right end of the card, before the arrow; on
+      Details at the right of the card's first line: the eye or the lock in the color of
+      that connection's own state. For a VPN or virtual network it is a gray
+      information sign unless Windows holds required encryption for it (amendment): the
+      tunnel may encrypt those lookups itself.
+    - **A VPN or virtual-network card.** On Home: "<from> · <Internet access>", then on
+      a second line "<Its own DNS, or the provider> · <assessment>. A VPN usually uses
+      its own DNS. Not managed by DNS Guardian." Where a hardware card says "not
+      encrypted" it says "no encryption set in Windows" (amendment). On Details: rows
+      `From`, `Device`, `Kind`, `Internet`, `DNS servers`, `Encryption`, and the longer
+      note. `Device` is left out when it would repeat `From` word for word, which is
+      the ordinary case today. Wi-Fi and Ethernet cards have the rows `Internet`,
+      `DNS servers` and `Encryption`.
+    - **Where a VPN comes from.** Evidence only. Validated on the development PC on
+      2026-12-10 with a WireGuard tunnel, a Tailscale tunnel and Hyper-V adapters:
+      Windows reports each adapter's device description ("WireGuard Tunnel",
+      "Tailscale Tunnel", "Hyper-V Virtual Ethernet Adapter"), and that is what `From`
+      shows. Not built: a VPN connection set up in Windows Settings (none was at hand
+      to validate with); the driver's provider (reliably reported, but it is
+      "WireGuard LLC" for Tailscale too, which would read as the product's maker); the
+      program behind the tunnel (Windows offers no documented link from an adapter to
+      a program). `Not identified` when Windows gives no description.
+    - **The state at the top** is the state of the person's own connections. A VPN or
+      virtual network no longer lowers it. With one active, the sentence under the
+      state gains "A VPN or virtual network also uses its own DNS." A connection that
+      is neither Wi-Fi nor Ethernet nor a VPN or virtual network, such as a tethered
+      phone, still counts for the state and stands in the first group; the heading
+      `Wi-Fi and Ethernet` is then inexact, and `Your connections` is proposed to the
+      owner for that case.
+    - **Names.** The caption under the state names a provider, never an adapter.
+      History calls a VPN's DNS server "Its own DNS". In a sentence an adapter's name
+      is introduced by its kind and set in quotation marks.
+    - **One notification,** "VPN or virtual network connected", when such an adapter
+      connects while the app runs; never at start, never repeated, none on disconnect.
+    - Not confirmed on the development PC: the notification itself (the tunnel was not
+      connected or disconnected there), a VPN connection made in Windows Settings,
+      Wi-Fi, cellular and Bluetooth adapters, contrast themes.
 
 
 ### Wording from the mock-ups

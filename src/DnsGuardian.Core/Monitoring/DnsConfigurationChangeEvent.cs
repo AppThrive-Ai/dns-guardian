@@ -70,6 +70,14 @@ public sealed record RecordedAdapterDnsConfiguration(
     /// <summary>The longest text kept for a name or a DNS-over-HTTPS address.</summary>
     public const int MaximumTextLength = 512;
 
+    /// <summary>
+    /// True when the adapter was a VPN or virtual network when this was recorded. A DNS
+    /// server at a private address on such an adapter is the far end of the tunnel, not
+    /// the person's router, and History must not call it that. False in entries recorded
+    /// before this was kept. Not part of what is compared: it is not a DNS setting.
+    /// </summary>
+    public bool IsVpnOrVirtualNetwork { get; init; }
+
     /// <summary>True when the adapter has at least one DNS server.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasDnsServers => Ipv4Servers.Count > 0 || Ipv6Servers.Count > 0;
@@ -85,7 +93,10 @@ public sealed record RecordedAdapterDnsConfiguration(
             RecordServers(observedAdapter, AddressFamily.InterNetwork),
             RecordServers(observedAdapter, AddressFamily.InterNetworkV6),
             observedAdapter.Configuration.Ipv4DnsServerSource,
-            observedAdapter.Configuration.Ipv6DnsServerSource);
+            observedAdapter.Configuration.Ipv6DnsServerSource)
+        {
+            IsVpnOrVirtualNetwork = observedAdapter.Assessment.Category is Adapters.AdapterCategory.VpnOrTunnel or Adapters.AdapterCategory.Virtual,
+        };
     }
 
     /// <summary>

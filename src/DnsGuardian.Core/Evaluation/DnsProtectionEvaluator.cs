@@ -18,6 +18,17 @@ namespace DnsGuardian.Core.Evaluation;
 /// out as Secured or Partly Secured.
 /// </para>
 /// <para>
+/// One exception, by the owner's decision of 2026-12-09 (PRD sections 4 and 21, revision
+/// of that date): the state is the state of the person's own connections. A VPN or
+/// virtual network with its own DNS servers is judged by the same rules, but what is
+/// found about it is reported apart, in
+/// <see cref="DnsProtectionEvaluation.VpnOrVirtualAdapterFindings"/>, and does not lower
+/// the state. Lookups to a tunnel's DNS server may be protected by the tunnel itself,
+/// which Windows' DNS settings do not show, so "not secured" would say more than is
+/// known; and the person cannot act on it here. Any other unmanaged connection, such as
+/// a tethered phone or an adapter Windows could not classify, still lowers the state.
+/// </para>
+/// <para>
 /// What is judged is how Windows is configured. Windows offers no way to observe whether an
 /// individual lookup was encrypted. The one configuration that guarantees it is DNS over
 /// HTTPS with unencrypted fallback not allowed, because Windows then fails a lookup rather
@@ -76,16 +87,17 @@ public static class DnsProtectionEvaluator
             IdentifyProviders(connection, recognizedProviders, providerNames, unrecognizedServerAddresses);
         }
 
-        // A VPN or virtual adapter with its own DNS servers may be answering lookups instead
-        // of the connections above. If those servers are not set up for encryption the state
-        // cannot honestly be Secured. This says nothing against the VPN (PRD section 17).
+        // A VPN or virtual adapter with its own DNS servers is judged by the same rules,
+        // and what is found is kept apart: it is shown on that adapter's card and does
+        // not lower the state (see the remarks on this class). Its providers are kept
+        // apart too, so that "by whom" names who answers on the person's own connections.
+        List<ProtectionFinding> vpnOrVirtualAdapterFindings = [];
+        List<string> vpnOrVirtualAdapterProviderNames = [];
+        List<IPAddress> vpnOrVirtualAdapterUnrecognizedServerAddresses = [];
         foreach (ObservedNetworkAdapter vpnOrVirtualAdapter in observation.ActiveVpnOrVirtualAdaptersWithDns)
         {
-            AddUnmanagedAdapterFinding(vpnOrVirtualAdapter, ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, recognizedProviders, findings);
-
-            // Lookups may be answered by this adapter's servers, so they count towards
-            // "by whom". Naming only the Wi-Fi provider would overstate what is known.
-            IdentifyProviders(vpnOrVirtualAdapter, recognizedProviders, providerNames, unrecognizedServerAddresses);
+            AddUnmanagedAdapterFinding(vpnOrVirtualAdapter, ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, recognizedProviders, vpnOrVirtualAdapterFindings);
+            IdentifyProviders(vpnOrVirtualAdapter, recognizedProviders, vpnOrVirtualAdapterProviderNames, vpnOrVirtualAdapterUnrecognizedServerAddresses);
         }
 
         // The same holds for any other active adapter with its own DNS servers, including
@@ -101,7 +113,11 @@ public static class DnsProtectionEvaluator
             ? DnsProtectionState.DnsSecured
             : findings.Min(finding => finding.BestPossibleState);
 
-        return new DnsProtectionEvaluation(state, providerNames, unrecognizedServerAddresses, findings, observation.ObservedAtUtc);
+        return new DnsProtectionEvaluation(state, providerNames, unrecognizedServerAddresses, findings, observation.ObservedAtUtc)
+        {
+            VpnOrVirtualAdapterFindings = vpnOrVirtualAdapterFindings,
+            VpnOrVirtualAdapterProviderNames = vpnOrVirtualAdapterProviderNames,
+        };
     }
 
     /// <summary>

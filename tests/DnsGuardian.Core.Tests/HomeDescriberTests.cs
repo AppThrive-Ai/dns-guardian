@@ -62,7 +62,7 @@ public sealed class HomeDescriberTests
         Assert.Equal("Wi-Fi, encryption required", row.SettingSentence);
         Assert.Equal("9.9.9.9, 149.112.112.112 and 2620:fe::fe", row.AddressLine);
         Assert.Equal(EvidenceLineKind.EncryptionRequired, row.LineKind);
-        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9, 149.112.112.112 and 2620:fe::fe.", row.SpokenSentence);
+        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9, 149.112.112.112 and 2620:fe::fe. Internet access not reported.", row.SpokenSentence);
     }
 
     [Fact]
@@ -257,26 +257,87 @@ public sealed class HomeDescriberTests
     // ---- Causes Use Quad9 would not fix (owner decision, 2026-12-07) -------------------
 
     [Fact]
-    public void NotSecured_OnlyBecauseAVirtualAdapterHasItsOwnDns_OffersNoUseQuad9_AndShowsThatAdapter()
+    public void AVirtualAdapterWithItsOwnDns_DoesNotLowerTheStateAtTheTop_AndHasItsOwnCardInTheSecondGroup()
+    {
+        // Owner's decision of 2026-12-09 (request 9, part F2).
+        HomeSummary summary = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
+
+        Assert.Equal(DnsProtectionState.DnsSecured, summary.State);
+        Assert.Equal("by Quad9", summary.ProviderLine);
+        Assert.False(summary.OffersUseQuad9);
+        Assert.False(summary.LinksToDetails);
+        Assert.True(summary.HasVpnOrVirtualNetwork);
+        Assert.Equal("Website lookups are set to be encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
+
+        Assert.Equal(2, summary.EvidenceRows.Count);
+        Assert.Equal("Wi-Fi, encryption required", summary.EvidenceRows[0].SettingSentence);
+        Assert.Equal(HomeConnectionGroup.WifiAndEthernet, summary.EvidenceRows[0].Group);
+
+        HomeEvidenceRow vpnCard = summary.EvidenceRows[1];
+        Assert.Equal(HomeConnectionGroup.VpnOrVirtualNetwork, vpnCard.Group);
+        Assert.Equal("Work VPN, no encryption set in Windows", vpnCard.SettingSentence);
+        Assert.Equal(EvidenceLineKind.NotEncrypted, vpnCard.LineKind);
+        Assert.True(vpnCard.IsStateMarkNeutral);
+        Assert.Equal("10.8.0.1", vpnCard.AddressLine);
+        Assert.Equal("Its own DNS", vpnCard.ProviderLabel);
+        Assert.Equal("Test adapter description", vpnCard.Source);
+        Assert.Equal(
+            "Test adapter description · Internet access not reported\nIts own DNS · no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian.",
+            vpnCard.HomeCardDescription);
+        Assert.Equal(
+            "The VPN or virtual network \"Work VPN\", from Test adapter description, uses its own DNS, no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian. 10.8.0.1. Internet access not reported.",
+            vpnCard.SpokenSentence);
+    }
+
+    [Fact]
+    public void AVirtualAdaptersCard_IsMarkedByItsState_OnlyWhenWindowsHoldsRequiredEncryptionForIt()
+    {
+        IPAddress vpnServer = IPAddress.Parse("10.8.0.1");
+        HomeEvidenceRow required = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", vpnServer, Encrypted(vpnServer, "https://dns.work.example/dns-query"))).EvidenceRows[1];
+        Assert.Equal(EvidenceLineKind.EncryptionRequired, required.LineKind);
+        Assert.False(required.IsStateMarkNeutral);
+        Assert.Equal("Work VPN, encryption required", required.SettingSentence);
+
+        HomeEvidenceRow fallback = Describe(
+            CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
+            CreateVirtualAdapter("Work VPN", vpnServer, WithFallback(vpnServer, "https://dns.work.example/dns-query"))).EvidenceRows[1];
+        Assert.True(fallback.IsStateMarkNeutral);
+
+        // A hardware connection's mark is always its state's.
+        Assert.False(Describe(CreateWifi([RouterAddress], [])).EvidenceRows[0].IsStateMarkNeutral);
+    }
+
+    [Fact]
+    public void OnDetails_AVirtualAdaptersCard_ListsItsFacts_AndAHardwareCardListsTheSameOnesItHas()
     {
         HomeSummary summary = Describe(
             CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
             CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
 
-        Assert.Equal(DnsProtectionState.DnsNotSecured, summary.State);
-        Assert.Equal("A VPN or virtual network uses its own DNS", summary.ProviderLine);
-        Assert.Contains("Work VPN", summary.WhySentence, StringComparison.Ordinal);
-        Assert.False(summary.OffersUseQuad9);
-        Assert.Empty(summary.UseQuad9Note);
-        Assert.True(summary.LinksToDetails);
+        Assert.Equal(
+            [
+                new HomeConnectionFact("Internet", "Internet access not reported"),
+                new HomeConnectionFact("DNS servers", "9.9.9.9. Provided by the network."),
+                new HomeConnectionFact("Encryption", "Encryption required (DNS over HTTPS)"),
+            ],
+            summary.EvidenceRows[0].Facts);
+        Assert.Empty(summary.EvidenceRows[0].Note);
 
-        Assert.Equal(2, summary.EvidenceRows.Count);
-        Assert.Equal("Wi-Fi, encryption required", summary.EvidenceRows[0].SettingSentence);
-        Assert.Equal("Work VPN, not encrypted. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
-        Assert.Equal(EvidenceLineKind.NotEncrypted, summary.EvidenceRows[1].LineKind);
-        Assert.Equal("10.8.0.1", summary.EvidenceRows[1].AddressLine);
-        Assert.Equal("Its own DNS", summary.EvidenceRows[1].ProviderLabel);
-        Assert.Equal("Work VPN uses its own DNS, not encrypted. Not managed by DNS Guardian. 10.8.0.1.", summary.EvidenceRows[1].SpokenSentence);
+        // "Device" is left out when it would repeat "From" word for word.
+        Assert.Equal(
+            [
+                new HomeConnectionFact("From", "Test adapter description"),
+                new HomeConnectionFact("Kind", "software or virtual"),
+                new HomeConnectionFact("Internet", "Internet access not reported"),
+                new HomeConnectionFact("DNS servers", "10.8.0.1. Provided by the network."),
+                new HomeConnectionFact("Encryption", "No encryption set in Windows"),
+            ],
+            summary.EvidenceRows[1].Facts);
+        Assert.Equal(HomeEvidenceRow.VpnNoteOnDetails, summary.EvidenceRows[1].Note);
     }
 
     [Fact]
@@ -287,7 +348,7 @@ public sealed class HomeDescriberTests
             CreateVirtualAdapter("Work VPN", GoogleIpv4));
 
         Assert.Equal("Google Public DNS", summary.EvidenceRows[1].ProviderLabel);
-        Assert.StartsWith("Work VPN uses Google Public DNS, not encrypted.", summary.EvidenceRows[1].SpokenSentence, StringComparison.Ordinal);
+        Assert.StartsWith("The VPN or virtual network \"Work VPN\", from Test adapter description, uses Google Public DNS, no encryption set in Windows.", summary.EvidenceRows[1].SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -338,18 +399,17 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
-    public void PartlySecured_OnlyBecauseAnotherAdapterMayFallBack_OffersNoUseQuad9()
+    public void AVirtualAdapterThatMayFallBack_DoesNotLowerTheState_AndSaysSoOnItsOwnCard()
     {
         IPAddress vpnServer = IPAddress.Parse("10.8.0.1");
         HomeSummary summary = Describe(
             CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
             CreateVirtualAdapter("Work VPN", vpnServer, WithFallback(vpnServer, "https://dns.work.example/dns-query")));
 
-        Assert.Equal(DnsProtectionState.DnsPartlySecured, summary.State);
-        Assert.Equal("Another connection may fall back to unencrypted DNS", summary.ProviderLine);
+        Assert.Equal(DnsProtectionState.DnsSecured, summary.State);
         Assert.False(summary.OffersUseQuad9);
-        Assert.True(summary.LinksToDetails);
-        Assert.Equal("Work VPN, encryption preferred, unencrypted fallback allowed. Not managed by DNS Guardian.", summary.EvidenceRows[1].SettingSentence);
+        Assert.Equal("Work VPN, encryption preferred, unencrypted fallback allowed", summary.EvidenceRows[1].SettingSentence);
+        Assert.Equal(EvidenceLineKind.FallbackAllowed, summary.EvidenceRows[1].LineKind);
     }
 
     // ---- The line Home draws, and the sentence under the state ---------------------------
@@ -386,7 +446,7 @@ public sealed class HomeDescriberTests
         Assert.Equal(EvidenceLineKind.EncryptionRequired, secured.LineKind);
         Assert.Equal("Quad9", secured.DestinationCaption);
         Assert.Equal("Quad9: 9.9.9.9 and 149.112.112.112", secured.DestinationTooltip);
-        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112.", secured.SpokenSentence);
+        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112. Internet access not reported.", secured.SpokenSentence);
 
         HomeLine router = Describe(CreateWifi([RouterAddress], [])).Line!;
         Assert.Equal(HomeDestinationKind.LocalNetwork, router.DestinationKind);
@@ -432,17 +492,22 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
-    public void WhenAVirtualAdapterIsTheCause_TheLineEndsAtThatAdapterByName_AndTheSentenceNamesTheCause()
+    public void AVirtualAdapterNeverDecidesTheLine_AndTheCaptionNamesAProvider_NeverAnAdapter()
     {
+        // The tunnel is named like a provider, as on the acceptance PC (request 9).
         HomeSummary summary = Describe(
+            CreateWifi([RouterAddress], []),
+            CreateVirtualAdapter("Quad9", IPAddress.Parse("10.8.0.1")));
+
+        Assert.Equal(HomeDestinationKind.LocalNetwork, summary.Line!.DestinationKind);
+        Assert.Equal("Your router", summary.Line.DestinationCaption);
+
+        HomeSummary secured = Describe(
             CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
             CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
-
-        Assert.Equal(HomeDestinationKind.VpnOrVirtualAdapter, summary.Line!.DestinationKind);
-        Assert.Equal(EvidenceLineKind.NotEncrypted, summary.Line.LineKind);
-        Assert.Equal("Work VPN", summary.Line.DestinationCaption);
-        Assert.Equal("Work VPN: 10.8.0.1", summary.Line.DestinationTooltip);
-        Assert.Equal("A VPN or virtual network uses its own DNS", summary.StateSentence);
+        Assert.Equal(HomeDestinationKind.DnsProvider, secured.Line!.DestinationKind);
+        Assert.Equal(EvidenceLineKind.EncryptionRequired, secured.Line.LineKind);
+        Assert.Equal("Quad9", secured.Line.DestinationCaption);
     }
 
     [Fact]
@@ -453,7 +518,7 @@ public sealed class HomeDescriberTests
             CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
 
         Assert.Equal("Your router", summary.Line!.DestinationCaption);
-        Assert.Equal("Website lookups are not set to be encrypted", summary.StateSentence);
+        Assert.Equal("Website lookups are not set to be encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
     }
 
     [Fact]
@@ -486,11 +551,60 @@ public sealed class HomeDescriberTests
     public void AConnectionsCardOnHome_SaysWhoAnswersAndTheSettingInPlainWords_WithoutTheProtocolsName()
     {
         Assert.Equal(
-            "Your router · not encrypted",
+            "Internet access not reported · Your router · not encrypted",
             Describe(CreateWifi([RouterAddress], [])).EvidenceRows[0].HomeCardDescription);
         Assert.Equal(
-            "Quad9 · encryption required",
+            "Internet access not reported · Quad9 · encryption required",
             Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).EvidenceRows[0].HomeCardDescription);
+    }
+
+    [Theory]
+    [InlineData(AdapterInternetAccess.InternetAccess, "Internet access · Quad9 · encryption required")]
+    [InlineData(AdapterInternetAccess.NoInternetAccess, "No Internet access · Quad9 · encryption required")]
+    [InlineData(AdapterInternetAccess.NotReported, "Internet access not reported · Quad9 · encryption required")]
+    public void AConnectionsCard_BeginsWithWhetherWindowsReportsInternetAccessForIt_AndNeverGuesses(AdapterInternetAccess internetAccess, string expectedDescription)
+    {
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template));
+
+        HomeSummary summary = DescribeObserved(new ObservedNetworkAdapter(wifi, AdapterPolicy.Assess(wifi), internetAccess));
+
+        Assert.Equal(expectedDescription, summary.EvidenceRows[0].HomeCardDescription);
+        Assert.EndsWith($" {summary.EvidenceRows[0].InternetAccessText}.", summary.EvidenceRows[0].SpokenSentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithinAGroup_TheConnectionWindowsPrefersComesFirst_ThenThoseWithInternetAccess()
+    {
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([RouterAddress], []);
+        NetworkAdapterDnsConfiguration ethernet = CreateConnection("Ethernet", [RouterAddress], [], DnsServerSource.AutomaticFromNetwork);
+        NetworkAdapterDnsConfiguration secondEthernet = CreateConnection("Ethernet 2", [RouterAddress], [], DnsServerSource.AutomaticFromNetwork);
+        NetworkAdapterDnsConfiguration firstVpn = CreateVirtualAdapter("First VPN", IPAddress.Parse("10.8.0.1"));
+        NetworkAdapterDnsConfiguration secondVpn = CreateVirtualAdapter("Second VPN", IPAddress.Parse("10.9.0.1"));
+
+        HomeSummary summary = DescribeObserved(
+            new ObservedNetworkAdapter(firstVpn, AdapterPolicy.Assess(firstVpn), AdapterInternetAccess.NoInternetAccess),
+            new ObservedNetworkAdapter(wifi, AdapterPolicy.Assess(wifi), AdapterInternetAccess.NoInternetAccess),
+            new ObservedNetworkAdapter(ethernet, AdapterPolicy.Assess(ethernet), AdapterInternetAccess.InternetAccess),
+            new ObservedNetworkAdapter(secondEthernet, AdapterPolicy.Assess(secondEthernet), AdapterInternetAccess.InternetAccess, IsPreferredByWindows: true),
+            new ObservedNetworkAdapter(secondVpn, AdapterPolicy.Assess(secondVpn), AdapterInternetAccess.InternetAccess));
+
+        Assert.Equal(
+            ["Ethernet 2", "Ethernet", "Wi-Fi", "Second VPN", "First VPN"],
+            summary.EvidenceRows.Select(row => row.ConnectionName));
+    }
+
+    [Fact]
+    public void AConnectionGetsACard_OnlyWhenItIsConnectedAndHasDnsServers()
+    {
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([RouterAddress], []);
+        NetworkAdapterDnsConfiguration vpnWithoutDns = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Virtual switch");
+        NetworkAdapterDnsConfiguration disconnectedVpn = TestAdapters.Create(isOperational: false, TestAdapters.SoftwareEthernet, displayName: "Idle VPN", ipv4DnsServers: [IPAddress.Parse("10.8.0.1")]);
+
+        HomeSummary summary = Describe(wifi, vpnWithoutDns, disconnectedVpn);
+
+        Assert.Equal(["Wi-Fi"], summary.EvidenceRows.Select(row => row.ConnectionName));
+        Assert.False(summary.HasVpnOrVirtualNetwork);
+        Assert.Equal("Website lookups are not set to be encrypted", summary.StateSentence);
     }
 
     [Fact]
@@ -500,7 +614,7 @@ public sealed class HomeDescriberTests
             "Not encrypted",
             Describe(CreateWifi([RouterAddress], [])).EvidenceRows[0].SettingWithoutConnectionName);
         Assert.Equal(
-            "Not encrypted. Not managed by DNS Guardian.",
+            "No encryption set in Windows",
             Describe(
                 CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)),
                 CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1"))).EvidenceRows[1].SettingWithoutConnectionName);
@@ -604,6 +718,18 @@ public sealed class HomeDescriberTests
         params NetworkAdapterDnsConfiguration[] connections)
     {
         return Describe(connectivityLevel, isOrganizationLikely, DnsOverHttpsSystemPolicy.NotConfigured, connections);
+    }
+
+    private static HomeSummary DescribeObserved(params ObservedNetworkAdapter[] adapters)
+    {
+        DnsObservation observation = new(
+            ObservationTime,
+            ObservationTrigger.UserRequested,
+            new WindowsConnectivityState(WindowsConnectivityLevel.InternetAccess, ObservationTime),
+            adapters,
+            DnsOverHttpsSystemPolicy.NotConfigured);
+
+        return HomeDescriber.Describe(observation, DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn), isOrganizationLikely: false);
     }
 
     private static HomeSummary Describe(

@@ -182,7 +182,7 @@ public sealed class DnsExplainerTests
 
         HashSet<DnsProtectionState> statesReached = evaluations.Select(evaluation => evaluation.State).ToHashSet();
         HashSet<ProtectionFindingKind> findingKindsReached = evaluations
-            .SelectMany(evaluation => evaluation.Findings)
+            .SelectMany(evaluation => evaluation.Findings.Concat(evaluation.VpnOrVirtualAdapterFindings))
             .Select(finding => finding.Kind)
             .ToHashSet();
 

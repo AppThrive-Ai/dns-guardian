@@ -80,8 +80,9 @@ saw, and it keeps a short list of the changes it noticed. Both are in
 The file holds:
 
 - for each network adapter seen: its identifier in Windows, its name, its DNS server
-  addresses, the encryption setting and DNS-over-HTTPS address of each, and whether the
-  servers were set manually or supplied by the network;
+  addresses, the encryption setting and DNS-over-HTTPS address of each, whether the
+  servers were set manually or supplied by the network, and whether Windows reported the
+  adapter as a VPN or virtual network;
 - whether DNS Guardian has looked at this PC's settings before;
 - the state when Windows last reported Internet access (secured, partly secured, or not
   secured), who provided DNS then, as the app words it, and the DNS server addresses in
@@ -102,7 +103,10 @@ seen, so that the next change is still noticed.
 Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.
 Windows keeps a notification in its notification center, for up to three days or until you
 clear it. Its text is the state and, where they apply, the DNS provider and the name of a
-connection whose DNS settings changed. One further notification is shown once, the first
+connection whose DNS settings changed. When a VPN or virtual network with its own DNS
+servers connects while the app is running, one notification says so: it holds that
+adapter's name, the description of its device as Windows gives it (for example "WireGuard
+Tunnel"), and whether Windows holds an encryption setting for its DNS servers. One further notification is shown once, the first
 time you close the window while the app stays in the notification area: "DNS Guardian is
 still running", with how to exit. It holds nothing about your DNS, and the setting for
 notifications about DNS does not turn it off.
@@ -119,6 +123,27 @@ Only yes, no, a count, or "unknown" is kept, and only in memory while the app ru
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
 shown as a card on Home when signs were found and, in full, on the Technical details page.
+
+
+## Connections, and where a VPN or virtual network comes from
+
+For each connection DNS Guardian shows a card with its name, its DNS servers and their
+encryption settings, and whether Windows reports Internet access for it. The last comes
+from Windows' own connectivity report for that connection, the same report the app uses
+for the PC as a whole. DNS Guardian does not test for it and contacts nothing to find out.
+
+For a VPN or virtual network the card has a line `From`. It is the description of the
+adapter's device as Windows reports it with the adapter, for example "WireGuard Tunnel" or
+"Hyper-V Virtual Ethernet Adapter", or "Not identified" when Windows gives none. Nothing
+else is read for it: no list of running programs or services, no installed apps, no
+driver files, and nothing that needs administrator rights. The adapter's name is never
+used to guess a product.
+
+Both are shown on this PC only, kept in memory while the app runs, and written nowhere:
+not to the change history and not to the preferences. The one exception is the
+notification above, which Windows keeps in its notification center. The change history
+gained one yes-or-no value per adapter, whether it was a VPN or virtual network when it
+was seen, so that History does not call a tunnel's DNS server "Your router".
 
 
 ## Copy on the Technical details page

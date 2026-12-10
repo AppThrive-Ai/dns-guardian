@@ -251,6 +251,29 @@ public sealed class DnsObservationMonitorTests : IDisposable
     }
 
     /// <summary>Stands in for Windows: reports whatever the test sets, and records the order of reads.</summary>
+    [Fact]
+    public void EachAdapterCarriesWhatWindowsReportsForItsOwnConnection_AndNothingIsGuessedForTheRest()
+    {
+        NetworkAdapterDnsConfiguration ethernet = TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]);
+        NetworkAdapterDnsConfiguration tunnel = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Tunnel", ipv4DnsServers: [IPAddress.Parse("10.2.0.1")]);
+        NetworkAdapterDnsConfiguration guestWifi = TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Guest", ipv4DnsServers: [RouterAddress]);
+        NetworkAdapterDnsConfiguration notReported = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Not reported", ipv4DnsServers: [RouterAddress]);
+        sources.Adapters = [ethernet, tunnel, guestWifi, notReported];
+        sources.AdapterConnectivity =
+        [
+            new AdapterConnectivityReport(ethernet.AdapterId, WindowsConnectivityLevel.InternetAccess, IsPreferredForInternet: true),
+            new AdapterConnectivityReport(tunnel.AdapterId, WindowsConnectivityLevel.LocalAccess, IsPreferredForInternet: false),
+            new AdapterConnectivityReport(guestWifi.AdapterId, WindowsConnectivityLevel.ConstrainedInternetAccess, IsPreferredForInternet: false),
+        ];
+
+        DnsObservation observation = monitor.ObserveNow(ObservationTrigger.UserRequested);
+
+        Assert.Equal(
+            [AdapterInternetAccess.InternetAccess, AdapterInternetAccess.NoInternetAccess, AdapterInternetAccess.NoInternetAccess, AdapterInternetAccess.NotReported],
+            observation.Adapters.Select(adapter => adapter.InternetAccess));
+        Assert.Equal([true, false, false, false], observation.Adapters.Select(adapter => adapter.IsPreferredByWindows));
+    }
+
     private sealed class FakeSources : IWindowsConnectivityMonitor, INetworkAdapterDnsReader, ISystemDnsPolicyReader, IDnsConfigurationChangeNotifier
     {
         public DnsOverHttpsSystemPolicy ReadDnsOverHttpsSystemPolicy() => DnsOverHttpsSystemPolicy.NotConfigured;
@@ -264,6 +287,10 @@ public sealed class DnsObservationMonitorTests : IDisposable
         public IReadOnlyList<NetworkAdapterDnsConfiguration> Adapters { get; set; } = [];
 
         public List<string> ReadOrder { get; } = [];
+
+        public IReadOnlyList<AdapterConnectivityReport> AdapterConnectivity { get; set; } = [];
+
+        public IReadOnlyList<AdapterConnectivityReport> ReadAdapterConnectivity() => AdapterConnectivity;
 
         public WindowsConnectivityState ReadCurrentConnectivityState()
         {

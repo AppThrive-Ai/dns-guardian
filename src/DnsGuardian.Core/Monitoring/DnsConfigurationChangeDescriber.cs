@@ -200,6 +200,7 @@ public static class DnsConfigurationChangeDescriber
         List<string> labels = [];
         bool isAnyServerOnTheLocalNetwork = false;
         bool isAnyServerNotRecognized = false;
+        bool isAnyServerOfAVpnOrVirtualNetwork = false;
         foreach (RecordedDnsServer server in servers)
         {
             // The history file can be edited by any program running as the user, so an
@@ -215,6 +216,13 @@ public static class DnsConfigurationChangeDescriber
                 {
                     labels.Add(providerName);
                 }
+            }
+            else if (configuration.IsVpnOrVirtualNetwork)
+            {
+                // Whatever a VPN or virtual network uses that is not a provider known by
+                // name is its own DNS, in the words Home and Details use. A private
+                // address there is the far end of the tunnel, not the person's router.
+                isAnyServerOfAVpnOrVirtualNetwork = true;
             }
             else if (isAddress && DnsExplainer.IsLocalNetworkAddress(serverAddress!))
             {
@@ -234,6 +242,11 @@ public static class DnsConfigurationChangeDescriber
         if (isAnyServerNotRecognized)
         {
             labels.Add(labels.Count == 0 ? "Not recognized" : "a server that is not recognized");
+        }
+
+        if (isAnyServerOfAVpnOrVirtualNetwork)
+        {
+            labels.Add("its own DNS");
         }
 
         string joined = labels.Count <= 2

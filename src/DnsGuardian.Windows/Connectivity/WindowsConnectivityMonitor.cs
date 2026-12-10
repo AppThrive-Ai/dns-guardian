@@ -44,6 +44,47 @@ public sealed class WindowsConnectivityMonitor : IWindowsConnectivityMonitor, ID
         return new WindowsConnectivityState(connectivityLevel, DateTimeOffset.UtcNow);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// From the same Windows report as the state of the PC as a whole: one connection
+    /// profile per connected network, each with the level Windows worked out for it.
+    /// Nothing is sent anywhere to find it out. When Windows cannot list the profiles
+    /// the result is empty, and every connection is then shown as "not reported".
+    /// </remarks>
+    public IReadOnlyList<AdapterConnectivityReport> ReadAdapterConnectivity()
+    {
+        try
+        {
+            Guid? preferredAdapterId = NetworkInformation.GetInternetConnectionProfile()?.NetworkAdapter?.NetworkAdapterId;
+
+            Dictionary<Guid, WindowsConnectivityLevel> levelByAdapter = [];
+            foreach (ConnectionProfile connectionProfile in NetworkInformation.GetConnectionProfiles())
+            {
+                Guid? adapterId = connectionProfile.NetworkAdapter?.NetworkAdapterId;
+                if (adapterId is null)
+                {
+                    continue;
+                }
+
+                // Should Windows list two profiles for one adapter, the better level is
+                // the one the connection has.
+                WindowsConnectivityLevel level = ConvertConnectivityLevel(connectionProfile.GetNetworkConnectivityLevel());
+                if (!levelByAdapter.TryGetValue(adapterId.Value, out WindowsConnectivityLevel knownLevel) || level > knownLevel)
+                {
+                    levelByAdapter[adapterId.Value] = level;
+                }
+            }
+
+            return levelByAdapter
+                .Select(entry => new AdapterConnectivityReport(entry.Key, entry.Value, entry.Key == preferredAdapterId))
+                .ToList();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>Stops listening for Windows network status changes.</summary>
     public void Dispose()
     {

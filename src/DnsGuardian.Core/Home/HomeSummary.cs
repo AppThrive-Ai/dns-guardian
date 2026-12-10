@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
+using DnsGuardian.Core.Adapters;
+using DnsGuardian.Core.Connectivity;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Explanation;
@@ -71,9 +73,27 @@ public sealed record HomeLine(
     string DestinationTooltip,
     string SpokenSentence);
 
+/// <summary>The two groups connection cards stand in on Home and on Details.</summary>
+public enum HomeConnectionGroup
+{
+    /// <summary>
+    /// The connections that decide the state at the top: Wi-Fi and Ethernet, and any other
+    /// connection that is not a VPN or virtual network, such as a tethered phone.
+    /// </summary>
+    WifiAndEthernet = 0,
+
+    /// <summary>A VPN or virtual network with its own DNS servers: shown, and left alone.</summary>
+    VpnOrVirtualNetwork = 1,
+}
+
+/// <summary>One fact on a connection's card on Details, as a label and a value.</summary>
+/// <param name="Label">What the fact is, for example "Encryption".</param>
+/// <param name="Value">The fact.</param>
+public sealed record HomeConnectionFact(string Label, string Value);
+
 /// <summary>
-/// One row of evidence: one active connection of the user, or another adapter that is a
-/// cause of the state. Home draws the row that decides the state; Details lists them all.
+/// One row of evidence: one connection that is connected and has DNS servers, because
+/// that is where lookups can go. Home shows a card for each; Details lists their facts.
 /// </summary>
 /// <param name="ConnectionName">The connection's name in Windows, for example "Wi-Fi".</param>
 /// <param name="ProviderLabel">The right-hand end of the line: a provider's name, "Your router", "Not recognized", and so on.</param>
@@ -91,6 +111,57 @@ public sealed record HomeEvidenceRow(
     string SpokenSentence,
     HomeDestinationKind DestinationKind = HomeDestinationKind.Unknown)
 {
+    /// <summary>The heading over the first group of cards, when there are two groups.</summary>
+    public const string WifiAndEthernetHeading = "Wi-Fi and Ethernet";
+
+    /// <summary>The heading over the second group of cards.</summary>
+    public const string VpnOrVirtualNetworkHeading = "VPN or virtual network";
+
+    /// <summary>What a VPN or virtual network's card says after its assessment, on Home.</summary>
+    public const string VpnNoteOnHome = "A VPN usually uses its own DNS. Not managed by DNS Guardian.";
+
+    /// <summary>The same on Details, where there is room to say why its mark is neutral.</summary>
+    public const string VpnNoteOnDetails = "A VPN usually uses its own DNS servers for the names it protects, and may protect those lookups in its own way, which DNS Guardian cannot see. Not managed by DNS Guardian.";
+
+    /// <summary>Which group the card stands in.</summary>
+    public HomeConnectionGroup Group { get; init; }
+
+    /// <summary>What kind of connection it is: it chooses the card's icon.</summary>
+    public AdapterCategory Category { get; init; }
+
+    /// <summary>Whether Windows reports Internet access for this connection itself.</summary>
+    public AdapterInternetAccess InternetAccess { get; init; }
+
+    /// <summary>
+    /// Where a VPN or virtual network comes from, as far as Windows reports it
+    /// (<see cref="AdapterSourceDescriber"/>). Empty for any other connection.
+    /// </summary>
+    public string Source { get; init; } = string.Empty;
+
+    /// <summary>The connection's facts for its card on Details, in the order they are read.</summary>
+    public IReadOnlyList<HomeConnectionFact> Facts { get; init; } = [];
+
+    /// <summary>A sentence under the facts on Details, or empty.</summary>
+    public string Note { get; init; } = string.Empty;
+
+    /// <summary>
+    /// True when the card's small state mark is drawn without a state's color: for a VPN
+    /// or virtual network unless Windows holds required encryption for it. Lookups to a
+    /// tunnel's DNS server may be encrypted by the tunnel itself, which DNS Guardian
+    /// cannot see, so the mark of "not secured" would say more than is known (owner,
+    /// 2026-12-10).
+    /// </summary>
+    public bool IsStateMarkNeutral =>
+        Group == HomeConnectionGroup.VpnOrVirtualNetwork && LineKind != EvidenceLineKind.EncryptionRequired;
+
+    /// <summary>Whether this connection has Internet access, in the card's words. Never a guess.</summary>
+    public string InternetAccessText => InternetAccess switch
+    {
+        AdapterInternetAccess.InternetAccess => "Internet access",
+        AdapterInternetAccess.NoInternetAccess => "No Internet access",
+        _ => "Internet access not reported",
+    };
+
     // The words for the two settings that encrypt, as Home says them.
     internal const string EncryptionRequiredLabel = "encryption required";
     internal const string FallbackAllowedLabel = "encryption preferred, unencrypted fallback allowed";
@@ -101,7 +172,32 @@ public sealed record HomeEvidenceRow(
     /// who answers and the encryption setting in Home's plain words, without the
     /// protocol's name. "Your router · not encrypted" for "Wi-Fi, not encrypted".
     /// </summary>
-    public string HomeCardDescription => $"{ProviderLabel} · {PlainSettingWithoutConnectionName}";
+    /// <remarks>
+    /// It begins with whether the connection has Internet access. A VPN or virtual
+    /// network's begins with where it comes from, and its DNS words and note are on a
+    /// second line. While Windows reports no Internet access for the PC the sentence
+    /// already says so, and it is not said twice.
+    /// </remarks>
+    public string HomeCardDescription
+    {
+        get
+        {
+            if (Group == HomeConnectionGroup.VpnOrVirtualNetwork)
+            {
+                return $"{Source} · {InternetAccessText}\n{ProviderLabel} · {PlainSettingWithoutConnectionName.TrimEnd('.')}. {VpnNoteOnHome}";
+            }
+
+            return LineKind == EvidenceLineKind.NotReached
+                ? $"{ProviderLabel} · {PlainSettingWithoutConnectionName}"
+                : $"{InternetAccessText} · {ProviderLabel} · {PlainSettingWithoutConnectionName}";
+        }
+    }
+
+    /// <summary>
+    /// The connection's assessment in Home's plain words, without the connection's name
+    /// and without a full stop: "not encrypted", "no encryption set in Windows".
+    /// </summary>
+    public string SettingWithoutConnectionNameInPlainWords => PlainSettingWithoutConnectionName.TrimEnd('.');
 
     /// <summary>The setting sentence without the connection's name in front, in Home's own words.</summary>
     private string PlainSettingWithoutConnectionName
@@ -183,20 +279,34 @@ public sealed record HomeSummary(
         {
             bool isCauseNamedByProviderLine = LinksToDetails
                 || (State == DnsProtectionState.DnsNotSecured && Line?.LineKind == EvidenceLineKind.NotConfirmed);
-            if (State is null || isCauseNamedByProviderLine)
+            if (State is null)
             {
                 return ProviderLine;
             }
 
-            return State switch
-            {
-                DnsProtectionState.DnsSecured => "Website lookups are set to be encrypted",
-                DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back to unencrypted DNS",
-                DnsProtectionState.DnsNotSecured => "Website lookups are not set to be encrypted",
-                _ => "DNS cannot be checked without a connection",
-            };
+            string sentence = isCauseNamedByProviderLine
+                ? ProviderLine
+                : State switch
+                {
+                    DnsProtectionState.DnsSecured => "Website lookups are set to be encrypted",
+                    DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back to unencrypted DNS",
+                    DnsProtectionState.DnsNotSecured => "Website lookups are not set to be encrypted",
+                    _ => "DNS cannot be checked without a connection",
+                };
+
+            // The state is that of the person's own connections. A VPN or virtual
+            // network with its own DNS is said beside it, never folded into it.
+            return HasVpnOrVirtualNetwork
+                ? $"{sentence.TrimEnd('.')}. {VpnAlsoUsesItsOwnDns}"
+                : sentence;
         }
     }
+
+    /// <summary>The second sentence under the state when a VPN or virtual network with its own DNS is active.</summary>
+    public const string VpnAlsoUsesItsOwnDns = "A VPN or virtual network also uses its own DNS.";
+
+    /// <summary>True when at least one VPN or virtual network with its own DNS servers is active.</summary>
+    public bool HasVpnOrVirtualNetwork => EvidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
 
     /// <summary>
     /// The line Home draws, or null before the first read. With several connections it is
@@ -212,7 +322,11 @@ public sealed record HomeSummary(
                 return null;
             }
 
-            HomeEvidenceRow? decidingRow = EvidenceRows.OrderByDescending(row => row.LineKind).FirstOrDefault();
+            // A VPN or virtual network never decides the state, so it never decides the line.
+            HomeEvidenceRow? decidingRow = EvidenceRows
+                .Where(row => row.Group == HomeConnectionGroup.WifiAndEthernet)
+                .OrderByDescending(row => row.LineKind)
+                .FirstOrDefault();
             if (decidingRow is null)
             {
                 // No connection was found to draw. Nothing is claimed about the far end.
@@ -226,10 +340,15 @@ public sealed record HomeSummary(
                     $"{ProviderLine}.");
             }
 
-            // An adapter DNS Guardian does not manage is named itself: "Its own DNS" under
-            // an icon would not say whose.
-            bool isAnotherAdapter = decidingRow.DestinationKind is HomeDestinationKind.VpnOrVirtualAdapter or HomeDestinationKind.OtherConnection;
-            string destinationCaption = isAnotherAdapter ? decidingRow.ConnectionName : decidingRow.ProviderLabel;
+            // The caption names a provider, never an adapter: an adapter can carry any
+            // name, and a tunnel named like a provider read as that provider (request 9).
+            // For a connection DNS Guardian does not manage it says what kind it is.
+            string destinationCaption = decidingRow.DestinationKind switch
+            {
+                HomeDestinationKind.VpnOrVirtualAdapter => HomeEvidenceRow.VpnOrVirtualNetworkHeading,
+                HomeDestinationKind.OtherConnection => "Another connection",
+                _ => decidingRow.ProviderLabel,
+            };
             return new HomeLine(
                 decidingRow.LineKind,
                 decidingRow.DestinationKind,
@@ -282,6 +401,8 @@ public static class HomeDescriber
 
     private const string NotManagedSentence = "Not managed by DNS Guardian.";
 
+    private const string NoEncryptionSetInWindows = "no encryption set in Windows";
+
     /// <summary>Describes one observation for Home.</summary>
     /// <param name="observation">What was read from Windows.</param>
     /// <param name="evaluation">The evaluation of that same observation.</param>
@@ -300,7 +421,21 @@ public static class HomeDescriber
         List<HomeEvidenceRow> evidenceRows = connections
             .Select(connection => DescribeConnection(connection, evaluation, isOrganizationLikely, isEncryptionTurnedOffByPolicy))
             .ToList();
-        evidenceRows.AddRange(DescribeOtherAdaptersThatAreACause(observation, evaluation));
+        evidenceRows = evidenceRows
+            .Zip(connections, (row, connection) => WithConnectionFacts(row, connection, HomeConnectionGroup.WifiAndEthernet))
+            .ToList();
+        evidenceRows.AddRange(DescribeUnmanagedAdapters(observation, evaluation));
+
+        // Within each group the connection Windows prefers comes first, then those with
+        // Internet access; otherwise the order Windows listed them in.
+        evidenceRows = evidenceRows
+            .Select((row, index) => (row, index))
+            .OrderBy(entry => entry.row.Group)
+            .ThenByDescending(entry => IsPreferredByWindows(entry.row, observation))
+            .ThenByDescending(entry => entry.row.InternetAccess == AdapterInternetAccess.InternetAccess)
+            .ThenBy(entry => entry.index)
+            .Select(entry => entry.row)
+            .ToList();
 
         return evaluation.State switch
         {
@@ -414,7 +549,7 @@ public static class HomeDescriber
         }
 
         bool doesAnotherAdapterUseItsOwnDns =
-            HasFinding(evaluation, ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns)
+            evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork)
             || HasFinding(evaluation, ProtectionFindingKind.OtherConnectionUsesUnencryptedDns);
 
         HashSet<string> namesOfOwnConnections = connections
@@ -438,12 +573,6 @@ public static class HomeDescriber
 
         if (unencryptedServers.Count == 0 && findingOnOwnConnectionThatCouldNotBeConfirmed is null)
         {
-            ProtectionFinding? vpnFinding = FindFirst(evaluation, ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns);
-            if (vpnFinding is not null)
-            {
-                return DescribeCauseUseQuad9WouldNotFix(evaluation, evidenceRows, "A VPN or virtual network uses its own DNS", vpnFinding);
-            }
-
             ProtectionFinding? otherConnectionFinding = FindFirst(evaluation, ProtectionFindingKind.OtherConnectionUsesUnencryptedDns);
             if (otherConnectionFinding is not null)
             {
@@ -711,53 +840,160 @@ public static class HomeDescriber
     }
 
     /// <summary>
-    /// One row for each adapter DNS Guardian does not manage that is a cause of the state,
-    /// so that Home never shows only encrypted connections under a state that is not secured.
+    /// One row for each connected adapter with DNS servers that DNS Guardian does not
+    /// manage, because lookups can go there too. A VPN or virtual network stands in the
+    /// second group and does not decide the state; any other, such as a tethered phone,
+    /// stands in the first, since it does.
     /// </summary>
-    private static List<HomeEvidenceRow> DescribeOtherAdaptersThatAreACause(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    private static List<HomeEvidenceRow> DescribeUnmanagedAdapters(DnsObservation observation, DnsProtectionEvaluation evaluation)
     {
         List<HomeEvidenceRow> rows = [];
-        foreach (ProtectionFinding finding in evaluation.Findings)
+        foreach (ObservedNetworkAdapter adapter in observation.ActiveVpnOrVirtualAdaptersWithDns)
         {
-            EvidenceLineKind? lineKind = finding.Kind switch
-            {
-                ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns or ProtectionFindingKind.OtherConnectionUsesUnencryptedDns
-                    => EvidenceLineKind.NotEncrypted,
-                ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback => EvidenceLineKind.FallbackAllowed,
-                _ => null,
-            };
-            string? adapterName = finding.AdapterDisplayName;
-            if (lineKind is null || adapterName is null || rows.Any(row => row.ConnectionName == adapterName))
-            {
-                continue;
-            }
+            rows.Add(DescribeUnmanagedAdapter(adapter, evaluation.VpnOrVirtualAdapterFindings, evaluation, HomeConnectionGroup.VpnOrVirtualNetwork));
+        }
 
-            ObservedNetworkAdapter? adapter = observation.Adapters.FirstOrDefault(candidate =>
-                !candidate.Assessment.IsManagementCandidate && candidate.Configuration.AdapterDisplayName == adapterName);
-            List<ObservedDnsServer> servers = adapter is null ? [] : GetDnsServersIpv4First(adapter).ToList();
-
-            // A provider DNS Guardian recognizes is named, as on any other row. Anything
-            // else on such an adapter is chosen by whoever provides the connection, and a
-            // private address there is not the person's router.
-            List<string> providerNames = FindProviderNames(servers, evaluation);
-            string settingSentence = $"{adapterName}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence}";
-            string addressLine = servers.Count == 0
-                ? "No DNS server reported"
-                : JoinWithAnd(servers.Select(server => server.ServerAddress.ToString()).ToList());
-
-            // Spoken with the adapter first: "This PC to its own DNS" would sound like the
-            // PC's own DNS.
-            rows.Add(new HomeEvidenceRow(
-                adapterName,
-                providerNames.Count > 0 ? JoinWithAnd(providerNames) : "Its own DNS",
-                settingSentence,
-                addressLine,
-                lineKind.Value,
-                $"{adapterName} uses {(providerNames.Count > 0 ? JoinWithAnd(providerNames) : "its own DNS")}, {DescribeSetting(lineKind.Value)}. {NotManagedSentence} {addressLine}.",
-                finding.Kind == ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns ? HomeDestinationKind.VpnOrVirtualAdapter : HomeDestinationKind.OtherConnection));
+        foreach (ObservedNetworkAdapter adapter in observation.OtherActiveAdaptersWithDns)
+        {
+            rows.Add(DescribeUnmanagedAdapter(adapter, evaluation.Findings, evaluation, HomeConnectionGroup.WifiAndEthernet));
         }
 
         return rows;
+    }
+
+    private static HomeEvidenceRow DescribeUnmanagedAdapter(
+        ObservedNetworkAdapter adapter,
+        IReadOnlyList<ProtectionFinding> findingsAboutSuchAdapters,
+        DnsProtectionEvaluation evaluation,
+        HomeConnectionGroup group)
+    {
+        string adapterName = adapter.Configuration.AdapterDisplayName;
+        bool isVpnOrVirtualNetwork = group == HomeConnectionGroup.VpnOrVirtualNetwork;
+
+        // The evaluator raises at most one finding for such an adapter, and none when
+        // every server requires encryption.
+        ProtectionFinding? finding = findingsAboutSuchAdapters.FirstOrDefault(candidate => candidate.AdapterDisplayName == adapterName);
+        EvidenceLineKind lineKind = finding?.Kind switch
+        {
+            null => EvidenceLineKind.EncryptionRequired,
+            ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback => EvidenceLineKind.FallbackAllowed,
+            ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns or ProtectionFindingKind.OtherConnectionUsesUnencryptedDns => EvidenceLineKind.NotEncrypted,
+            _ => EvidenceLineKind.NotConfirmed,
+        };
+
+        // For a VPN or virtual network "not encrypted" would say more than is known:
+        // the tunnel may encrypt those lookups itself. What is known is that Windows
+        // holds no encryption setting for them (owner, 2026-12-10).
+        string setting = isVpnOrVirtualNetwork && lineKind == EvidenceLineKind.NotEncrypted
+            ? NoEncryptionSetInWindows
+            : DescribeSetting(lineKind);
+
+        List<ObservedDnsServer> servers = GetDnsServersIpv4First(adapter).ToList();
+
+        // A provider DNS Guardian recognizes is named, as on any other row. Anything
+        // else on such an adapter is chosen by whoever provides the connection, and a
+        // private address there is not the person's router.
+        List<string> providerNames = FindProviderNames(servers, evaluation);
+        string providerLabel = providerNames.Count > 0 ? JoinWithAnd(providerNames) : "Its own DNS";
+        string addressLine = servers.Count == 0
+            ? "No DNS server reported"
+            : JoinWithAnd(servers.Select(server => server.ServerAddress.ToString()).ToList());
+
+        string source = isVpnOrVirtualNetwork ? AdapterSourceDescriber.Describe(adapter.Configuration) : string.Empty;
+        string whoAnswers = providerNames.Count > 0 ? JoinWithAnd(providerNames) : "its own DNS";
+
+        // Spoken with the adapter first, introduced by its kind: "This PC to its own
+        // DNS" would sound like the PC's own DNS, and a tunnel can be named like a provider.
+        string spokenSentence = isVpnOrVirtualNetwork
+            ? $"The VPN or virtual network \"{adapterName}\", from {source}, uses {whoAnswers}, {setting}. {HomeEvidenceRow.VpnNoteOnHome} {addressLine}."
+            : $"The connection \"{adapterName}\" uses {whoAnswers}, {setting}. {NotManagedSentence} {addressLine}.";
+
+        HomeEvidenceRow row = new(
+            adapterName,
+            providerLabel,
+            isVpnOrVirtualNetwork ? $"{adapterName}, {setting}" : $"{adapterName}, {setting}. {NotManagedSentence}",
+            addressLine,
+            lineKind,
+            spokenSentence,
+            isVpnOrVirtualNetwork ? HomeDestinationKind.VpnOrVirtualAdapter : HomeDestinationKind.OtherConnection)
+        {
+            Source = source,
+        };
+
+        return WithConnectionFacts(row, adapter, group);
+    }
+
+    /// <summary>
+    /// Adds to a row what every connection's card carries: its group, its kind, whether
+    /// Windows reports Internet access for it, and its facts for Details.
+    /// </summary>
+    private static HomeEvidenceRow WithConnectionFacts(HomeEvidenceRow row, ObservedNetworkAdapter adapter, HomeConnectionGroup group)
+    {
+        HomeEvidenceRow rowWithAccess = row with
+        {
+            Group = group,
+            Category = adapter.Assessment.Category,
+            InternetAccess = adapter.InternetAccess,
+        };
+
+        List<HomeConnectionFact> facts = [];
+        bool isVpnOrVirtualNetwork = group == HomeConnectionGroup.VpnOrVirtualNetwork;
+        if (isVpnOrVirtualNetwork)
+        {
+            facts.Add(new HomeConnectionFact("From", row.Source));
+
+            // Often the source is the device's description and nothing more is known:
+            // the same words are then not shown twice.
+            string deviceDescription = adapter.Configuration.AdapterDescription;
+            if (deviceDescription.Length > 0 && !string.Equals(deviceDescription, row.Source, StringComparison.Ordinal))
+            {
+                facts.Add(new HomeConnectionFact("Device", deviceDescription));
+            }
+
+            facts.Add(new HomeConnectionFact("Kind", DnsObservationDescriber.DescribeCategory(adapter)));
+        }
+
+        facts.Add(new HomeConnectionFact("Internet", rowWithAccess.InternetAccessText));
+        facts.Add(new HomeConnectionFact("DNS servers", DescribeDnsServersAndTheirSource(row.AddressLine, adapter)));
+        facts.Add(new HomeConnectionFact("Encryption", row.SettingWithoutConnectionName.TrimEnd('.')));
+
+        return rowWithAccess with
+        {
+            Facts = facts,
+            Note = isVpnOrVirtualNetwork ? HomeEvidenceRow.VpnNoteOnDetails : string.Empty,
+            SpokenSentence = $"{row.SpokenSentence} {rowWithAccess.InternetAccessText}.",
+        };
+    }
+
+    /// <summary>The addresses, and whether they were set by hand or provided by the network, when Windows says.</summary>
+    private static string DescribeDnsServersAndTheirSource(string addressLine, ObservedNetworkAdapter adapter)
+    {
+        List<DnsServerSource> sources = [];
+        if (adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress))
+        {
+            sources.Add(adapter.Configuration.Ipv4DnsServerSource);
+        }
+
+        if (adapter.GetDnsServers(AddressFamily.InterNetworkV6).Any(server => !server.IsWindowsPlaceholderAddress))
+        {
+            sources.Add(adapter.Configuration.Ipv6DnsServerSource);
+        }
+
+        List<DnsServerSource> knownSources = sources.Where(source => source != DnsServerSource.Unknown).Distinct().ToList();
+        return knownSources.Count switch
+        {
+            0 => addressLine,
+            1 => $"{addressLine}. {DnsObservationDescriber.DescribeSource(knownSources[0])}",
+            _ => $"{addressLine}. IPv4: {DnsObservationDescriber.DescribeSource(adapter.Configuration.Ipv4DnsServerSource)} IPv6: {DnsObservationDescriber.DescribeSource(adapter.Configuration.Ipv6DnsServerSource)}",
+        };
+    }
+
+    private static bool IsPreferredByWindows(HomeEvidenceRow row, DnsObservation observation)
+    {
+        return observation.Adapters.Any(adapter =>
+            adapter.IsPreferredByWindows
+            && adapter.Configuration.IsOperational
+            && adapter.Configuration.AdapterDisplayName == row.ConnectionName);
     }
 
     private static HomeEvidenceRow CreateRow(string connectionName, string providerLabel, string settingSentence, string addressLine, EvidenceLineKind lineKind, HomeDestinationKind destinationKind)
@@ -824,7 +1060,10 @@ public static class HomeDescriber
         string? providerName = DnsProvider.BuiltIn
             .FirstOrDefault(provider => provider.ServerAddresses.Contains(serverAddress))?.ProviderName;
 
-        return providerName is not null && (evaluation is null || evaluation.ProviderNames.Contains(providerName))
+        return providerName is not null
+            && (evaluation is null
+                || evaluation.ProviderNames.Contains(providerName)
+                || evaluation.VpnOrVirtualAdapterProviderNames.Contains(providerName))
             ? providerName
             : null;
     }

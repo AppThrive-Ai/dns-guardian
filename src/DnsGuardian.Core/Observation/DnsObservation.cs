@@ -89,9 +89,13 @@ public sealed record ObservedDnsServer(
 /// <summary>One adapter as observed: its DNS configuration and DNS Guardian's assessment of it.</summary>
 /// <param name="Configuration">What Windows reported.</param>
 /// <param name="Assessment">Whether DNS Guardian considers it a management candidate, and why.</param>
+/// <param name="InternetAccess">Whether Windows reports Internet access for this connection itself.</param>
+/// <param name="IsPreferredByWindows">True for the connection Windows currently prefers for Internet traffic.</param>
 public sealed record ObservedNetworkAdapter(
     NetworkAdapterDnsConfiguration Configuration,
-    AdapterManagementAssessment Assessment)
+    AdapterManagementAssessment Assessment,
+    AdapterInternetAccess InternetAccess = AdapterInternetAccess.NotReported,
+    bool IsPreferredByWindows = false)
 {
     /// <summary>
     /// The DNS servers this adapter uses for one address family, each paired with the
@@ -179,7 +183,8 @@ public sealed record DnsObservation(
             && adapter.Assessment.Category is not (AdapterCategory.VpnOrTunnel or AdapterCategory.Virtual or AdapterCategory.Loopback)
             && HasConfiguredDnsServer(adapter));
 
-    private static bool HasConfiguredDnsServer(ObservedNetworkAdapter adapter)
+    /// <summary>True when the adapter has at least one DNS server that someone or some network configured.</summary>
+    public static bool HasConfiguredDnsServer(ObservedNetworkAdapter adapter)
     {
         return adapter.GetDnsServers(AddressFamily.InterNetwork)
             .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))

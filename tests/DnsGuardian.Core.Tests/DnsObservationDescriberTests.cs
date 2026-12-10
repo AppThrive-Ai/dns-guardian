@@ -98,6 +98,24 @@ public sealed class DnsObservationDescriberTests
     }
 
     [Fact]
+    public void AnActiveVpnOrVirtualNetwork_HasAFromLine_AndAHardwareAdapterHasNone()
+    {
+        DnsObservation observation = CreateObservation(
+            TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [IPAddress.Parse("192.168.1.1")]),
+            TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Work VPN", ipv4DnsServers: [IPAddress.Parse("10.0.0.1")]),
+            TestAdapters.Create(isOperational: false, TestAdapters.SoftwareEthernet, displayName: "Idle VPN"));
+
+        IReadOnlyList<AdapterFacts> adapters = DnsObservationDescriber.DescribeAdapterFacts(observation);
+
+        Assert.DoesNotContain(adapters.Single(adapter => adapter.AdapterName == "Ethernet").Facts, fact => fact.Label == "From");
+        Assert.DoesNotContain(adapters.Single(adapter => adapter.AdapterName == "Idle VPN").Facts, fact => fact.Label == "From");
+        Assert.Equal(
+            "Test adapter description",
+            adapters.Single(adapter => adapter.AdapterName == "Work VPN").Facts.Single(fact => fact.Label == "From").Value);
+        Assert.Contains("  From: Test adapter description", DnsObservationDescriber.DescribeAllAdapters(observation), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void VpnIndication_IsWordedAsAPossibility()
     {
         DnsObservation observation = CreateObservation(
@@ -105,7 +123,9 @@ public sealed class DnsObservationDescriberTests
 
         string description = DnsObservationDescriber.DescribeVpnIndication(observation);
 
-        Assert.StartsWith("Possibly in use: Work VPN.", description, StringComparison.Ordinal);
+        // The adapter's name is introduced by its kind and set in quotation marks: an
+        // adapter can be named like a provider.
+        Assert.StartsWith("Possibly in use: the VPN or virtual network \"Work VPN\".", description, StringComparison.Ordinal);
     }
 
     [Fact]

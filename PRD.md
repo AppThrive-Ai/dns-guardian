@@ -42,6 +42,8 @@ The product exposes exactly four top-level states. (Revised 2026-12-05 by the ow
 
 The app states whether DNS is secured and, where it can tell, by whom. It does not speak to the user about policies.
 
+**Revised 2026-12-09 by the owner (request 9 of the design session): the state is the state of the person's own connections.** These are the active Wi-Fi and Ethernet connections, and any other active connection with its own DNS servers that is not a VPN or virtual network, such as a tethered phone. When several are active the state is the weakest of them, because Windows by default sends lookups over every connected network at once (Microsoft, policy "Turn off smart multi-homed name resolution"). A VPN or virtual network with its own DNS servers is judged by the same rules and shown with its own assessment on its own card, but it no longer lowers the state: lookups to a tunnel's DNS server may be protected by the tunnel itself, which Windows' DNS settings do not show, and the person cannot act on it here. "Every DNS server in use" in the definitions below therefore means every DNS server on those connections. While such an adapter is active the app says so beside the state ("A VPN or virtual network also uses its own DNS."), and tells the person once when one connects (section 14A).
+
 ### DNS Secured
 Windows reports normal Internet access AND DNS Guardian verifies that every DNS server in use is set up for encrypted lookups with no unencrypted fallback. This holds whoever the provider is. The provider is named when DNS Guardian recognizes it.
 
@@ -303,6 +305,8 @@ Material examples:
 
 Notification suppression must prevent repeated alerts for the same unchanged effective state during event bursts.
 
+(Added 2026-12-09 by the owner.) One further notification: when a VPN or virtual network with its own DNS servers connects while the app is running, the person is told once, "VPN or virtual network connected", with the adapter's name in quotation marks, where it comes from as far as Windows reports it, and its assessment. It comes from the debounced reevaluation, never from the first reading after the app starts, is not repeated while the adapter stays connected, and nothing is said when it disconnects. The state does not change with a VPN (section 4), so without this nothing would say that some lookups may now go elsewhere. It only informs: nothing is changed or put back because a VPN connected. The notifications switch governs it.
+
 ## 14B. DNS configuration drift and change attribution
 
 DNS Guardian must detect when the effective Windows DNS client configuration changes after a previously observed or verified state. This is a core product capability.
@@ -379,6 +383,8 @@ Do not assume DNS Guardian owns DNS while a VPN is active.
 
 Reevaluate state, identify potentially VPN-managed DNS, avoid automatic repair, and never call a different resolver malicious merely because it is unexpected.
 
+(Revised 2026-12-09 by the owner.) A VPN or virtual network with its own DNS servers is shown apart from the person's own connections, with where it comes from as far as Windows reports it, and with its own assessment. It does not lower the state (section 4). Where Windows holds no encryption setting for its DNS servers the app says exactly that, "no encryption set in Windows", and not "not encrypted": the tunnel may encrypt those lookups itself. Where the tunnel comes from is attribution and follows section 14B: only what a supported Windows mechanism reports about that adapter, never an inference from what is running or from the adapter's name, and "Not identified" otherwise.
+
 ## 18. Privilege model
 
 Use two privilege zones.
@@ -428,6 +434,8 @@ Verification should cover, where reliable:
 - provider-specific documented verification.
 
 `Configured` is not synonymous with `Verified`.
+
+(Revised 2026-12-09 by the owner.) The verification that decides the state covers the person's own connections (section 4). A VPN or virtual network's DNS servers are checked the same way, and the result is reported for that adapter only.
 
 ## 22. Browser DNS awareness
 

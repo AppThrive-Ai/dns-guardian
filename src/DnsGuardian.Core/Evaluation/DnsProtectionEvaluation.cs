@@ -52,7 +52,10 @@ public enum ProtectionFindingKind
     /// <summary>Encryption is configured for a DNS server, but Windows may fall back to unencrypted DNS.</summary>
     PlaintextFallbackAllowed = 6,
 
-    /// <summary>An active VPN or virtual network adapter uses DNS servers that are not set up for encryption.</summary>
+    /// <summary>
+    /// An active VPN or virtual network adapter uses DNS servers for which Windows holds no
+    /// encryption setting. Reported for that adapter only; it does not lower the state.
+    /// </summary>
     VpnOrVirtualAdapterUsesUnencryptedDns = 7,
 
     /// <summary>
@@ -110,8 +113,9 @@ public sealed record ProtectionFinding(
 /// </summary>
 /// <param name="State">The state to show.</param>
 /// <param name="ProviderNames">
-/// The recognized providers of the DNS servers on every active adapter that has its own
-/// DNS servers (the user's connections and any VPN or other adapter), without duplicates.
+/// The recognized providers of the DNS servers on the user's connections and on any other
+/// active adapter that counts towards the state, without duplicates. A VPN or virtual
+/// network is not among them: see <see cref="VpnOrVirtualAdapterProviderNames"/>.
 /// Empty when none was recognized or when DNS was not evaluated.
 /// </param>
 /// <param name="UnrecognizedServerAddresses">DNS servers on those adapters that belong to no recognized provider.</param>
@@ -122,4 +126,16 @@ public sealed record DnsProtectionEvaluation(
     IReadOnlyList<string> ProviderNames,
     IReadOnlyList<IPAddress> UnrecognizedServerAddresses,
     IReadOnlyList<ProtectionFinding> Findings,
-    DateTimeOffset EvaluatedAtUtc);
+    DateTimeOffset EvaluatedAtUtc)
+{
+    /// <summary>
+    /// What was found about each active VPN or virtual network with its own DNS servers,
+    /// at most one finding per adapter. Information for that adapter's card: these do not
+    /// lower <see cref="State"/> (owner's decision of 2026-12-09). An adapter with required
+    /// encryption has no entry.
+    /// </summary>
+    public IReadOnlyList<ProtectionFinding> VpnOrVirtualAdapterFindings { get; init; } = [];
+
+    /// <summary>The recognized providers of the DNS servers on those adapters, without duplicates.</summary>
+    public IReadOnlyList<string> VpnOrVirtualAdapterProviderNames { get; init; } = [];
+}

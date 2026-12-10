@@ -161,11 +161,11 @@ public static class DnsProtectionDescriber
             ProtectionFindingKind.PlaintextFallbackAllowed =>
                 $"{adapterName}: lookups to DNS server {serverAddress} are set to be encrypted, but Windows is allowed to fall back to unencrypted DNS if the encrypted connection fails.",
             ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns =>
-                $"{adapterName}: this VPN or virtual network uses its own DNS servers, which are not set up for encryption here. Some lookups may go through it. This is common and expected with a work VPN.",
+                $"The VPN or virtual network \"{adapterName}\" uses its own DNS servers, for which Windows holds no encryption setting. Some lookups may go through it. This is common and expected with a work VPN.",
             ProtectionFindingKind.OtherConnectionUsesUnencryptedDns =>
-                $"{adapterName}: this other active connection uses DNS servers that are not set up for encryption, and some lookups may go through it. DNS Guardian only manages Wi-Fi and Ethernet.",
+                $"The other active connection \"{adapterName}\" uses DNS servers that are not set up for encryption, and some lookups may go through it. DNS Guardian only manages Wi-Fi and Ethernet.",
             ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback =>
-                $"{adapterName}: this connection's DNS is set to be encrypted, but Windows is allowed to fall back to unencrypted DNS for it.",
+                $"The connection \"{adapterName}\" has DNS set to be encrypted, but Windows is allowed to fall back to unencrypted DNS for it.",
             ProtectionFindingKind.SystemPolicyProhibitsDnsOverHttps =>
                 "A Windows policy on this PC turns DNS over HTTPS off, so the encryption settings have no effect. An organization or an administrator sets this policy.",
             ProtectionFindingKind.EncryptionCouldNotBeConfirmed =>

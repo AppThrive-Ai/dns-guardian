@@ -65,6 +65,10 @@ public sealed partial class MainWindow : Window
     // shows one only when the last thing the person used was the keyboard.
     private bool wasLastInputFromKeyboard;
 
+    // The VPN or virtual networks with their own DNS that were connected at the last
+    // observation compared, or null before the first one since the app started.
+    private IReadOnlySet<Guid>? vpnOrVirtualAdapterIdsConnected;
+
     // The title bar's two texts, found once, and the widths they need when whole.
     private TextBlock? titleBarTitleTextBlock;
     private TextBlock? titleBarSubtitleTextBlock;
@@ -1268,7 +1272,7 @@ public sealed partial class MainWindow : Window
 
         if (!isEarlyObservation)
         {
-            WatchForChanges(observation, evaluation);
+            WatchForChanges(observation, evaluation, homeSummary);
 
             // The latest change may be the one just recorded.
             ShowCheckedAndLastChange();
@@ -1308,7 +1312,7 @@ public sealed partial class MainWindow : Window
 
         // Nothing tells a screen reader when the words on Home change. Said once per
         // change, never on a repeat of the same state.
-        string stateAnnouncement = $"{homeSummary.StateTitle}. {homeSummary.StateSentence}.";
+        string stateAnnouncement = $"{homeSummary.StateTitle}. {homeSummary.StateSentence.TrimEnd('.')}.";
         if (stateAnnouncement != lastAnnouncedState)
         {
             lastAnnouncedState = stateAnnouncement;
@@ -1353,8 +1357,16 @@ public sealed partial class MainWindow : Window
         // Details carries what Home does not spell out.
         WhySentenceText.Text = homeSummary.WhySentence;
         ConnectionCardsPanel.Children.Clear();
+        HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
         {
+            // The same two headings as on Home, and only with a VPN or virtual network.
+            if (homeSummary.HasVpnOrVirtualNetwork && evidenceRow.Group != groupOfCardBefore)
+            {
+                ConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(evidenceRow.Group));
+            }
+
+            groupOfCardBefore = evidenceRow.Group;
             ConnectionCardsPanel.Children.Add(CreateConnectionCard(evidenceRow));
         }
 
@@ -1367,35 +1379,63 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Fills Home's connection cards: one per active connection, with the icon of what
-    /// answers its lookups, its name, and who answers with the encryption setting in
-    /// plain words. Each opens Details. A screen reader gets the connection's whole
-    /// sentence as the card's description.
+    /// Fills Home's connection cards: one per connection that is connected and has DNS
+    /// servers. Each carries the icon of its kind, as Windows Settings shows it, its
+    /// name, whether it has Internet access, who answers with the encryption setting
+    /// in plain words, and a small mark of its own state. Each opens Details. A screen
+    /// reader gets the connection's whole sentence as the card's description.
     /// </summary>
+    /// <remarks>
+    /// With a VPN or virtual network that has its own DNS servers the cards stand under
+    /// two headings, so that the person's own connections, which decide the state at
+    /// the top, are told from one that is shown and left alone (request 9).
+    /// </remarks>
     private void ShowHomeConnectionCards(IReadOnlyList<HomeEvidenceRow> evidenceRows)
     {
         HomeConnectionCardsPanel.Children.Clear();
+        bool hasTwoGroups = evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
+        HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in evidenceRows)
         {
+            if (hasTwoGroups && evidenceRow.Group != groupOfCardBefore)
+            {
+                HomeConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(evidenceRow.Group));
+            }
+
+            groupOfCardBefore = evidenceRow.Group;
+
+            // The mark stands in the header, at the right of the name. As the card's
+            // control it would move under the text in a narrow window, as every
+            // card's control does, and the narrow window is this app's ordinary one.
+            Grid headerGrid = new() { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            headerGrid.Children.Add(new TextBlock { Text = evidenceRow.ConnectionName, TextWrapping = TextWrapping.Wrap });
+            IconElement stateMark = CreateConnectionStateMark(evidenceRow);
+            stateMark.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(stateMark, 1);
+            headerGrid.Children.Add(stateMark);
+
+            // The card places its header at the left, as wide as its words. Made as
+            // wide as the card's text column, the mark stands at the right end, before
+            // the arrow.
+            headerGrid.Loaded += (_, _) =>
+            {
+                if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(headerGrid) is FrameworkElement headerPlace)
+                {
+                    headerPlace.HorizontalAlignment = HorizontalAlignment.Stretch;
+                }
+            };
+
             Controls.PageLinkCard connectionCard = new()
             {
-                Header = evidenceRow.ConnectionName,
+                Header = headerGrid,
                 Description = evidenceRow.HomeCardDescription,
-                HeaderIcon = new FontIcon
-                {
-                    Glyph = evidenceRow.DestinationKind switch
-                    {
-                        HomeDestinationKind.DnsProvider => "\uE753",
-                        HomeDestinationKind.LocalNetwork => "\uE8CE",
-                        HomeDestinationKind.NotReached => "\uE774",
-                        HomeDestinationKind.VpnOrVirtualAdapter => "\uE705",
-                        HomeDestinationKind.OtherConnection => "\uE839",
-                        _ => "\uE897",
-                    },
-                },
+                HeaderIcon = new FontIcon { Glyph = GetConnectionKindGlyph(evidenceRow.Category) },
                 Tag = nameof(AppPage.Details),
             };
             connectionCard.Chosen += OnPageLinkClicked;
+            AutomationProperties.SetName(connectionCard, evidenceRow.ConnectionName);
             AutomationProperties.SetFullDescription(connectionCard, evidenceRow.SpokenSentence);
             HomeConnectionCardsPanel.Children.Add(connectionCard);
         }
@@ -1403,6 +1443,87 @@ public sealed partial class MainWindow : Window
         // Details, and Technical details behind it, are reached through a connection's
         // card. Without a connection there is none, so a card named Details stands in.
         DetailsHomeCard.Visibility = evidenceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        // Under two headings, the cards that lead on (Change DNS, History, Settings)
+        // follow after a gap, so that they are not read as part of the second group.
+        HomeConnectionCardsPanel.Margin = new Thickness(0, 0, 0, hasTwoGroups ? 16 : 0);
+    }
+
+    /// <summary>The heading over one of the two groups of connection cards.</summary>
+    private static TextBlock CreateConnectionGroupHeading(HomeConnectionGroup group)
+    {
+        TextBlock heading = new()
+        {
+            Text = group == HomeConnectionGroup.VpnOrVirtualNetwork
+                ? HomeEvidenceRow.VpnOrVirtualNetworkHeading
+                : HomeEvidenceRow.WifiAndEthernetHeading,
+            Style = (Style)Application.Current.Resources["DnsGuardianCardGroupHeadingStyle"],
+        };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        return heading;
+    }
+
+    /// <summary>
+    /// The glyph for a kind of connection, the one Windows Settings and the
+    /// notification area use for it (Segoe Fluent Icons). It says what the connection
+    /// is, not where its lookups go: the card's words name the provider.
+    /// </summary>
+    private static string GetConnectionKindGlyph(DnsGuardian.Core.Adapters.AdapterCategory category)
+    {
+        return category switch
+        {
+            DnsGuardian.Core.Adapters.AdapterCategory.PhysicalEthernet => "\uE839",
+            DnsGuardian.Core.Adapters.AdapterCategory.PhysicalWifi => "\uE701",
+            DnsGuardian.Core.Adapters.AdapterCategory.VpnOrTunnel or DnsGuardian.Core.Adapters.AdapterCategory.Virtual => "\uE705",
+            DnsGuardian.Core.Adapters.AdapterCategory.MobileBroadband => "\uEC3B",
+            DnsGuardian.Core.Adapters.AdapterCategory.Bluetooth => "\uE702",
+            _ => "\uE968",
+        };
+    }
+
+    /// <summary>
+    /// The small mark of one connection's own state: the eye or the lock in the shape
+    /// and color of that state, as the Details cards have had it. The card's words say
+    /// the same, so the state is never carried by the mark alone.
+    /// </summary>
+    /// <remarks>
+    /// For a VPN or virtual network the mark is neutral unless Windows holds required
+    /// encryption for it: lookups to a tunnel's DNS server may be encrypted by the
+    /// tunnel itself, which DNS Guardian cannot see (owner, 2026-12-10).
+    /// </remarks>
+    private static IconElement CreateConnectionStateMark(HomeEvidenceRow evidenceRow)
+    {
+        IconElement stateMark;
+        if (evidenceRow.IsStateMarkNeutral)
+        {
+            // The sign for information, in the gray of the state that judges nothing.
+            // A style, not a brush: a style's color follows the theme (App.xaml).
+            stateMark = new FontIcon
+            {
+                Style = (Style)Application.Current.Resources["DnsGuardianStateNoInternetIconStyle"],
+                Glyph = "\uE946",
+                FontSize = 14,
+            };
+        }
+        else
+        {
+            string stateName = GetLineStyleName(evidenceRow.LineKind);
+
+            // DNS Not Secured, and settings that could not be confirmed, show an eye:
+            // lookups can be seen. The other kinds show their lock, without letters at
+            // this size.
+            stateMark = stateName == "NotSecured"
+                ? new FontIcon { Glyph = "\uE890", FontSize = 14 }
+                : new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true };
+
+            // Styles, not brushes: a style's color follows the theme (App.xaml).
+            stateMark.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        }
+
+        stateMark.Width = 16;
+        stateMark.Height = 16;
+        AutomationProperties.SetAccessibilityView(stateMark, AccessibilityView.Raw);
+        return stateMark;
     }
 
     /// <summary>
@@ -1643,34 +1764,37 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Draws one connection for the Details page: its name, who answers, its encryption
-    /// setting with an icon that repeats it, and its DNS server addresses. A screen
-    /// reader gets the whole card as one sentence.
+    /// Draws one connection for the Details page: the icon of its kind, its name, who
+    /// answers, the mark of its own state, and its facts as rows with the label on the
+    /// left, so that a VPN's card and a Wi-Fi or Ethernet card can be compared line by
+    /// line. A screen reader gets the whole card as one sentence.
     /// </summary>
     private static Border CreateConnectionCard(HomeEvidenceRow evidenceRow)
     {
-        string stateName = GetLineStyleName(evidenceRow.LineKind);
         // Styles, not brushes: a style's color follows the theme (App.xaml).
         Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
         Style secondaryTextStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryTextBlockStyle"];
 
-        Grid cardGrid = new() { ColumnSpacing = 8, RowSpacing = 4 };
-        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid headerGrid = new() { ColumnSpacing = 8 };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        FontIcon kindIcon = new() { Glyph = GetConnectionKindGlyph(evidenceRow.Category), FontSize = 16, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+        AutomationProperties.SetAccessibilityView(kindIcon, AccessibilityView.Raw);
+        headerGrid.Children.Add(kindIcon);
+
+        // This one sentence is what a screen reader reads for the whole card.
         TextBlock connectionNameText = new()
         {
             Text = evidenceRow.ConnectionName,
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
             TextWrapping = TextWrapping.Wrap,
         };
-        AutomationProperties.SetAccessibilityView(connectionNameText, AccessibilityView.Raw);
-        Grid.SetColumnSpan(connectionNameText, 2);
-        cardGrid.Children.Add(connectionNameText);
+        AutomationProperties.SetName(connectionNameText, evidenceRow.SpokenSentence);
+        Grid.SetColumn(connectionNameText, 1);
+        headerGrid.Children.Add(connectionNameText);
 
         TextBlock providerLabelText = new()
         {
@@ -1682,43 +1806,46 @@ public sealed partial class MainWindow : Window
         };
         AutomationProperties.SetAccessibilityView(providerLabelText, AccessibilityView.Raw);
         Grid.SetColumn(providerLabelText, 2);
-        cardGrid.Children.Add(providerLabelText);
+        headerGrid.Children.Add(providerLabelText);
 
-        // DNS Not Secured, and settings that could not be confirmed, show an eye: lookups
-        // can be seen. The other kinds show their lock, without letters at this size.
-        IconElement settingIcon = stateName == "NotSecured"
-            ? new FontIcon { Glyph = "\uE890", FontSize = 14 }
-            : new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true };
-        settingIcon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
-        settingIcon.Width = 16;
-        settingIcon.Height = 16;
-        settingIcon.VerticalAlignment = VerticalAlignment.Top;
-        settingIcon.Margin = new Thickness(0, 2, 0, 0);
-        AutomationProperties.SetAccessibilityView(settingIcon, AccessibilityView.Raw);
-        Grid.SetRow(settingIcon, 1);
-        cardGrid.Children.Add(settingIcon);
+        IconElement stateMark = CreateConnectionStateMark(evidenceRow);
+        stateMark.VerticalAlignment = VerticalAlignment.Top;
+        stateMark.Margin = new Thickness(0, 2, 0, 0);
+        Grid.SetColumn(stateMark, 3);
+        headerGrid.Children.Add(stateMark);
 
-        // This one sentence is what a screen reader reads for the whole card.
-        TextBlock settingText = new() { Text = evidenceRow.SettingWithoutConnectionName, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
-        AutomationProperties.SetName(settingText, evidenceRow.SpokenSentence);
-        Grid.SetRow(settingText, 1);
-        Grid.SetColumn(settingText, 1);
-        Grid.SetColumnSpan(settingText, 2);
-        cardGrid.Children.Add(settingText);
+        StackPanel cardPanel = new() { Spacing = 8 };
+        cardPanel.Children.Add(headerGrid);
 
-        TextBlock addressText = new()
+        Grid factsGrid = new() { ColumnSpacing = 12, RowSpacing = 4 };
+        factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 88 });
+        factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (HomeConnectionFact fact in evidenceRow.Facts)
         {
-            Text = evidenceRow.AddressLine,
-            Style = secondaryCaptionStyle,
-            TextWrapping = TextWrapping.Wrap,
-            IsTextSelectionEnabled = true,
-        };
-        AutomationProperties.SetAccessibilityView(addressText, AccessibilityView.Raw);
-        Grid.SetRow(addressText, 2);
-        Grid.SetColumnSpan(addressText, 3);
-        cardGrid.Children.Add(addressText);
+            int rowIndex = factsGrid.RowDefinitions.Count;
+            factsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        return new Border { Style = (Style)Application.Current.Resources["DnsGuardianCardStyle"], Child = cardGrid };
+            TextBlock labelText = new() { Text = fact.Label, Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetAccessibilityView(labelText, AccessibilityView.Raw);
+            Grid.SetRow(labelText, rowIndex);
+            factsGrid.Children.Add(labelText);
+
+            TextBlock valueText = new() { Text = fact.Value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            AutomationProperties.SetAccessibilityView(valueText, AccessibilityView.Raw);
+            Grid.SetRow(valueText, rowIndex);
+            Grid.SetColumn(valueText, 1);
+            factsGrid.Children.Add(valueText);
+        }
+
+        cardPanel.Children.Add(factsGrid);
+
+        if (evidenceRow.Note.Length > 0)
+        {
+            TextBlock noteText = new() { Text = evidenceRow.Note, Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            cardPanel.Children.Add(noteText);
+        }
+
+        return new Border { Style = (Style)Application.Current.Resources["DnsGuardianCardStyle"], Child = cardPanel };
     }
 
     /// <summary>
@@ -1749,7 +1876,7 @@ public sealed partial class MainWindow : Window
     /// configuration in the history, and asks for a notification when protection materially
     /// changed. This never changes DNS: a change that is seen is reported, not repaired.
     /// </summary>
-    private void WatchForChanges(DnsObservation observation, DnsProtectionEvaluation evaluation)
+    private void WatchForChanges(DnsObservation observation, DnsProtectionEvaluation evaluation, HomeSummary homeSummary)
     {
         // Observations are made on two threads and can arrive out of order. One older than
         // the last one compared would look like a change back.
@@ -1794,6 +1921,20 @@ public sealed partial class MainWindow : Window
         {
             bool isWarning = monitoringStep.Notification.Kind != ProtectionNotificationKind.ProtectionImproved;
             NotificationRequested?.Invoke(this, new UserNotification(monitoringStep.Notification.Title, monitoringStep.Notification.Message, isWarning, GetStateIconName(evaluation.State)));
+        }
+
+        // A VPN or virtual network with its own DNS does not change the state at the
+        // top, so its connecting is said once by a notification of its own. What is
+        // connected at the first observation after the app starts is taken as known.
+        // This only informs: nothing is changed or put back because a VPN connected.
+        VpnConnectedNotificationStep vpnStep = VpnConnectedNotificationPolicy.Advance(vpnOrVirtualAdapterIdsConnected, homeSummary, observation);
+        vpnOrVirtualAdapterIdsConnected = vpnStep.ConnectedAdapterIds;
+        if (appPreferences.ShowNotifications)
+        {
+            foreach (ProtectionNotification vpnNotification in vpnStep.Notifications)
+            {
+                NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, IsWarning: false, GetStateIconName(evaluation.State)));
+            }
         }
     }
 

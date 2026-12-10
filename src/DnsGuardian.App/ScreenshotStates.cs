@@ -38,7 +38,14 @@ internal static class ScreenshotStates
             return observation;
         }
 
-        string stateName = File.ReadAllText(filePath).Split(';')[0].Trim();
+        string[] words = File.ReadAllText(filePath).Split(';').Select(word => word.Trim()).ToArray();
+        string stateName = words[0];
+
+        // The fifth word names which connections the pictures show (request 9): one
+        // Ethernet or one Wi-Fi connection, alone or with a VPN beside it.
+        string connectionsShown = words.Length > 4 ? words[4] : string.Empty;
+        observation = ShowConnections(observation, connectionsShown);
+
         ObservedNetworkAdapter? connection = observation.ManagementCandidates.FirstOrDefault();
         if (connection is null)
         {
@@ -74,7 +81,7 @@ internal static class ScreenshotStates
                 WindowsConnectivityState = new WindowsConnectivityState(WindowsConnectivityLevel.ConstrainedInternetAccess, observation.ObservedAtUtc),
             },
             "Policy" => observation with { DnsOverHttpsSystemPolicy = DnsOverHttpsSystemPolicy.Prohibited },
-            "Vpn" => WithVirtualAdapter(observation),
+            "Vpn" => WithVirtualAdapter(observation, "Work VPN"),
             "LongCaption" => With(observation, connection, Servers(connection, [quad9, router], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(quad9, Quad9Template, false, AllowsFallbackToPlaintext: false))),
             _ => observation,
         };
@@ -173,20 +180,72 @@ internal static class ScreenshotStates
         {
             Adapters = observation.Adapters
                 .Select(adapter => ReferenceEquals(adapter, connection)
-                    ? new ObservedNetworkAdapter(newConfiguration, AdapterPolicy.Assess(newConfiguration))
+                    ? adapter with { Configuration = newConfiguration, Assessment = AdapterPolicy.Assess(newConfiguration) }
                     : adapter)
                 .ToList(),
         };
     }
 
+    /// <summary>
+    /// Leaves one of the person's own connections, shown as Ethernet or as Wi-Fi, takes
+    /// away every VPN or virtual network the PC really has, and adds one when the word
+    /// asks for it: "Ethernet", "Wifi", "EthernetVpn", "WifiVpn", and "EthernetVpnQuad9"
+    /// or "WifiVpnQuad9" for a tunnel named like a provider. Any other word changes nothing.
+    /// </summary>
+    private static DnsObservation ShowConnections(DnsObservation observation, string connectionsShown)
+    {
+        if (!connectionsShown.StartsWith("Ethernet", StringComparison.Ordinal) && !connectionsShown.StartsWith("Wifi", StringComparison.Ordinal))
+        {
+            return observation;
+        }
+
+        ObservedNetworkAdapter? connection = observation.ManagementCandidates.FirstOrDefault();
+        if (connection is null)
+        {
+            return observation;
+        }
+
+        bool isWifi = connectionsShown.StartsWith("Wifi", StringComparison.Ordinal);
+        NetworkAdapterDnsConfiguration configurationShown = connection.Configuration with
+        {
+            AdapterDisplayName = isWifi ? "Wi-Fi" : "Ethernet",
+            HardwareFacts = new NetworkAdapterHardwareFacts(
+                isWifi ? AdapterInterfaceKind.Wifi : AdapterInterfaceKind.Ethernet,
+                IsHardwareInterface: true,
+                HasPhysicalConnector: true,
+                UsesBluetoothMedium: false),
+        };
+
+        DnsObservation withOneConnection = observation with
+        {
+            Adapters = new List<ObservedNetworkAdapter>
+            {
+                connection with
+                {
+                    Configuration = configurationShown,
+                    Assessment = AdapterPolicy.Assess(configurationShown),
+                    InternetAccess = AdapterInternetAccess.InternetAccess,
+                    IsPreferredByWindows = true,
+                },
+            },
+        };
+
+        if (!connectionsShown.Contains("Vpn", StringComparison.Ordinal))
+        {
+            return withOneConnection;
+        }
+
+        return WithVirtualAdapter(withOneConnection, connectionsShown.EndsWith("Quad9", StringComparison.Ordinal) ? "Quad9" : "Work VPN");
+    }
+
     /// <summary>Adds a virtual adapter with an unencrypted DNS server of its own.</summary>
-    private static DnsObservation WithVirtualAdapter(DnsObservation observation)
+    private static DnsObservation WithVirtualAdapter(DnsObservation observation, string adapterName)
     {
         // Described as Windows describes a VPN's adapter: Ethernet in kind, without
         // hardware behind it.
         NetworkAdapterDnsConfiguration virtualAdapter = new(
             Guid.Parse("99999999-9999-9999-9999-999999999999"),
-            "Work VPN",
+            adapterName,
             "WireGuard Tunnel",
             "Ethernet",
             IsOperational: true,
@@ -199,7 +258,11 @@ internal static class ScreenshotStates
 
         return observation with
         {
-            Adapters = observation.Adapters.Append(new ObservedNetworkAdapter(virtualAdapter, AdapterPolicy.Assess(virtualAdapter))).ToList(),
+            // Windows reports a WireGuard tunnel as a connection without Internet access
+            // of its own (seen on the development PC, 2026-12-10).
+            Adapters = observation.Adapters
+                .Append(new ObservedNetworkAdapter(virtualAdapter, AdapterPolicy.Assess(virtualAdapter), AdapterInternetAccess.NoInternetAccess))
+                .ToList(),
         };
     }
 }
