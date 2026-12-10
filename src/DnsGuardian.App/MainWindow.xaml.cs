@@ -65,10 +65,13 @@ public sealed partial class MainWindow : Window
     // shows one only when the last thing the person used was the keyboard.
     private bool wasLastInputFromKeyboard;
 
-    // Which VPNs or virtual networks Windows asked first or for some names at the last
-    // observation compared, to notice when that begins or ends. Null before the first
-    // such observation since the app started.
-    private VpnLookupRoles? vpnLookupRolesAtLastWatch;
+    // Follows which VPNs or virtual networks Windows asks first or for some names, to
+    // notice when that begins or ends, and holds back notifications that would repeat.
+    private readonly VpnNotificationTracker vpnNotificationTracker = new();
+
+    // Reads Windows again when a notification about who is asked first, held back so
+    // as not to repeat, may be raised.
+    private DispatcherQueueTimer? heldNotificationTimer;
 
     // The title bar's two texts, found once, and the widths they need when whole.
     private TextBlock? titleBarTitleTextBlock;
@@ -2024,23 +2027,54 @@ public sealed partial class MainWindow : Window
         // its own: when one starts to be asked first, when one starts to be asked for
         // some names, and once when one with its own DNS is seen for the first time.
         // These only inform: nothing is changed or put back because a VPN connected.
-        IReadOnlyList<ProtectionNotification> vpnNotifications = VpnConnectedNotificationPolicy.Decide(
+        IReadOnlyList<ProtectionNotification> vpnNotifications = vpnNotificationTracker.Advance(
             monitoringStep.NewChanges,
             homeSummary,
             observation,
             evaluation,
-            vpnLookupRolesAtLastWatch,
             isStateAlreadyAnnounced: monitoringStep.Notification is not null);
-        vpnLookupRolesAtLastWatch = VpnLookupRoles.From(observation);
+        ReadAgainWhenAHeldNotificationIsDue();
         if (appPreferences.ShowNotifications)
         {
             foreach (ProtectionNotification vpnNotification in vpnNotifications)
             {
-                // Only the state of the person's own connections, said again when DNS
-                // via VPN ends, is a warning. The rest informs.
-                bool isWarning = vpnNotification.Kind is ProtectionNotificationKind.DnsNoLongerSecured or ProtectionNotificationKind.ProtectionReduced;
+                // A warning only when a VPN is no longer asked first and the person's
+                // own connections, which come first again, are not secured.
+                bool isWarning = vpnNotification.Kind == ProtectionNotificationKind.VpnNoLongerAskedFirst
+                    && evaluation.State is DnsProtectionState.DnsNotSecured or DnsProtectionState.DnsPartlySecured;
                 NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, isWarning, GetStateIconName(evaluation.StateAtTheTop)));
             }
+        }
+    }
+
+    /// <summary>
+    /// When a notification about who is asked first was held back so as not to repeat,
+    /// reads Windows again once the time it was held for is over. That is a fresh read
+    /// and nothing else: what is true by then is compared and said, or nothing is.
+    /// </summary>
+    private void ReadAgainWhenAHeldNotificationIsDue()
+    {
+        heldNotificationTimer?.Stop();
+        if (vpnNotificationTracker.HeldBackUntilUtc is not DateTimeOffset heldBackUntilUtc)
+        {
+            return;
+        }
+
+        TimeSpan wait = heldBackUntilUtc - TimeProvider.System.GetUtcNow() + TimeSpan.FromSeconds(1);
+        heldNotificationTimer ??= DispatcherQueue.CreateTimer();
+        heldNotificationTimer.IsRepeating = false;
+        heldNotificationTimer.Interval = wait > TimeSpan.FromSeconds(1) ? wait : TimeSpan.FromSeconds(1);
+        heldNotificationTimer.Tick -= OnHeldNotificationDue;
+        heldNotificationTimer.Tick += OnHeldNotificationDue;
+        heldNotificationTimer.Start();
+    }
+
+    private void OnHeldNotificationDue(DispatcherQueueTimer sender, object eventArguments)
+    {
+        sender.Stop();
+        if (!isExiting)
+        {
+            observationMonitor.ObserveAfterSettling(ObservationTrigger.HeldNotificationDue);
         }
     }
 

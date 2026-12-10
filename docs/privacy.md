@@ -104,8 +104,8 @@ Notifications are shown by Windows on this PC. Nothing is sent anywhere to produ
 Windows keeps a notification in its notification center, for up to three days or until you
 clear it. Its text is the state and, where they apply, the DNS provider and the name of a
 connection whose DNS settings changed or that is new. The first time DNS Guardian sees
-a VPN or virtual network with its own DNS servers, every time one starts to be asked
-first by Windows (then also with the name of your connection and who answers there), and
+a VPN or virtual network with its own DNS servers, every time one starts or stops being
+asked first by Windows (then also with the name of your connection and who answers there), and
 every time one starts to be asked for some names by name-resolution rules (never with
 any of those names), one notification says so: it holds that
 adapter's name, the description of its device as Windows gives it (for example "WireGuard

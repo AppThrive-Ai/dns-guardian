@@ -32,6 +32,13 @@ public enum ProtectionNotificationKind
     /// VPN or virtual network. The names are not in the notification.
     /// </summary>
     VpnAskedForSomeNames = 6,
+
+    /// <summary>
+    /// A VPN or virtual network is no longer asked first, usually because it
+    /// disconnected: the person's own connection comes first again. Said whatever
+    /// state follows (owner, 2026-12-10).
+    /// </summary>
+    VpnNoLongerAskedFirst = 7,
 }
 
 /// <summary>One notification to show the user.</summary>

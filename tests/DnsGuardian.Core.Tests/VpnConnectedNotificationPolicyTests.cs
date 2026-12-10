@@ -174,29 +174,115 @@ public sealed class VpnConnectedNotificationPolicyTests
         Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: false, vpnIdAskedFirstBefore: null));
     }
 
+    private static readonly NetworkAdapterDnsConfiguration SecuredEthernet = TestAdapters.Create(
+        isOperational: true,
+        TestAdapters.HardwareEthernet,
+        displayName: "Ethernet 2",
+        ipv4DnsServers: [IPAddress.Parse("9.9.9.9")],
+        dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(IPAddress.Parse("9.9.9.9"), "https://dns.quad9.net/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: false)],
+        ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25 };
+
     [Fact]
-    public void WhenDnsViaVpnEnds_BackToDnsSecuredNothingIsSaid_BackToAnotherStateThatStateIsSaid()
+    public void WhenDnsViaVpnEnds_ItIsSaidWhateverStateFollows_WithTheStatesNameAsTitle()
     {
-        IPAddress quad9 = IPAddress.Parse("9.9.9.9");
-        NetworkAdapterDnsConfiguration securedEthernet = TestAdapters.Create(
-            isOperational: true,
-            TestAdapters.HardwareEthernet,
-            displayName: "Ethernet 2",
-            ipv4DnsServers: [quad9],
-            dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(quad9, "https://dns.quad9.net/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: false)],
-            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25 };
+        // A tunnel can drop without the person meaning it to (owner, 2026-12-10).
+        DnsMonitoringState secured = StateAfterSeeing(SecuredEthernet, TunnelPutFirst);
+        ProtectionNotification backToSecured = Assert.Single(
+            Observe(ref secured, [SecuredEthernet], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
+        Assert.Equal(ProtectionNotificationKind.VpnNoLongerAskedFirst, backToSecured.Kind);
+        Assert.Equal("DNS Secured", backToSecured.Title);
+        Assert.Equal("\"Quad9\" (Test adapter description) disconnected. Quad9 on Ethernet 2 comes first again.", backToSecured.Message);
 
-        DnsMonitoringState secured = StateAfterSeeing(securedEthernet, TunnelPutFirst);
-        Assert.Empty(Observe(ref secured, [securedEthernet], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
-
-        // The router's DNS, not encrypted: the icon goes from the VPN's mark to the open
-        // lock, and nothing else would say why.
         DnsMonitoringState notSecured = StateAfterSeeing(EthernetWithMetric, TunnelPutFirst);
-        ProtectionNotification notification = Assert.Single(
+        ProtectionNotification backToNotSecured = Assert.Single(
             Observe(ref notSecured, [EthernetWithMetric], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
-        Assert.Equal(ProtectionNotificationKind.DnsNoLongerSecured, notification.Kind);
-        Assert.Equal("DNS Not Secured", notification.Title);
-        Assert.Equal("Windows no longer asks a VPN or virtual network first. Lookups on your own connections are not set to be encrypted.", notification.Message);
+        Assert.Equal("DNS Not Secured", backToNotSecured.Title);
+        Assert.Equal("\"Quad9\" (Test adapter description) disconnected. Your router on Ethernet comes first again, not encrypted.", backToNotSecured.Message);
+    }
+
+    [Fact]
+    public void AVpnThatStaysConnectedButIsNoLongerPreferred_IsNotSaidToHaveDisconnected()
+    {
+        DnsMonitoringState state = StateAfterSeeing(SecuredEthernet, TunnelPutFirst);
+        NetworkAdapterDnsConfiguration tunnelPutLast = TunnelPutFirst with { Ipv4InterfaceMetric = 50 };
+
+        ProtectionNotification notification = Assert.Single(
+            Observe(ref state, [SecuredEthernet, tunnelPutLast], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
+
+        Assert.Equal("\"Quad9\" (Test adapter description) is no longer asked first. Quad9 on Ethernet 2 comes first again.", notification.Message);
+    }
+
+    [Fact]
+    public void AVpnThatStopsBeingAskedForSomeNames_RaisesNothing()
+    {
+        DnsMonitoringState state = StateAfterSeeing(SecuredEthernet);
+
+        Assert.Empty(Observe(ref state, [SecuredEthernet], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null, rules: null, vpnIdAskedForSomeNamesBefore: Guid.NewGuid()));
+    }
+
+    // ---- A tunnel that reconnects again and again (VpnNotificationTracker) --------------
+
+    [Fact]
+    public void WithinTenMinutes_OnePairIsSaid_AndFurtherOnesAreHeldBack()
+    {
+        VpnNotificationTracker tracker = new();
+        DateTimeOffset start = ObservationTime;
+
+        Assert.Empty(Track(tracker, start, SecuredEthernet));
+        Assert.Equal("DNS via VPN", Assert.Single(Track(tracker, start.AddMinutes(1), SecuredEthernet, TunnelPutFirst)).Title);
+        Assert.Equal("DNS Secured", Assert.Single(Track(tracker, start.AddMinutes(2), SecuredEthernet)).Title);
+
+        // The same pair again, and again: nothing, and nothing is waiting, because the
+        // tunnel is where the last notification left it.
+        Assert.Empty(Track(tracker, start.AddMinutes(3), SecuredEthernet, TunnelPutFirst));
+        Assert.NotNull(tracker.HeldBackUntilUtc);
+        Assert.Empty(Track(tracker, start.AddMinutes(4), SecuredEthernet));
+        Assert.Null(tracker.HeldBackUntilUtc);
+    }
+
+    [Fact]
+    public void WhenTheTunnelEndsUpInTheOtherState_ThatIsSaidOnceTheTenMinutesAreOver()
+    {
+        VpnNotificationTracker tracker = new();
+        DateTimeOffset start = ObservationTime;
+        Track(tracker, start, SecuredEthernet);
+        Track(tracker, start.AddMinutes(1), SecuredEthernet, TunnelPutFirst);
+        Track(tracker, start.AddMinutes(2), SecuredEthernet);
+
+        // Connected again and staying so: held back until the first of the pair is
+        // ten minutes old, which is when the window asks Windows again.
+        Assert.Empty(Track(tracker, start.AddMinutes(3), SecuredEthernet, TunnelPutFirst));
+        Assert.Equal(start.AddMinutes(11), tracker.HeldBackUntilUtc);
+
+        ProtectionNotification notification = Assert.Single(Track(tracker, start.AddMinutes(11).AddSeconds(1), SecuredEthernet, TunnelPutFirst));
+        Assert.Equal("DNS via VPN", notification.Title);
+        Assert.Null(tracker.HeldBackUntilUtc);
+    }
+
+    [Fact]
+    public void AfterTenQuietMinutes_APairIsSaidAgain()
+    {
+        VpnNotificationTracker tracker = new();
+        DateTimeOffset start = ObservationTime;
+        Track(tracker, start, SecuredEthernet);
+        Track(tracker, start.AddMinutes(1), SecuredEthernet, TunnelPutFirst);
+        Track(tracker, start.AddMinutes(2), SecuredEthernet);
+
+        Assert.Single(Track(tracker, start.AddMinutes(20), SecuredEthernet, TunnelPutFirst));
+        Assert.Single(Track(tracker, start.AddMinutes(21), SecuredEthernet));
+    }
+
+    private static IReadOnlyList<ProtectionNotification> Track(VpnNotificationTracker tracker, DateTimeOffset observedAt, params NetworkAdapterDnsConfiguration[] adapters)
+    {
+        DnsObservation observation = new(
+            observedAt,
+            ObservationTrigger.WindowsNetworkStatusChanged,
+            new WindowsConnectivityState(WindowsConnectivityLevel.InternetAccess, observedAt),
+            adapters.Select(adapter => new ObservedNetworkAdapter(adapter, AdapterPolicy.Assess(adapter))).ToList(),
+            DnsOverHttpsSystemPolicy.NotConfigured);
+        DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
+        HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely: false);
+        return tracker.Advance([], homeSummary, observation, evaluation, isStateAlreadyAnnounced: false);
     }
 
     // ---- Asked for some names, by name-resolution rules (request 10) ------------------
@@ -315,7 +401,11 @@ public sealed class VpnConnectedNotificationPolicyTests
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely: false);
         VpnLookupRoles? rolesBefore = hasDnsOrderToCompareWith
-            ? new VpnLookupRoles(vpnIdAskedFirstBefore, vpnIdAskedForSomeNamesBefore is null ? new HashSet<Guid>() : new HashSet<Guid> { vpnIdAskedForSomeNamesBefore.Value })
+            ? new VpnLookupRoles(
+                vpnIdAskedFirstBefore,
+                vpnIdAskedFirstBefore is null ? null : "Quad9",
+                vpnIdAskedFirstBefore is null ? null : "Test adapter description",
+                vpnIdAskedForSomeNamesBefore is null ? new HashSet<Guid>() : new HashSet<Guid> { vpnIdAskedForSomeNamesBefore.Value })
             : null;
 
         DnsMonitoringStep step = DnsProtectionWatch.Advance(state, observation, evaluation, wasChangeMadeByDnsGuardian: false, isResultOfUsersOwnChange: false);

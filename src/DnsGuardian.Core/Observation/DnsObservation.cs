@@ -23,6 +23,13 @@ public enum ObservationTrigger
 
     /// <summary>The PC woke from sleep. Settings may have changed while it slept or as it reconnects.</summary>
     SystemResumed = 4,
+
+    /// <summary>
+    /// A notification about which connection is asked first was held back so as not to
+    /// repeat, and the time it was held for is over: Windows is read again, so that
+    /// what is true by then can be said.
+    /// </summary>
+    HeldNotificationDue = 5,
 }
 
 /// <summary>

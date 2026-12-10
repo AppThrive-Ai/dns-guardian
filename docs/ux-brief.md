@@ -1527,12 +1527,17 @@ section holds.
     - **Notifications.** Starts to be asked first: title `DNS via VPN`, the sentence
       of decision 46. Starts to be asked for some names: "A VPN is now asked for
       some names", ""<name>" (<its device>). Your other lookups are unchanged. Not
-      managed by DNS Guardian.", no names. `DNS via VPN` ends: nothing when the
-      state is `DNS Secured` again; otherwise that state's name with "Windows no
-      longer asks a VPN or virtual network first. Lookups on your own connections
-      are not set to be encrypted." (or "... On your own connections Windows may
-      fall back to unencrypted DNS."), the developer's wording for "the ordinary
-      notification of that state".
+      managed by DNS Guardian.", no names. `DNS via VPN` ends (owner's amendment of
+      the same day: notify on any change of who is asked first): the name of the
+      state that follows, whatever it is, with ""<name>" (<its device>)
+      disconnected. <who answers> on <your connection> comes first again.", and
+      ", not encrypted" or the like when that connection is not secured ("is no
+      longer asked first" in place of "disconnected" when the VPN is still
+      connected). One that stops being asked for some names: nothing.
+    - **No repeats from a tunnel that keeps reconnecting.** At most two
+      notifications about who is asked first, one pair, within ten minutes. Further
+      ones are held back; after the ten minutes Windows is read again and what is
+      then true is said, if it differs from what was last said.
     - Not confirmed on the development PC: every notification here (the tunnel was
       not connected or disconnected there), a rule for every name, rules set by
       policy, the tray icon under the pointer.
