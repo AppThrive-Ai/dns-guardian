@@ -1526,7 +1526,33 @@ public sealed partial class MainWindow : Window
         stripCard.Chosen += OnPageLinkClicked;
         AutomationProperties.SetName(stripCard, "The path a lookup takes");
         AutomationProperties.SetFullDescription(stripCard, strip.SpokenSentence);
+
+        // One element for a screen reader: every text inside is hidden from it, and
+        // the card's description says all of them (seen in build 0.1.1121.0: the
+        // stops' names were read as texts of their own).
+        HideTextsFromScreenReader(stripContent);
         HomeConnectionCardsPanel.Children.Add(stripCard);
+    }
+
+    /// <summary>Hides every text under an element from a screen reader, which is given the same words another way.</summary>
+    private static void HideTextsFromScreenReader(DependencyObject parent)
+    {
+        if (parent is TextBlock text)
+        {
+            AutomationProperties.SetAccessibilityView(text, AccessibilityView.Raw);
+        }
+
+        if (parent is Panel panel)
+        {
+            foreach (UIElement child in panel.Children)
+            {
+                HideTextsFromScreenReader(child);
+            }
+        }
+        else if (parent is Border { Child: UIElement borderChild })
+        {
+            HideTextsFromScreenReader(borderChild);
+        }
     }
 
     /// <summary>
