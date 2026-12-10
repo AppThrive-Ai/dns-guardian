@@ -53,8 +53,20 @@ public sealed class Quad9ProtocolTestTests
             isFirstStopOnTheLocalNetwork: true,
             nameOfVpnAskedFirst: "Quad9",
             TimeLimit,
+            doesTheVpnAskedFirstAlwaysEncrypt: true,
+            deviceOfVpnAskedFirst: "WireGuard Tunnel");
+
+        // Named as Home names it, by its device, with the adapter's name beside it.
+        Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through WireGuard Tunnel \"Quad9\", which encrypts what goes through it.", throughWireGuard.Sentence);
+
+        // Without a device name from Windows, the adapter's name alone.
+        Quad9TestReport withoutADeviceName = await Quad9ProtocolTest.RunAsync(
+            lookup,
+            isFirstStopOnTheLocalNetwork: true,
+            nameOfVpnAskedFirst: "Quad9",
+            TimeLimit,
             doesTheVpnAskedFirstAlwaysEncrypt: true);
-        Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which encrypts what goes through it.", throughWireGuard.Sentence);
+        Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which encrypts what goes through it.", withoutADeviceName.Sentence);
     }
 
     [Theory]

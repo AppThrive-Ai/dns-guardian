@@ -1788,6 +1788,31 @@ section holds.
     - The filter glyph for a rule, a row without a number for a VPN that is neither
       asked first nor asked for some names, and the WireGuard sentence on a single
       path are accepted as built.
+56. **The mark at the end of a row says how the lookup got there, never who answered
+    it (owner, 2026-12-10).**
+    - **The rule.** The lock is earned by the way, not by the provider:
+      - *Teal closed lock:* the lookup arrived encrypted, for any provider.
+      - *Orange open lock:* the lookup travelled readable, as plain DNS. This
+        includes Quad9: when Quad9's test reports plain DNS and no VPN is asked
+        first, the row ends in the open lock labelled `Quad9`. (Amber lock with
+        "!": encrypted, but Windows may fall back.)
+      - *Neutral DNS plate:* the app cannot say. This is the case inside a VPN,
+        where the request was plain DNS but a tunnel carried it and the app cannot
+        see where the tunnel ends; also behind a rule. As a dashed outline when
+        nothing is known at all.
+    - **The reason.** Being answered by Quad9 is not the same as being protected on
+      the way. A lock that followed the provider would show a closed lock for
+      lookups anyone on the path could read, and would treat other providers
+      reached encrypted as worse than they are. The name under the mark says who;
+      the mark says how. The lock never changes because of who the provider is.
+    - **In the build.** The mark is computed from the row's last stretch alone
+      (`LookupPathLine.EndMark`); the provider's name is not an input. A test pins
+      each case, and one that the same way of arriving gives the same mark for
+      every label.
+    - **On Details,** the test's sentence about a tunnel on WireGuard's own driver
+      names it as Home does, with the adapter's name beside it: `It went through
+      WireGuard Tunnel "Quad9", which encrypts what goes through it.` The
+      explainer's four lines on Home stay as they are.
 
 ### Wording from the mock-ups
 

@@ -110,6 +110,7 @@ public static partial class Quad9ProtocolTest
     /// </param>
     /// <param name="recognizedProviders">The providers whose host names are known, to match the name a DNS service gives itself. Null for the built-in list.</param>
     /// <param name="doesTheVpnAskedFirstAlwaysEncrypt">True when that VPN's tunnel is made by a driver that cannot carry anything unencrypted (WireGuard's own). A plain lookup that went through it is then said to have been encrypted on that stretch.</param>
+    /// <param name="deviceOfVpnAskedFirst">That VPN's device as Windows names it ("WireGuard Tunnel"), the name Home uses for it, or null when Windows does not identify it. Said before the adapter's name when the tunnel always encrypts.</param>
     public static async Task<Quad9TestReport> RunAsync(
         IDnsTestLookup testLookup,
         bool isFirstStopOnTheLocalNetwork,
@@ -117,7 +118,8 @@ public static partial class Quad9ProtocolTest
         TimeSpan timeLimit,
         bool doesWindowsHoldNoEncryptionForTheConnectionAskedFirst = false,
         IReadOnlyList<Evaluation.DnsProvider>? recognizedProviders = null,
-        bool doesTheVpnAskedFirstAlwaysEncrypt = false)
+        bool doesTheVpnAskedFirstAlwaysEncrypt = false,
+        string? deviceOfVpnAskedFirst = null)
     {
         ArgumentNullException.ThrowIfNull(testLookup);
 
@@ -125,7 +127,7 @@ public static partial class Quad9ProtocolTest
         Quad9TestOutcome outcome = InterpretReply(reply);
         if (outcome != Quad9TestOutcome.AnotherServiceAnswered || !isFirstStopOnTheLocalNetwork)
         {
-            string sentence = DescribeOutcome(outcome, nameOfVpnAskedFirst, doesTheVpnAskedFirstAlwaysEncrypt);
+            string sentence = DescribeOutcome(outcome, nameOfVpnAskedFirst, doesTheVpnAskedFirstAlwaysEncrypt, deviceOfVpnAskedFirst);
 
             // Quad9 received it encrypted, but Windows is not set to encrypt lookups on
             // the connection it asks first: something on the way did. Without this the
@@ -216,7 +218,7 @@ public static partial class Quad9ProtocolTest
     }
 
     /// <summary>The sentence for an outcome, without the second lookup's findings.</summary>
-    public static string DescribeOutcome(Quad9TestOutcome outcome, string? nameOfVpnAskedFirst, bool doesTheVpnAskedFirstAlwaysEncrypt = false)
+    public static string DescribeOutcome(Quad9TestOutcome outcome, string? nameOfVpnAskedFirst, bool doesTheVpnAskedFirstAlwaysEncrypt = false, string? deviceOfVpnAskedFirst = null)
     {
         return outcome switch
         {
@@ -226,7 +228,7 @@ public static partial class Quad9ProtocolTest
             Quad9TestOutcome.AnsweredOverPlainDns => nameOfVpnAskedFirst is null
                 ? "Quad9 answered, and received the lookup as plain DNS, without DNS encryption."
                 : doesTheVpnAskedFirstAlwaysEncrypt
-                    ? $"Quad9 answered, and received the lookup as plain DNS. It went through \"{nameOfVpnAskedFirst}\", which encrypts what goes through it."
+                    ? $"Quad9 answered, and received the lookup as plain DNS. It went through {(string.IsNullOrWhiteSpace(deviceOfVpnAskedFirst) ? string.Empty : deviceOfVpnAskedFirst.Trim() + " ")}\"{nameOfVpnAskedFirst}\", which encrypts what goes through it."
                     : $"Quad9 answered, and received the lookup as plain DNS. It went through \"{nameOfVpnAskedFirst}\", which may protect it in its own way.",
             Quad9TestOutcome.AnsweredNotRecognized => "Quad9 answered. How the lookup arrived was not recognized.",
             Quad9TestOutcome.AnotherServiceAnswered => "Quad9 did not answer this lookup. Another DNS service did.",

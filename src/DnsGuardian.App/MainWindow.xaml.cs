@@ -3452,8 +3452,15 @@ public sealed partial class MainWindow : Window
         string? nameOfVpnAskedFirst = homeSummaryShown?.StateAtTheTop == DnsProtectionState.DnsViaVpn ? homeSummaryShown.NameOfVpnAskedFirst : null;
 
         // Its tunnel always encrypts when Windows reports WireGuard's own driver for it.
-        bool doesTheVpnAskedFirstAlwaysEncrypt = nameOfVpnAskedFirst is not null
-            && homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag) is { IsTunnelThatAlwaysEncrypts: true };
+        // The sentence then names it as Home does, by its device, with the adapter's
+        // name beside it.
+        HomeEvidenceRow? vpnAskedFirst = nameOfVpnAskedFirst is null
+            ? null
+            : homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag);
+        bool doesTheVpnAskedFirstAlwaysEncrypt = vpnAskedFirst is { IsTunnelThatAlwaysEncrypts: true };
+        string? deviceOfVpnAskedFirst = vpnAskedFirst is null || vpnAskedFirst.Source == DnsGuardian.Core.Adapters.AdapterSourceDescriber.NotIdentified
+            ? null
+            : vpnAskedFirst.Source;
 
         // The connection asked first is one of the person's own, the one Windows
         // prefers, and Windows holds no encryption for it: not while a VPN or a rule
@@ -3468,7 +3475,7 @@ public sealed partial class MainWindow : Window
             && ownConnectionAskedFirst?.DestinationKind == HomeDestinationKind.LocalNetwork;
         try
         {
-            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, isFirstStopOnTheLocalNetwork, nameOfVpnAskedFirst, DnsChangeCoordinator.MaximumAnswerCheckTime, doesWindowsHoldNoEncryptionForIt, doesTheVpnAskedFirstAlwaysEncrypt: doesTheVpnAskedFirstAlwaysEncrypt);
+            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, isFirstStopOnTheLocalNetwork, nameOfVpnAskedFirst, DnsChangeCoordinator.MaximumAnswerCheckTime, doesWindowsHoldNoEncryptionForIt, doesTheVpnAskedFirstAlwaysEncrypt: doesTheVpnAskedFirstAlwaysEncrypt, deviceOfVpnAskedFirst: deviceOfVpnAskedFirst);
         }
         catch (Exception unexpectedException) when (unexpectedException is InvalidOperationException or System.ComponentModel.Win32Exception or DllNotFoundException or EntryPointNotFoundException)
         {

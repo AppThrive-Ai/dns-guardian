@@ -22,6 +22,7 @@ public sealed class LookupPathTests
 {
     private static readonly DateTimeOffset ObservationTime = new(2026, 12, 10, 11, 17, 0, TimeSpan.Zero);
     private static readonly IPAddress Quad9Address = IPAddress.Parse("9.9.9.9");
+    private static readonly string[] LabelsOfDifferentProviders = ["Quad9", "Cloudflare", "Not known", "Its own DNS"];
     private static readonly string[] TheTwoCaptions = [Quad9ProtocolTest.CaptionUnderEveryResult, Quad9ProtocolTest.CaptionAboutForgedAnswers];
 
     private static readonly NetworkAdapterDnsConfiguration EthernetOnRouter = TestAdapters.Create(
@@ -351,6 +352,82 @@ public sealed class LookupPathTests
         Assert.Equal(PathEndMark.Encrypted, Describe([EthernetWithQuad9], testReport: null).Lines[0].EndMark);
         Assert.Equal(PathEndMark.EncryptedWithFallback, Describe([CreateEthernetWithQuad9(allowsFallback: true)], testReport: null).Lines[0].EndMark);
         Assert.Equal(PathEndMark.NotKnown, Describe([EthernetOnRouter], testReport: null).Lines[0].EndMark);
+    }
+
+    // ---- The mark at the end says how the lookup got there, never who answered it -------
+    // (owner, 2026-12-10; docs/ux-brief.md, section 6, decision 56)
+
+    [Fact]
+    public void ArrivingEncrypted_EarnsTheClosedLock_ForAnyProvider()
+    {
+        IPAddress cloudflare = IPAddress.Parse("1.1.1.1");
+        NetworkAdapterDnsConfiguration ethernetWithCloudflare = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet 2",
+            ipv4DnsServers: [cloudflare],
+            dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(cloudflare, "https://cloudflare-dns.com/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: false)],
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured);
+
+        LookupPathLine toCloudflare = Describe([ethernetWithCloudflare], testReport: null).Lines[0];
+        LookupPathLine toQuad9 = Describe([EthernetWithQuad9], testReport: null).Lines[0];
+        LookupPathLine throughTheRouterToQuad9 = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverTls)).Lines[0];
+
+        Assert.Equal("Cloudflare", toCloudflare.Stops[^1].Label);
+        Assert.Equal(PathEndMark.Encrypted, toCloudflare.EndMark);
+        Assert.Equal(PathEndMark.Encrypted, toQuad9.EndMark);
+        Assert.Equal(PathEndMark.Encrypted, throughTheRouterToQuad9.EndMark);
+    }
+
+    [Fact]
+    public void TravellingAsPlainDns_EarnsTheOpenLock_AlsoWhenQuad9Answers()
+    {
+        // Being answered by Quad9 is not the same as being protected on the way.
+        // A router that forwards plain DNS to Quad9, and no VPN asked first:
+        LookupPathLine throughTheRouter = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverPlainDns)).Lines[0];
+        Assert.Equal("Quad9", throughTheRouter.Stops[^1].Label);
+        Assert.Equal(PathEndMark.PlainDns, throughTheRouter.EndMark);
+
+        // Quad9's address set on this PC without encryption:
+        NetworkAdapterDnsConfiguration ethernetWithPlainQuad9 = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet 2",
+            ipv4DnsServers: [Quad9Address],
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured);
+        LookupPathLine plainFromThisPc = Describe([ethernetWithPlainQuad9], testReport: null).Lines[0];
+        Assert.Equal("Quad9", plainFromThisPc.Stops[^1].Label);
+        Assert.Equal(PathEndMark.PlainDns, plainFromThisPc.EndMark);
+    }
+
+    [Fact]
+    public void InsideAVpn_ThePlateStands_WhateverTheTestAnswered_AndWhateverTheTunnel()
+    {
+        // The request was plain DNS, but a tunnel carried it and the app cannot see
+        // where the tunnel ends: neither lock is earned, also when Quad9 answered and
+        // also when the tunnel itself always encrypts.
+        NetworkAdapterDnsConfiguration wireGuardTunnel = Tunnel with { IsMadeByWireGuardDriver = true };
+        foreach (Quad9TestOutcome outcome in (Quad9TestOutcome[])[Quad9TestOutcome.AnsweredOverPlainDns, Quad9TestOutcome.AnsweredOverDnsOverHttps, Quad9TestOutcome.AnotherServiceAnswered])
+        {
+            Assert.Equal(PathEndMark.NotSeenInto, Describe([EthernetWithQuad9, Tunnel], Test(outcome)).Lines[0].EndMark);
+            Assert.Equal(PathEndMark.NotSeenInto, Describe([EthernetWithQuad9, wireGuardTunnel], Test(outcome)).Lines[0].EndMark);
+        }
+
+        Assert.Equal("Quad9", Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.AnsweredOverPlainDns)).Lines[0].Stops[^1].Label);
+    }
+
+    [Fact]
+    public void TheMarkNeverChangesBecauseOfWhoTheProviderIs()
+    {
+        // The same way of arriving gives the same mark for every stop's label.
+        foreach (PathStretchMark lastStretch in Enum.GetValues<PathStretchMark>())
+        {
+            PathEndMark[] marks = LabelsOfDifferentProviders
+                .Select(label => new LookupPathLine("Ethernet 2", AdapterCategory.PhysicalEthernet, null, [lastStretch], [new PathStop(label, PathStopKind.DnsService)]).EndMark)
+                .Distinct()
+                .ToArray();
+            Assert.Single(marks);
+        }
     }
 
     [Fact]
