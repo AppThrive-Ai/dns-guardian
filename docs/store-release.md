@@ -61,9 +61,11 @@ Deliberately not declared:
   says `asInvoker`; the app starts it with the `runas` verb only for an action the user
   asked for, and Windows shows its approval prompt each time.
 - Any network capability. A full-trust app does not need one. DNS Guardian opens no
-  network connection of its own; its one network contact is a test lookup that Windows
-  makes right after the user sets Quad9 (`docs/privacy.md`, "Every network contact DNS
-  Guardian makes").
+  network connection of its own; its network contacts are lookups that Windows makes for
+  it: one of Quad9's own name and one of Quad9's test name right after the user sets
+  Quad9, the test name again when the user presses `Test`, and then, only when Quad9 did
+  not answer, one of a name run by Akamai and one reverse lookup (`docs/privacy.md`,
+  "Every network contact DNS Guardian makes"; revised 2026-12-10).
 - Any background task, service, driver, or protocol or file association.
 
 The identity in the manifest (`Name="AppThrive.DnsGuardian"`,
@@ -85,8 +87,9 @@ submission. The owner sends it; a draft follows.
 > **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
 > by which provider. It reads this through documented Windows functions, unelevated. It has
 > no account, no telemetry, no driver, no service and no background task. Its only network
-> contact is one DNS lookup of Quad9's own name, made by Windows right after the user sets
-> Quad9.
+> contacts are DNS lookups made by Windows: of Quad9's own name and of Quad9's documented
+> test name right after the user sets Quad9, and, when the user presses Test, of that test
+> name and, only if Quad9 did not answer, of one name run by Akamai and one reverse lookup.
 >
 > **Where elevation comes in.** When the user presses a button to change DNS settings (set
 > a DNS-over-HTTPS provider, go back to automatic DNS, or restore the previous settings),
@@ -154,6 +157,8 @@ Owner actions unless marked otherwise.
       `Change DNS`, and the notification-area menu, in light and dark themes.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
+- [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
+- [ ] Akamai's whoami.ds.akahelp.net is still offered; it is a best-effort public service with no guarantee.
 - [ ] Listing text (draft below) and support contact: the repository's issues page.
 - [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
       app never changes DNS by itself, and how to restore settings.
@@ -183,8 +188,8 @@ Description:
 >
 > DNS Guardian uses the encrypted DNS (DNS over HTTPS) built into Windows 11. It is not a VPN, a proxy or a
 > filter, and your lookups never pass through it. It has no account, no ads and no
-> telemetry. It makes no network connection of its own, except one test lookup through
-> Quad9 right after you set it.
+> telemetry. It makes no network connection of its own. Windows makes a test lookup for it
+> right after you set Quad9, and when you press Test.
 >
 > It never changes your settings without being asked. It tells you when they change, and
 > it never applies a setting again by itself. On guest Wi-Fi that needs sign-in, required

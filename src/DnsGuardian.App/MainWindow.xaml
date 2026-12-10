@@ -350,6 +350,26 @@
                     </StackPanel>
 
                     <!--
+                        Quad9's documented test lookup (request 11). Only the button starts
+                        it: never a timer, a network change, the start of the app or Check
+                        again. It is information beside the state and never decides it.
+                        After a test the description gives way to the result until the page
+                        is left or the test is run again.
+                    -->
+                    <toolkit:SettingsCard x:Name="AskQuad9Card" Header="Ask Quad9">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE9CE;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="AskQuad9SentenceText" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" Text="Sends one lookup that only Quad9 answers, to see whether Quad9 answers yours and how it arrived. If Quad9 does not answer, one more lookup, of a name Akamai runs, shows which DNS service did." />
+                                <TextBlock x:Name="AskQuad9CaptionText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" Visibility="Collapsed" />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                        <Button x:Name="AskQuad9TestButton" Content="Test" AutomationProperties.Name="Test: ask Quad9" Click="OnAskQuad9TestClicked" />
+                    </toolkit:SettingsCard>
+
+                    <!--
                         The pages behind Details. Opening a page changes nothing in Windows.
                         The History card says what the latest change was, or that none was seen.
                     -->
@@ -467,7 +487,7 @@
                                         <StackPanel Spacing="8">
                             <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. DNS Guardian is not connected with Quad9." />
                             <TextBlock TextWrapping="Wrap" Text="If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
-                            <TextBlock TextWrapping="Wrap" Text="After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers." />
+                            <TextBlock TextWrapping="Wrap" Text="After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers, and Quad9's test name once, to say how that lookup reached Quad9. The Test button on Details makes that second lookup again when you press it, and never otherwise." />
                                         </StackPanel>
                                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                                     </StackPanel>

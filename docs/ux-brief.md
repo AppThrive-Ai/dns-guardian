@@ -3,7 +3,10 @@
 Status: approved by the owner on 2026-12-07 for implementation. Implemented so far: the
 four tray icons (`build/New-StateIcons.ps1`). Everything else is still to be built.
 This work changes presentation and flow only. It adds no feature, no network contact, no
-telemetry, and no change to when DNS is modified.
+telemetry, and no change to when DNS is modified. (Revised 2026-12-10 by the owner:
+requests 9 to 11 added features, and request 11 added network contacts, the lookups of
+the test "Ask Quad9"; section 6, decisions 45 to 48. Still no telemetry and no change to
+when DNS is modified.)
 
 Mockups: https://claude.ai/artifact/3E29whXiNMUUooFz8Npc1X
 
@@ -1541,6 +1544,30 @@ section holds.
     - Not confirmed on the development PC: every notification here (the tunnel was
       not connected or disconnected there), a rule for every name, rules set by
       policy, the tray icon under the pointer.
+48. **Ask Quad9 (owner, 2026-12-10, request 11).**
+    - **The card,** on Details above History: title `Ask Quad9`, "Sends one lookup
+      that only Quad9 answers, to see whether Quad9 answers yours and how it
+      arrived. If Quad9 does not answer, one more lookup, of a name Akamai runs,
+      shows which DNS service did.", button `Test`. While it runs: "Asking…" and
+      the button unavailable. Then the result sentence, and as a caption "Tested
+      today at <time>. One lookup, just now. It shows this lookup, not every
+      lookup." (and "The address is the DNS service's own, as Akamai's server saw
+      it." when the second lookup ran), until the page is left or the test is run
+      again. Only the button starts it.
+    - **The sentences:** "Quad9 answered, and received the lookup over DNS over
+      HTTPS." (or "DNS over TLS", "DNSCrypt"); "... as plain DNS, without DNS
+      encryption."; with a VPN asked first "... as plain DNS. It went through
+      "<name>", which may protect it in its own way."; "Quad9 answered. How the
+      lookup arrived was not recognized."; "Quad9 did not answer this lookup.
+      Another DNS service did." or "... It was answered from the address <address>
+      (<its name>)." or "... from Quad9's network (<address>)."; "The test lookup
+      got no reply." An answer that is not one of Quad9's six documented values is
+      never shown.
+    - **After `Use Quad9`** the result card gains that sentence as its last, from a
+      second lookup made after the change was kept. The lookup that decides whether
+      a change is kept, and the rule, are untouched (part B2, the second way).
+    - It does not decide the state, and a result that does not fit what Windows
+      holds is shown beside it as it is, without alarm.
 
 ### Wording from the mock-ups
 

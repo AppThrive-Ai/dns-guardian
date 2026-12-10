@@ -216,8 +216,10 @@ documented Windows API.
 
 The source was searched for HTTP clients, web requests, sockets, TCP and UDP clients, name
 lookups (`Dns.GetHostEntry` and similar) and pings. The app and the helper open no network
-connection of their own, with **one exception, added on the owner's decision of 2026-12-06
-(decision 72):**
+connection of their own. Windows makes a lookup for the app in the cases below, and in no
+other. The first was added on the owner's decision of 2026-12-06 (decision 72); the others
+on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this section said
+"one exception".
 
 - **One test lookup after you set Quad9.** Directly after `Use Quad9` (either service) changes your
   settings, DNS Guardian asks Windows to look up one name, to learn whether the new servers
@@ -229,6 +231,36 @@ connection of their own, with **one exception, added on the owner's decision of 
   servers of its own, Windows may send it there instead, and DNS Guardian cannot tell. It happens once per change you ask for: never on a timer, never when the network
   changes, never for `Use automatic DNS` or `Restore previous settings`. Nothing is sent to
   AppThrive. Code: `WindowsDnsAnswerCheck`, called only from `DnsChangeCoordinator.ApplyProfileAsync`.
+- **One lookup of Quad9's test name (added 2026-12-10).** Quad9 documents a name that only
+  Quad9 answers, `proto.on.quad9.net`, whose answer says how the lookup reached Quad9
+  (encrypted over DNS over HTTPS, as plain DNS, and so on). DNS Guardian asks Windows to
+  look it up at two moments and at no other: once after `Use Quad9` (either service)
+  changed your settings and the change was kept, and each time you press `Test` on the card
+  "Ask Quad9" on the Details page. Never on a timer, never when the network changes, never
+  when the app starts, never by `Check again`. Windows makes the lookup through whichever
+  DNS servers it uses for any lookup, with its cache bypassed. The receiver learns one
+  lookup of that name, from your address as for any lookup. If Quad9 is your DNS service,
+  that is Quad9. If another service is in use (your router's, your Internet provider's, a
+  VPN's), that service sees the lookup of Quad9's test name, and passes it on to find that
+  the name does not exist for it. The name is fixed in the program: nothing you type and
+  nothing read from your PC goes into it. The answer is shown in the window and is not
+  written to disk, to the history or to a notification. Nothing is sent to AppThrive.
+  Code: `WindowsDnsTestLookup`, called only from `Quad9ProtocolTest.RunAsync`.
+- **Two more lookups, only after `Test`, only when Quad9 did not answer (added
+  2026-12-10).** To say which DNS service answered instead, DNS Guardian asks Windows to
+  look up `whoami.ds.akahelp.net`, a name run by Akamai, and then to look up the name that
+  belongs to one address (a reverse lookup). Akamai is a third party that you did not
+  choose. Akamai documents that its server answers with the address of the DNS service
+  that asked it, and offers the name to the public without a guarantee. Akamai's server
+  learns the address of the DNS service you use and, if that service passes it on, part of
+  your own network address, as it would for a lookup of any website hosted by Akamai. Its
+  answer has three parts. DNS Guardian reads one, the DNS service's address; the two that
+  describe your own network are discarded unread: they are not copied out of Windows'
+  answer, not shown, not kept and not logged. The reverse lookup asks for the name of the
+  DNS service's address and goes through your DNS service like any lookup. The address and
+  that name are shown on the card and nowhere else: not in the history, not in a
+  notification, not in any file. These two lookups are never made after `Use Quad9`, and
+  never without the button.
 
 What was found that could look like one, and is not:
 
@@ -250,7 +282,7 @@ What was found that could look like one, and is not:
 Consequences worth stating plainly:
 
 - Connectivity is what Windows reports. DNS Guardian sends no probe of its own.
-- Its only test of a DNS server is the one lookup described above. It does not check for
+- Its only tests of a DNS server are the lookups described above. It does not check for
   updates.
 - After you set a provider, Windows sends your lookups to that provider. That is the
   purpose of the setting, and it is Windows doing it, not DNS Guardian.
@@ -271,7 +303,7 @@ analytics, advertising or crash-reporting library.
 | No browsing-history collection | Met, for the same reason. |
 | No domain logging | Met. No file holds a domain you looked up. The files hold DNS server addresses and DNS-over-HTTPS addresses, which are settings. |
 | No third-party analytics SDK | Met. See the list of packages above. |
-| No AppThrive cloud dependency for normal operation | Met. The app contacts nothing of AppThrive's. Its one network contact is the test lookup of the provider's own name after you set a provider (see above). |
+| No AppThrive cloud dependency for normal operation | Met. The app contacts nothing of AppThrive's. Its network contacts are the test lookup of the provider's own name after you set a provider, the lookup of Quad9's test name then and when you press `Test`, and the two lookups that name another DNS service after `Test` (see above). |
 | No AppThrive connectivity probe | Met. Connectivity comes from Windows (`WindowsConnectivityMonitor`). |
 | Logs hold configuration and application events only | Met. The only record is the DNS change history, which holds settings. |
 | No telemetry by default (section 24) | Met. There is none at all. |

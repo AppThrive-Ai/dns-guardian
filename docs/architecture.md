@@ -256,7 +256,10 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
   Internet access, starts the helper through `IElevatedHelperClient`, watches the
   connectivity Windows reports, decides keep or roll back, and turns the outcome into a
   plain-language `DnsChangeResult`. It contacts no server itself; for a provider it has
-  Windows make one test lookup (`IDnsAnswerCheck`) before the change is kept.
+  Windows make one test lookup (`IDnsAnswerCheck`) before the change is kept. After a
+  change to Quad9 was kept, and when the person presses `Test` on Details, the app has
+  Windows look up Quad9's test name (`IDnsTestLookup`, `Quad9ProtocolTest`; added
+  2026-12-10). That lookup takes no part in keeping a change or putting it back.
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show

@@ -69,6 +69,18 @@ public sealed partial class MainWindow : Window
     // notice when that begins or ends, and holds back notifications that would repeat.
     private readonly VpnNotificationTracker vpnNotificationTracker = new();
 
+    // The test "Ask Quad9". Windows makes its lookups; the app opens no connection.
+    private readonly DnsGuardian.Core.Quad9Test.IDnsTestLookup dnsTestLookup = new WindowsDnsTestLookup();
+
+    // What Details says on the card before a test. Read from the page once, so that the
+    // words stand in one place.
+    private string? askQuad9Description;
+
+    // Counts the tests started and the result cards shown, so that a reply that comes
+    // after the page was left, or after another result took the card, is dropped.
+    private int askQuad9TestsStarted;
+    private int changeResultsShown;
+
     // Reads Windows again when a notification about who is asked first, held back so
     // as not to repeat, may be raised.
     private DispatcherQueueTimer? heldNotificationTimer;
@@ -639,6 +651,12 @@ public sealed partial class MainWindow : Window
             pagesBehindCurrentPage.Clear();
         }
 
+        // A test's result stays until Details is left.
+        if (page != AppPage.Details)
+        {
+            ResetAskQuad9Card();
+        }
+
         // A page opens with its sections closed, each time it is opened.
         foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
         {
@@ -1140,6 +1158,7 @@ public sealed partial class MainWindow : Window
         };
         ChangeResultInfoBar.Title = changeResult.Title;
         ChangeResultInfoBar.Message = changeResult.Message;
+        changeResultsShown++;
 
         // The helper's own words are shown only when something needs attention. On a
         // result that needs none they add nothing the title has not said.
@@ -2763,7 +2782,97 @@ public sealed partial class MainWindow : Window
             holdsBackAction: changeResult?.Outcome == DnsChangeOutcome.RolledBack
                 || (changeKind == DnsChangeKind.UseAutomaticDns && changeResult?.Outcome == DnsChangeOutcome.Completed));
 
+        // After Quad9 was set and kept, Quad9 is asked once whether it answers and how
+        // the lookup arrived, and the result card gains that sentence. This is a
+        // second lookup, made after the change was kept: the lookup the keep-or-put-back
+        // rule uses, and the rule, are untouched (request 11, part B2, second way).
+        if (changeKind == DnsChangeKind.SetProvider && changeResult?.Outcome == DnsChangeOutcome.Completed)
+        {
+            _ = AddQuad9TestToResultCardAsync(resultToShow);
+        }
+
         return changeResult;
+    }
+
+    /// <summary>
+    /// Asks Quad9 once after it was set, and adds what it answered as the last sentence
+    /// of the result card, if that card is still the one shown. Without the second
+    /// lookup that names another DNS service: that one is for the Test button only.
+    /// </summary>
+    private async Task AddQuad9TestToResultCardAsync(DnsChangeResult resultShown)
+    {
+        int resultCard = changeResultsShown;
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = await RunQuad9TestAsync(mayAskWhoAnswered: false);
+        if (report is null || isExiting || resultCard != changeResultsShown || !ChangeResultInfoBar.IsOpen)
+        {
+            return;
+        }
+
+        ChangeResultInfoBar.Message = $"{resultShown.Message} {report.Sentence}".Trim();
+    }
+
+    /// <summary>
+    /// Lets Windows make the test lookup and says what came of it. Null only when the
+    /// lookup could not be started at all. Changes nothing.
+    /// </summary>
+    private async Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?> RunQuad9TestAsync(bool mayAskWhoAnswered)
+    {
+        // A plain lookup went through the VPN that is asked first, if there is one.
+        string? nameOfVpnAskedFirst = homeSummaryShown?.StateAtTheTop == DnsProtectionState.DnsViaVpn ? homeSummaryShown.NameOfVpnAskedFirst : null;
+        try
+        {
+            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, mayAskWhoAnswered, nameOfVpnAskedFirst, DnsChangeCoordinator.MaximumAnswerCheckTime);
+        }
+        catch (Exception unexpectedException) when (unexpectedException is InvalidOperationException or System.ComponentModel.Win32Exception or DllNotFoundException or EntryPointNotFoundException)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The Test button on the card "Ask Quad9": the only thing that starts that test.
+    /// While it runs the button is unavailable; then the result and the time stand in
+    /// the description's place until the page is left or the test is run again.
+    /// </summary>
+    private async void OnAskQuad9TestClicked(object sender, RoutedEventArgs routedEventArguments)
+    {
+        askQuad9Description ??= AskQuad9SentenceText.Text;
+        int test = ++askQuad9TestsStarted;
+        AskQuad9TestButton.IsEnabled = false;
+        AskQuad9SentenceText.Text = "Asking…";
+        AskQuad9CaptionText.Visibility = Visibility.Collapsed;
+
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = await RunQuad9TestAsync(mayAskWhoAnswered: true);
+        if (test != askQuad9TestsStarted || isExiting)
+        {
+            // The page was left meanwhile: the card is back as it was.
+            return;
+        }
+
+        string time = DateTimeOffset.Now.ToString("t", CultureInfo.CurrentCulture);
+        AskQuad9SentenceText.Text = report?.Sentence ?? DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.DescribeOutcome(DnsGuardian.Core.Quad9Test.Quad9TestOutcome.NoResult, null);
+        string captions = report is null
+            ? DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.CaptionUnderEveryResult
+            : string.Join(" ", report.Captions);
+        AskQuad9CaptionText.Text = $"Tested today at {time}. {captions}";
+        AskQuad9CaptionText.Visibility = Visibility.Visible;
+        AskQuad9TestButton.IsEnabled = true;
+    }
+
+    /// <summary>Puts the card "Ask Quad9" back as it is before a test, when Details is left.</summary>
+    private void ResetAskQuad9Card()
+    {
+        if (askQuad9Description is null)
+        {
+            return;
+        }
+
+        // A test still running is dropped when its reply comes.
+        askQuad9TestsStarted++;
+        AskQuad9SentenceText.Text = askQuad9Description;
+        AskQuad9CaptionText.Visibility = Visibility.Collapsed;
+        AskQuad9TestButton.IsEnabled = true;
     }
 
     /// <summary>

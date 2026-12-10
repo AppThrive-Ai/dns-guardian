@@ -447,6 +447,8 @@ Verification should cover, where reliable:
 
 `Configured` is not synonymous with `Verified`.
 
+(Added 2026-12-10 by the owner, request 11.) One provider-specific documented verification is built: Quad9's protocol test. Windows is asked to look up the text record of `proto.on.quad9.net`, through its normal resolver with the cache bypassed; only Quad9 answers it, with how the lookup reached Quad9. It is made once after a change to Quad9 was kept, as a second lookup that takes no part in the rule that keeps a change or puts it back, and whenever the person presses `Test` on the card "Ask Quad9" on Details; never on a timer, at a network change, at the start of the app or by `Check again`. When a test started with the button is not answered by Quad9, one lookup of Akamai's documented name `whoami.ds.akahelp.net` and one reverse lookup say which DNS service answered; of Akamai's answer only the DNS service's address is read, and the parts about the person's own network are discarded unread. A provider is named from a reverse name only on documented evidence. The test is information beside the state: it never decides the state and never leads to a change. These are network contacts beyond the one of decision 72, and every place that lists the app's network contacts says so.
+
 (Revised 2026-12-09 by the owner.) The verification that decides the state covers the person's own connections (section 4). A VPN or virtual network's DNS servers are checked the same way, and the result is reported for that adapter only.
 
 ## 22. Browser DNS awareness
