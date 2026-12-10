@@ -45,6 +45,16 @@ public sealed class Quad9ProtocolTestTests
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: "Quad9", TimeLimit);
 
         Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which may protect it in its own way.", report.Sentence);
+
+        // A tunnel made by WireGuard's own driver cannot carry anything unencrypted
+        // (owner, 2026-12-10): the sentence then says so, as Home's strip does.
+        Quad9TestReport throughWireGuard = await Quad9ProtocolTest.RunAsync(
+            lookup,
+            isFirstStopOnTheLocalNetwork: true,
+            nameOfVpnAskedFirst: "Quad9",
+            TimeLimit,
+            doesTheVpnAskedFirstAlwaysEncrypt: true);
+        Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which encrypts what goes through it.", throughWireGuard.Sentence);
     }
 
     [Theory]

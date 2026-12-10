@@ -213,6 +213,35 @@ public static class LookupPathDescriber
     /// </summary>
     public const string WireGuardEncrypts = "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see.";
 
+    /// <summary>The first half of <see cref="WireGuardEncrypts"/>, for when something is known of what lies beyond the tunnel.</summary>
+    public const string WireGuardEncryptsWhatGoesThroughIt = "WireGuard encrypts what goes through it.";
+
+    /// <summary>
+    /// What follows the sentence about the tunnel when Quad9's test, whose lookup went
+    /// through the VPN asked first, answered that the lookup arrived as plain DNS
+    /// (owner, 2026-12-10). It comes from the test and is said with its time.
+    /// </summary>
+    public static string DescribeBeyondTheTunnel(string testedAt) =>
+        $"Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at {testedAt}.";
+
+    /// <summary>
+    /// The explainer's lines about a VPN that is asked first: what is known of the
+    /// tunnel, and, when the test says so, how the lookup went on beyond it.
+    /// </summary>
+    private static List<string> DescribeVpnAskedFirst(HomeEvidenceRow vpnAskedFirst, Quad9TestReport? testReport, string testedAt, string whenNothingMoreIsKnown)
+    {
+        if (testReport?.Outcome == Quad9TestOutcome.AnsweredOverPlainDns)
+        {
+            return
+            [
+                vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncryptsWhatGoesThroughIt : CannotSeeInsideThisVpn,
+                DescribeBeyondTheTunnel(testedAt),
+            ];
+        }
+
+        return [vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncrypts : whenNothingMoreIsKnown];
+    }
+
     /// <summary>Describes the strip.</summary>
     /// <param name="homeSummary">What Home says about the observation.</param>
     /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>
@@ -298,7 +327,7 @@ public static class LookupPathDescriber
         string spokenExplainer;
         if (linesShown.Any(line => line.OrderNumber is not null))
         {
-            (explainer, spokenExplainer) = DescribeNumberedRows(linesShown, vpnAskedFirst, hasInternetAccess);
+            (explainer, spokenExplainer) = DescribeNumberedRows(linesShown, vpnAskedFirst, hasInternetAccess, isTestRunning ? null : testReport, testedAt);
         }
         else
         {
@@ -381,7 +410,12 @@ public static class LookupPathDescriber
     /// The explainer for numbered rows, from fixed phrases, and the same for a screen
     /// reader with the rows' names in place of the numbers.
     /// </summary>
-    private static (List<string> Explainer, string SpokenExplainer) DescribeNumberedRows(List<LookupPathLine> lines, HomeEvidenceRow? vpnAskedFirst, bool hasInternetAccess)
+    private static (List<string> Explainer, string SpokenExplainer) DescribeNumberedRows(
+        List<LookupPathLine> lines,
+        HomeEvidenceRow? vpnAskedFirst,
+        bool hasInternetAccess,
+        Quad9TestReport? testReport,
+        string testedAt)
     {
         LookupPathLine first = lines.First(line => line.OrderNumber == 1);
         LookupPathLine? second = lines.FirstOrDefault(line => line.OrderNumber == 2);
@@ -396,9 +430,9 @@ public static class LookupPathDescriber
 
         if (vpnAskedFirst is not null)
         {
-            string aboutTheVpn = vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncrypts : CannotSeeInsideThisVpn;
-            explainer.Add(aboutTheVpn);
-            spoken.Add(aboutTheVpn);
+            List<string> aboutTheVpn = DescribeVpnAskedFirst(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn);
+            explainer.AddRange(aboutTheVpn);
+            spoken.AddRange(aboutTheVpn);
         }
         else
         {
@@ -439,7 +473,7 @@ public static class LookupPathDescriber
         if (vpnAskedFirst is not null)
         {
             // A VPN alone: no connection of the person's own has DNS servers.
-            return [vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncrypts : "Inside the VPN first, which DNS Guardian cannot see into."];
+            return DescribeVpnAskedFirst(vpnAskedFirst, testReport, testedAt, "Inside the VPN first, which DNS Guardian cannot see into.");
         }
 
         if (isRuleAskedFirst)

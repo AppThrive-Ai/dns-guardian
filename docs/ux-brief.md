@@ -1773,6 +1773,18 @@ section holds.
       shown on Details, not kept here.", and the row `Which program`. The number of
       names, never a name; no DNS server; the gray mark; no notification. A change in
       the number while it stays asked makes no row.
+    - **Beyond the tunnel.** When a VPN is asked first and Quad9's test answered
+      that the lookup arrived as plain DNS, the explainer says, after the sentence
+      about the tunnel: "Beyond the tunnel the lookup was plain DNS, and Quad9
+      answered it at 1:35 PM." It follows "WireGuard encrypts what goes through
+      it." for WireGuard's own driver (replacing "Beyond it, DNS Guardian cannot
+      see." in that case only) and "DNS Guardian cannot see inside this VPN." for
+      any other. With "Windows asks 1 first, then 2." that is three sentences, and
+      the last wraps at the default size: four lines, one over the three request 16
+      asked for. On Details the test's sentence says the same for WireGuard's own
+      driver: `Quad9 answered, and received the lookup as plain DNS. It went
+      through "Quad9", which encrypts what goes through it.` (any other VPN:
+      "..., which may protect it in its own way.", as before).
     - The filter glyph for a rule, a row without a number for a VPN that is neither
       asked first nor asked for some names, and the WireGuard sentence on a single
       path are accepted as built.

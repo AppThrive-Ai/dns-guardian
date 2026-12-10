@@ -162,7 +162,9 @@ public sealed class LookupPathTests
         Assert.Equal([PathStretchMark.Encrypted], strip.Lines[1].Stretches);
         Assert.Equal(PathEndMark.Encrypted, strip.Lines[1].EndMark);
 
-        Assert.Equal(["Windows asks 1 first, then 2.", "DNS Guardian cannot see inside this VPN."], strip.Explainer);
+        Assert.Equal(
+            ["Windows asks 1 first, then 2.", "DNS Guardian cannot see inside this VPN.", "Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at 11:17 AM."],
+            strip.Explainer);
         Assert.DoesNotContain(strip.Lines, line => line.StartLabel.Contains("Tailscale", StringComparison.Ordinal));
         Assert.Equal(0, strip.LinesNotShown);
     }
@@ -248,6 +250,38 @@ public sealed class LookupPathTests
             ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
             strip.Explainer);
         Assert.StartsWith("First, WireGuard Tunnel: encrypted inside the VPN to Its own DNS.", strip.SpokenSentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WhenQuad9AnsweredWithPlainDnsThroughTheVpn_TheExplainerSaysWhatWentOnBeyondTheTunnel()
+    {
+        NetworkAdapterDnsConfiguration wireGuardTunnel = Tunnel with { IsMadeByWireGuardDriver = true };
+        Quad9TestReport plain = Test(Quad9TestOutcome.AnsweredOverPlainDns);
+
+        Assert.Equal(
+            [
+                "Windows asks 1 first, then 2.",
+                "WireGuard encrypts what goes through it.",
+                "Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at 11:17 AM.",
+            ],
+            Describe([EthernetWithQuad9, wireGuardTunnel], plain).Explainer);
+        Assert.Equal(
+            [
+                "Windows asks 1 first, then 2.",
+                "DNS Guardian cannot see inside this VPN.",
+                "Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at 11:17 AM.",
+            ],
+            Describe([EthernetWithQuad9, Tunnel], plain).Explainer);
+
+        // In that case only: any other answer, none, or a test still running leaves
+        // the sentences about the tunnel as they were.
+        Assert.Equal(
+            ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
+            Describe([EthernetWithQuad9, wireGuardTunnel], Test(Quad9TestOutcome.AnotherServiceAnswered)).Explainer);
+        Assert.Equal(
+            ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
+            Describe([EthernetWithQuad9, wireGuardTunnel], plain, isTestRunning: true).Explainer);
+        Assert.DoesNotContain("Beyond the tunnel", Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps)).Sentence, StringComparison.Ordinal);
     }
 
     [Fact]

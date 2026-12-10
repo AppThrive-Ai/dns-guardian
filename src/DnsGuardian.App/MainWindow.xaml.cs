@@ -3451,6 +3451,10 @@ public sealed partial class MainWindow : Window
         // A plain lookup went through the VPN that is asked first, if there is one.
         string? nameOfVpnAskedFirst = homeSummaryShown?.StateAtTheTop == DnsProtectionState.DnsViaVpn ? homeSummaryShown.NameOfVpnAskedFirst : null;
 
+        // Its tunnel always encrypts when Windows reports WireGuard's own driver for it.
+        bool doesTheVpnAskedFirstAlwaysEncrypt = nameOfVpnAskedFirst is not null
+            && homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag) is { IsTunnelThatAlwaysEncrypts: true };
+
         // The connection asked first is one of the person's own, the one Windows
         // prefers, and Windows holds no encryption for it: not while a VPN or a rule
         // for every name is asked first, and not without Internet access.
@@ -3464,7 +3468,7 @@ public sealed partial class MainWindow : Window
             && ownConnectionAskedFirst?.DestinationKind == HomeDestinationKind.LocalNetwork;
         try
         {
-            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, isFirstStopOnTheLocalNetwork, nameOfVpnAskedFirst, DnsChangeCoordinator.MaximumAnswerCheckTime, doesWindowsHoldNoEncryptionForIt);
+            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, isFirstStopOnTheLocalNetwork, nameOfVpnAskedFirst, DnsChangeCoordinator.MaximumAnswerCheckTime, doesWindowsHoldNoEncryptionForIt, doesTheVpnAskedFirstAlwaysEncrypt: doesTheVpnAskedFirstAlwaysEncrypt);
         }
         catch (Exception unexpectedException) when (unexpectedException is InvalidOperationException or System.ComponentModel.Win32Exception or DllNotFoundException or EntryPointNotFoundException)
         {
