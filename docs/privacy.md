@@ -103,8 +103,8 @@ seen, so that the next change is still noticed.
 Notifications are shown by Windows on this PC. Nothing is sent anywhere to produce them.
 Windows keeps a notification in its notification center, for up to three days or until you
 clear it. Its text is the state and, where they apply, the DNS provider and the name of a
-connection whose DNS settings changed. When a VPN or virtual network with its own DNS
-servers connects while the app is running, one notification says so: it holds that
+connection whose DNS settings changed or that is new. The first time DNS Guardian sees
+a VPN or virtual network with its own DNS servers, one notification says so: it holds that
 adapter's name, the description of its device as Windows gives it (for example "WireGuard
 Tunnel"), and whether Windows holds an encryption setting for its DNS servers. One further notification is shown once, the first
 time you close the window while the app stays in the notification area: "DNS Guardian is

@@ -143,8 +143,19 @@ public static class DnsProtectionWatch
 
             if (!isResultOfUsersOwnChange)
             {
-                List<string> namesOfAdaptersChangedByOthers = drift.Changes
-                    .Where(change => change.Attribution != DnsChangeAttribution.DnsGuardian)
+                // A VPN or virtual network does not count towards the state, so it is
+                // never the cause of a change of state. A connection seen for the
+                // first time has not changed: it is new.
+                List<DnsConfigurationChangeEvent> changesByOthersOnOwnConnections = drift.Changes
+                    .Where(change => change.Attribution != DnsChangeAttribution.DnsGuardian && !change.NewConfiguration.IsVpnOrVirtualNetwork)
+                    .ToList();
+                List<string> namesOfAdaptersChangedByOthers = changesByOthersOnOwnConnections
+                    .Where(change => change.PreviousConfiguration is not null)
+                    .Select(change => change.NewConfiguration.AdapterDisplayName)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                List<string> namesOfConnectionsSeenForTheFirstTime = changesByOthersOnOwnConnections
+                    .Where(change => change.PreviousConfiguration is null)
                     .Select(change => change.NewConfiguration.AdapterDisplayName)
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
@@ -155,7 +166,8 @@ public static class DnsProtectionWatch
                     state.LastProviderDescription,
                     evaluation,
                     namesOfAdaptersChangedByOthers,
-                    haveDnsServersChanged: state.LastDnsServerKey is not null && state.LastDnsServerKey != currentDnsServerKey);
+                    haveDnsServersChanged: state.LastDnsServerKey is not null && state.LastDnsServerKey != currentDnsServerKey,
+                    namesOfConnectionsSeenForTheFirstTime);
             }
 
             dnsServerKey = currentDnsServerKey;

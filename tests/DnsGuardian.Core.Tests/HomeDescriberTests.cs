@@ -361,8 +361,26 @@ public sealed class HomeDescriberTests
         Assert.Equal("Lookups go to your router", summary.ProviderLine);
         Assert.True(summary.OffersUseQuad9);
         Assert.False(summary.LinksToDetails);
-        Assert.Equal("A VPN or other connection also uses its own DNS. Setting Quad9 does not change that.", summary.SecondaryLine);
+        Assert.Equal("A VPN or virtual network also uses its own DNS. Setting Quad9 does not change that.", summary.SecondaryLine);
         Assert.Equal(2, summary.EvidenceRows.Count);
+    }
+
+    [Fact]
+    public void NotSecured_TheSecondaryLineNamesAConnectionOfAnotherKindAsAnotherConnection()
+    {
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([RouterAddress], []);
+        NetworkAdapterDnsConfiguration cellular = TestAdapters.Create(
+            isOperational: true,
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.MobileBroadband, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false),
+            displayName: "Cellular",
+            ipv4DnsServers: [IPAddress.Parse("10.20.0.1")]);
+
+        Assert.Equal(
+            "Another connection also uses its own DNS. Setting Quad9 does not change that.",
+            Describe(wifi, cellular).SecondaryLine);
+        Assert.Equal(
+            "A VPN or virtual network and another connection also use their own DNS. Setting Quad9 does not change that.",
+            Describe(wifi, cellular, CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1"))).SecondaryLine);
     }
 
     [Fact]

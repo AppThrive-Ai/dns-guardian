@@ -50,6 +50,7 @@ public sealed class DnsConfigurationChangeDescriberTests
             isOrganizationLikely: false);
 
         Assert.Equal("Its own DNS", row.AnswersAfter);
+        Assert.True(row.IsMarkNeutral);
 
         // The same server recorded before this was kept, or on a hardware adapter, reads as before.
         DnsChangeListRow rowOfAHardwareAdapter = DnsConfigurationChangeDescriber.DescribeForList(
@@ -57,6 +58,7 @@ public sealed class DnsConfigurationChangeDescriberTests
             DnsProvider.BuiltIn,
             isOrganizationLikely: false);
         Assert.Equal("Your router", rowOfAHardwareAdapter.AnswersAfter);
+        Assert.False(rowOfAHardwareAdapter.IsMarkNeutral);
     }
 
     [Fact]

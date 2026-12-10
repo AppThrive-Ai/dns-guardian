@@ -442,8 +442,16 @@ public static class HomeDescriber
 
     private const string WhatUseQuad9UsuallyDoes = "Sets encrypted DNS from Quad9, a non-profit.";
 
-    private const string OtherConnectionAlsoHasItsOwnDns =
-        "A VPN or other connection also uses its own DNS. Setting Quad9 does not change that.";
+    // One name for it everywhere: "VPN or virtual network" (owner, 2026-12-10). A
+    // connection of another kind that DNS Guardian leaves alone is "another connection".
+    private const string VpnAlsoHasItsOwnDns =
+        "A VPN or virtual network also uses its own DNS. Setting Quad9 does not change that.";
+
+    private const string AnotherConnectionAlsoHasItsOwnDns =
+        "Another connection also uses its own DNS. Setting Quad9 does not change that.";
+
+    private const string VpnAndAnotherConnectionAlsoHaveTheirOwnDns =
+        "A VPN or virtual network and another connection also use their own DNS. Setting Quad9 does not change that.";
 
     private const string NotManagedSentence = "Not managed by DNS Guardian.";
 
@@ -625,9 +633,8 @@ public static class HomeDescriber
                 FindFirst(evaluation, ProtectionFindingKind.SystemPolicyProhibitsDnsOverHttps));
         }
 
-        bool doesAnotherAdapterUseItsOwnDns =
-            evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork)
-            || HasFinding(evaluation, ProtectionFindingKind.OtherConnectionUsesUnencryptedDns);
+        bool doesAVpnUseItsOwnDns = evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
+        bool doesAnotherConnectionUseItsOwnDns = HasFinding(evaluation, ProtectionFindingKind.OtherConnectionUsesUnencryptedDns);
 
         HashSet<string> namesOfOwnConnections = connections
             .Select(connection => connection.Configuration.AdapterDisplayName)
@@ -727,9 +734,12 @@ public static class HomeDescriber
             whatUseQuad9Does = WhatUseQuad9UsuallyDoes;
         }
 
-        if (doesAnotherAdapterUseItsOwnDns)
+        if (doesAVpnUseItsOwnDns || doesAnotherConnectionUseItsOwnDns)
         {
-            secondarySentences.Add(OtherConnectionAlsoHasItsOwnDns);
+            secondarySentences.Add(
+                doesAVpnUseItsOwnDns && doesAnotherConnectionUseItsOwnDns ? VpnAndAnotherConnectionAlsoHaveTheirOwnDns
+                : doesAVpnUseItsOwnDns ? VpnAlsoHasItsOwnDns
+                : AnotherConnectionAlsoHasItsOwnDns);
         }
 
         return new HomeSummary(

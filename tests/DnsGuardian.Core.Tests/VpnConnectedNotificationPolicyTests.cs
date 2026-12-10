@@ -11,8 +11,9 @@ using Xunit;
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// One notification when a VPN or virtual network with its own DNS connects while the app
-/// is running (request 9, part F3).
+/// One notification the first time a VPN or virtual network with its own DNS is seen
+/// (request 9, part F3; owner's decision of 2026-12-10: not at later connects of the
+/// same one).
 /// </summary>
 public sealed class VpnConnectedNotificationPolicyTests
 {
@@ -27,20 +28,19 @@ public sealed class VpnConnectedNotificationPolicyTests
         TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Quad9", ipv4DnsServers: [IPAddress.Parse("10.2.0.1")]);
 
     [Fact]
-    public void TheFirstObservationAfterTheAppStarts_NeverNotifies_AndTakesWhatIsConnectedAsKnown()
+    public void TheVeryFirstObservationOnAPc_AnnouncesNothing()
     {
-        VpnConnectedNotificationStep step = Advance(adapterIdsConnectedBefore: null, Ethernet, Tunnel);
+        DnsMonitoringState state = DnsMonitoringState.Empty;
 
-        Assert.Empty(step.Notifications);
-        Assert.Equal([Tunnel.AdapterId], step.ConnectedAdapterIds);
+        Assert.Empty(Observe(ref state, Ethernet, Tunnel));
     }
 
     [Fact]
-    public void WhenATunnelAppears_OneNotificationSaysSoInTheCardsWords()
+    public void WhenATunnelIsSeenForTheFirstTime_OneNotificationSaysSoInTheCardsWords()
     {
-        VpnConnectedNotificationStep step = Advance(new HashSet<Guid>(), Ethernet, Tunnel);
+        DnsMonitoringState state = StateAfterSeeing(Ethernet);
 
-        ProtectionNotification notification = Assert.Single(step.Notifications);
+        ProtectionNotification notification = Assert.Single(Observe(ref state, Ethernet, Tunnel));
         Assert.Equal(ProtectionNotificationKind.VpnOrVirtualNetworkConnected, notification.Kind);
         Assert.Equal("VPN or virtual network connected", notification.Title);
         Assert.Equal(
@@ -51,24 +51,49 @@ public sealed class VpnConnectedNotificationPolicyTests
     [Fact]
     public void WhileItStaysConnected_NothingIsRepeated()
     {
-        VpnConnectedNotificationStep first = Advance(new HashSet<Guid>(), Ethernet, Tunnel);
-        VpnConnectedNotificationStep second = Advance(first.ConnectedAdapterIds, Ethernet, Tunnel);
+        DnsMonitoringState state = StateAfterSeeing(Ethernet);
+        Observe(ref state, Ethernet, Tunnel);
 
-        Assert.Empty(second.Notifications);
-        Assert.Equal([Tunnel.AdapterId], second.ConnectedAdapterIds);
+        Assert.Empty(Observe(ref state, Ethernet, Tunnel));
     }
 
     [Fact]
-    public void WhenItDisconnects_NothingIsSaid_AndConnectingAgainNotifiesAgain()
+    public void WhenItDisconnects_NothingIsSaid_AndConnectingAgainIsNotAnnouncedAgain()
     {
-        VpnConnectedNotificationStep connected = Advance(new HashSet<Guid>(), Ethernet, Tunnel);
+        DnsMonitoringState state = StateAfterSeeing(Ethernet);
+        Assert.Single(Observe(ref state, Ethernet, Tunnel));
 
-        VpnConnectedNotificationStep disconnected = Advance(connected.ConnectedAdapterIds, Ethernet);
-        Assert.Empty(disconnected.Notifications);
-        Assert.Empty(disconnected.ConnectedAdapterIds);
+        Assert.Empty(Observe(ref state, Ethernet));
+        Assert.Empty(Observe(ref state, Ethernet, Tunnel));
+    }
 
-        VpnConnectedNotificationStep connectedAgain = Advance(disconnected.ConnectedAdapterIds, Ethernet, Tunnel);
-        Assert.Single(connectedAgain.Notifications);
+    [Fact]
+    public void ATunnelSeenInAnEarlierRun_IsNotAnnouncedInThisOne()
+    {
+        // What is remembered is kept between runs, so a state that already holds the
+        // tunnel stands for DNS Guardian closed and started again.
+        DnsMonitoringState stateKeptFromAnEarlierRun = StateAfterSeeing(Ethernet, Tunnel);
+
+        Assert.Empty(Observe(ref stateKeptFromAnEarlierRun, Ethernet));
+        Assert.Empty(Observe(ref stateKeptFromAnEarlierRun, Ethernet, Tunnel));
+    }
+
+    [Fact]
+    public void ATunnelSeenBeforeWithoutDnsServers_IsAnnouncedWhenItHasThem()
+    {
+        NetworkAdapterDnsConfiguration tunnelWithoutDns = Tunnel with { EffectiveIpv4DnsServers = [] };
+        DnsMonitoringState state = StateAfterSeeing(Ethernet, tunnelWithoutDns);
+
+        Assert.Single(Observe(ref state, Ethernet, Tunnel));
+        Assert.Empty(Observe(ref state, Ethernet, Tunnel));
+    }
+
+    [Fact]
+    public void ATunnelWhoseDnsServersChange_IsNotAnnouncedAgain()
+    {
+        DnsMonitoringState state = StateAfterSeeing(Ethernet, Tunnel);
+
+        Assert.Empty(Observe(ref state, Ethernet, Tunnel with { EffectiveIpv4DnsServers = [IPAddress.Parse("10.2.0.2")] }));
     }
 
     [Fact]
@@ -77,17 +102,18 @@ public sealed class VpnConnectedNotificationPolicyTests
         NetworkAdapterDnsConfiguration withoutDns = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Virtual switch");
         NetworkAdapterDnsConfiguration notConnected = TestAdapters.Create(isOperational: false, TestAdapters.SoftwareEthernet, displayName: "Idle VPN", ipv4DnsServers: [IPAddress.Parse("10.8.0.1")]);
 
-        VpnConnectedNotificationStep step = Advance(new HashSet<Guid>(), Ethernet, withoutDns, notConnected);
+        DnsMonitoringState state = StateAfterSeeing(Ethernet);
 
-        Assert.Empty(step.Notifications);
+        Assert.Empty(Observe(ref state, Ethernet, withoutDns, notConnected));
     }
 
     [Fact]
     public void ANewWifiOrEthernetConnection_IsNotAnnouncedByThisNotification()
     {
-        VpnConnectedNotificationStep step = Advance(new HashSet<Guid>(), Ethernet);
+        DnsMonitoringState state = DnsMonitoringState.Empty;
+        Observe(ref state, Tunnel);
 
-        Assert.Empty(step.Notifications);
+        Assert.Empty(Observe(ref state, Tunnel, Ethernet));
     }
 
     [Fact]
@@ -101,14 +127,25 @@ public sealed class VpnConnectedNotificationPolicyTests
             ipv4DnsServers: [server],
             dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(server, "https://dns.work.example/dns-query", UsesWindowsKnownServerTemplate: false, AllowsFallbackToPlaintext: false)]);
 
-        VpnConnectedNotificationStep step = Advance(new HashSet<Guid>(), Ethernet, encryptedTunnel);
+        DnsMonitoringState state = StateAfterSeeing(Ethernet);
 
         Assert.Equal(
             "\"Work VPN\" (Test adapter description) uses its own DNS · encryption required. Not managed by DNS Guardian.",
-            Assert.Single(step.Notifications).Message);
+            Assert.Single(Observe(ref state, Ethernet, encryptedTunnel)).Message);
     }
 
-    private static VpnConnectedNotificationStep Advance(IReadOnlySet<Guid>? adapterIdsConnectedBefore, params NetworkAdapterDnsConfiguration[] adapters)
+    private static DnsMonitoringState StateAfterSeeing(params NetworkAdapterDnsConfiguration[] adapters)
+    {
+        DnsMonitoringState state = DnsMonitoringState.Empty;
+        Observe(ref state, adapters);
+        return state;
+    }
+
+    /// <summary>
+    /// One observation, taken through the watch as the app does: the changes it finds
+    /// are what the policy decides from.
+    /// </summary>
+    private static IReadOnlyList<ProtectionNotification> Observe(ref DnsMonitoringState state, params NetworkAdapterDnsConfiguration[] adapters)
     {
         DnsObservation observation = new(
             ObservationTime,
@@ -119,6 +156,8 @@ public sealed class VpnConnectedNotificationPolicyTests
         DnsProtectionEvaluation evaluation = DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn);
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely: false);
 
-        return VpnConnectedNotificationPolicy.Advance(adapterIdsConnectedBefore, homeSummary, observation);
+        DnsMonitoringStep step = DnsProtectionWatch.Advance(state, observation, evaluation, wasChangeMadeByDnsGuardian: false, isResultOfUsersOwnChange: false);
+        state = step.NewState;
+        return VpnConnectedNotificationPolicy.Decide(step.NewChanges, homeSummary, observation);
     }
 }

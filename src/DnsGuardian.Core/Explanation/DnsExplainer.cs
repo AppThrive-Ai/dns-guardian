@@ -126,7 +126,8 @@ public static class DnsExplainer
     /// <summary>
     /// Says who answers this PC's lookups, as far as that can be known from the settings
     /// alone: providers DNS Guardian recognizes by name, the local network (usually the
-    /// router), other addresses as not recognized, and the DNS of a VPN or other connection.
+    /// router), other addresses as not recognized, and the DNS of a VPN, a virtual network or
+    /// another connection DNS Guardian leaves alone.
     /// </summary>
     /// <remarks>
     /// Nothing is looked up to find out who owns an address. Behind a router the real
@@ -167,16 +168,19 @@ public static class DnsExplainer
             .ToList();
         // A VPN or virtual network's servers are not part of the evaluation's own list:
         // they do not count towards the state. They are still said here.
-        List<IPAddress> serversOfOtherConnections = evaluation.UnrecognizedServerAddresses
+        List<IPAddress> serversOfVpnsOrVirtualNetworks = observation.ActiveVpnOrVirtualAdaptersWithDns
+            .SelectMany(adapter => adapter.GetDnsServers(AddressFamily.InterNetwork)
+                .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6)))
+            .Where(server => !server.IsWindowsPlaceholderAddress)
+            .Select(server => server.ServerAddress)
             .Where(address => !serversOfUsersConnections.Contains(address))
-            .Concat(observation.ActiveVpnOrVirtualAdaptersWithDns
-                .SelectMany(adapter => adapter.GetDnsServers(AddressFamily.InterNetwork)
-                    .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6)))
-                .Where(server => !server.IsWindowsPlaceholderAddress)
-                .Select(server => server.ServerAddress)
-                .Where(address => !serversOfUsersConnections.Contains(address)))
             .Distinct()
             .ToList();
+        List<IPAddress> serversOfConnectionsOfAnotherKind = evaluation.UnrecognizedServerAddresses
+            .Where(address => !serversOfUsersConnections.Contains(address) && !serversOfVpnsOrVirtualNetworks.Contains(address))
+            .Distinct()
+            .ToList();
+        List<IPAddress> serversOfOtherConnections = [.. serversOfConnectionsOfAnotherKind, .. serversOfVpnsOrVirtualNetworks];
         List<IPAddress> otherUnrecognizedServers = evaluation.UnrecognizedServerAddresses
             .Except(localNetworkServers)
             .Except(serversOfOtherConnections)
@@ -196,8 +200,13 @@ public static class DnsExplainer
 
         if (serversOfOtherConnections.Count > 0)
         {
+            // One name for it everywhere: "VPN or virtual network" (owner, 2026-12-10).
+            string whoHasItsOwnDns =
+                serversOfConnectionsOfAnotherKind.Count == 0 ? "A VPN or virtual network on this PC has its own DNS"
+                : serversOfVpnsOrVirtualNetworks.Count == 0 ? "Another connection on this PC has its own DNS"
+                : "A VPN or virtual network and another connection on this PC have their own DNS";
             sentences.Add(
-                $"A VPN or other connection on this PC has its own DNS ({JoinAddressesWithAnd(serversOfOtherConnections)}), chosen by whoever provides that connection. Some lookups may go there.");
+                $"{whoHasItsOwnDns} ({JoinAddressesWithAnd(serversOfOtherConnections)}), chosen by whoever provides that connection. Some lookups may go there.");
         }
 
         return string.Join(" ", sentences);

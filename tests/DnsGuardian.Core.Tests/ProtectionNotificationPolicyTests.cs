@@ -222,4 +222,16 @@ public sealed class ProtectionNotificationPolicyTests
         Assert.InRange(notification.Title.Length, 1, LongestTitleWindowsShows);
         Assert.InRange(notification.Message.Length, 1, LongestMessageWindowsShows);
     }
+
+    [Fact]
+    public void ConnectionsSeenForTheFirstTime_AreSaidToBeNew_AfterThoseThatChanged()
+    {
+        ProtectionNotification? oneNew = ProtectionNotificationPolicy.Decide(
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured, "Quad9"), NoAdaptersChanged, haveDnsServersChanged: true, ["Ethernet 2"]);
+        ProtectionNotification? twoNewAndOneChanged = ProtectionNotificationPolicy.Decide(
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured, "Quad9"), ["Wi-Fi"], haveDnsServersChanged: true, ["Ethernet 2", "Ethernet 3"]);
+
+        Assert.Equal("Ethernet 2 is a new connection. DNS was secured before.", oneNew?.Message);
+        Assert.Equal("The DNS settings of Wi-Fi changed. Ethernet 2 and Ethernet 3 are new connections. DNS was secured before.", twoNewAndOneChanged?.Message);
+    }
 }

@@ -251,10 +251,11 @@
                                     <!-- After Turn on, this text is replaced by what came of it, and the button becomes Dismiss. -->
                                     <TextBlock x:Name="StartWithWindowsCardMessageText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="DNS Guardian then watches from the notification area and tells you when your DNS protection changes. It only observes." />
                                 </StackPanel>
+                                <!-- The button stands before the X here, so that Tab reaches it first, as on a result card. -->
+                                <Button x:Name="TurnOnStartWithWindowsButton" Grid.Row="1" Grid.ColumnSpan="2" Content="Turn on" Click="OnTurnOnStartWithWindowsClicked" HorizontalAlignment="Right" />
                                 <Button x:Name="CloseStartWithWindowsOfferButton" Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                                     <FontIcon Glyph="&#xE711;" FontSize="12" />
                                 </Button>
-                                <Button x:Name="TurnOnStartWithWindowsButton" Grid.Row="1" Grid.ColumnSpan="2" Content="Turn on" Click="OnTurnOnStartWithWindowsClicked" HorizontalAlignment="Right" />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -512,7 +513,7 @@
                                 Toggled="OnShowNotificationsChanged" />
                             <toolkit:SettingsExpander.Items>
                                 <toolkit:SettingsCard ContentAlignment="Left">
-                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, and when a VPN or virtual network with its own DNS connects. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, and the first time a VPN or virtual network with its own DNS connects. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
                                 </toolkit:SettingsCard>
                                 <toolkit:SettingsCard Header="Show a test notification">
                                     <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />

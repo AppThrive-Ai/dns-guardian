@@ -17,7 +17,7 @@ public enum ProtectionNotificationKind
     /// <summary>The state is the same, but something other than DNS Guardian changed who provides DNS.</summary>
     DnsProviderChanged = 3,
 
-    /// <summary>A VPN or virtual network with its own DNS servers connected. The state did not change.</summary>
+    /// <summary>A VPN or virtual network with its own DNS servers was seen for the first time. The state did not change.</summary>
     VpnOrVirtualNetworkConnected = 4,
 }
 
@@ -54,6 +54,11 @@ public static class ProtectionNotificationPolicy
     /// with Internet access. A provider is only reported as changed when they do: giving a
     /// name to servers already in use is not a change.
     /// </param>
+    /// <param name="namesOfConnectionsSeenForTheFirstTime">
+    /// The connections DNS Guardian just saw for the first time. Nothing on such a
+    /// connection was changed, so it is not said to have changed: it is called a new
+    /// connection (re-check of build 0.1.1110.0). Used only to say what happened.
+    /// </param>
     /// <returns>The notification to show, or null to stay quiet.</returns>
     public static ProtectionNotification? Decide(
         DnsProtectionState? lastStateWithInternet,
@@ -61,10 +66,12 @@ public static class ProtectionNotificationPolicy
         string? lastProviderDescription,
         DnsProtectionEvaluation evaluation,
         IReadOnlyList<string> namesOfAdaptersChangedByOthers,
-        bool haveDnsServersChanged)
+        bool haveDnsServersChanged,
+        IReadOnlyList<string>? namesOfConnectionsSeenForTheFirstTime = null)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
         ArgumentNullException.ThrowIfNull(namesOfAdaptersChangedByOthers);
+        namesOfConnectionsSeenForTheFirstTime ??= [];
 
         // No Internet access is a connection matter, not a security event, and a first
         // evaluation is not a change.
@@ -77,11 +84,18 @@ public static class ProtectionNotificationPolicy
         string providers = DnsProtectionDescriber.DescribeProviders(evaluation);
 
         // The title is the state's name, exactly as the window shows it. The body is the
-        // cause, when a connection was seen to change other than by DNS Guardian, and one
-        // fact (docs/ux-brief.md, "Notifications"). It asks nothing of the reader.
+        // cause, when a connection was seen to change other than by DNS Guardian or was
+        // seen for the first time, and one fact (docs/ux-brief.md, "Notifications"). It
+        // asks nothing of the reader.
         string cause = namesOfAdaptersChangedByOthers.Count == 0
             ? string.Empty
             : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
+        cause += namesOfConnectionsSeenForTheFirstTime.Count switch
+        {
+            0 => string.Empty,
+            1 => $"{namesOfConnectionsSeenForTheFirstTime[0]} is a new connection. ",
+            _ => $"{string.Join(" and ", namesOfConnectionsSeenForTheFirstTime)} are new connections. ",
+        };
 
         if (evaluation.State < lastStateWithInternet)
         {

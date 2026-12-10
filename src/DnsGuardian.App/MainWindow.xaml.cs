@@ -65,10 +65,6 @@ public sealed partial class MainWindow : Window
     // shows one only when the last thing the person used was the keyboard.
     private bool wasLastInputFromKeyboard;
 
-    // The VPN or virtual networks with their own DNS that were connected at the last
-    // observation compared, or null before the first one since the app started.
-    private IReadOnlySet<Guid>? vpnOrVirtualAdapterIdsConnected;
-
     // The title bar's two texts, found once, and the widths they need when whole.
     private TextBlock? titleBarTitleTextBlock;
     private TextBlock? titleBarSubtitleTextBlock;
@@ -267,6 +263,21 @@ public sealed partial class MainWindow : Window
         SetToolTipForThePointerOnly(CheckAgainButton, "Check again");
         SetToolTipForThePointerOnly(CloseIntroductionButton, "Close this introduction");
         SetToolTipForThePointerOnly(CloseStartWithWindowsOfferButton, "Close this offer");
+
+        // The X of a result card is a part of Windows' own control, which gives it the
+        // tooltip "Close" when the card is first drawn. It is replaced then: every
+        // result is shown in this one card (issue 30, build 0.1.1110.0).
+        ChangeResultInfoBar.SizeChanged += (_, _) =>
+        {
+            if (FindButtonByName(ChangeResultInfoBar, "CloseButton") is Button closeResultButton)
+            {
+                SetToolTipForThePointerOnly(closeResultButton, "Close");
+            }
+        };
+
+        // The adapters' rows are all drawn, so that the page's height is exact and the
+        // mouse wheel reaches its end (issue 32).
+        DrawAllAdapterRowsOnceTheListExists();
         HomeStatusRow.SizeChanged += (_, _) => PlaceHomeAction();
         AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
         AppTitleBar.Loaded += (_, _) => TrimTitleBarText();
@@ -684,7 +695,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        titleBarBackButton ??= FindTitleBarBackButton(AppTitleBar);
+        titleBarBackButton ??= FindButtonByName(AppTitleBar, "PART_BackButton");
         if (titleBarBackButton is null)
         {
             PageTitleText.IsTabStop = true;
@@ -740,19 +751,22 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(button, toolTip);
     }
 
-    /// <summary>Finds the Back button inside the title bar control, by the name Windows gives that part.</summary>
-    private static Button? FindTitleBarBackButton(DependencyObject parent)
+    /// <summary>
+    /// Finds a button inside one of Windows' controls by the name Windows gives that
+    /// part: Back in the title bar, the X of a result card.
+    /// </summary>
+    private static Button? FindButtonByName(DependencyObject parent, string partName)
     {
         int childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
         for (int childIndex = 0; childIndex < childCount; childIndex++)
         {
             DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, childIndex);
-            if (child is Button { Name: "PART_BackButton" } backButton)
+            if (child is Button foundButton && foundButton.Name == partName)
             {
-                return backButton;
+                return foundButton;
             }
 
-            if (FindTitleBarBackButton(child) is Button foundDeeper)
+            if (FindButtonByName(child, partName) is Button foundDeeper)
             {
                 return foundDeeper;
             }
@@ -1405,13 +1419,26 @@ public sealed partial class MainWindow : Window
 
             groupOfCardBefore = evidenceRow.Group;
 
-            // The mark stands in the header, at the right of the name. As the card's
-            // control it would move under the text in a narrow window, as every
+            // The mark stands in the header, at the right of the card's words. As the
+            // card's control it would move under the text in a narrow window, as every
             // card's control does, and the narrow window is this app's ordinary one.
+            // The description is drawn here too, under the name, and not as the card's
+            // own: the mark is then in the middle of the card's height whatever the
+            // number of lines, level with the arrow, and the marks of all cards stand
+            // in one column (re-check of build 0.1.1110.0).
             Grid headerGrid = new() { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
             headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            headerGrid.Children.Add(new TextBlock { Text = evidenceRow.ConnectionName, TextWrapping = TextWrapping.Wrap });
+            StackPanel cardWords = new();
+            cardWords.Children.Add(new TextBlock { Text = evidenceRow.ConnectionName, TextWrapping = TextWrapping.Wrap });
+            cardWords.Children.Add(new TextBlock
+            {
+                Text = evidenceRow.HomeCardDescription,
+                // A style, not a brush: a style's color follows the theme (App.xaml).
+                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap,
+            });
+            headerGrid.Children.Add(cardWords);
             IconElement stateMark = CreateConnectionStateMark(evidenceRow);
             stateMark.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(stateMark, 1);
@@ -1431,7 +1458,6 @@ public sealed partial class MainWindow : Window
             Controls.PageLinkCard connectionCard = new()
             {
                 Header = headerGrid,
-                Description = evidenceRow.HomeCardDescription,
                 HeaderIcon = new FontIcon { Glyph = GetConnectionKindGlyph(evidenceRow.Category) },
                 Tag = nameof(AppPage.Details),
             };
@@ -1501,7 +1527,7 @@ public sealed partial class MainWindow : Window
             {
                 Style = (Style)Application.Current.Resources["DnsGuardianStateNoInternetIconStyle"],
                 Glyph = "\uE946",
-                FontSize = 14,
+                FontSize = 16,
             };
         }
         else
@@ -1923,14 +1949,12 @@ public sealed partial class MainWindow : Window
         }
 
         // A VPN or virtual network with its own DNS does not change the state at the
-        // top, so its connecting is said once by a notification of its own. What is
-        // connected at the first observation after the app starts is taken as known.
+        // top, so it is said once by a notification of its own: the first time it is
+        // seen, and not when the same one connects again.
         // This only informs: nothing is changed or put back because a VPN connected.
-        VpnConnectedNotificationStep vpnStep = VpnConnectedNotificationPolicy.Advance(vpnOrVirtualAdapterIdsConnected, homeSummary, observation);
-        vpnOrVirtualAdapterIdsConnected = vpnStep.ConnectedAdapterIds;
         if (appPreferences.ShowNotifications)
         {
-            foreach (ProtectionNotification vpnNotification in vpnStep.Notifications)
+            foreach (ProtectionNotification vpnNotification in VpnConnectedNotificationPolicy.Decide(monitoringStep.NewChanges, homeSummary, observation))
             {
                 NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, IsWarning: false, GetStateIconName(evaluation.State)));
             }
@@ -1995,11 +2019,13 @@ public sealed partial class MainWindow : Window
             _ => "NotSecured",
         };
 
-        // The eye says that lookups can be seen; the two locks are the line icons.
-        IconElement resultIcon = stateName == "NotSecured"
-            ? new FontIcon { Glyph = "\uE890", FontSize = 18 }
+        // The eye says that lookups can be seen; the two locks are the line icons. A
+        // VPN or virtual network without required encryption gets the sign for
+        // information, in the gray that judges nothing, as its card on Home has.
+        IconElement resultIcon = row.IsMarkNeutral ? new FontIcon { Glyph = "\uE946", FontSize = 18 }
+            : stateName == "NotSecured" ? new FontIcon { Glyph = "\uE890", FontSize = 18 }
             : new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true };
-        resultIcon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        resultIcon.Style = (Style)Application.Current.Resources[row.IsMarkNeutral ? "DnsGuardianStateNoInternetIconStyle" : $"DnsGuardianState{stateName}IconStyle"];
         resultIcon.Width = 22;
         resultIcon.Height = 22;
         resultIcon.VerticalAlignment = VerticalAlignment.Center;
@@ -2734,6 +2760,51 @@ public sealed partial class MainWindow : Window
                 Description = factsGrid,
             });
         }
+    }
+
+    /// <summary>
+    /// Gives the list inside "All network adapters" a layout that draws every row
+    /// (<see cref="Controls.WholeListLayout"/>).
+    /// </summary>
+    /// <remarks>
+    /// The list is a part of the group's own control and is made only when the group
+    /// is first opened, after the event that says it was opened (seen on local build
+    /// 0.1.731.0: the first opening still had the ordinary layout). So it is looked
+    /// for whenever the group is laid out, until it is there, and then no more.
+    /// </remarks>
+    private void DrawAllAdapterRowsOnceTheListExists()
+    {
+        void OnAdaptersGroupLaidOut(object? sender, object eventArguments)
+        {
+            if (FindDescendant<ItemsRepeater>(AdaptersExpander) is ItemsRepeater adapterRows)
+            {
+                adapterRows.Layout = new Controls.WholeListLayout();
+                AdaptersExpander.LayoutUpdated -= OnAdaptersGroupLaidOut;
+            }
+        }
+
+        AdaptersExpander.LayoutUpdated += OnAdaptersGroupLaidOut;
+    }
+
+    private static TElement? FindDescendant<TElement>(DependencyObject parent)
+        where TElement : DependencyObject
+    {
+        int childCount = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
+        for (int childIndex = 0; childIndex < childCount; childIndex++)
+        {
+            DependencyObject child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, childIndex);
+            if (child is TElement found)
+            {
+                return found;
+            }
+
+            if (FindDescendant<TElement>(child) is TElement foundDeeper)
+            {
+                return foundDeeper;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

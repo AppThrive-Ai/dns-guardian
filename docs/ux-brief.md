@@ -591,8 +591,9 @@ section holds.
     could not be confirmed, keep "DNS Guardian could not confirm how lookups are set up"
     with `Use Quad9`, as in section 3.
     Mixed case: the person's own connection leads, `Use Quad9` is in accent, and the
-    secondary line adds "A VPN or other connection also uses its own DNS. Setting Quad9
-    does not change that."
+    secondary line adds "A VPN or virtual network also uses its own DNS. Setting Quad9
+    does not change that." ("Another connection also uses ..." for a connection of
+    another kind; decision 46.)
 14. **Extra evidence rows.** One per adapter that is a cause, after the person's own
     connections: "<adapter name>, not encrypted. Not managed by DNS Guardian." (or
     "encryption preferred, fallback allowed"), right-hand label "Its own DNS". In the
@@ -1446,9 +1447,36 @@ section holds.
       is introduced by its kind and set in quotation marks.
     - **One notification,** "VPN or virtual network connected", when such an adapter
       connects while the app runs; never at start, never repeated, none on disconnect.
+      (Changed by decision 46: the first time that VPN is seen, and not again.)
     - Not confirmed on the development PC: the notification itself (the tunnel was not
       connected or disconnected there), a VPN connection made in Windows Settings,
       Wi-Fi, cellular and Bluetooth adapters, contrast themes.
+46. **After the acceptance re-check of build 0.1.1110.0 (owner, 2026-12-10).**
+    - **One name:** "VPN or virtual network", also in Home's secondary line and in
+      "Who answers" on Details, which said "VPN or other connection". A connection of
+      another kind that DNS Guardian leaves alone is "another connection".
+    - **The marks stand in one column.** On Home each connection card's mark is level
+      with the card's arrow, whatever the number of lines, and the information mark is
+      as large as the lock. The card's description is drawn under the name inside the
+      card's header for this; it looks as before.
+    - **History:** the row of a VPN or virtual network without required encryption
+      carries the gray information mark, not the orange eye.
+    - **The VPN notification is sent once for each VPN:** the first time DNS Guardian
+      sees it with DNS servers, which is when History gets its row "First seen". Not
+      at later connects of the same one, also not after DNS Guardian was closed and
+      started. A VPN never seen before is announced also when it is found connected
+      at the start (developer's reading of "the first time"; before, nothing found at
+      the start was announced).
+    - **A connection seen for the first time is not said to have changed.** The
+      notification's cause reads "<name> is a new connection." where it read "The DNS
+      settings of <name> changed." (developer's proposal for the wording). A VPN or
+      virtual network is never named as the cause: it does not count towards the
+      state.
+    - **Tooltips under the pointer only** now also on the X of every result card
+      (issue 30). On the card "Start with Windows?" Tab reaches `Turn on` before the
+      X (issue 31). On Technical details all rows of "All network adapters" are
+      drawn, so that the mouse wheel reaches the end of the page in the smallest
+      window (issue 32).
 
 
 ### Wording from the mock-ups

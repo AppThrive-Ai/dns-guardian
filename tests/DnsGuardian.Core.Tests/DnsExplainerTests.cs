@@ -591,7 +591,7 @@ public sealed class DnsExplainerTests
         DnsExplanation explanation = Explain(CreateVpnObservation());
 
         Assert.DoesNotContain("router", explanation.WhoAnswersYourLookups, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("A VPN or other connection on this PC has its own DNS", explanation.WhoAnswersYourLookups, StringComparison.Ordinal);
+        Assert.Contains("A VPN or virtual network on this PC has its own DNS", explanation.WhoAnswersYourLookups, StringComparison.Ordinal);
         Assert.Contains(VpnDnsAddress.ToString(), explanation.WhoAnswersYourLookups, StringComparison.Ordinal);
     }
 

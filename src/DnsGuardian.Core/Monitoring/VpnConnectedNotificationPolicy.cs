@@ -4,23 +4,25 @@ using DnsGuardian.Core.Observation;
 
 namespace DnsGuardian.Core.Monitoring;
 
-/// <summary>What one observation led to for the notification about a VPN or virtual network.</summary>
-/// <param name="ConnectedAdapterIds">The VPN or virtual networks with their own DNS that are connected now: what to compare the next observation with.</param>
-/// <param name="Notifications">One notification for each that was not connected at the observation before. Usually none.</param>
-public sealed record VpnConnectedNotificationStep(
-    IReadOnlySet<Guid> ConnectedAdapterIds,
-    IReadOnlyList<ProtectionNotification> Notifications);
-
 /// <summary>
 /// Decides when the person is told that a VPN or virtual network with its own DNS
-/// servers has connected (owner's decision of 2026-12-09, request 9 part F3).
+/// servers has connected (owner's decisions of 2026-12-09, request 9 part F3, and of
+/// 2026-12-10 after the re-check of build 0.1.1110.0).
 /// </summary>
 /// <remarks>
 /// <para>
-/// Once when such an adapter appears while the app is running; never for the first
-/// observation after the app starts, never again while it stays connected, and not when
-/// it disconnects. The state at the top does not change with a VPN, so without this
-/// nothing would say that some lookups may now go elsewhere.
+/// Once for each such adapter: at the observation in which DNS Guardian sees it with
+/// DNS servers for the first time. Not again when the same one disconnects and
+/// connects, also not after DNS Guardian was closed and started, because the adapters
+/// seen are remembered between runs (<see cref="DnsMonitoringState.LastObservedAdapters"/>).
+/// Nothing is said when it disconnects. The state at the top does not change with a
+/// VPN, so without this nothing would say that some lookups may now go elsewhere.
+/// </para>
+/// <para>
+/// "For the first time" is what the History page calls "First seen": the same
+/// comparison decides both, so that the notification and the History row agree. The
+/// very first observation DNS Guardian makes on a PC records nothing and announces
+/// nothing: there is nothing to compare it with.
 /// </para>
 /// <para>
 /// A notification only informs. It never changes DNS, and nothing is put back or
@@ -32,32 +34,31 @@ public static class VpnConnectedNotificationPolicy
     /// <summary>The notification's title.</summary>
     public const string Title = "VPN or virtual network connected";
 
-    /// <summary>Compares the VPN or virtual networks connected now with those connected before.</summary>
-    /// <param name="adapterIdsConnectedBefore">
-    /// Those connected at the observation before, or null when this is the first
-    /// observation since the app started: what is connected then is taken as known.
-    /// </param>
+    /// <summary>Finds the VPN or virtual networks that were seen with DNS servers for the first time in this observation.</summary>
+    /// <param name="newChanges">The configuration changes found in this observation (<see cref="DnsMonitoringStep.NewChanges"/>).</param>
     /// <param name="homeSummary">Home's description of the observation made now: the cards' own words are used.</param>
     /// <param name="observation">The observation made now, from the debounced reevaluation.</param>
-    public static VpnConnectedNotificationStep Advance(
-        IReadOnlySet<Guid>? adapterIdsConnectedBefore,
+    /// <returns>One notification for each. Usually none.</returns>
+    public static IReadOnlyList<ProtectionNotification> Decide(
+        IReadOnlyList<DnsConfigurationChangeEvent> newChanges,
         HomeSummary homeSummary,
         DnsObservation observation)
     {
+        ArgumentNullException.ThrowIfNull(newChanges);
         ArgumentNullException.ThrowIfNull(homeSummary);
         ArgumentNullException.ThrowIfNull(observation);
 
-        List<ObservedNetworkAdapter> connectedNow = observation.ActiveVpnOrVirtualAdaptersWithDns.ToList();
-        HashSet<Guid> connectedAdapterIds = connectedNow.Select(adapter => adapter.Configuration.AdapterId).ToHashSet();
-        if (adapterIdsConnectedBefore is null)
-        {
-            return new VpnConnectedNotificationStep(connectedAdapterIds, []);
-        }
+        // An adapter that was seen before without DNS servers, and has them now, is
+        // also seen with its own DNS for the first time.
+        HashSet<Guid> adapterIdsSeenWithDnsForTheFirstTime = newChanges
+            .Where(change => change.PreviousConfiguration is null || !change.PreviousConfiguration.HasDnsServers)
+            .Select(change => change.NewConfiguration.AdapterId)
+            .ToHashSet();
 
         List<ProtectionNotification> notifications = [];
-        foreach (ObservedNetworkAdapter adapter in connectedNow)
+        foreach (ObservedNetworkAdapter adapter in observation.ActiveVpnOrVirtualAdaptersWithDns)
         {
-            if (adapterIdsConnectedBefore.Contains(adapter.Configuration.AdapterId))
+            if (!adapterIdsSeenWithDnsForTheFirstTime.Contains(adapter.Configuration.AdapterId))
             {
                 continue;
             }
@@ -80,6 +81,6 @@ public static class VpnConnectedNotificationPolicy
                 $"\"{card.ConnectionName}\" ({card.Source}) uses {whoAnswers} · {assessment}. Not managed by DNS Guardian."));
         }
 
-        return new VpnConnectedNotificationStep(connectedAdapterIds, notifications);
+        return notifications;
     }
 }

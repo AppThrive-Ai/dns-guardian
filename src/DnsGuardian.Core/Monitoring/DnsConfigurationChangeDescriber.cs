@@ -52,6 +52,15 @@ public sealed record DnsChangeListRow(
     public string? Headline { get; init; }
 
     /// <summary>
+    /// True when the row's mark judges nothing: the settings after the change are those
+    /// of a VPN or virtual network for which Windows holds no required encryption.
+    /// Lookups to its DNS server may be encrypted by the tunnel itself, which DNS
+    /// Guardian cannot see, so the row carries the sign for information, as the
+    /// connection's card on Home and Details does (owner, 2026-12-10).
+    /// </summary>
+    public bool IsMarkNeutral { get; init; }
+
+    /// <summary>
     /// The row with its full detail, for a screen reader, which reads the same whether
     /// the row is open or not.
     /// </summary>
@@ -162,7 +171,11 @@ public static class DnsConfigurationChangeDescriber
             DescribeAddresses(change.NewConfiguration),
             DescribeSettings(change.NewConfiguration),
             change.PreviousConfiguration is null ? null : DescribeDnsOverHttpsAddresses(change.PreviousConfiguration),
-            DescribeDnsOverHttpsAddresses(change.NewConfiguration));
+            DescribeDnsOverHttpsAddresses(change.NewConfiguration))
+        {
+            IsMarkNeutral = change.NewConfiguration.IsVpnOrVirtualNetwork
+                && DescribeLevel(change.NewConfiguration) != RecordedEncryptionLevel.EncryptionRequired,
+        };
     }
 
     /// <summary>Says what is known about who made a change.</summary>
