@@ -350,11 +350,12 @@
                     </StackPanel>
 
                     <!--
-                        Quad9's documented test lookup (request 11). Only the button starts
-                        it: never a timer, a network change, the start of the app or Check
-                        again. It is information beside the state and never decides it.
-                        After a test the description gives way to the result until the page
-                        is left or the test is run again.
+                        Quad9's documented test lookup (request 11). The button makes it
+                        at once. It is also made by itself (request 13): at the first
+                        reading, on Check again and after a change, at most once a minute
+                        and never on a timer. It is information beside the state and never
+                        decides it. The result stands in the description's place for as
+                        long as the settings it was made for stay as they are.
                     -->
                     <toolkit:SettingsCard x:Name="AskQuad9Card" Header="Ask Quad9">
                         <toolkit:SettingsCard.HeaderIcon>
@@ -487,7 +488,7 @@
                                         <StackPanel Spacing="8">
                             <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. DNS Guardian is not connected with Quad9." />
                             <TextBlock TextWrapping="Wrap" Text="If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
-                            <TextBlock TextWrapping="Wrap" Text="After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers, and Quad9's test name once, to say how that lookup reached Quad9. The Test button on Details makes that second lookup again when you press it, and never otherwise." />
+                            <TextBlock TextWrapping="Wrap" Text="After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers, and Quad9's test name once, to say how that lookup reached Quad9. That second lookup is also made when the app starts, when you choose Check again, after a network or DNS change, and when you press Test on Details: at most once a minute by itself, and never on a timer." />
                                         </StackPanel>
                                         <StackPanel x:Name="ProvidersPanel" Spacing="12" />
                                     </StackPanel>

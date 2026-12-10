@@ -215,7 +215,9 @@ changed: `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces`,
 `SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces`,
 `SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters`, and, added on
 2026-12-10 for the rules, `SYSTEM\CurrentControlSet\Services\Dnscache\Parameters` and
-`SOFTWARE\Policies\Microsoft\Windows NT\DNSClient` (when it exists). The DNS
+`SOFTWARE\Policies\Microsoft\Windows NT\DNSClient` (when it does not exist, the nearest key
+above it that does, no higher than `SOFTWARE\Policies`, so that a first DNS policy is
+noticed when it appears). The DNS
 settings themselves are read through Windows functions, not from the registry.
 
 The `Start with Windows` choice is kept by Windows as the state of the package's startup task,
@@ -244,10 +246,15 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
 - **One lookup of Quad9's test name (added 2026-12-10).** Quad9 documents a name that only
   Quad9 answers, `proto.on.quad9.net`, whose answer says how the lookup reached Quad9
   (encrypted over DNS over HTTPS, as plain DNS, and so on). DNS Guardian asks Windows to
-  look it up at two moments and at no other: once after `Use Quad9` (either service)
-  changed your settings and the change was kept, and each time you press `Test` on the card
-  "Ask Quad9" on the Details page. Never on a timer, never when the network changes, never
-  when the app starts, never by `Check again`. Windows makes the lookup through whichever
+  look it up at these moments and at no other (changed on 2026-12-10, later the same day:
+  until then only after `Use Quad9` and when `Test` was pressed): after `Use Quad9`
+  (either service) changed your settings and the change was kept; each time you press
+  `Test` on the card "Ask Quad9" on the Details page; and by itself at the first reading
+  after the app starts, when you choose `Check again`, and after a network or DNS change
+  when what the app observed has changed. By itself it is made only while Windows reports
+  normal Internet access, at most once a minute (a change within that minute is tested
+  once, when the minute is over), and never on a timer: without one of those events
+  nothing is looked up, however long the app runs. Windows makes the lookup through whichever
   DNS servers it uses for any lookup, with its cache bypassed. The receiver learns one
   lookup of that name, from your address as for any lookup. If Quad9 is your DNS service,
   that is Quad9. If another service is in use (your router's, your Internet provider's, a

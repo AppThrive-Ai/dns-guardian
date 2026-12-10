@@ -259,7 +259,9 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
   Windows make one test lookup (`IDnsAnswerCheck`) before the change is kept. After a
   change to Quad9 was kept, and when the person presses `Test` on Details, the app has
   Windows look up Quad9's test name (`IDnsTestLookup`, `Quad9ProtocolTest`; added
-  2026-12-10). That lookup takes no part in keeping a change or putting it back.
+  2026-12-10). That lookup takes no part in keeping a change or putting it back. Since request 13
+  it is also made by itself, when `Quad9TestSchedule` says one is due: at the first
+  reading, on `Check again` and after a change, at most once a minute, never on a timer.
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show

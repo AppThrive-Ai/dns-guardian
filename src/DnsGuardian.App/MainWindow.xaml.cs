@@ -76,9 +76,21 @@ public sealed partial class MainWindow : Window
     // words stand in one place.
     private string? askQuad9Description;
 
-    // Counts the tests started and the result cards shown, so that a reply that comes
-    // after the page was left, or after another result took the card, is dropped.
-    private int askQuad9TestsStarted;
+    // Quad9's test: what was observed when the last one was made, its result while it
+    // is current, when it was made, and what is needed to make one by itself at most
+    // once a minute (request 13). The timer is the wait for that minute to end and
+    // fires once; nothing here repeats.
+    private string whatIsObservedNow = string.Empty;
+    private string? whatWasObservedAtQuad9Test;
+    private DnsGuardian.Core.Quad9Test.Quad9TestReport? quad9TestReport;
+    private DateTimeOffset? quad9TestedAt;
+    private Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?>? quad9TestRunning;
+    private DateTimeOffset? lastQuad9TestMadeByItselfAtUtc;
+    private bool isQuad9TestWaitingForTheMinuteToEnd;
+    private DispatcherQueueTimer? quad9TestTimer;
+
+    // Counts the result cards shown, so that a reply that comes after another result
+    // took the card is dropped.
     private int changeResultsShown;
 
     // Reads Windows again when a notification about who is asked first, held back so
@@ -651,11 +663,6 @@ public sealed partial class MainWindow : Window
             pagesBehindCurrentPage.Clear();
         }
 
-        // A test's result stays until Details is left.
-        if (page != AppPage.Details)
-        {
-            ResetAskQuad9Card();
-        }
 
         // A page opens with its sections closed, each time it is opened.
         foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
@@ -1320,6 +1327,10 @@ public sealed partial class MainWindow : Window
         if (!isEarlyObservation)
         {
             WatchForChanges(observation, evaluation, homeSummary);
+
+            // Quad9's test, made by itself when the rule says one is due. After the
+            // watch: it informs only and takes no part in what is compared or notified.
+            ConsiderQuad9TestMadeByItself(observation, homeSummary);
 
             // The latest change may be the one just recorded.
             ShowCheckedAndLastChange();
@@ -2908,20 +2919,140 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Asks Quad9 once after it was set, and adds what it answered as the last sentence
-    /// of the result card, if that card is still the one shown. Without the second
-    /// lookup that names another DNS service: that one is for the Test button only.
+    /// After Quad9 was set and kept, adds what Quad9's test found as the last sentence
+    /// of the result card, if that card is still the one shown. The test is the one
+    /// made by itself for the settings as they now are; when that one waits for its
+    /// minute to end, one is made here. Never with the lookups that name another DNS
+    /// service: those are for the Test button only.
     /// </summary>
     private async Task AddQuad9TestToResultCardAsync(DnsChangeResult resultShown)
     {
         int resultCard = changeResultsShown;
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = await RunQuad9TestAsync(mayAskWhoAnswered: false);
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = quad9TestRunning is not null
+            ? await quad9TestRunning
+            : await MakeQuad9TestAsync(isMadeByItself: false, mayAskWhoAnswered: false);
         if (report is null || isExiting || resultCard != changeResultsShown || !ChangeResultInfoBar.IsOpen)
         {
             return;
         }
 
         ChangeResultInfoBar.Message = $"{resultShown.Message} {report.Sentence}".Trim();
+    }
+
+    /// <summary>
+    /// A text that is the same exactly when what Home shows of Windows' settings is the
+    /// same: the state, each connection with who answers and how it is set, and the
+    /// rule for every name. A test's result belongs to the observation it was made for.
+    /// </summary>
+    private static string DescribeWhatWasObserved(HomeSummary homeSummary)
+    {
+        IEnumerable<string> connections = homeSummary.EvidenceRows.Select(row =>
+            $"{row.ConnectionName}|{row.ProviderLabel}|{row.SettingSentence}|{row.AddressLine}|{row.LookupsTag}");
+        return string.Join("\n", (string[])[homeSummary.StateAtTheTop?.ToString() ?? string.Empty, homeSummary.WhereTheRuleForEveryNameSends ?? string.Empty, .. connections]);
+    }
+
+    /// <summary>
+    /// After a settled reading of Windows: makes Quad9's test by itself when the rule
+    /// says one is due (<see cref="DnsGuardian.Core.Quad9Test.Quad9TestSchedule"/>), and stops showing a
+    /// result that was made for an earlier observation. Never from a timer of its own:
+    /// the one wait, for the rest of a minute, ends in a single test.
+    /// </summary>
+    private void ConsiderQuad9TestMadeByItself(DnsObservation observation, HomeSummary homeSummary)
+    {
+        whatIsObservedNow = DescribeWhatWasObserved(homeSummary);
+        ShowQuad9TestResult();
+
+        DnsGuardian.Core.Quad9Test.Quad9TestDecision decision = DnsGuardian.Core.Quad9Test.Quad9TestSchedule.Decide(
+            observation.WindowsConnectivityState.HasNormalInternetAccess,
+            whatIsObservedNow,
+            whatWasObservedAtQuad9Test,
+            isFirstReadingOrCheckAgain: observation.Trigger is ObservationTrigger.Startup or ObservationTrigger.UserRequested,
+            isQuad9TestWaitingForTheMinuteToEnd,
+            lastQuad9TestMadeByItselfAtUtc,
+            TimeProvider.System.GetUtcNow());
+
+        if (decision == DnsGuardian.Core.Quad9Test.Quad9TestDecision.RunNow)
+        {
+            _ = MakeQuad9TestAsync(isMadeByItself: true, mayAskWhoAnswered: false);
+        }
+        else if (decision == DnsGuardian.Core.Quad9Test.Quad9TestDecision.RunWhenTheMinuteIsOver && lastQuad9TestMadeByItselfAtUtc is DateTimeOffset lastTestAtUtc)
+        {
+            isQuad9TestWaitingForTheMinuteToEnd = true;
+            TimeSpan wait = lastTestAtUtc + DnsGuardian.Core.Quad9Test.Quad9TestSchedule.ShortestTimeBetweenTests - TimeProvider.System.GetUtcNow();
+            quad9TestTimer ??= DispatcherQueue.CreateTimer();
+            quad9TestTimer.Stop();
+            quad9TestTimer.IsRepeating = false;
+            quad9TestTimer.Interval = wait > TimeSpan.FromMilliseconds(200) ? wait : TimeSpan.FromMilliseconds(200);
+            quad9TestTimer.Tick -= OnQuad9TestMinuteIsOver;
+            quad9TestTimer.Tick += OnQuad9TestMinuteIsOver;
+            quad9TestTimer.Start();
+        }
+    }
+
+    /// <summary>The minute since the last test is over: the one that waited is made, once, if it is still allowed.</summary>
+    private void OnQuad9TestMinuteIsOver(DispatcherQueueTimer sender, object eventArguments)
+    {
+        sender.Stop();
+        if (isExiting || !isQuad9TestWaitingForTheMinuteToEnd)
+        {
+            return;
+        }
+
+        // Windows may have lost Internet access meanwhile. The test then stays due
+        // and is made after the next reading that finds Internet access.
+        if (lastObservationShown?.WindowsConnectivityState.HasNormalInternetAccess == true)
+        {
+            _ = MakeQuad9TestAsync(isMadeByItself: true, mayAskWhoAnswered: false);
+        }
+    }
+
+    /// <summary>
+    /// Makes Quad9's test for what is observed now and keeps its result for as long as
+    /// that observation stands. It informs only: no notification, nothing in the
+    /// history, no part in the state, and never a change of DNS.
+    /// </summary>
+    /// <param name="isMadeByItself">True for a test not started by the person. It counts towards the limit of one a minute.</param>
+    /// <param name="mayAskWhoAnswered">True only for the Test button (see <see cref="DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync"/>).</param>
+    private async Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?> MakeQuad9TestAsync(bool isMadeByItself, bool mayAskWhoAnswered)
+    {
+        string whatWasObserved = whatIsObservedNow;
+        if (isMadeByItself)
+        {
+            lastQuad9TestMadeByItselfAtUtc = TimeProvider.System.GetUtcNow();
+            isQuad9TestWaitingForTheMinuteToEnd = false;
+        }
+
+        // Noted at the start, so that further readings of the same settings do not
+        // start a second test while this one waits for its reply.
+        whatWasObservedAtQuad9Test = whatWasObserved;
+        quad9TestReport = null;
+        Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?> test = RunQuad9TestAsync(mayAskWhoAnswered);
+        quad9TestRunning = test;
+        ShowQuad9TestResult();
+
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = await test;
+        if (ReferenceEquals(quad9TestRunning, test))
+        {
+            quad9TestRunning = null;
+        }
+
+        if (isExiting)
+        {
+            return report;
+        }
+
+        // A reply for settings that have changed meanwhile is not shown as current.
+        if (whatWasObserved == whatIsObservedNow && whatWasObservedAtQuad9Test == whatWasObserved)
+        {
+            quad9TestReport = report ?? new DnsGuardian.Core.Quad9Test.Quad9TestReport(
+                DnsGuardian.Core.Quad9Test.Quad9TestOutcome.NoResult,
+                DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.DescribeOutcome(DnsGuardian.Core.Quad9Test.Quad9TestOutcome.NoResult, null),
+                (string[])[DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.CaptionUnderEveryResult]);
+            quad9TestedAt = DateTimeOffset.Now;
+        }
+
+        ShowQuad9TestResult();
+        return report;
     }
 
     /// <summary>
@@ -2951,48 +3082,44 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The Test button on the card "Ask Quad9": the only thing that starts that test.
-    /// While it runs the button is unavailable; then the result and the time stand in
-    /// the description's place until the page is left or the test is run again.
+    /// The Test button on the card "Ask Quad9". It makes the test at once, whatever
+    /// the limit for tests made by themselves, and is the only thing that may also
+    /// ask which other DNS service answered.
     /// </summary>
     private async void OnAskQuad9TestClicked(object sender, RoutedEventArgs routedEventArguments)
     {
-        askQuad9Description ??= AskQuad9SentenceText.Text;
-        int test = ++askQuad9TestsStarted;
-        AskQuad9TestButton.IsEnabled = false;
-        AskQuad9SentenceText.Text = "Asking…";
-        AskQuad9CaptionText.Visibility = Visibility.Collapsed;
-
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = await RunQuad9TestAsync(mayAskWhoAnswered: true);
-        if (test != askQuad9TestsStarted || isExiting)
-        {
-            // The page was left meanwhile: the card is back as it was.
-            return;
-        }
-
-        string time = DateTimeOffset.Now.ToString("t", CultureInfo.CurrentCulture);
-        AskQuad9SentenceText.Text = report?.Sentence ?? DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.DescribeOutcome(DnsGuardian.Core.Quad9Test.Quad9TestOutcome.NoResult, null);
-        string captions = report is null
-            ? DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.CaptionUnderEveryResult
-            : string.Join(" ", report.Captions);
-        AskQuad9CaptionText.Text = $"Tested today at {time}. {captions}";
-        AskQuad9CaptionText.Visibility = Visibility.Visible;
-        AskQuad9TestButton.IsEnabled = true;
+        await MakeQuad9TestAsync(isMadeByItself: false, mayAskWhoAnswered: true);
     }
 
-    /// <summary>Puts the card "Ask Quad9" back as it is before a test, when Details is left.</summary>
-    private void ResetAskQuad9Card()
+    /// <summary>
+    /// Shows on the card "Ask Quad9" what is known now: "Asking…" while a test runs,
+    /// the result of the test made for the settings as they are, or else what the test
+    /// is. A result made for an earlier observation is not shown.
+    /// </summary>
+    private void ShowQuad9TestResult()
     {
-        if (askQuad9Description is null)
+        askQuad9Description ??= AskQuad9SentenceText.Text;
+        bool isTestForWhatIsObservedNow = whatWasObservedAtQuad9Test == whatIsObservedNow;
+        if (quad9TestRunning is not null && isTestForWhatIsObservedNow)
         {
+            AskQuad9TestButton.IsEnabled = false;
+            AskQuad9SentenceText.Text = "Asking…";
+            AskQuad9CaptionText.Visibility = Visibility.Collapsed;
             return;
         }
 
-        // A test still running is dropped when its reply comes.
-        askQuad9TestsStarted++;
-        AskQuad9SentenceText.Text = askQuad9Description;
-        AskQuad9CaptionText.Visibility = Visibility.Collapsed;
         AskQuad9TestButton.IsEnabled = true;
+        if (quad9TestReport is not null && isTestForWhatIsObservedNow && quad9TestedAt is DateTimeOffset testedAt)
+        {
+            AskQuad9SentenceText.Text = quad9TestReport.Sentence;
+            AskQuad9CaptionText.Text = $"Tested today at {testedAt.ToString("t", CultureInfo.CurrentCulture)}. {string.Join(" ", quad9TestReport.Captions)}";
+            AskQuad9CaptionText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            AskQuad9SentenceText.Text = askQuad9Description;
+            AskQuad9CaptionText.Visibility = Visibility.Collapsed;
+        }
     }
 
     /// <summary>

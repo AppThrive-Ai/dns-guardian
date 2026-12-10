@@ -62,9 +62,11 @@ Deliberately not declared:
   asked for, and Windows shows its approval prompt each time.
 - Any network capability. A full-trust app does not need one. DNS Guardian opens no
   network connection of its own; its network contacts are lookups that Windows makes for
-  it: one of Quad9's own name and one of Quad9's test name right after the user sets
-  Quad9, the test name again when the user presses `Test`, and then, only when Quad9 did
-  not answer, one of a name run by Akamai and one reverse lookup (`docs/privacy.md`,
+  it: one of Quad9's own name right after the user sets Quad9; one of Quad9's test name
+  then, at the start of the app, on `Check again`, after a network or DNS change (at most
+  once a minute, never on a timer) and when the user presses `Test`; and, only after
+  `Test` and only when Quad9 did not answer, one of a name run by Akamai and one reverse
+  lookup (`docs/privacy.md`,
   "Every network contact DNS Guardian makes"; revised 2026-12-10).
 - Any background task, service, driver, or protocol or file association.
 
@@ -87,9 +89,11 @@ submission. The owner sends it; a draft follows.
 > **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
 > by which provider. It reads this through documented Windows functions, unelevated. It has
 > no account, no telemetry, no driver, no service and no background task. Its only network
-> contacts are DNS lookups made by Windows: of Quad9's own name and of Quad9's documented
-> test name right after the user sets Quad9, and, when the user presses Test, of that test
-> name and, only if Quad9 did not answer, of one name run by Akamai and one reverse lookup.
+> contacts are DNS lookups made by Windows: of Quad9's own name right after the user sets
+> Quad9; of Quad9's documented test name then, when the app starts, when the user chooses
+> Check again or presses Test, and after a network or DNS change, at most once a minute
+> and never on a timer; and, only after Test and only if Quad9 did not answer, of one name
+> run by Akamai and one reverse lookup.
 >
 > **Where elevation comes in.** When the user presses a button to change DNS settings (set
 > a DNS-over-HTTPS provider, go back to automatic DNS, or restore the previous settings),
@@ -189,7 +193,8 @@ Description:
 > DNS Guardian uses the encrypted DNS (DNS over HTTPS) built into Windows 11. It is not a VPN, a proxy or a
 > filter, and your lookups never pass through it. It has no account, no ads and no
 > telemetry. It makes no network connection of its own. Windows makes a test lookup for it
-> right after you set Quad9, and when you press Test.
+> right after you set Quad9, when it starts, after a network change, and when you choose
+> Check again or press Test.
 >
 > It never changes your settings without being asked. It tells you when they change, and
 > it never applies a setting again by itself. On guest Wi-Fi that needs sign-in, required

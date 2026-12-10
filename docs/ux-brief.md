@@ -1606,6 +1606,16 @@ section holds.
       sentence), with the neutral mark and "Rule for every name · origin unknown".
     - Not confirmed on any PC: all of it. No such rule was created on the
       development PC; tests and a simulated rule in the screenshot build cover it.
+50. **Quad9's test runs by itself (owner, 2026-12-10, request 13, part A).** At the
+    first reading after the app starts, on `Check again`, and after a network or DNS
+    change when what was observed has changed. Never on a timer, only with normal
+    Internet access, at most once a minute by itself (a change within the minute is
+    tested once when it is over). By itself it is Quad9's test alone; who else
+    answered is asked only with `Test`. No notification, nothing in History, no part
+    in the state. The card "Ask Quad9" shows the result of the test made for the
+    settings as they are, with its time, and goes back to its description when the
+    settings change; it no longer goes back when the page is left. After `Use
+    Quad9` the result card takes its sentence from that same test.
 
 ### Wording from the mock-ups
 
