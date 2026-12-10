@@ -107,9 +107,6 @@ public sealed partial class MainWindow : Window
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? screenshotStateTimer;
 #endif
 
-    // In the units a person sees (docs/ux-brief.md, section 3).
-    private const int InitialWindowWidth = 460;
-    private const int InitialWindowHeight = 640;
 
     private readonly DnsObservationMonitor observationMonitor;
     private readonly DnsChangeCoordinator dnsChangeCoordinator;
@@ -263,8 +260,13 @@ public sealed partial class MainWindow : Window
 
         // Sizes from docs/ux-brief.md, in the units a person sees: Windows wants pixels,
         // so they are multiplied by the display scale of the screen the window is on.
-        double displayScale = global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96.0;
-        AppWindow.Resize(new global::Windows.Graphics.SizeInt32((int)(InitialWindowWidth * displayScale), (int)(InitialWindowHeight * displayScale)));
+        // The width is Home's; the height is a first one, fitted to Home's content as
+        // soon as that has been laid out (FitWindowToHome).
+        double displayScale = GetDpiOfTheWindow() / 96.0;
+        Microsoft.UI.Windowing.DisplayArea? firstDisplayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+        SizeWindowByTheApp(
+            Math.Min((int)(HomeWindowFit.WidthInUnits * displayScale), firstDisplayArea?.WorkArea.Width ?? int.MaxValue),
+            Math.Min((int)(HomeWindowFit.HeightBeforeTheFirstFitInUnits * displayScale), firstDisplayArea?.WorkArea.Height ?? int.MaxValue));
 
         // The smallest size depends on the display scale, on Windows' Text size and on
         // the screen the window is on, and each of them can change while the app runs
@@ -273,11 +275,20 @@ public sealed partial class MainWindow : Window
         SetSmallestWindowSize();
         AppWindow.Changed += (_, changeArguments) =>
         {
+            NoteAChangeOfTheWindowByThePerson(changeArguments.DidSizeChange, changeArguments.DidPositionChange);
             if (changeArguments.DidPositionChange)
             {
                 SetSmallestWindowSize();
             }
         };
+
+        // Home's content decides the window's height, when it is shown and whenever it
+        // changes while the window is open.
+        if (Content is FrameworkElement contentForFitting)
+        {
+            contentForFitting.LayoutUpdated += OnLayoutUpdatedFitWindowToHome;
+        }
+
         textScaleSettings.TextScaleFactorChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
             SetSmallestWindowSize();
@@ -395,6 +406,10 @@ public sealed partial class MainWindow : Window
 
         bool wasHidden = !AppWindow.IsVisible;
         AppWindow.Show();
+
+        // Fitted when it is shown: Home may have changed while the window was hidden.
+        lastMeasuresFittedFor = default;
+        QueueFitOfWindowToHome();
         Activate();
         BringInFrontOfOtherWindows();
         if (wasHidden)
@@ -534,7 +549,9 @@ public sealed partial class MainWindow : Window
         }
 
         ScreenRectangle workArea = new(displayArea.WorkArea.X, displayArea.WorkArea.Y, displayArea.WorkArea.Width, displayArea.WorkArea.Height);
+        isTheAppSizingTheWindow = true;
         AppWindow.Move(new global::Windows.Graphics.PointInt32(workArea.Left, workArea.Top));
+        isTheAppSizingTheWindow = false;
 
         double displayScale = global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this))) / 96.0;
         ScreenRectangle placement = NotificationAreaWindowPlacement.PlaceAtIconCorner(
@@ -544,7 +561,10 @@ public sealed partial class MainWindow : Window
             AppWindow.Size.Width,
             AppWindow.Size.Height,
             margin: (int)(NotificationAreaCornerMargin * displayScale));
-        AppWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(placement.Left, placement.Top, placement.Width, placement.Height));
+        SizeWindowByTheApp(placement.Width, placement.Height, new global::Windows.Graphics.PointInt32(placement.Left, placement.Top));
+
+        // Remembered, so that fitting the window to Home keeps this corner in place.
+        iconRectangleTheWindowIsPlacedAt = iconRectangle;
     }
 
     /// <summary>
@@ -696,6 +716,14 @@ public sealed partial class MainWindow : Window
         }
 
         currentPage = page;
+
+        // Coming back to Home fits the window again; the other pages leave it as it is.
+        if (page == AppPage.Home)
+        {
+            lastMeasuresFittedFor = default;
+            QueueFitOfWindowToHome();
+        }
+
         ShowOneHomeCard();
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
 
@@ -2083,6 +2111,208 @@ public sealed partial class MainWindow : Window
         UseAutomaticDnsHomeButton.Margin = buttonMargin;
     }
 
+    // ---- The window's size while Home is shown (owner, 2026-12-10) -------------------------
+    // 640 units wide and as tall as Home's content (DnsGuardian.Core.Windowing.HomeWindowFit).
+
+    /// <summary>True once the person has resized the window by hand. Their size is then kept until the app exits, and nothing re-fits it.</summary>
+    private bool hasPersonResizedTheWindow;
+
+    /// <summary>True while the app itself is resizing or moving the window, so that the change is not taken for the person's.</summary>
+    private bool isTheAppSizingTheWindow;
+
+    /// <summary>The sizes the app last gave the window, in pixels. A size that is none of them, at the same display scale, is the person's.</summary>
+    private readonly Queue<global::Windows.Graphics.SizeInt32> windowSizesSetByTheApp = new();
+
+    /// <summary>The display scale, as dots per inch, when the app last gave the window a size. Windows resizes a window that arrives on a screen with another scale.</summary>
+    private uint dpiWhenTheAppSetTheSize;
+
+    /// <summary>Where the app last put the window.</summary>
+    private global::Windows.Graphics.PointInt32 windowPositionSetByTheApp;
+
+    /// <summary>
+    /// The tray icon the window was placed at, while the window is still there. Fitting
+    /// then keeps that corner where it is, so the bottom edge stays and the top moves.
+    /// Null once the person has moved the window.
+    /// </summary>
+    private ScreenRectangle? iconRectangleTheWindowIsPlacedAt;
+
+    private bool isFitOfWindowToHomeQueued;
+    private (double ContentHeight, double RoomForIt) lastMeasuresFittedFor;
+
+    private uint GetDpiOfTheWindow()
+    {
+        return global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this)));
+    }
+
+    /// <summary>Gives the window a size, and where asked a place, and remembers both as the app's own.</summary>
+    private void SizeWindowByTheApp(int width, int height, global::Windows.Graphics.PointInt32? position = null)
+    {
+        global::Windows.Graphics.SizeInt32 size = new(width, height);
+        windowSizesSetByTheApp.Enqueue(size);
+        while (windowSizesSetByTheApp.Count > 4)
+        {
+            windowSizesSetByTheApp.Dequeue();
+        }
+
+        dpiWhenTheAppSetTheSize = GetDpiOfTheWindow();
+        isTheAppSizingTheWindow = true;
+        try
+        {
+            if (position is global::Windows.Graphics.PointInt32 knownPosition)
+            {
+                windowPositionSetByTheApp = knownPosition;
+                AppWindow.MoveAndResize(new global::Windows.Graphics.RectInt32(knownPosition.X, knownPosition.Y, width, height));
+            }
+            else
+            {
+                windowPositionSetByTheApp = AppWindow.Position;
+                AppWindow.Resize(size);
+            }
+        }
+        finally
+        {
+            isTheAppSizingTheWindow = false;
+        }
+    }
+
+    /// <summary>
+    /// Called when the window's size or place changed. A size the app did not set, at
+    /// the display scale the app last sized it for, was set by the person: it is kept
+    /// until the app exits. A place the app did not set means the window is no longer
+    /// at the tray corner.
+    /// </summary>
+    private void NoteAChangeOfTheWindowByThePerson(bool didSizeChange, bool didPositionChange)
+    {
+        // A maximized or minimized window is left alone, and says nothing about the
+        // size the person wants when it is restored.
+        if (isTheAppSizingTheWindow || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored })
+        {
+            return;
+        }
+
+        if (didPositionChange && (AppWindow.Position.X != windowPositionSetByTheApp.X || AppWindow.Position.Y != windowPositionSetByTheApp.Y))
+        {
+            iconRectangleTheWindowIsPlacedAt = null;
+        }
+
+        if (!didSizeChange || windowSizesSetByTheApp.Count == 0)
+        {
+            return;
+        }
+
+        global::Windows.Graphics.SizeInt32 sizeNow = AppWindow.Size;
+        if (windowSizesSetByTheApp.Any(size => size.Width == sizeNow.Width && size.Height == sizeNow.Height))
+        {
+            return;
+        }
+
+        if (GetDpiOfTheWindow() != dpiWhenTheAppSetTheSize)
+        {
+            // Windows resized the window for a screen with another display scale.
+            QueueFitOfWindowToHome();
+            return;
+        }
+
+        hasPersonResizedTheWindow = true;
+    }
+
+    /// <summary>Fits the window to Home once the layout in progress is done. Several requests become one.</summary>
+    private void QueueFitOfWindowToHome()
+    {
+        if (isFitOfWindowToHomeQueued || hasPersonResizedTheWindow || isExiting)
+        {
+            return;
+        }
+
+        isFitOfWindowToHomeQueued = true;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            isFitOfWindowToHomeQueued = false;
+            FitWindowToHome();
+        });
+    }
+
+    /// <summary>
+    /// Asks for a fit when Home's content has become taller or shorter than the room it
+    /// has: a state change, a row added or removed, a card dismissed, Text size changed.
+    /// Runs after every layout, so it only compares two numbers.
+    /// </summary>
+    private void OnLayoutUpdatedFitWindowToHome(object? sender, object eventArguments)
+    {
+        if (currentPage != AppPage.Home || hasPersonResizedTheWindow || PageScrollViewer.Content is not FrameworkElement content)
+        {
+            return;
+        }
+
+        (double, double) measures = (content.DesiredSize.Height, PageScrollViewer.ViewportHeight);
+        if (measures != lastMeasuresFittedFor)
+        {
+            lastMeasuresFittedFor = measures;
+            QueueFitOfWindowToHome();
+        }
+    }
+
+    /// <summary>
+    /// Makes the window 640 units wide and as tall as Home's content, within the
+    /// smallest height and the work area. Only while Home is shown in a window that is
+    /// visible, not maximized and not resized by the person. Other pages never resize
+    /// the window; they scroll inside it.
+    /// </summary>
+    private void FitWindowToHome()
+    {
+        if (hasPersonResizedTheWindow
+            || isExiting
+            || currentPage != AppPage.Home
+            || !AppWindow.IsVisible
+            || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }
+            || PageScrollViewer.Content is not FrameworkElement content
+            || PageScrollViewer.ViewportHeight <= 0)
+        {
+            return;
+        }
+
+        Microsoft.UI.Windowing.DisplayArea? displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
+        if (displayArea is null)
+        {
+            return;
+        }
+
+        double displayScale = GetDpiOfTheWindow() / 96.0;
+        int margin = (int)(NotificationAreaCornerMargin * displayScale);
+        ScreenRectangle workArea = new(displayArea.WorkArea.X, displayArea.WorkArea.Y, displayArea.WorkArea.Width, displayArea.WorkArea.Height);
+        WindowSizeInPixels smallestSize = SmallestWindowSize.Choose(displayScale, textScaleSettings.TextScaleFactor, workArea.Width, workArea.Height);
+
+        // The content's own wish, measured at the width it has, against the room the
+        // page gives it now.
+        double heightTheContentLacks = content.DesiredSize.Height - PageScrollViewer.ViewportHeight;
+        WindowSizeInPixels fitted = HomeWindowFit.Choose(AppWindow.Size.Height, heightTheContentLacks, displayScale, smallestSize, workArea.Width, workArea.Height, margin);
+        if (fitted.Width == AppWindow.Size.Width && fitted.Height == AppWindow.Size.Height)
+        {
+            return;
+        }
+
+        // At the tray corner the corner stays: the bottom edge stays where it is and
+        // the top moves.
+        if (iconRectangleTheWindowIsPlacedAt is ScreenRectangle iconRectangle)
+        {
+            ScreenRectangle placement = NotificationAreaWindowPlacement.PlaceAtIconCorner(
+                workArea,
+                iconCenterX: iconRectangle.Left + (iconRectangle.Width / 2),
+                iconCenterY: iconRectangle.Top + (iconRectangle.Height / 2),
+                fitted.Width,
+                fitted.Height,
+                margin);
+            SizeWindowByTheApp(placement.Width, placement.Height, new global::Windows.Graphics.PointInt32(placement.Left, placement.Top));
+            return;
+        }
+
+        // Elsewhere the top left corner stays, unless the window would then reach past
+        // the work area: it is moved back onto it.
+        int left = Math.Max(workArea.Left, Math.Min(AppWindow.Position.X, workArea.Left + workArea.Width - fitted.Width));
+        int top = Math.Max(workArea.Top, Math.Min(AppWindow.Position.Y, workArea.Top + workArea.Height - margin - fitted.Height));
+        SizeWindowByTheApp(fitted.Width, fitted.Height, new global::Windows.Graphics.PointInt32(left, top));
+    }
+
     /// <summary>
     /// Tells Windows the smallest size the window may be given, for the display scale,
     /// the Text size and the screen as they are now, and makes the window that large
@@ -2121,9 +2351,10 @@ public sealed partial class MainWindow : Window
             && AppWindow.IsVisible
             && (AppWindow.Size.Width < smallestSize.Width || AppWindow.Size.Height < smallestSize.Height))
         {
-            AppWindow.Resize(new global::Windows.Graphics.SizeInt32(
+            // Not the person's resize: remembered as the app's own.
+            SizeWindowByTheApp(
                 Math.Max(AppWindow.Size.Width, smallestSize.Width),
-                Math.Max(AppWindow.Size.Height, smallestSize.Height)));
+                Math.Max(AppWindow.Size.Height, smallestSize.Height));
         }
     }
 
