@@ -1681,13 +1681,14 @@ section holds.
       size in use, the drawing is not shown and the sentence remains.
     - **For a screen reader** the strip is one element, "The path a lookup takes",
       described by the sentence and each line in words.
-    - **Proposed, not built:** shorter state sentences now that the strip explains
+    - **Built on the owner's word of 2026-12-10** (was "proposed, not built"):
+      shorter state sentences now that the strip explains
       them: "Lookups are set to be encrypted" (`DNS Secured`); "Encrypted, but
       Windows may fall back" (`DNS Partly Secured`); "Lookups leave this PC without
       encryption" (`DNS Not Secured`); "Windows asks a VPN first for your lookups"
       (`DNS via VPN`, keeping "DNS Guardian cannot see inside it." in the strip's
       sentence); "A rule sends every lookup elsewhere first" (`DNS via Rule`);
-      `No Internet` unchanged. The sentences in the build are the earlier ones.
+      `No Internet` unchanged. Details keeps its longer opening sentences.
     - Not confirmed on the development PC: a contrast theme, Text size 200%, a
       real tunnel or rule (drawn from simulated states).
 53. **How a change came about, in place of "origin unknown" (owner, 2026-12-10,

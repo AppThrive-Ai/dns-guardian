@@ -64,7 +64,7 @@ public sealed class RuleForEveryNameTests
         Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
         Assert.Equal(DnsProtectionState.DnsViaRule, evaluation.StateAtTheTop);
         Assert.Equal("DNS via Rule", summary.StateTitle);
-        Assert.Equal($"A rule on this PC sends every lookup to {expectedWhere} first. DNS Guardian cannot see how they are handled there.", summary.StateSentence);
+        Assert.Equal("A rule sends every lookup elsewhere first", summary.StateSentence);
         Assert.Equal("Rule for every name", summary.CheckedCaption);
         Assert.Equal(
             $"A rule on this PC sends every lookup to {expectedWhere} first. DNS Guardian cannot see how they are handled there. Windows looks at such rules before your connections' own DNS servers, and this one is for every name.",
@@ -80,9 +80,10 @@ public sealed class RuleForEveryNameTests
     {
         DnsObservation observation = Observe([SecuredEthernet], RuleForEveryName(null, "127.0.0.1", "203.0.113.53", "2001:db8::53"));
 
-        Assert.Equal(
+        Assert.StartsWith(
             "A rule on this PC sends every lookup to a program on this PC (127.0.0.1) and 2 more first. DNS Guardian cannot see how they are handled there.",
-            HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false).StateSentence);
+            HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false).WhySentence,
+            StringComparison.Ordinal);
     }
 
     [Fact]

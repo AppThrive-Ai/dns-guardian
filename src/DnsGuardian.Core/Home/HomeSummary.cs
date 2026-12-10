@@ -368,16 +368,16 @@ public sealed record HomeSummary(
 
             if (StateAtTheTop == DnsProtectionState.DnsViaRule)
             {
-                return ViaRuleSentence;
+                return ViaRuleShortSentence;
             }
 
             string sentence = isCauseNamedByProviderLine
                 ? ProviderLine
                 : State switch
                 {
-                    DnsProtectionState.DnsSecured => "Website lookups are set to be encrypted",
-                    DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back to unencrypted DNS",
-                    DnsProtectionState.DnsNotSecured => "Website lookups are not set to be encrypted",
+                    DnsProtectionState.DnsSecured => "Lookups are set to be encrypted",
+                    DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back",
+                    DnsProtectionState.DnsNotSecured => "Lookups leave this PC without encryption",
                     _ => "DNS cannot be checked without a connection",
                 };
 
@@ -392,8 +392,12 @@ public sealed record HomeSummary(
         }
     }
 
-    /// <summary>The sentence under the state DNS via VPN.</summary>
-    public const string ViaVpnSentence = "Windows asks a VPN or virtual network first for your lookups. DNS Guardian cannot see inside it.";
+    /// <summary>
+    /// The sentence under the state DNS via VPN. The sentences under the states are
+    /// short since the strip on Home explains them (owner, 2026-12-10); that DNS
+    /// Guardian cannot see into the VPN is said by the strip's sentence.
+    /// </summary>
+    public const string ViaVpnSentence = "Windows asks a VPN first for your lookups";
 
     /// <summary>The sentence Details opens with in the state DNS via VPN.</summary>
     public const string ViaVpnDetailsSentence = "Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.";
@@ -422,7 +426,14 @@ public sealed record HomeSummary(
     /// </summary>
     public string? WhereTheRuleForEveryNameSends { get; init; }
 
-    /// <summary>The sentence under the state DNS via Rule, and the first on Details.</summary>
+    /// <summary>
+    /// The sentence under the state DNS via Rule on Home. Short, because the strip
+    /// under it says where the rule sends lookups and that DNS Guardian cannot see into
+    /// it (owner, 2026-12-10).
+    /// </summary>
+    public const string ViaRuleShortSentence = "A rule sends every lookup elsewhere first";
+
+    /// <summary>The sentence Details opens with in the state DNS via Rule: where the rule sends lookups.</summary>
     public string ViaRuleSentence =>
         $"A rule on this PC sends every lookup to {WhereTheRuleForEveryNameSends} first. DNS Guardian cannot see how they are handled there.";
 

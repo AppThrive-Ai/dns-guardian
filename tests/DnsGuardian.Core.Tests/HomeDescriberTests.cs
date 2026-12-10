@@ -269,7 +269,7 @@ public sealed class HomeDescriberTests
         Assert.False(summary.OffersUseQuad9);
         Assert.False(summary.LinksToDetails);
         Assert.True(summary.HasVpnOrVirtualNetwork);
-        Assert.Equal("Website lookups are set to be encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
+        Assert.Equal("Lookups are set to be encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
 
         Assert.Equal(2, summary.EvidenceRows.Count);
         Assert.Equal("Wi-Fi, encryption required", summary.EvidenceRows[0].SettingSentence);
@@ -443,13 +443,13 @@ public sealed class HomeDescriberTests
     public void EachStateWithItsOrdinaryCause_HasItsFixedSentence()
     {
         Assert.Equal(
-            "Website lookups are set to be encrypted",
+            "Lookups are set to be encrypted",
             Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).StateSentence);
         Assert.Equal(
-            "Encrypted, but Windows may fall back to unencrypted DNS",
+            "Encrypted, but Windows may fall back",
             Describe(CreateWifi([CloudflareIpv4], [], WithFallback(CloudflareIpv4, CloudflareTemplate))).StateSentence);
         Assert.Equal(
-            "Website lookups are not set to be encrypted",
+            "Lookups leave this PC without encryption",
             Describe(CreateWifi([RouterAddress], [])).StateSentence);
         Assert.Equal(
             "DNS cannot be checked without a connection",
@@ -487,7 +487,7 @@ public sealed class HomeDescriberTests
         HomeSummary notRecognized = Describe(CreateWifi([UnrecognizedAddress], []));
         Assert.Equal(HomeDestinationKind.Unknown, notRecognized.Line!.DestinationKind);
         Assert.Equal("Not recognized", notRecognized.Line.DestinationCaption);
-        Assert.Equal("Website lookups are not set to be encrypted", notRecognized.StateSentence);
+        Assert.Equal("Lookups leave this PC without encryption", notRecognized.StateSentence);
 
         // The fixed sentence would claim to know the setting, so the cause is named instead.
         HomeSummary notReported = Describe(CreateWifi([], []));
@@ -536,7 +536,7 @@ public sealed class HomeDescriberTests
             CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1")));
 
         Assert.Equal("Your router", summary.Line!.DestinationCaption);
-        Assert.Equal("Website lookups are not set to be encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
+        Assert.Equal("Lookups leave this PC without encryption. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
     }
 
     [Fact]
@@ -711,7 +711,7 @@ public sealed class HomeDescriberTests
 
         Assert.Equal(["Wi-Fi"], summary.EvidenceRows.Select(row => row.ConnectionName));
         Assert.False(summary.HasVpnOrVirtualNetwork);
-        Assert.Equal("Website lookups are not set to be encrypted", summary.StateSentence);
+        Assert.Equal("Lookups leave this PC without encryption", summary.StateSentence);
     }
 
     [Fact]

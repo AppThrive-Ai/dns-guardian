@@ -139,7 +139,7 @@ public sealed class VpnLookupsTests
         Assert.Equal("DNS via VPN", summary.StateTitle);
         Assert.Equal(DnsProtectionState.DnsSecured, summary.State);
         Assert.Equal(DnsProtectionState.DnsViaVpn, summary.StateAtTheTop);
-        Assert.Equal("Windows asks a VPN or virtual network first for your lookups. DNS Guardian cannot see inside it.", summary.StateSentence);
+        Assert.Equal("Windows asks a VPN first for your lookups", summary.StateSentence);
         Assert.Equal("VPN \"Quad9\"", summary.CheckedCaption);
         Assert.Equal("Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.", summary.WhySentence);
         Assert.Equal("DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeStateLine(evaluation));
@@ -187,7 +187,7 @@ public sealed class VpnLookupsTests
 
         Assert.Equal(DnsProtectionState.DnsSecured, summary.StateAtTheTop);
         Assert.Equal("DNS Secured", summary.StateTitle);
-        Assert.Equal("Website lookups are set to be encrypted", summary.StateSentence.TrimEnd('.'));
+        Assert.Equal("Lookups are set to be encrypted", summary.StateSentence.TrimEnd('.'));
         Assert.Equal("Quad9", summary.CheckedCaption);
     }
 
@@ -221,7 +221,7 @@ public sealed class VpnLookupsTests
         Assert.Equal(4, card.NamesAskedFor.Count);
 
         // The sentence of request 9 is for a VPN that only uses its own DNS.
-        Assert.Equal("Website lookups are set to be encrypted", summary.StateSentence.TrimEnd('.'));
+        Assert.Equal("Lookups are set to be encrypted", summary.StateSentence.TrimEnd('.'));
         Assert.Equal(["Wi-Fi and Ethernet", "VPN or virtual network"], [summary.DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet), summary.DescribeGroupHeading(HomeConnectionGroup.VpnOrVirtualNetwork)]);
     }
 
