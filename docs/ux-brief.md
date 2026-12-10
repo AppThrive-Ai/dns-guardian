@@ -1563,6 +1563,12 @@ section holds.
       (<its name>)." or "... from Quad9's network (<address>)."; "The test lookup
       got no reply." An answer that is not one of Quad9's six documented values is
       never shown.
+    - **Amendment (owner, 2026-12-10):** when Quad9 received the lookup encrypted
+      (DNS over HTTPS, DNS over TLS or DNSCrypt) while Windows holds no encryption
+      for the connection it asks first, the sentence is followed by "It left this PC
+      without DNS encryption, so a device on the way, usually your router, passed it
+      on." That is: the state at the top is `DNS Not Secured` and the connection
+      Windows prefers is not encrypted; never while a VPN or a rule is asked first.
     - **After `Use Quad9`** the result card gains that sentence as its last, from a
       second lookup made after the change was kept. The lookup that decides whether
       a change is kept, and the rule, are untouched (part B2, the second way).

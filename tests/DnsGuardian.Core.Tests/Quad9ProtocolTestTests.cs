@@ -49,6 +49,35 @@ public sealed class Quad9ProtocolTestTests
         Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which may protect it in its own way.", report.Sentence);
     }
 
+    [Theory]
+    [InlineData("doh", "Quad9 answered, and received the lookup over DNS over HTTPS. It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.")]
+    [InlineData("dot", "Quad9 answered, and received the lookup over DNS over TLS. It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.")]
+    [InlineData("dnscrypt-udp", "Quad9 answered, and received the lookup over DNSCrypt. It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.")]
+    [InlineData("do53-udp", "Quad9 answered, and received the lookup as plain DNS, without DNS encryption.")]
+    [InlineData("something-new", "Quad9 answered. How the lookup arrived was not recognized.")]
+    public async Task WhenWindowsHoldsNoEncryptionForTheConnectionAskedFirst_AnEncryptedArrivalIsSaidToBeSomeoneElsesDoing(string text, string expectedSentence)
+    {
+        // Seen on the owner's PC: automatic DNS, the router forwards to Quad9 over DNS
+        // over HTTPS, the test answers "doh", and the state is rightly DNS Not Secured.
+        FakeTestLookup lookup = new() { Quad9Reply = Answered([text]) };
+
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
+            lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+
+        Assert.Equal(expectedSentence, report.Sentence);
+    }
+
+    [Fact]
+    public async Task WhenQuad9DidNotAnswer_ThatSentenceIsNotAdded()
+    {
+        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist };
+
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
+            lookup, mayAskWhoAnswered: false, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+
+        Assert.Equal("Quad9 did not answer this lookup. Another DNS service did.", report.Sentence);
+    }
+
     [Fact]
     public async Task NoReply_IsNoResult_AndNothingMoreIsLookedUp()
     {

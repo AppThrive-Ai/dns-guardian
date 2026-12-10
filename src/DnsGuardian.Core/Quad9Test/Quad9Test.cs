@@ -65,6 +65,12 @@ public static partial class Quad9ProtocolTest
     /// <summary>The label of the one record of Akamai's reply that is read.</summary>
     public const string AkamaiLabelOfTheDnsServiceAddress = "ns";
 
+    /// <summary>
+    /// Added when Quad9 received the lookup encrypted although Windows holds no DNS
+    /// encryption for the connection it asks first.
+    /// </summary>
+    public const string EncryptedOnTheWaySentence = "It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.";
+
     /// <summary>The caption under every result.</summary>
     public const string CaptionUnderEveryResult = "One lookup, just now. It shows this lookup, not every lookup.";
 
@@ -91,11 +97,17 @@ public static partial class Quad9ProtocolTest
     /// </param>
     /// <param name="nameOfVpnAskedFirst">The VPN or virtual network Windows asks first, or null. A plain lookup went through it, and it may protect it in its own way.</param>
     /// <param name="timeLimit">How long to wait for each reply.</param>
+    /// <param name="doesWindowsHoldNoEncryptionForTheConnectionAskedFirst">
+    /// True when the connection Windows asks first is one of the person's own and
+    /// Windows holds no DNS encryption for it. When Quad9 then says the lookup arrived
+    /// encrypted, it was not this PC that encrypted it, and the report says so.
+    /// </param>
     public static async Task<Quad9TestReport> RunAsync(
         IDnsTestLookup testLookup,
         bool mayAskWhoAnswered,
         string? nameOfVpnAskedFirst,
-        TimeSpan timeLimit)
+        TimeSpan timeLimit,
+        bool doesWindowsHoldNoEncryptionForTheConnectionAskedFirst = false)
     {
         ArgumentNullException.ThrowIfNull(testLookup);
 
@@ -103,7 +115,21 @@ public static partial class Quad9ProtocolTest
         Quad9TestOutcome outcome = InterpretReply(reply);
         if (outcome != Quad9TestOutcome.AnotherServiceAnswered || !mayAskWhoAnswered)
         {
-            return new Quad9TestReport(outcome, DescribeOutcome(outcome, nameOfVpnAskedFirst), [CaptionUnderEveryResult]);
+            string sentence = DescribeOutcome(outcome, nameOfVpnAskedFirst);
+
+            // Quad9 received it encrypted, but Windows is not set to encrypt lookups on
+            // the connection it asks first: something on the way did. Without this the
+            // card would suggest that the PC's own lookups are encrypted (seen on the
+            // owner's PC, 2026-12-10: the router forwarded to Quad9 over DNS over HTTPS).
+            bool didQuad9ReceiveItEncrypted = outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
+                or Quad9TestOutcome.AnsweredOverDnsOverTls
+                or Quad9TestOutcome.AnsweredOverDnsCrypt;
+            if (didQuad9ReceiveItEncrypted && doesWindowsHoldNoEncryptionForTheConnectionAskedFirst)
+            {
+                sentence = $"{sentence} {EncryptedOnTheWaySentence}";
+            }
+
+            return new Quad9TestReport(outcome, sentence, [CaptionUnderEveryResult]);
         }
 
         // Quad9 did not answer a test the person started: say who did, as far as
