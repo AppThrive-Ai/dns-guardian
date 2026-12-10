@@ -1690,6 +1690,24 @@ section holds.
       `No Internet` unchanged. The sentences in the build are the earlier ones.
     - Not confirmed on the development PC: a contrast theme, Text size 200%, a
       real tunnel or rule (drawn from simulated states).
+53. **How a change came about, in place of "origin unknown" (owner, 2026-12-10,
+    request 14).** For a change DNS Guardian did not make, History's row, the History
+    card's "Last change" on Home and Details, and the notification say what the
+    connection's settings before and after show: "changed by the network";
+    "switched to automatic on this PC, outside DNS Guardian"; "set on this PC,
+    outside DNS Guardian"; "changed on this PC, outside DNS Guardian"; "encryption
+    setting changed on this PC, outside DNS Guardian"; "first seen"; and "how it
+    changed is not known" when Windows did not say where the servers came from, and
+    for the rule for every name. Found at the first reading after the app started:
+    ", while DNS Guardian was not running" is added. The opened row has a row
+    `Which program`: "Not known. DNS Guardian cannot tell which program changes DNS
+    settings." The notification: "The DNS settings of Ethernet 2 were switched to
+    automatic on this PC, outside DNS Guardian. DNS was secured before." No program
+    is named or guessed, nothing new is read, and nothing stored changes: rows
+    recorded by earlier builds get the new words too, because the kind follows from
+    the settings they already hold. Not built: "set by policy". Whether a policy
+    set a connection's servers is not among what is recorded for it, and reading it
+    would be a new reading.
 
 ### Wording from the mock-ups
 

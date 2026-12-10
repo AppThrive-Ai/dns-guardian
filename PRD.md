@@ -437,6 +437,8 @@ Do not rely on interface index as a stable identity.
 
 `Restore previous DNS configuration` and `Use automatic DNS` are separate operations.
 
+(Revised 2026-12-10 by the owner, request 14; belongs to section 14B.) For a configuration change DNS Guardian did not make, the history, the "Last change" line and the notification say how the change came about as far as the connection's recorded settings before and after show it: changed by the network; switched to automatic, set, or changed on this PC, outside DNS Guardian; only the encryption setting changed; first seen; or that how it changed is not known; and that it happened while DNS Guardian was not running, when it was found at the first reading after a start. This replaces "origin unknown". The attribution rule is unchanged: no program is ever named or guessed, nothing is inferred from what happened at the same time, and nothing new is read to find out more.
+
 ## 21. DNS-specific verification
 
 After Windows connectivity is established, evaluate DNS security separately.

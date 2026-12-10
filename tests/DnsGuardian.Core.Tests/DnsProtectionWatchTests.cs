@@ -102,7 +102,7 @@ public sealed class DnsProtectionWatchTests
 
         DnsMonitoringStep step = SeeAll(MonitoringTestData.EthernetWithNetworkDns(), tunnel);
 
-        Assert.Equal("The DNS settings of Ethernet changed. DNS was secured before.", step.Notification?.Message);
+        Assert.Equal("The DNS settings of Ethernet were switched to automatic on this PC, outside DNS Guardian. DNS was secured before.", step.Notification?.Message);
         Assert.Equal(2, step.NewChanges.Count);
     }
 

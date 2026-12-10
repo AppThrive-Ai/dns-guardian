@@ -747,8 +747,8 @@ public sealed class HomeDescriberTests
 
     [Theory]
     [InlineData(DnsChangeAttribution.DnsGuardian, "made by DNS Guardian")]
-    [InlineData(DnsChangeAttribution.NetworkContext, "from the network")]
-    [InlineData(DnsChangeAttribution.Unknown, "origin unknown")]
+    [InlineData(DnsChangeAttribution.NetworkContext, "first seen")]
+    [InlineData(DnsChangeAttribution.Unknown, "first seen")]
     public void TheLastChange_IsNamedWithItsConnection_AndWhatIsKnownOfItsOrigin(DnsChangeAttribution attribution, string expectedOrigin)
     {
         DnsConfigurationChangeEvent latestChange = new(

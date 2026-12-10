@@ -83,6 +83,10 @@ public static class ProtectionNotificationPolicy
     /// with Internet access. A provider is only reported as changed when they do: giving a
     /// name to servers already in use is not a change.
     /// </param>
+    /// <param name="sentencesAboutChangedConnections">
+    /// One sentence for each of those connections that says how its change came about,
+    /// as far as the settings show (<see cref="DescribeChangedConnection"/>), or null.
+    /// </param>
     /// <param name="namesOfConnectionsSeenForTheFirstTime">
     /// The connections DNS Guardian just saw for the first time. Nothing on such a
     /// connection was changed, so it is not said to have changed: it is called a new
@@ -96,7 +100,8 @@ public static class ProtectionNotificationPolicy
         DnsProtectionEvaluation evaluation,
         IReadOnlyList<string> namesOfAdaptersChangedByOthers,
         bool haveDnsServersChanged,
-        IReadOnlyList<string>? namesOfConnectionsSeenForTheFirstTime = null)
+        IReadOnlyList<string>? namesOfConnectionsSeenForTheFirstTime = null,
+        IReadOnlyList<string>? sentencesAboutChangedConnections = null)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
         ArgumentNullException.ThrowIfNull(namesOfAdaptersChangedByOthers);
@@ -116,8 +121,10 @@ public static class ProtectionNotificationPolicy
         // cause, when a connection was seen to change other than by DNS Guardian or was
         // seen for the first time, and one fact (docs/ux-brief.md, "Notifications"). It
         // asks nothing of the reader.
-        string cause = namesOfAdaptersChangedByOthers.Count == 0
-            ? string.Empty
+        // When the caller knows how each change came about (request 14), its sentences
+        // stand in place of the plain "changed".
+        string cause = sentencesAboutChangedConnections is { Count: > 0 } ? string.Join(" ", sentencesAboutChangedConnections) + " "
+            : namesOfAdaptersChangedByOthers.Count == 0 ? string.Empty
             : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
         cause += namesOfConnectionsSeenForTheFirstTime.Count switch
         {
@@ -171,6 +178,23 @@ public static class ProtectionNotificationPolicy
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The sentence a notification gives for one connection whose DNS settings changed
+    /// other than by DNS Guardian: how it came about, as far as the settings show, and
+    /// never which program did it.
+    /// </summary>
+    public static string DescribeChangedConnection(DnsConfigurationChangeEvent change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        string name = change.NewConfiguration.AdapterDisplayName;
+        string how = DnsConfigurationChangeDescriber.DescribeHowItCameAbout(change);
+        const string encryptionSettingChanged = "encryption setting changed ";
+        return how.StartsWith("how it changed", StringComparison.Ordinal) ? $"The DNS settings of {name} changed."
+            : how.StartsWith(encryptionSettingChanged, StringComparison.Ordinal) ? $"The encryption setting of {name} was changed {how[encryptionSettingChanged.Length..]}."
+            : $"The DNS settings of {name} were {how}.";
     }
 
     /// <summary>

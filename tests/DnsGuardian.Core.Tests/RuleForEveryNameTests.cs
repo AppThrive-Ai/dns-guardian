@@ -238,7 +238,7 @@ public sealed class RuleForEveryNameTests
 
         DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(appeared, DnsProvider.BuiltIn, isOrganizationLikely: false);
         Assert.Equal(appeared.RuleNote, row.Headline);
-        Assert.Equal("Rule for every name · origin unknown", row.ConnectionAndOrigin);
+        Assert.Equal("Rule for every name · how it changed is not known", row.ConnectionAndOrigin);
         Assert.Equal("127.0.0.1", row.AddressesAfter);
         Assert.True(row.IsMarkNeutral);
     }
@@ -266,7 +266,7 @@ public sealed class RuleForEveryNameTests
 
         DnsMonitoringStep step = Watch(ref state, StartTime.AddMinutes(1), [EthernetOnRouter], RuleForEveryName(null, "127.0.0.1"));
 
-        Assert.Equal("The DNS settings of Ethernet 2 changed. DNS was secured before.", step.Notification?.Message);
+        Assert.Equal("The DNS settings of Ethernet 2 were switched to automatic on this PC, outside DNS Guardian. DNS was secured before.", step.Notification?.Message);
         Assert.Equal(2, step.NewChanges.Count);
     }
 

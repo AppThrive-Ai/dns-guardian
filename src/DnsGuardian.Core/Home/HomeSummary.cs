@@ -1522,9 +1522,11 @@ public static class HomeDescriber
         string origin = latestChange.Attribution switch
         {
             DnsChangeAttribution.DnsGuardian => "made by DNS Guardian",
-            DnsChangeAttribution.NetworkContext => "from the network",
             DnsChangeAttribution.DnsGuardianPutBack => "made by DNS Guardian and put back",
-            _ => "origin unknown",
+
+            // For a change DNS Guardian did not make: how it came about, as far as the
+            // settings show, in History's words (request 14).
+            _ => DnsConfigurationChangeDescriber.DescribeHowItCameAbout(latestChange),
         };
 
         return $"Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";

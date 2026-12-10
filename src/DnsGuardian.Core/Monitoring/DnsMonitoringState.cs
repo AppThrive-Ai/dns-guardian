@@ -181,7 +181,12 @@ public static class DnsProtectionWatch
                     evaluation,
                     namesOfAdaptersChangedByOthers,
                     haveDnsServersChanged: state.LastDnsServerKey is not null && state.LastDnsServerKey != currentDnsServerKey,
-                    namesOfConnectionsSeenForTheFirstTime);
+                    namesOfConnectionsSeenForTheFirstTime,
+                    changesByOthersOnOwnConnections
+                        .Where(change => change.PreviousConfiguration is not null)
+                        .GroupBy(change => change.NewConfiguration.AdapterId)
+                        .Select(changesOfOneConnection => ProtectionNotificationPolicy.DescribeChangedConnection(changesOfOneConnection.Last()))
+                        .ToList());
             }
 
             dnsServerKey = currentDnsServerKey;

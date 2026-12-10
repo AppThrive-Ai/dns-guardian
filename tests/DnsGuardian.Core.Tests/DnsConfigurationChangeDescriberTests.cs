@@ -129,11 +129,11 @@ public sealed class DnsConfigurationChangeDescriberTests
 
         Assert.Equal("First seen", row.AnsweredBefore);
         Assert.Equal("Your router", row.AnswersAfter);
-        Assert.Equal("Ethernet · origin unknown", row.ConnectionAndOrigin);
+        Assert.Equal("Ethernet · first seen", row.ConnectionAndOrigin);
         Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
         Assert.Null(row.AddressesBefore);
         Assert.Null(row.SettingsBefore);
-        Assert.Equal("First seen to Your router, Ethernet, origin unknown. To 192.168.1.1, No encryption, provided by the network.", row.SpokenSentence);
+        Assert.Equal("First seen to Your router, Ethernet, first seen. To 192.168.1.1, No encryption, provided by the network.", row.SpokenSentence);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class DnsConfigurationChangeDescriberTests
             isOrganizationLikely: true);
 
         Assert.Equal("A server on your network", row.AnswersAfter);
-        Assert.Equal("Ethernet · from the network", row.ConnectionAndOrigin);
+        Assert.Equal("Ethernet · switched to automatic on this PC, outside DNS Guardian", row.ConnectionAndOrigin);
     }
 
     [Fact]
@@ -264,5 +264,92 @@ public sealed class DnsConfigurationChangeDescriberTests
         Assert.DoesNotContain("DNS Guardian", description, StringComparison.Ordinal);
         Assert.DoesNotContain(".exe", description, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("changed by", description, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ---- How a change came about, as far as the settings show (request 14) ---------------
+
+    private static readonly RecordedAdapterDnsConfiguration OtherNetworkConfiguration =
+        NetworkConfiguration with { Ipv4Servers = [new RecordedDnsServer("10.0.0.1", DnsServerEncryptionConfiguration.NotConfigured, null)] };
+
+    private static readonly RecordedAdapterDnsConfiguration CloudflareSetByHand = Quad9Configuration with
+    {
+        Ipv4Servers = [new RecordedDnsServer("1.1.1.1", DnsServerEncryptionConfiguration.DnsOverHttpsRequired, "https://cloudflare-dns.com/dns-query")],
+        Ipv6Servers = [],
+    };
+
+    private static readonly RecordedAdapterDnsConfiguration Quad9WithFallback = Quad9Configuration with
+    {
+        Ipv4Servers = [new RecordedDnsServer("9.9.9.9", DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback, "https://dns.quad9.net/dns-query")],
+    };
+
+    [Fact]
+    public void EachKindOfChange_IsSaidAsFarAsTheSettingsShow_AndNoProgramIsNamed()
+    {
+        (RecordedAdapterDnsConfiguration? Before, RecordedAdapterDnsConfiguration After, DnsChangeAttribution Attribution, string Expected)[] cases =
+        [
+            (NetworkConfiguration, Quad9Configuration, DnsChangeAttribution.DnsGuardian, "by DNS Guardian, at your request"),
+            (Quad9Configuration, Quad9Configuration, DnsChangeAttribution.DnsGuardianPutBack, "put back by DNS Guardian"),
+            (NetworkConfiguration, OtherNetworkConfiguration, DnsChangeAttribution.NetworkContext, "changed by the network"),
+            (Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.Unknown, "switched to automatic on this PC, outside DNS Guardian"),
+            (NetworkConfiguration, Quad9Configuration, DnsChangeAttribution.Unknown, "set on this PC, outside DNS Guardian"),
+            (Quad9Configuration, CloudflareSetByHand, DnsChangeAttribution.Unknown, "changed on this PC, outside DNS Guardian"),
+            (Quad9Configuration, Quad9WithFallback, DnsChangeAttribution.Unknown, "encryption setting changed on this PC, outside DNS Guardian"),
+            (null, NetworkConfiguration, DnsChangeAttribution.Unknown, "first seen"),
+            (NetworkConfiguration with { Ipv4DnsServerSource = DnsServerSource.Unknown }, Quad9Configuration, DnsChangeAttribution.Unknown, "how it changed is not known"),
+        ];
+
+        foreach ((RecordedAdapterDnsConfiguration? before, RecordedAdapterDnsConfiguration after, DnsChangeAttribution attribution, string expected) in cases)
+        {
+            Assert.Equal(expected, DnsConfigurationChangeDescriber.DescribeHowItCameAbout(CreateChange(before, after, attribution)));
+        }
+    }
+
+    [Fact]
+    public void TheOwnersChangeOf10December_ReadsSwitchedToAutomaticOnThisPc()
+    {
+        // 11:05, Ethernet 2 switched to automatic in Windows Settings, seen while the
+        // app was running.
+        DnsChangeListRow row = DescribeRow(CreateChange(
+            Quad9Configuration with { AdapterDisplayName = "Ethernet 2" },
+            NetworkConfiguration with { AdapterDisplayName = "Ethernet 2" },
+            DnsChangeAttribution.Unknown));
+
+        Assert.Equal("Ethernet 2 · switched to automatic on this PC, outside DNS Guardian", row.ConnectionAndOrigin);
+        Assert.Equal("Not known. DNS Guardian cannot tell which program changes DNS settings.", row.WhichProgram);
+    }
+
+    [Fact]
+    public void AChangeFoundAtTheFirstReadingAfterTheStart_HappenedWhileDnsGuardianWasNotRunning()
+    {
+        DnsConfigurationChangeEvent foundAtTheStart = new(MonitoringTestData.StartTime, Quad9Configuration, NetworkConfiguration, ObservationTrigger.Startup, DnsChangeAttribution.Unknown);
+        DnsConfigurationChangeEvent firstSeenAtTheStart = new(MonitoringTestData.StartTime, null, NetworkConfiguration, ObservationTrigger.Startup, DnsChangeAttribution.Unknown);
+
+        Assert.Equal(
+            "switched to automatic on this PC, outside DNS Guardian, while DNS Guardian was not running",
+            DnsConfigurationChangeDescriber.DescribeHowItCameAbout(foundAtTheStart));
+        Assert.Equal("first seen", DnsConfigurationChangeDescriber.DescribeHowItCameAbout(firstSeenAtTheStart));
+    }
+
+    [Fact]
+    public void DnsGuardiansOwnChange_HasNoRowAboutWhichProgram()
+    {
+        Assert.Null(DescribeRow(CreateChange(NetworkConfiguration, Quad9Configuration, DnsChangeAttribution.DnsGuardian)).WhichProgram);
+    }
+
+    [Fact]
+    public void TheNotificationsSentence_SaysHowTheChangeCameAbout()
+    {
+        Assert.Equal(
+            "The DNS settings of Ethernet were switched to automatic on this PC, outside DNS Guardian.",
+            ProtectionNotificationPolicy.DescribeChangedConnection(CreateChange(Quad9Configuration, NetworkConfiguration, DnsChangeAttribution.Unknown)));
+        Assert.Equal(
+            "The DNS settings of Ethernet were changed by the network.",
+            ProtectionNotificationPolicy.DescribeChangedConnection(CreateChange(NetworkConfiguration, OtherNetworkConfiguration, DnsChangeAttribution.NetworkContext)));
+        Assert.Equal(
+            "The encryption setting of Ethernet was changed on this PC, outside DNS Guardian.",
+            ProtectionNotificationPolicy.DescribeChangedConnection(CreateChange(Quad9Configuration, Quad9WithFallback, DnsChangeAttribution.Unknown)));
+        Assert.Equal(
+            "The DNS settings of Ethernet changed.",
+            ProtectionNotificationPolicy.DescribeChangedConnection(CreateChange(NetworkConfiguration with { Ipv4DnsServerSource = DnsServerSource.Unknown }, Quad9Configuration, DnsChangeAttribution.Unknown)));
     }
 }

@@ -61,6 +61,12 @@ public sealed record DnsChangeListRow(
     public bool IsMarkNeutral { get; init; }
 
     /// <summary>
+    /// The value of the row "Which program" in the opened row, for a change DNS Guardian
+    /// did not make; null for its own changes, which need no such row.
+    /// </summary>
+    public string? WhichProgram { get; init; }
+
+    /// <summary>
     /// The row with its full detail, for a screen reader, which reads the same whether
     /// the row is open or not.
     /// </summary>
@@ -141,7 +147,7 @@ public static class DnsConfigurationChangeDescriber
             return new DnsChangeListRow(
                 AnsweredBefore: string.Empty,
                 AnswersAfter: string.Empty,
-                $"{change.NewConfiguration.AdapterDisplayName} · origin unknown",
+                $"{change.NewConfiguration.AdapterDisplayName} · {DescribeHowItCameAbout(change)}",
                 RecordedEncryptionLevel.NotEncrypted,
                 change.PreviousConfiguration is null ? null : DescribeAddresses(change.PreviousConfiguration),
                 change.PreviousConfiguration is null ? null : "The rule's DNS servers",
@@ -173,12 +179,7 @@ public static class DnsConfigurationChangeDescriber
             };
         }
 
-        string origin = change.Attribution switch
-        {
-            DnsChangeAttribution.DnsGuardian => "by DNS Guardian, at your request",
-            DnsChangeAttribution.NetworkContext => "from the network",
-            _ => "origin unknown",
-        };
+        string origin = DescribeHowItCameAbout(change);
 
         return new DnsChangeListRow(
             change.PreviousConfiguration is null ? "First seen" : DescribeWhoAnswers(change.PreviousConfiguration, recognizedProviders, isOrganizationLikely),
@@ -194,7 +195,130 @@ public static class DnsConfigurationChangeDescriber
         {
             IsMarkNeutral = change.NewConfiguration.IsVpnOrVirtualNetwork
                 && DescribeLevel(change.NewConfiguration) != RecordedEncryptionLevel.EncryptionRequired,
+            WhichProgram = change.Attribution == DnsChangeAttribution.DnsGuardian ? null : WhichProgramIsNotKnown,
         };
+    }
+
+    /// <summary>
+    /// What the opened row says under "Which program" for a change DNS Guardian did not
+    /// make. No program is ever named or guessed (AGENTS.md, attribution rule).
+    /// </summary>
+    public const string WhichProgramIsNotKnown = "Not known. DNS Guardian cannot tell which program changes DNS settings.";
+
+    /// <summary>What is added when the change was found at the first reading after the app started.</summary>
+    public const string WhileNotRunning = "while DNS Guardian was not running";
+
+    /// <summary>
+    /// Says how a change came about, as far as the connection's settings before and
+    /// after show it (request 14): whether the servers are set on this PC or handed out
+    /// by the network, and whether DNS Guardian was running. In place of "origin
+    /// unknown", which was true of the program but read as if nothing were known.
+    /// </summary>
+    /// <remarks>
+    /// Worked out from what is already recorded; nothing new is read from the PC. "On
+    /// this PC" means that a person or a program with administrator rights changed
+    /// Windows' setting. It does not say which: no program is named or guessed, and
+    /// nothing is inferred from what happened at the same time. Whether a policy set
+    /// the servers is not recorded for a connection, so it is never said here.
+    /// </remarks>
+    public static string DescribeHowItCameAbout(DnsConfigurationChangeEvent change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        string how = DescribeKindOfChange(change);
+
+        // Found at the first reading after the start: it happened before DNS Guardian
+        // was running. Not said of DNS Guardian's own changes or of a first sighting.
+        bool wasFoundAtTheStart = change.Trigger == ObservationTrigger.Startup
+            && change.Attribution is DnsChangeAttribution.Unknown or DnsChangeAttribution.NetworkContext
+            && change.PreviousConfiguration is not null;
+        return wasFoundAtTheStart ? $"{how}, {WhileNotRunning}" : how;
+    }
+
+    private static string DescribeKindOfChange(DnsConfigurationChangeEvent change)
+    {
+        const string howIsNotKnown = "how it changed is not known";
+        if (change.Attribution == DnsChangeAttribution.DnsGuardian)
+        {
+            return "by DNS Guardian, at your request";
+        }
+
+        if (change.Attribution == DnsChangeAttribution.DnsGuardianPutBack)
+        {
+            return "put back by DNS Guardian";
+        }
+
+        // The rule for every name: where it is kept is not recorded, and who set it is
+        // never known.
+        if (change.RuleNote is not null)
+        {
+            return howIsNotKnown;
+        }
+
+        if (change.PreviousConfiguration is null)
+        {
+            return "first seen";
+        }
+
+        RecordedAdapterDnsConfiguration before = change.PreviousConfiguration;
+        RecordedAdapterDnsConfiguration after = change.NewConfiguration;
+        bool? wereSetOnThisPc = IsSetOnThisPc(before);
+        bool? areSetOnThisPc = IsSetOnThisPc(after);
+        if (wereSetOnThisPc is null || areSetOnThisPc is null)
+        {
+            return howIsNotKnown;
+        }
+
+        const string outsideDnsGuardian = "on this PC, outside DNS Guardian";
+        if (wereSetOnThisPc.Value && !areSetOnThisPc.Value)
+        {
+            return $"switched to automatic {outsideDnsGuardian}";
+        }
+
+        if (!wereSetOnThisPc.Value && areSetOnThisPc.Value)
+        {
+            return $"set {outsideDnsGuardian}";
+        }
+
+        bool areTheAddressesTheSame = GetServers(before).Select(server => server.ServerAddress)
+            .SequenceEqual(GetServers(after).Select(server => server.ServerAddress), StringComparer.Ordinal);
+        if (areSetOnThisPc.Value)
+        {
+            return areTheAddressesTheSame
+                ? $"encryption setting changed {outsideDnsGuardian}"
+                : $"changed {outsideDnsGuardian}";
+        }
+
+        // From the network before and after. Different addresses come from the network;
+        // the same addresses with another encryption setting are an edit on this PC.
+        return areTheAddressesTheSame
+            ? $"encryption setting changed {outsideDnsGuardian}"
+            : "changed by the network";
+    }
+
+    /// <summary>
+    /// True when a connection's DNS servers are set on this PC, false when the network
+    /// hands them out, null when Windows did not say for a family that has servers.
+    /// </summary>
+    private static bool? IsSetOnThisPc(RecordedAdapterDnsConfiguration configuration)
+    {
+        List<DnsConfiguration.DnsServerSource> sources = [];
+        if (configuration.Ipv4Servers.Count > 0 || configuration.Ipv6Servers.Count == 0)
+        {
+            sources.Add(configuration.Ipv4DnsServerSource);
+        }
+
+        if (configuration.Ipv6Servers.Count > 0)
+        {
+            sources.Add(configuration.Ipv6DnsServerSource);
+        }
+
+        if (sources.Contains(DnsConfiguration.DnsServerSource.ManuallyConfigured))
+        {
+            return true;
+        }
+
+        return sources.All(source => source == DnsConfiguration.DnsServerSource.AutomaticFromNetwork) ? false : null;
     }
 
     /// <summary>Says what is known about who made a change.</summary>

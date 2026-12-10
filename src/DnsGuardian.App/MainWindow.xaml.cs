@@ -2545,7 +2545,23 @@ public sealed partial class MainWindow : Window
             AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.SettingsBefore ?? string.Empty, row.DnsOverHttpsAddressesBefore, secondaryCaptionStyle, secondaryTextStyle);
         }
 
-        AddChangeDetail(detailGrid, detailRow, "To", row.AddressesAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
+        AddChangeDetail(detailGrid, detailRow++, "To", row.AddressesAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
+
+        // For a change DNS Guardian did not make: that the program is not known, said
+        // plainly beside what is known of how the change came about (request 14).
+        if (row.WhichProgram is not null)
+        {
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            TextBlock whichProgramLabel = new() { Text = "Which program", Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap };
+            TextBlock whichProgramValue = new() { Text = row.WhichProgram, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            Grid.SetRow(whichProgramLabel, detailRow);
+            Grid.SetRow(whichProgramValue, detailRow);
+            Grid.SetColumn(whichProgramValue, 1);
+            AutomationProperties.SetAccessibilityView(whichProgramLabel, AccessibilityView.Raw);
+            AutomationProperties.SetAccessibilityView(whichProgramValue, AccessibilityView.Raw);
+            detailGrid.Children.Add(whichProgramLabel);
+            detailGrid.Children.Add(whichProgramValue);
+        }
 
         Expander changeExpander = new()
         {
