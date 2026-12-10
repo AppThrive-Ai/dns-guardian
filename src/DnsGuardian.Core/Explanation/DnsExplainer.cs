@@ -50,7 +50,7 @@ public static class DnsExplainer
 
         return new DnsExplanation(
             DnsProtectionDescriber.DescribeState(evaluation.State),
-            ExplainWhatThisMeans(evaluation.State),
+            ExplainWhatThisMeans(evaluation.State, evaluation.VpnOrVirtualAdapterFindings.Count > 0),
             ExplainWhoAnswers(observation, evaluation),
             evaluation.Findings.Select(DnsProtectionDescriber.DescribeFinding).ToList(),
             SuggestWhatToDo(evaluation),
@@ -86,8 +86,20 @@ public static class DnsExplainer
     /// <summary>Between the short paragraphs of "What this means": an empty line.</summary>
     private const string ParagraphBreak = "\n\n";
 
-    private static string ExplainWhatThisMeans(DnsProtectionState state)
+    /// <param name="state">The state the explanation is for.</param>
+    /// <param name="isAVpnNotSetToRequireEncryption">
+    /// True when a VPN or virtual network with its own DNS is active and Windows does not
+    /// hold required encryption for it. The state is that of the person's own
+    /// connections, so "Windows on this PC is set up to send them encrypted" would then
+    /// say more than is true: the sentence names those connections, and the VPN is said.
+    /// </param>
+    private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption)
     {
+        string where = isAVpnNotSetToRequireEncryption ? "On your own connections, Windows" : "Windows on this PC";
+        string aboutTheVpn = isAVpnNotSetToRequireEncryption
+            ? ParagraphBreak + "A VPN or virtual network on this PC uses its own DNS servers, for which Windows holds no setting that requires encryption. Lookups it handles may be protected by the VPN itself, which DNS Guardian cannot see."
+            : string.Empty;
+
         const string whatDnsIs =
             "Every time you open a website or an app connects, your PC first asks a DNS service where to find it. Those questions are called DNS lookups, and they show which sites and services you use.";
 
@@ -101,9 +113,9 @@ public static class DnsExplainer
         return state switch
         {
             DnsProtectionState.DnsSecured =>
-                $"{whatDnsIs}{ParagraphBreak}Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.{ParagraphBreak}{whatEncryptionLeavesOpen}",
+                $"{whatDnsIs}{ParagraphBreak}{where} is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.{aboutTheVpn}{ParagraphBreak}{whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsPartlySecured =>
-                $"{whatDnsIs}{ParagraphBreak}Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.{ParagraphBreak}{whatEncryptionLeavesOpen}",
+                $"{whatDnsIs}{ParagraphBreak}{where} is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.{aboutTheVpn}{ParagraphBreak}{whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsNotSecured =>
                 $"{whatDnsIs}{ParagraphBreak}On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
             _ =>

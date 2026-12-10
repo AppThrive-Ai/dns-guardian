@@ -114,6 +114,15 @@ public sealed record HomeEvidenceRow(
     /// <summary>The heading over the first group of cards, when there are two groups.</summary>
     public const string WifiAndEthernetHeading = "Wi-Fi and Ethernet";
 
+    /// <summary>The heading over the first group when a cellular connection is in it.</summary>
+    public const string WifiEthernetAndCellularHeading = "Wi-Fi, Ethernet and Cellular";
+
+    /// <summary>
+    /// The heading over the first group when it holds a connection of a kind that has no
+    /// word here, such as Bluetooth or one Windows does not classify.
+    /// </summary>
+    public const string YourConnectionsHeading = "Your connections";
+
     /// <summary>The heading over the second group of cards.</summary>
     public const string VpnOrVirtualNetworkHeading = "VPN or virtual network";
 
@@ -155,10 +164,21 @@ public sealed record HomeEvidenceRow(
         Group == HomeConnectionGroup.VpnOrVirtualNetwork && LineKind != EvidenceLineKind.EncryptionRequired;
 
     /// <summary>Whether this connection has Internet access, in the card's words. Never a guess.</summary>
+    /// <remarks>
+    /// Windows reports a tunnel as a connection without Internet access of its own even
+    /// while traffic goes through it (seen with WireGuard and Tailscale, 2026-12-10).
+    /// "No Internet access" on a VPN or virtual network's card would read as "the VPN
+    /// is down". So its card on Home does not carry these words at all, and on Details
+    /// they say what Windows reports and that it is about the tunnel itself (owner and
+    /// design session, 2026-12-10).
+    /// </remarks>
     public string InternetAccessText => InternetAccess switch
     {
         AdapterInternetAccess.InternetAccess => "Internet access",
-        AdapterInternetAccess.NoInternetAccess => "No Internet access",
+        AdapterInternetAccess.LimitedInternetAccess => "Limited Internet access",
+        AdapterInternetAccess.NoInternetAccess => Group == HomeConnectionGroup.VpnOrVirtualNetwork
+            ? "None of its own, as Windows reports"
+            : "No Internet access",
         _ => "Internet access not reported",
     };
 
@@ -174,8 +194,8 @@ public sealed record HomeEvidenceRow(
     /// </summary>
     /// <remarks>
     /// It begins with whether the connection has Internet access. A VPN or virtual
-    /// network's begins with where it comes from, and its DNS words and note are on a
-    /// second line. While Windows reports no Internet access for the PC the sentence
+    /// network's is where it comes from, with its DNS words and note on a second line,
+    /// and says nothing about Internet access (see <see cref="InternetAccessText"/>). While Windows reports no Internet access for the PC the sentence
     /// already says so, and it is not said twice.
     /// </remarks>
     public string HomeCardDescription
@@ -184,7 +204,7 @@ public sealed record HomeEvidenceRow(
         {
             if (Group == HomeConnectionGroup.VpnOrVirtualNetwork)
             {
-                return $"{Source} · {InternetAccessText}\n{ProviderLabel} · {PlainSettingWithoutConnectionName.TrimEnd('.')}. {VpnNoteOnHome}";
+                return $"{Source}\n{ProviderLabel} · {PlainSettingWithoutConnectionName.TrimEnd('.')}. {VpnNoteOnHome}";
             }
 
             return LineKind == EvidenceLineKind.NotReached
@@ -304,6 +324,32 @@ public sealed record HomeSummary(
 
     /// <summary>The second sentence under the state when a VPN or virtual network with its own DNS is active.</summary>
     public const string VpnAlsoUsesItsOwnDns = "A VPN or virtual network also uses its own DNS.";
+
+    /// <summary>The heading over a group of connection cards, for when there are two groups.</summary>
+    public string DescribeGroupHeading(HomeConnectionGroup group)
+    {
+        if (group == HomeConnectionGroup.VpnOrVirtualNetwork)
+        {
+            return HomeEvidenceRow.VpnOrVirtualNetworkHeading;
+        }
+
+        // The heading names the kinds that are in the group (owner, 2026-12-10). A
+        // phone's hotspot is Wi-Fi or Ethernet as Windows reports it and has no word of
+        // its own.
+        List<AdapterCategory> kinds = EvidenceRows
+            .Where(row => row.Group == HomeConnectionGroup.WifiAndEthernet)
+            .Select(row => row.Category)
+            .Distinct()
+            .ToList();
+        if (kinds.All(kind => kind is AdapterCategory.PhysicalEthernet or AdapterCategory.PhysicalWifi))
+        {
+            return HomeEvidenceRow.WifiAndEthernetHeading;
+        }
+
+        return kinds.All(kind => kind is AdapterCategory.PhysicalEthernet or AdapterCategory.PhysicalWifi or AdapterCategory.MobileBroadband)
+            ? HomeEvidenceRow.WifiEthernetAndCellularHeading
+            : HomeEvidenceRow.YourConnectionsHeading;
+    }
 
     /// <summary>True when at least one VPN or virtual network with its own DNS servers is active.</summary>
     public bool HasVpnOrVirtualNetwork => EvidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
@@ -437,12 +483,43 @@ public static class HomeDescriber
             .Select(entry => entry.row)
             .ToList();
 
-        return evaluation.State switch
+        HomeSummary summary = evaluation.State switch
         {
             DnsProtectionState.DnsSecured => DescribeSecured(evaluation, evidenceRows),
             DnsProtectionState.DnsPartlySecured => DescribePartlySecured(evaluation, connections, evidenceRows),
             DnsProtectionState.DnsNotSecured => DescribeNotSecured(evaluation, connections, evidenceRows, isOrganizationLikely, isEncryptionTurnedOffByPolicy),
             _ => DescribeNoInternet(evaluation, connections, evidenceRows),
+        };
+
+        return summary with { WhySentence = ScopeToOwnConnections(summary.WhySentence, summary) };
+    }
+
+    private const string EveryServerIsEncrypted = "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.";
+
+    private const string LookupsMayFallBack = "Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.";
+
+    /// <summary>
+    /// The sentence Details opens with speaks of every DNS server and of all lookups.
+    /// With a VPN or virtual network below it for which Windows holds no required
+    /// encryption, that would be untrue: the sentence then names the connections it is
+    /// about, in the words of their heading.
+    /// </summary>
+    private static string ScopeToOwnConnections(string whySentence, HomeSummary summary)
+    {
+        bool isAVpnCardNotSetToRequireEncryption = summary.EvidenceRows.Any(row =>
+            row.Group == HomeConnectionGroup.VpnOrVirtualNetwork && row.LineKind != EvidenceLineKind.EncryptionRequired);
+        if (!isAVpnCardNotSetToRequireEncryption)
+        {
+            return whySentence;
+        }
+
+        string heading = summary.DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet);
+        string connections = heading == HomeEvidenceRow.YourConnectionsHeading ? "your own connections" : $"your {heading} connections";
+        return whySentence switch
+        {
+            EveryServerIsEncrypted => $"Every DNS server on {connections} is set up for encrypted lookups, with no unencrypted fallback.",
+            LookupsMayFallBack => $"Lookups on {connections} are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
+            _ => whySentence,
         };
     }
 
@@ -452,7 +529,7 @@ public static class HomeDescriber
             evaluation.State,
             DnsProtectionDescriber.DescribeState(evaluation.State),
             $"by {DnsProtectionDescriber.DescribeProviders(evaluation)}",
-            "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.",
+            EveryServerIsEncrypted,
             evidenceRows,
             OffersUseQuad9: false,
             UseQuad9Note: string.Empty,
@@ -480,7 +557,7 @@ public static class HomeDescriber
                 stateTitle,
                 "Another connection may fall back to unencrypted DNS",
                 findingOnAnotherConnection is null
-                    ? "Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS."
+                    ? LookupsMayFallBack
                     : DnsProtectionDescriber.DescribeFinding(findingOnAnotherConnection),
                 evidenceRows,
                 OffersUseQuad9: false,
@@ -513,7 +590,7 @@ public static class HomeDescriber
             evaluation.State,
             stateTitle,
             $"by {DnsProtectionDescriber.DescribeProviders(evaluation)}",
-            "Lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
+            LookupsMayFallBack,
             evidenceRows,
             OffersUseQuad9: true,
             UseQuad9Note: useQuad9Note,
@@ -961,7 +1038,8 @@ public static class HomeDescriber
         {
             Facts = facts,
             Note = isVpnOrVirtualNetwork ? HomeEvidenceRow.VpnNoteOnDetails : string.Empty,
-            SpokenSentence = $"{row.SpokenSentence} {rowWithAccess.InternetAccessText}.",
+            // Not said for a VPN or virtual network, as on its card on Home.
+            SpokenSentence = isVpnOrVirtualNetwork ? row.SpokenSentence : $"{row.SpokenSentence} {rowWithAccess.InternetAccessText}.",
         };
     }
 

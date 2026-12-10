@@ -269,7 +269,7 @@ public sealed class DnsObservationMonitorTests : IDisposable
         DnsObservation observation = monitor.ObserveNow(ObservationTrigger.UserRequested);
 
         Assert.Equal(
-            [AdapterInternetAccess.InternetAccess, AdapterInternetAccess.NoInternetAccess, AdapterInternetAccess.NoInternetAccess, AdapterInternetAccess.NotReported],
+            [AdapterInternetAccess.InternetAccess, AdapterInternetAccess.NoInternetAccess, AdapterInternetAccess.LimitedInternetAccess, AdapterInternetAccess.NotReported],
             observation.Adapters.Select(adapter => adapter.InternetAccess));
         Assert.Equal([true, false, false, false], observation.Adapters.Select(adapter => adapter.IsPreferredByWindows));
     }

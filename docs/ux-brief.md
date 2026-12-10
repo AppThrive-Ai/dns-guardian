@@ -1378,18 +1378,23 @@ section holds.
       group the connection Windows prefers for the Internet comes first (the one
       Windows names as its Internet connection), then those with Internet access, then
       Windows' own order. Windows names one preferred connection, not a full order.
-    - **Internet access on every card.** The description begins `Internet access`,
+    - **Internet access on a Wi-Fi or Ethernet card.** The description begins
+      `Internet access`, `Limited Internet access` (a network that asks for sign-in),
       `No Internet access` or `Internet access not reported`, from Windows' own report
-      for that connection; never a guess, never a test. "Limited", as on a network that
-      asks for sign-in, counts as `No Internet access`. While Windows reports no
+      for that connection; never a guess, never a test. While Windows reports no
       Internet access for the PC as a whole the card keeps the sentence it had, which
       already says so. On Details it is the row `Internet`.
+    - **Not on a VPN or virtual-network card on Home** (owner and design session,
+      2026-12-10). Windows reports a tunnel as a connection without Internet access of
+      its own while traffic goes through it (seen with WireGuard and Tailscale), and
+      "No Internet access" there would read as "the VPN is down". On Details the row
+      `Internet` stays, with "None of its own, as Windows reports" in that case.
     - **A card's own mark.** On Home at the right end of the card, before the arrow; on
       Details at the right of the card's first line: the eye or the lock in the color of
       that connection's own state. For a VPN or virtual network it is a gray
       information sign unless Windows holds required encryption for it (amendment): the
       tunnel may encrypt those lookups itself.
-    - **A VPN or virtual-network card.** On Home: "<from> · <Internet access>", then on
+    - **A VPN or virtual-network card.** On Home: "<from>", then on
       a second line "<Its own DNS, or the provider> · <assessment>. A VPN usually uses
       its own DNS. Not managed by DNS Guardian." Where a hardware card says "not
       encrypted" it says "no encryption set in Windows" (amendment). On Details: rows
@@ -1401,18 +1406,41 @@ section holds.
       2026-12-10 with a WireGuard tunnel, a Tailscale tunnel and Hyper-V adapters:
       Windows reports each adapter's device description ("WireGuard Tunnel",
       "Tailscale Tunnel", "Hyper-V Virtual Ethernet Adapter"), and that is what `From`
-      shows. Not built: a VPN connection set up in Windows Settings (none was at hand
-      to validate with); the driver's provider (reliably reported, but it is
-      "WireGuard LLC" for Tailscale too, which would read as the product's maker); the
-      program behind the tunnel (Windows offers no documented link from an adapter to
-      a program). `Not identified` when Windows gives no description.
+      shows. **Open:** a VPN connection set up in Windows Settings (part D, step 1)
+      is not read, because none was at hand to validate with; it waits for a PC that
+      has one. The wording `Windows VPN connection "{name}"` is in place and tested
+      with made-up facts. Decided against (owner, 2026-12-10): the driver's provider,
+      which Windows reports reliably but which is "WireGuard LLC" for Tailscale too
+      and would read as the product's maker. Not possible: the program behind the
+      tunnel, since Windows offers no documented link from an adapter to a program.
+      `Not identified` when Windows gives no description.
+    - **A VPN without DNS servers of its own has no card.** Tailscale on the
+      development PC is connected, and Windows lists no DNS server on its adapter
+      (only the three placeholder addresses): it directs names through Windows'
+      name-resolution rules instead. A card is for a place lookups are sent by an
+      adapter's own DNS servers. What the app shows of it: its entry under "All
+      network adapters" with a `From` row; the count of name-resolution rules on
+      Technical details, which is also a sign for the Home card "A VPN, a work
+      account or DNS rules were found"; and the sentence that a VPN that directs DNS
+      another way is not detected.
     - **The state at the top** is the state of the person's own connections. A VPN or
       virtual network no longer lowers it. With one active, the sentence under the
       state gains "A VPN or virtual network also uses its own DNS." A connection that
-      is neither Wi-Fi nor Ethernet nor a VPN or virtual network, such as a tethered
-      phone, still counts for the state and stands in the first group; the heading
-      `Wi-Fi and Ethernet` is then inexact, and `Your connections` is proposed to the
-      owner for that case.
+      is neither Wi-Fi nor Ethernet nor a VPN or virtual network still counts for the
+      state and stands in the first group. The heading names the kinds in it (owner,
+      2026-12-10): `Wi-Fi and Ethernet` with only those, `Wi-Fi, Ethernet and Cellular`
+      when a cellular connection is in it, `Your connections` when it holds a kind
+      that has no word, such as Bluetooth or one Windows does not classify. A phone's
+      hotspot is Wi-Fi or Ethernet as Windows reports it.
+    - **The opening sentence of Details, and "What this means".** With a VPN or
+      virtual network for which Windows holds no required encryption, they speak of
+      the person's own connections: "Every DNS server on your Wi-Fi and Ethernet
+      connections is set up for encrypted lookups, with no unencrypted fallback.";
+      "Lookups on your Wi-Fi and Ethernet connections are set up to be encrypted, but
+      Windows may fall back to unencrypted DNS."; and "What this means" begins "On
+      your own connections, Windows is set up ..." and adds a paragraph about the
+      VPN. The sentences for `DNS Not Secured` and `No Internet` name their own cause
+      and needed no change.
     - **Names.** The caption under the state names a provider, never an adapter.
       History calls a VPN's DNS server "Its own DNS". In a sentence an adapter's name
       is introduced by its kind and set in quotation marks.

@@ -13,7 +13,7 @@ public sealed class AdapterSourceDescriberTests
     [Fact]
     public void AVpnConnectionSetUpInWindows_IsNamedAsSuch()
     {
-        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts("Work", null, "WAN Miniport (IKEv2)", "Microsoft"));
+        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts("Work", null, "WAN Miniport (IKEv2)"));
 
         Assert.Equal("Windows VPN connection \"Work\"", source);
     }
@@ -21,36 +21,31 @@ public sealed class AdapterSourceDescriberTests
     [Fact]
     public void AVpnConnectionWithAPlugInApp_NamesTheAppAsWell()
     {
-        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts("Work", "Contoso VPN", null, null));
+        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts("Work", "Contoso VPN", null));
 
         Assert.Equal("Windows VPN connection \"Work\", Contoso VPN", source);
     }
 
     [Theory]
-    [InlineData("WireGuard Tunnel", null, "WireGuard Tunnel")]
-    [InlineData("WireGuard Tunnel", "WireGuard LLC", "WireGuard Tunnel")]
-    [InlineData("Hyper-V Virtual Ethernet Adapter", "", "Hyper-V Virtual Ethernet Adapter")]
-    [InlineData("Tailscale Tunnel", "WireGuard LLC", "Tailscale Tunnel, from WireGuard LLC")]
-    [InlineData("Example Adapter", "LLC", "Example Adapter")]
-    [InlineData("  TAP-Windows Adapter V9  ", " OpenVPN Inc. ", "TAP-Windows Adapter V9, from OpenVPN Inc.")]
-    public void WithoutAWindowsVpnConnection_TheDeviceIsNamed_AndItsDriversProviderOnlyWhenThatAddsSomething(
-        string deviceDescription,
-        string? driverProvider,
-        string expectedSource)
+    [InlineData("WireGuard Tunnel", "WireGuard Tunnel")]
+    [InlineData("Tailscale Tunnel", "Tailscale Tunnel")]
+    [InlineData("  TAP-Windows Adapter V9  ", "TAP-Windows Adapter V9")]
+    public void WithoutAWindowsVpnConnection_TheDeviceIsNamedAsWindowsDescribesIt(string deviceDescription, string expectedSource)
     {
-        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts(null, null, deviceDescription, driverProvider));
+        // The driver's provider is not added (owner, 2026-12-10): it is "WireGuard LLC"
+        // for a Tailscale tunnel too.
+        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts(null, null, deviceDescription));
 
         Assert.Equal(expectedSource, source);
     }
 
     [Theory]
-    [InlineData(null, null)]
-    [InlineData("", "WireGuard LLC")]
-    [InlineData("   ", null)]
-    public void WhenWindowsGivesNothingThatIdentifiesTheAdapter_TheSourceIsNotIdentified(string? deviceDescription, string? driverProvider)
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void WhenWindowsGivesNothingThatIdentifiesTheAdapter_TheSourceIsNotIdentified(string? deviceDescription)
     {
-        // A provider alone does not say what the adapter is.
-        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts(null, null, deviceDescription, driverProvider));
+        string source = AdapterSourceDescriber.Describe(new AdapterSourceFacts(null, null, deviceDescription));
 
         Assert.Equal("Not identified", source);
     }

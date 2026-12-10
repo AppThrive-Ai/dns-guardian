@@ -1298,7 +1298,7 @@ public sealed partial class MainWindow : Window
         // end of Home's line named it before decision 40.
         providerCaptionShown = homeSummary.Line?.DestinationCaption ?? string.Empty;
         ShowCheckedAndLastChange();
-        ShowHomeConnectionCards(homeSummary.EvidenceRows);
+        ShowHomeConnectionCards(homeSummary);
 
         // The state is in the window's title, so the taskbar and Alt+Tab carry it, and a
         // screen reader hears it when the window opens. The title bar the app draws
@@ -1363,7 +1363,7 @@ public sealed partial class MainWindow : Window
             // The same two headings as on Home, and only with a VPN or virtual network.
             if (homeSummary.HasVpnOrVirtualNetwork && evidenceRow.Group != groupOfCardBefore)
             {
-                ConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(evidenceRow.Group));
+                ConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(homeSummary.DescribeGroupHeading(evidenceRow.Group)));
             }
 
             groupOfCardBefore = evidenceRow.Group;
@@ -1390,8 +1390,9 @@ public sealed partial class MainWindow : Window
     /// two headings, so that the person's own connections, which decide the state at
     /// the top, are told from one that is shown and left alone (request 9).
     /// </remarks>
-    private void ShowHomeConnectionCards(IReadOnlyList<HomeEvidenceRow> evidenceRows)
+    private void ShowHomeConnectionCards(HomeSummary homeSummary)
     {
+        IReadOnlyList<HomeEvidenceRow> evidenceRows = homeSummary.EvidenceRows;
         HomeConnectionCardsPanel.Children.Clear();
         bool hasTwoGroups = evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
         HomeConnectionGroup? groupOfCardBefore = null;
@@ -1399,7 +1400,7 @@ public sealed partial class MainWindow : Window
         {
             if (hasTwoGroups && evidenceRow.Group != groupOfCardBefore)
             {
-                HomeConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(evidenceRow.Group));
+                HomeConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(homeSummary.DescribeGroupHeading(evidenceRow.Group)));
             }
 
             groupOfCardBefore = evidenceRow.Group;
@@ -1450,13 +1451,11 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>The heading over one of the two groups of connection cards.</summary>
-    private static TextBlock CreateConnectionGroupHeading(HomeConnectionGroup group)
+    private static TextBlock CreateConnectionGroupHeading(string headingText)
     {
         TextBlock heading = new()
         {
-            Text = group == HomeConnectionGroup.VpnOrVirtualNetwork
-                ? HomeEvidenceRow.VpnOrVirtualNetworkHeading
-                : HomeEvidenceRow.WifiAndEthernetHeading,
+            Text = headingText,
             Style = (Style)Application.Current.Resources["DnsGuardianCardGroupHeadingStyle"],
         };
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);

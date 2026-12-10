@@ -166,11 +166,13 @@ public sealed class DnsObservationMonitor : IDisposable
             {
                 AdapterConnectivityReport? connectivityReport = adapterConnectivityReports
                     .FirstOrDefault(report => report.AdapterId == adapterConfiguration.AdapterId);
-                AdapterInternetAccess internetAccess = connectivityReport is null
-                    ? AdapterInternetAccess.NotReported
-                    : connectivityReport.ConnectivityLevel == WindowsConnectivityLevel.InternetAccess
-                        ? AdapterInternetAccess.InternetAccess
-                        : AdapterInternetAccess.NoInternetAccess;
+                AdapterInternetAccess internetAccess = connectivityReport?.ConnectivityLevel switch
+                {
+                    null => AdapterInternetAccess.NotReported,
+                    WindowsConnectivityLevel.InternetAccess => AdapterInternetAccess.InternetAccess,
+                    WindowsConnectivityLevel.ConstrainedInternetAccess => AdapterInternetAccess.LimitedInternetAccess,
+                    _ => AdapterInternetAccess.NoInternetAccess,
+                };
 
                 observedAdapters.Add(new ObservedNetworkAdapter(
                     adapterConfiguration,

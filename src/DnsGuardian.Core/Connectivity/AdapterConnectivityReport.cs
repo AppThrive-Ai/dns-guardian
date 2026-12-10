@@ -9,11 +9,11 @@ public enum AdapterInternetAccess
     /// <summary>Windows reports normal Internet access through this connection.</summary>
     InternetAccess = 1,
 
-    /// <summary>
-    /// Windows reports the connection without normal Internet access: none, the local
-    /// network only, or limited access as on a network that asks for sign-in.
-    /// </summary>
+    /// <summary>Windows reports the connection without Internet access: none, or the local network only.</summary>
     NoInternetAccess = 2,
+
+    /// <summary>Windows reports limited Internet access, as on a network that asks for sign-in first.</summary>
+    LimitedInternetAccess = 3,
 }
 
 /// <summary>

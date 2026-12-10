@@ -284,10 +284,10 @@ public sealed class HomeDescriberTests
         Assert.Equal("Its own DNS", vpnCard.ProviderLabel);
         Assert.Equal("Test adapter description", vpnCard.Source);
         Assert.Equal(
-            "Test adapter description · Internet access not reported\nIts own DNS · no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian.",
-            vpnCard.HomeCardDescription);
+            ["Test adapter description", "Its own DNS · no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian."],
+            vpnCard.HomeCardDescription.Split((char)10));
         Assert.Equal(
-            "The VPN or virtual network \"Work VPN\", from Test adapter description, uses its own DNS, no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian. 10.8.0.1. Internet access not reported.",
+            "The VPN or virtual network \"Work VPN\", from Test adapter description, uses its own DNS, no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian. 10.8.0.1.",
             vpnCard.SpokenSentence);
     }
 
@@ -570,6 +570,95 @@ public sealed class HomeDescriberTests
 
         Assert.Equal(expectedDescription, summary.EvidenceRows[0].HomeCardDescription);
         Assert.EndsWith($" {summary.EvidenceRows[0].InternetAccessText}.", summary.EvidenceRows[0].SpokenSentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AVpnsCardOnHome_SaysNothingAboutInternetAccess_AndOnDetailsSaysItIsAboutTheTunnelItself()
+    {
+        // Windows reports a WireGuard tunnel as a connection without Internet access of
+        // its own while it carries traffic. "No Internet access" would read as "the VPN
+        // is down" (owner and design session, 2026-12-10).
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([RouterAddress], []);
+        NetworkAdapterDnsConfiguration tunnel = CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1"));
+
+        HomeSummary summary = DescribeObserved(
+            new ObservedNetworkAdapter(wifi, AdapterPolicy.Assess(wifi), AdapterInternetAccess.NoInternetAccess),
+            new ObservedNetworkAdapter(tunnel, AdapterPolicy.Assess(tunnel), AdapterInternetAccess.NoInternetAccess));
+
+        Assert.StartsWith("No Internet access · ", summary.EvidenceRows[0].HomeCardDescription, StringComparison.Ordinal);
+        Assert.Contains(new HomeConnectionFact("Internet", "No Internet access"), summary.EvidenceRows[0].Facts);
+
+        HomeEvidenceRow vpnCard = summary.EvidenceRows[1];
+        Assert.Equal("Test adapter description", vpnCard.HomeCardDescription.Split((char)10)[0]);
+        Assert.DoesNotContain("Internet", vpnCard.HomeCardDescription, StringComparison.Ordinal);
+        Assert.DoesNotContain("Internet", vpnCard.SpokenSentence, StringComparison.Ordinal);
+        Assert.Contains(new HomeConnectionFact("Internet", "None of its own, as Windows reports"), vpnCard.Facts);
+
+        // What Windows does report as Internet access is said as that, on Details.
+        HomeSummary withInternet = DescribeObserved(
+            new ObservedNetworkAdapter(tunnel, AdapterPolicy.Assess(tunnel), AdapterInternetAccess.InternetAccess));
+        Assert.Contains(new HomeConnectionFact("Internet", "Internet access"), withInternet.EvidenceRows[0].Facts);
+    }
+
+    [Fact]
+    public void ASignInNetwork_HasLimitedInternetAccess_NotNone()
+    {
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([RouterAddress], []);
+
+        HomeSummary summary = DescribeObserved(new ObservedNetworkAdapter(wifi, AdapterPolicy.Assess(wifi), AdapterInternetAccess.LimitedInternetAccess));
+
+        Assert.Equal("Limited Internet access · Your router · not encrypted", summary.EvidenceRows[0].HomeCardDescription);
+    }
+
+    [Fact]
+    public void TheFirstGroupsHeading_NamesTheKindsThatAreInIt()
+    {
+        NetworkAdapterDnsConfiguration wifi = CreateWifi([RouterAddress], []);
+        NetworkAdapterDnsConfiguration tunnel = CreateVirtualAdapter("Work VPN", IPAddress.Parse("10.8.0.1"));
+        NetworkAdapterDnsConfiguration cellular = TestAdapters.Create(
+            isOperational: true,
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.MobileBroadband, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false),
+            displayName: "Cellular",
+            ipv4DnsServers: [IPAddress.Parse("10.20.0.1")]);
+        NetworkAdapterDnsConfiguration bluetooth = TestAdapters.Create(
+            isOperational: true,
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Ethernet, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: true),
+            displayName: "Bluetooth Network Connection",
+            ipv4DnsServers: [IPAddress.Parse("10.30.0.1")]);
+
+        HomeSummary onlyWifi = Describe(wifi, tunnel);
+        Assert.Equal("Wi-Fi and Ethernet", onlyWifi.DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet));
+        Assert.Equal("VPN or virtual network", onlyWifi.DescribeGroupHeading(HomeConnectionGroup.VpnOrVirtualNetwork));
+
+        HomeSummary withCellular = Describe(wifi, cellular, tunnel);
+        Assert.Equal(HomeConnectionGroup.WifiAndEthernet, withCellular.EvidenceRows.Single(row => row.ConnectionName == "Cellular").Group);
+        Assert.Equal("Wi-Fi, Ethernet and Cellular", withCellular.DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet));
+
+        // A kind that has no word in the heading.
+        Assert.Equal("Your connections", Describe(wifi, cellular, bluetooth, tunnel).DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet));
+    }
+
+    [Fact]
+    public void WithAVpnThatIsNotSetToRequireEncryption_TheOpeningSentenceOfDetails_SpeaksOfTheOwnConnectionsOnly()
+    {
+        IPAddress vpnServer = IPAddress.Parse("10.8.0.1");
+        NetworkAdapterDnsConfiguration securedWifi = CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template));
+
+        // Without a VPN, and with one for which Windows holds required encryption, "in use" is true.
+        Assert.Equal(
+            "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.",
+            Describe(securedWifi).WhySentence);
+        Assert.Equal(
+            "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.",
+            Describe(securedWifi, CreateVirtualAdapter("Work VPN", vpnServer, Encrypted(vpnServer, "https://dns.work.example/dns-query"))).WhySentence);
+
+        Assert.Equal(
+            "Every DNS server on your Wi-Fi and Ethernet connections is set up for encrypted lookups, with no unencrypted fallback.",
+            Describe(securedWifi, CreateVirtualAdapter("Work VPN", vpnServer)).WhySentence);
+
+        Assert.Equal(
+            "Lookups on your Wi-Fi and Ethernet connections are set up to be encrypted, but Windows may fall back to unencrypted DNS.",
+            Describe(CreateWifi([Quad9Ipv4], [], WithFallback(Quad9Ipv4, Quad9Template)), CreateVirtualAdapter("Work VPN", vpnServer)).WhySentence);
     }
 
     [Fact]
