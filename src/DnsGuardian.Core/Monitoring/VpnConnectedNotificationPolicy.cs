@@ -118,6 +118,8 @@ public static class VpnConnectedNotificationPolicy
         // An adapter that was seen before without DNS servers, and has them now, is
         // also seen with its own DNS for the first time.
         HashSet<Guid> adapterIdsSeenWithDnsForTheFirstTime = newChanges
+            // An entry about being asked for some names is not about DNS servers.
+            .Where(change => change.RuleNote is null)
             .Where(change => change.PreviousConfiguration is null || !change.PreviousConfiguration.HasDnsServers)
             .Select(change => change.NewConfiguration.AdapterId)
             .ToHashSet();

@@ -592,6 +592,13 @@ only: Windows reports that the adapter's device is run by WireGuard's own kernel
   the device `SWD\WireGuard\{adapter GUID}`, and accepts only the service `WireGuard`.
   Read-only and unelevated. On the development PC (2026-12-10) the WireGuard tunnel's
   device is exactly that, with `wireguard.sys` as its driver.
+- **Without administrator rights: established.** Build 0.1.1124.0, started from the
+  Start menu and running with a limited token (not elevated; checked with
+  `GetTokenInformation`, `TokenElevation` 0, elevation type "limited"), read the
+  driver of the connected WireGuard tunnel and drew its line as encrypted. If Windows
+  ever refuses the reading, or the device is not found, the answer is "no": the line
+  and pill are neutral and the sentence is "DNS Guardian cannot see inside this VPN."
+  The app never claims encryption it could not read.
 - **Why that driver.** WireGuard's transport packets are always sealed with
   ChaCha20-Poly1305, and the protocol has no message for unencrypted data
   (https://www.wireguard.com/protocol/, read 2026-12-10). WireGuardNT is "an

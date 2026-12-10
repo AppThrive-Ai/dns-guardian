@@ -139,6 +139,16 @@ change and when it is gone, a notification says so and the change history gets a
 Both hold the rule's DNS server addresses and nothing else of it; "every name" is not a
 name of yours. Rules for particular names are still shown in the window only.
 
+Changed on 2026-12-10, later again (owner's decision): the change history gets an entry
+when a VPN or virtual network starts or stops being asked for some names by such rules.
+The entry holds the adapter's identity and name, when it was seen, and how many names
+the rules send to it, for example "“Tailscale” is now asked for 67 names by name-resolution
+rules." It holds none of the names and no DNS server address. To tell a start from a
+stop, the same three things (adapter, its name, the number of names) are also kept in
+`dns-change-history.json` as last seen. No notification is shown for it; the notification
+"A VPN is now asked for some names" was removed the same day. The names themselves are
+still shown in the window only and kept only in memory.
+
 For everything else here, only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is
@@ -158,7 +168,8 @@ adapter's device as Windows reports it with the adapter, for example "WireGuard 
 more thing is read for it (owner, 2026-12-10, request 16): whether Windows reports that
 the adapter's device is run by WireGuard's own driver, as a yes or no. That driver
 cannot carry anything unencrypted, so Home then draws the tunnel's line as encrypted.
-The answer is not stored and not put in a notification. Nothing else is read: no list
+The answer is not stored and not put in a notification. It is read without administrator
+rights. Nothing else is read: no list
 of running programs or services, no installed apps, no driver files, and nothing that
 needs administrator rights. The adapter's name is never used to guess a product.
 
@@ -186,7 +197,7 @@ not what is intended.
 | File | Where | Written by | What is in it | Leaves the PC | What removes it |
 |---|---|---|---|---|---|
 | `preferences.json` | The app's own data folder in your user profile | The app | Six values: show notifications; whether the introduction, the offer to start with Windows, and the notice that the app keeps running have been shown; and the note of a kept change that can still be undone (its time and the connections' identifiers), with whether that note has been started | Never | Uninstalling DNS Guardian |
-| `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
+| `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, which VPNs rules send some names to and how many (never the names), and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
 | `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
 
 Each file is written to a temporary file beside it first and then moved into place, so a

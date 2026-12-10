@@ -1760,6 +1760,22 @@ section holds.
       sentences, the number spoken as "First" and "Next", then the explainer with
       the rows' names in place of the numbers.
     - Not confirmed on the development PC: a contrast theme, Text size 200%.
+55. **After request 16 was accepted (owner, 2026-12-10).**
+    - Tailscale's tunnel stays neutral: only WireGuard's own driver is accepted.
+    - The stop "Your router" has the glyph of a box on the network (`E8CE`), as in the
+      drawings. It was drawn with the Ethernet glyph (`E839`), which the row's own
+      start now uses.
+    - History gets a row when a VPN or virtual network starts or stops being asked for
+      some names: in bold, `"Tailscale" is now asked for 67 names by name-resolution
+      rules.` or `"Tailscale" is no longer asked for some names by name-resolution
+      rules.`; under it `Tailscale · how it changed is not known`; opened, `To`: `67
+      names` (or `No names`) with "Sent to it by name-resolution rules. Which names is
+      shown on Details, not kept here.", and the row `Which program`. The number of
+      names, never a name; no DNS server; the gray mark; no notification. A change in
+      the number while it stays asked makes no row.
+    - The filter glyph for a rule, a row without a number for a VPN that is neither
+      asked first nor asked for some names, and the WireGuard sentence on a single
+      path are accepted as built.
 
 ### Wording from the mock-ups
 

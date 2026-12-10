@@ -81,12 +81,17 @@ public sealed class DnsMonitoringStateStore
             && state.LastDnsServerKey is null or { Length: <= MaximumProviderTextLength }
             && state.LastRuleForEveryNameServers is null or { Length: <= MaximumProviderTextLength }
             && state.LastRuleForEveryNameDescription is null or { Length: <= MaximumProviderTextLength }
+            && state.LastVpnsAskedForSomeNames is { Count: <= VpnAskedForSomeNames.MaximumCount }
+            && state.LastVpnsAskedForSomeNames.All(vpn =>
+                vpn is { NumberOfNames: >= 0, AdapterName.Length: <= RecordedAdapterDnsConfiguration.MaximumTextLength }
+                && vpn.AdapterId != Guid.Empty)
             && state.LastObservedAdapters.All(IsUsable)
             && state.RecentChanges.All(change =>
                 change is not null
                 && Enum.IsDefined(change.Trigger)
                 && Enum.IsDefined(change.Attribution)
                 && change.RuleNote is null or { Length: <= DnsConfigurationChangeEvent.MaximumRuleNoteLength }
+                && change.NumberOfNamesAskedFor is null or >= 0
                 && (change.PreviousConfiguration is null || IsUsable(change.PreviousConfiguration))
                 && IsUsable(change.NewConfiguration));
     }

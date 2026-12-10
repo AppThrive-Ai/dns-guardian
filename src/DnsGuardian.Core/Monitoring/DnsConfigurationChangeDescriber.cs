@@ -142,6 +142,30 @@ public static class DnsConfigurationChangeDescriber
 
         // The rule for every name appeared, changed or is gone: the row says so in the
         // notification's words. Its mark judges nothing, and its origin is never known.
+        // A VPN that started or stopped being asked for some names: the row says so,
+        // with how many names and never one of them. No DNS server is shown for it.
+        if (change.RuleNote is not null && change.NumberOfNamesAskedFor is int numberOfNames)
+        {
+            return new DnsChangeListRow(
+                AnsweredBefore: string.Empty,
+                AnswersAfter: string.Empty,
+                $"{change.NewConfiguration.AdapterDisplayName} · {DescribeHowItCameAbout(change)}",
+                RecordedEncryptionLevel.NotEncrypted,
+                AddressesBefore: null,
+                SettingsBefore: null,
+                numberOfNames switch
+                {
+                    0 => "No names",
+                    1 => "1 name",
+                    _ => $"{numberOfNames} names",
+                },
+                "Sent to it by name-resolution rules. Which names is shown on Details, not kept here.")
+            {
+                Headline = change.RuleNote,
+                IsMarkNeutral = true,
+            };
+        }
+
         if (change.RuleNote is not null)
         {
             return new DnsChangeListRow(

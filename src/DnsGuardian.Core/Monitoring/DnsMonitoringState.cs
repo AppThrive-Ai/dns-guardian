@@ -44,6 +44,16 @@ public sealed record DnsMonitoringState(
     /// <summary>Where that rule sent lookups, in Home's words, for the entry written when it is gone. Null when there was none.</summary>
     public string? LastRuleForEveryNameDescription { get; init; }
 
+    /// <summary>
+    /// False until an observation has been compared for VPNs asked for some names: in a
+    /// file written before this was kept, and on a new PC. The first comparison then
+    /// records nothing.
+    /// </summary>
+    public bool HasLookedForVpnsAskedForSomeNames { get; init; }
+
+    /// <summary>The VPNs or virtual networks that rules sent some names to, as last seen: adapter, name and how many names. Never a name.</summary>
+    public IReadOnlyList<VpnAskedForSomeNames> LastVpnsAskedForSomeNames { get; init; } = [];
+
     /// <summary>Nothing seen yet.</summary>
     public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, null, []);
 
@@ -204,6 +214,15 @@ public static class DnsProtectionWatch
             ? DnsConfigurationChangeEvent.ForRuleForEveryName(state.LastRuleForEveryNameServers, state.LastRuleForEveryNameDescription, observation)
             : null;
         List<DnsConfigurationChangeEvent> newChanges = ruleChange is null ? [.. drift.Changes] : [.. drift.Changes, ruleChange];
+
+        // A VPN that starts or stops being asked for some names: a row in History and
+        // nothing else (owner, 2026-12-10). No notification follows from it.
+        IReadOnlyList<VpnAskedForSomeNames> vpnsAskedForSomeNames = VpnAskedForSomeNames.From(observation);
+        if (state.HasLookedForVpnsAskedForSomeNames)
+        {
+            newChanges.AddRange(DnsConfigurationChangeEvent.ForVpnsAskedForSomeNames(state.LastVpnsAskedForSomeNames, observation));
+        }
+
         string? ruleServers = DnsConfigurationChangeEvent.ComposeRuleServersKey(ruleForEveryName);
 
         List<DnsConfigurationChangeEvent> recentChanges = [.. state.RecentChanges, .. newChanges];
@@ -224,11 +243,15 @@ public static class DnsProtectionWatch
             HasLookedForARuleForEveryName = true,
             LastRuleForEveryNameServers = ruleServers,
             LastRuleForEveryNameDescription = ruleForEveryName?.DescribeWhereItSendsLookups(),
+            HasLookedForVpnsAskedForSomeNames = true,
+            LastVpnsAskedForSomeNames = vpnsAskedForSomeNames,
         };
 
         bool shouldSave = !state.HasObservedBefore
             || !state.HasLookedForARuleForEveryName
             || ruleServers != state.LastRuleForEveryNameServers
+            || !state.HasLookedForVpnsAskedForSomeNames
+            || !vpnsAskedForSomeNames.SequenceEqual(state.LastVpnsAskedForSomeNames)
             || newChanges.Count > 0
             || stateWithInternet != state.LastStateWithInternet
             || providerKey != state.LastProviderKey

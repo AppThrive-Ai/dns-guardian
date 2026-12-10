@@ -1666,9 +1666,11 @@ public sealed partial class MainWindow : Window
 
                 // The last stop is the DNS service, with the mark its lookups earn; a
                 // stop before it is the router or a server on the local network.
+                // That stop has the glyph of a box on the network (E8CE), as in the
+                // drawings: the Ethernet glyph would repeat the row's own start.
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
-                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark) : new FontIcon { Glyph = "", FontSize = PathIconSize };
+                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark) : new FontIcon { Glyph = "", FontSize = PathIconSize };
                 FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);

@@ -203,6 +203,14 @@ public sealed record DnsConfigurationChangeEvent(
     public string? RuleNote { get; init; }
 
     /// <summary>
+    /// Set, with <see cref="RuleNote"/>, for an entry about a VPN or virtual network
+    /// that started or stopped being asked for some names: how many names the rules
+    /// send to it now, 0 when it stopped. Null for every other entry. The names
+    /// themselves are never kept.
+    /// </summary>
+    public int? NumberOfNamesAskedFor { get; init; }
+
+    /// <summary>
     /// Compares the rule for every name now with what was last seen and gives the
     /// history entry for its appearing, changing or going, or null when it is as before.
     /// This only records. Finding a change never causes one.
@@ -235,6 +243,56 @@ public sealed record DnsConfigurationChangeEvent(
             RuleNote = note,
         };
     }
+
+    /// <summary>
+    /// Compares which VPNs or virtual networks name-resolution rules send some names to
+    /// with what was last seen, and gives a history entry for each that started or
+    /// stopped being asked (owner, 2026-12-10). The entry holds the adapter's name and
+    /// how many names, never a name itself, and no DNS server. This only records: no
+    /// notification is raised for it, and finding a change never causes one.
+    /// </summary>
+    /// <param name="askedBefore">Those asked for some names at the observation before.</param>
+    /// <param name="observation">What Windows reports now.</param>
+    public static IReadOnlyList<DnsConfigurationChangeEvent> ForVpnsAskedForSomeNames(IReadOnlyList<VpnAskedForSomeNames> askedBefore, DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(askedBefore);
+        ArgumentNullException.ThrowIfNull(observation);
+
+        IReadOnlyList<VpnAskedForSomeNames> askedNow = VpnAskedForSomeNames.From(observation);
+        List<DnsConfigurationChangeEvent> entries = [];
+        foreach (VpnAskedForSomeNames started in askedNow.Where(now => askedBefore.All(before => before.AdapterId != now.AdapterId)))
+        {
+            string names = started.NumberOfNames == 1 ? "1 name" : $"{started.NumberOfNames} names";
+            entries.Add(CreateEntryAboutSomeNames(started, observation, $"{Quote(started.AdapterName)} is now asked for {names} by name-resolution rules."));
+        }
+
+        foreach (VpnAskedForSomeNames stopped in askedBefore.Where(before => askedNow.All(now => now.AdapterId != before.AdapterId)))
+        {
+            entries.Add(CreateEntryAboutSomeNames(stopped with { NumberOfNames = 0 }, observation, $"{Quote(stopped.AdapterName)} is no longer asked for some names by name-resolution rules."));
+        }
+
+        return entries;
+    }
+
+    private static DnsConfigurationChangeEvent CreateEntryAboutSomeNames(VpnAskedForSomeNames vpn, DnsObservation observation, string note)
+    {
+        // No DNS server and no name is recorded: the adapter's identity and name only.
+        return new DnsConfigurationChangeEvent(
+            observation.ObservedAtUtc,
+            PreviousConfiguration: null,
+            new RecordedAdapterDnsConfiguration(vpn.AdapterId, vpn.AdapterName, [], [], DnsServerSource.Unknown, DnsServerSource.Unknown)
+            {
+                IsVpnOrVirtualNetwork = true,
+            },
+            observation.Trigger,
+            DnsChangeAttribution.Unknown)
+        {
+            RuleNote = note,
+            NumberOfNamesAskedFor = vpn.NumberOfNames,
+        };
+    }
+
+    private static string Quote(string text) => '"' + text + '"';
 
     /// <summary>The rule's DNS servers as one text to compare, or null without a rule.</summary>
     public static string? ComposeRuleServersKey(NameResolutionRule? rule)
@@ -280,5 +338,34 @@ public sealed record DnsConfigurationChangeEvent(
             Record(AddressFamily.InterNetworkV6),
             DnsServerSource.Unknown,
             DnsServerSource.Unknown);
+    }
+}
+
+/// <summary>
+/// A VPN or virtual network that name-resolution rules send some names to, as it is
+/// remembered between observations: which adapter and how many names. Never a name.
+/// </summary>
+/// <param name="AdapterId">The adapter's interface GUID.</param>
+/// <param name="AdapterName">The adapter's name, for the entry written when it stops.</param>
+/// <param name="NumberOfNames">How many names the rules send to it.</param>
+public sealed record VpnAskedForSomeNames(Guid AdapterId, string AdapterName, int NumberOfNames)
+{
+    /// <summary>The most remembered. More VPNs at once than this are not expected; the rest are left out.</summary>
+    public const int MaximumCount = 16;
+
+    /// <summary>Those that rules send some names to in an observation, whether or not one of them is also asked first.</summary>
+    public static IReadOnlyList<VpnAskedForSomeNames> From(DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+
+        return observation.VpnOrVirtualNetworksWithACard
+            .Select(adapter => new VpnAskedForSomeNames(
+                adapter.Configuration.AdapterId,
+                adapter.Configuration.AdapterDisplayName,
+                observation.GetNamesAskedThrough(adapter).Count))
+            .Where(vpn => vpn.NumberOfNames > 0)
+            .OrderBy(vpn => vpn.AdapterId)
+            .Take(MaximumCount)
+            .ToList();
     }
 }
