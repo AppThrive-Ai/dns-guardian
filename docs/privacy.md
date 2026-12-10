@@ -104,10 +104,10 @@ Notifications are shown by Windows on this PC. Nothing is sent anywhere to produ
 Windows keeps a notification in its notification center, for up to three days or until you
 clear it. Its text is the state and, where they apply, the DNS provider and the name of a
 connection whose DNS settings changed or that is new. The first time DNS Guardian sees
-a VPN or virtual network with its own DNS servers, every time one starts or stops being
-asked first by Windows (then also with the name of your connection and who answers there), and
-every time one starts to be asked for some names by name-resolution rules (never with
-any of those names), one notification says so: it holds that
+a VPN or virtual network with its own DNS servers, and every time one starts or stops being
+asked first by Windows (then also with the name of your connection and who answers there),
+one notification says so (none is shown any more when one starts to be asked only for
+some names by name-resolution rules): it holds that
 adapter's name, the description of its device as Windows gives it (for example "WireGuard
 Tunnel"), and whether Windows holds an encryption setting for its DNS servers. One further notification is shown once, the first
 time you close the window while the app stays in the notification area: "DNS Guardian is
@@ -154,10 +154,13 @@ for the PC as a whole. DNS Guardian does not test for it and contacts nothing to
 
 For a VPN or virtual network the card has a line `From`. It is the description of the
 adapter's device as Windows reports it with the adapter, for example "WireGuard Tunnel" or
-"Hyper-V Virtual Ethernet Adapter", or "Not identified" when Windows gives none. Nothing
-else is read for it: no list of running programs or services, no installed apps, no
-driver files, and nothing that needs administrator rights. The adapter's name is never
-used to guess a product.
+"Hyper-V Virtual Ethernet Adapter", or "Not identified" when Windows gives none. One
+more thing is read for it (owner, 2026-12-10, request 16): whether Windows reports that
+the adapter's device is run by WireGuard's own driver, as a yes or no. That driver
+cannot carry anything unencrypted, so Home then draws the tunnel's line as encrypted.
+The answer is not stored and not put in a notification. Nothing else is read: no list
+of running programs or services, no installed apps, no driver files, and nothing that
+needs administrator rights. The adapter's name is never used to guess a product.
 
 Both are shown on this PC only, kept in memory while the app runs, and written nowhere:
 not to the change history and not to the preferences. The one exception is the

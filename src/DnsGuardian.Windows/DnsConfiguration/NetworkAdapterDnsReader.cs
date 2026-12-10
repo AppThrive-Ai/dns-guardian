@@ -63,6 +63,7 @@ public static class NetworkAdapterDnsReader
         {
             Ipv4InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetwork),
             Ipv6InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetworkV6),
+            IsMadeByWireGuardDriver = WireGuardDriverReader.IsMadeByWireGuardDriver(adapterId),
         };
     }
 

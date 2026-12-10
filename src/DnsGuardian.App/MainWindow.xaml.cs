@@ -1480,7 +1480,7 @@ public sealed partial class MainWindow : Window
         HomeConnectionCardsPanel.Children.Clear();
         HomeConnectionCardsPanel.Margin = new Thickness(0);
         DetailsHomeCard.Visibility = Visibility.Collapsed;
-        if (strip.Lines.Count == 0 && strip.Sentence.Length == 0)
+        if (strip.Lines.Count == 0 && strip.Explainer.Count == 0)
         {
             // Before the first reading there is no path to draw; Details is still reached.
             DetailsHomeCard.Visibility = Visibility.Visible;
@@ -1490,6 +1490,7 @@ public sealed partial class MainWindow : Window
         FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds);
         StackPanel stripContent = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         stripContent.Children.Add(drawing);
+        Border hairlineAboveTheExplainer = CreatePathHairline();
         if (strip.LinesNotShown > 0)
         {
             stripContent.Children.Add(new TextBlock
@@ -1500,13 +1501,25 @@ public sealed partial class MainWindow : Window
             });
         }
 
-        stripContent.Children.Add(new TextBlock { Text = strip.Sentence, TextWrapping = TextWrapping.Wrap });
+        // One short explainer, centered at the bottom of the card, under a hairline.
+        stripContent.Children.Add(hairlineAboveTheExplainer);
+
+        StackPanel explainer = new() { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (string sentence in strip.Explainer)
+        {
+            explainer.Children.Add(CreatePathExplainerLine(sentence, strip.HasOrderNumbers));
+        }
+
+        stripContent.Children.Add(explainer);
 
         // The drawing gives way when the card is narrower than it needs, as at Text
         // size 200% in the smallest window. The card's width does not depend on the
         // drawing, so this cannot go back and forth.
         stripContent.SizeChanged += (_, sizeChange) =>
+        {
             drawing.Visibility = sizeChange.NewSize.Width >= widthTheDrawingNeeds ? Visibility.Visible : Visibility.Collapsed;
+            hairlineAboveTheExplainer.Visibility = drawing.Visibility;
+        };
 
         // The card places its header at the left, as wide as its words. Made as wide
         // as the card's text column, the drawing has the room there is.
@@ -1596,100 +1609,124 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Draws the strip's lines: this PC once at the left, and for each line its
-    /// heading, then a stretch and a stop in turn. Every part is hidden from a screen
-    /// reader: the card's sentences say it all.
+    /// Draws the strip's rows (request 16): for each row its order mark when it has
+    /// one, the connection it belongs to, then a stretch and a stop in turn, the DNS
+    /// service last. Rows are divided by hairlines. Every part is hidden from a
+    /// screen reader: the card's sentences say it all.
     /// </summary>
     /// <param name="strip">What to draw.</param>
     /// <param name="widthTheDrawingNeeds">The narrowest the drawing can be shown without cutting anything, at the Text size in use.</param>
-    private static Grid CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds)
+    private static StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds)
     {
+        const double OrderMarkWidth = 28;
         const double StopWidth = 76;
-        const double ShortestStretch = 44;
+        const double ShortestStretch = 36;
         double textScale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
-        int mostStopsInALine = strip.Lines.Count == 0 ? 0 : strip.Lines.Max(line => line.Stops.Count);
-        widthTheDrawingNeeds = (StopWidth * textScale * (mostStopsInALine + 1)) + (ShortestStretch * mostStopsInALine);
+        double stopWidth = StopWidth * textScale;
 
-        Grid drawing = new() { ColumnSpacing = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        drawing.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        drawing.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        AutomationProperties.SetAccessibilityView(drawing, AccessibilityView.Raw);
+        // The place for the order mark is kept in every row when any row has one, so
+        // that the rows line up. A single path has no mark and needs no place.
+        bool hasOrderMarks = strip.HasOrderNumbers;
+        int mostStopsInARow = strip.Lines.Count == 0 ? 0 : strip.Lines.Max(line => line.Stops.Count);
+        widthTheDrawingNeeds = (hasOrderMarks ? OrderMarkWidth : 0) + (stopWidth * (mostStopsInARow + 1)) + (ShortestStretch * mostStopsInARow);
 
-        FrameworkElement thisPc = CreatePathStop("This PC", "", isKnown: true, StopWidth * textScale);
-        thisPc.VerticalAlignment = VerticalAlignment.Center;
-        drawing.Children.Add(thisPc);
-
-        StackPanel lines = new() { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(lines, 1);
-        drawing.Children.Add(lines);
-        foreach (LookupPathLine line in strip.Lines)
+        StackPanel rows = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAccessibilityView(rows, AccessibilityView.Raw);
+        for (int rowIndex = 0; rowIndex < strip.Lines.Count; rowIndex++)
         {
-            StackPanel linePanel = new() { Spacing = 2 };
-            if (line.Heading.Length > 0)
+            LookupPathLine line = strip.Lines[rowIndex];
+            if (rowIndex > 0)
             {
-                linePanel.Children.Add(new TextBlock
-                {
-                    Text = line.Heading,
-                    // A style, not a brush: a style's color follows the theme (App.xaml).
-                    Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(8, 0, 0, 0),
-                });
+                rows.Children.Add(CreatePathHairline());
             }
 
-            Grid lineGrid = new();
+            Grid row = new();
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(hasOrderMarks ? OrderMarkWidth : 0) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            if (line.OrderNumber is int orderNumber)
+            {
+                row.Children.Add(CreatePathOrderMark(orderNumber));
+            }
+
+            // What the row starts with: the connection it belongs to. A rule for every
+            // name has no icon of its own on Details; a filter stands for it here.
+            string startGlyph = line.StartCategory is DnsGuardian.Core.Adapters.AdapterCategory category ? GetConnectionKindGlyph(category) : "";
+            FrameworkElement start = CreatePathStop(line.StartLabel, new FontIcon { Glyph = startGlyph, FontSize = PathIconSize }, stopWidth);
+            Grid.SetColumn(start, 1);
+            row.Children.Add(start);
+
             for (int index = 0; index < line.Stops.Count; index++)
             {
-                lineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = ShortestStretch });
-                lineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = ShortestStretch });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 FrameworkElement stretch = CreatePathStretch(line.Stretches[index]);
-                Grid.SetColumn(stretch, index * 2);
-                lineGrid.Children.Add(stretch);
+                Grid.SetColumn(stretch, (index * 2) + 2);
+                row.Children.Add(stretch);
 
+                // The last stop is the DNS service, with the mark its lookups earn; a
+                // stop before it is the router or a server on the local network.
                 PathStop stop = line.Stops[index];
-                string glyph = stop.Kind switch
-                {
-                    // A router, a cloud, a question mark (Segoe Fluent Icons).
-                    PathStopKind.LocalNetwork => "",
-                    PathStopKind.DnsService => "",
-                    _ => "",
-                };
-                FrameworkElement stopElement = CreatePathStop(stop.Label, glyph, isKnown: stop.Kind != PathStopKind.NotKnown, StopWidth * textScale);
-                Grid.SetColumn(stopElement, (index * 2) + 1);
-                lineGrid.Children.Add(stopElement);
+                bool isTheDnsService = index == line.Stops.Count - 1;
+                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark) : new FontIcon { Glyph = "", FontSize = PathIconSize };
+                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth);
+                Grid.SetColumn(stopElement, (index * 2) + 3);
+                row.Children.Add(stopElement);
             }
 
-            linePanel.Children.Add(lineGrid);
-            lines.Children.Add(linePanel);
+            rows.Children.Add(row);
         }
 
-        return drawing;
+        return rows;
     }
 
-    /// <summary>The height of a stop's circle, which a stretch shares so that its line meets the circle's middle.</summary>
-    private const double PathStopCircleSize = 32;
+    /// <summary>The height of the line of icons in a row, which a stretch shares so that its line meets their middle.</summary>
+    private const double PathRowHeight = 36;
 
-    /// <summary>A stop of the path: a circle with a sign, and its name under it. A stop that is not known has a dashed outline.</summary>
-    private static StackPanel CreatePathStop(string label, string glyph, bool isKnown, double width)
+    /// <summary>The size of an icon that stands by itself in a row: half as large again as when it stood in a circle.</summary>
+    private const double PathIconSize = 24;
+
+    /// <summary>A hairline between two rows of the strip, and above its explainer.</summary>
+    private static Border CreatePathHairline()
     {
-        Grid circle = new() { Width = PathStopCircleSize, Height = PathStopCircleSize, HorizontalAlignment = HorizontalAlignment.Center };
+        // A style, not a brush: a style's color follows the theme (App.xaml).
+        return new Border { Style = (Style)Application.Current.Resources["DnsGuardianPathHairlineStyle"] };
+    }
 
-        // Styles, not brushes: a style's color follows the theme (App.xaml).
-        circle.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+    /// <summary>
+    /// The order mark of a row: its number in a filled circle. Text in a shape, so it
+    /// does not depend on color.
+    /// </summary>
+    private static Border CreatePathOrderMark(int orderNumber)
+    {
+        return new Border
         {
-            Style = (Style)Application.Current.Resources[isKnown ? "DnsGuardianPathStopOutlineStyle" : "DnsGuardianPathUnknownStopOutlineStyle"],
-        });
-        FontIcon sign = new() { Glyph = glyph, FontSize = 16 };
-        if (!isKnown)
-        {
-            sign.Style = (Style)Application.Current.Resources["DnsGuardianStateNoInternetIconStyle"];
-        }
+            Style = (Style)Application.Current.Resources["DnsGuardianPathFilledShapeStyle"],
+            Width = 20,
+            Height = 20,
+            CornerRadius = new CornerRadius(10),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, (PathRowHeight - 20) / 2, 0, 0),
+            Child = new TextBlock
+            {
+                Text = orderNumber.ToString(CultureInfo.CurrentCulture),
+                Style = (Style)Application.Current.Resources["DnsGuardianPathOnFilledShapeTextStyle"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
 
-        circle.Children.Add(sign);
+    /// <summary>A place in a row: a sign that stands by itself, without a circle, and its name under it.</summary>
+    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width)
+    {
+        Grid signPlace = new() { Height = PathRowHeight, HorizontalAlignment = HorizontalAlignment.Center };
+        sign.VerticalAlignment = VerticalAlignment.Center;
+        signPlace.Children.Add(sign);
 
         StackPanel stop = new() { Spacing = 4, Width = width };
-        stop.Children.Add(circle);
+        stop.Children.Add(signPlace);
         stop.Children.Add(new TextBlock
         {
             Text = label,
@@ -1702,6 +1739,108 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// The mark at the end of a row: the app's own DNS lock, earned by how the lookup
+    /// arrives, whoever the provider is. The state marks, in the shapes and colors of
+    /// the states and, in a contrast theme, in Windows' colors as the state at the top
+    /// is. Where the app has judged nothing there is no lock shape: a plate with the
+    /// letters DNS, filled inside a VPN, a dashed outline when not known.
+    /// </summary>
+    private static FrameworkElement CreatePathEndMark(PathEndMark endMark)
+    {
+        string? stateName = endMark switch
+        {
+            PathEndMark.Encrypted => "Secured",
+            PathEndMark.EncryptedWithFallback => "PartlySecured",
+            PathEndMark.PlainDns => "NotSecured",
+            _ => null,
+        };
+        if (stateName is not null)
+        {
+            // Smaller than the state at the top, which stays the headline.
+            return new BitmapIcon
+            {
+                UriSource = new Uri($"ms-appx:///Assets/State{stateName}Mark.png"),
+                ShowAsMonochrome = true,
+                Width = PathRowHeight,
+                Height = PathRowHeight,
+                Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"],
+            };
+        }
+
+        const double PlateWidth = 46;
+        const double PlateHeight = 26;
+        bool isFilled = endMark == PathEndMark.NotSeenInto;
+        TextBlock letters = new()
+        {
+            Text = "DNS",
+            Style = (Style)Application.Current.Resources[isFilled ? "DnsGuardianPathOnFilledShapeTextStyle" : "DnsGuardianPathUnknownPlateTextStyle"],
+            FontSize = 13,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (isFilled)
+        {
+            return new Border
+            {
+                Style = (Style)Application.Current.Resources["DnsGuardianPathFilledShapeStyle"],
+                Width = PlateWidth,
+                Height = PlateHeight,
+                CornerRadius = new CornerRadius(5),
+                Child = letters,
+            };
+        }
+
+        Grid plate = new() { Width = PlateWidth, Height = PlateHeight };
+        Microsoft.UI.Xaml.Shapes.Rectangle outline = new()
+        {
+            Style = (Style)Application.Current.Resources["DnsGuardianPathUnknownPlateOutlineStyle"],
+            RadiusX = 5,
+            RadiusY = 5,
+        };
+        Microsoft.UI.Xaml.Media.DoubleCollection dashes = [];
+        dashes.Add(3);
+        dashes.Add(2);
+        outline.StrokeDashArray = dashes;
+        plate.Children.Add(outline);
+        plate.Children.Add(letters);
+        return plate;
+    }
+
+    /// <summary>
+    /// The explainer at the bottom of the strip: one short sentence to a line, centered.
+    /// A number that stands for a row is set in bold, as the row's mark is.
+    /// </summary>
+    private static TextBlock CreatePathExplainerLine(string sentence, bool hasOrderNumbers)
+    {
+        TextBlock line = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        if (!hasOrderNumbers)
+        {
+            line.Text = sentence;
+            return line;
+        }
+
+        // Only single digits that stand alone are row numbers ("asks 1 first, then 2.").
+        string[] words = sentence.Split(' ');
+        for (int index = 0; index < words.Length; index++)
+        {
+            string word = words[index];
+            string separator = index < words.Length - 1 ? " " : string.Empty;
+            bool isRowNumber = word.Length >= 1 && char.IsAsciiDigit(word[0]) && word[1..].All(character => character is '.' or ',');
+            if (isRowNumber)
+            {
+                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = word[..1], FontWeight = Microsoft.UI.Text.FontWeights.Bold });
+                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = word[1..] + separator });
+            }
+            else
+            {
+                line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = word + separator });
+            }
+        }
+
+        return line;
+    }
+
+    /// <summary>
     /// One stretch of the path: a line with its mark in the middle. Each mark has its
     /// own shape and its line its own style, so that nothing depends on color: a lock
     /// on a solid line, the Partly Secured lock, an eye on a dotted line, a question
@@ -1711,7 +1850,7 @@ public sealed partial class MainWindow : Window
     {
         string lineStyleName = mark switch
         {
-            PathStretchMark.Encrypted => "DnsGuardianPathSecuredLineStyle",
+            PathStretchMark.Encrypted or PathStretchMark.InsideEncryptingVpn => "DnsGuardianPathSecuredLineStyle",
             PathStretchMark.EncryptedWithFallback => "DnsGuardianPathPartlySecuredLineStyle",
             PathStretchMark.Readable => "DnsGuardianPathNotSecuredLineStyle",
             PathStretchMark.InsideVpn or PathStretchMark.ByRule => "DnsGuardianPathNeutralLineStyle",
@@ -1723,11 +1862,12 @@ public sealed partial class MainWindow : Window
             PathStretchMark.EncryptedWithFallback => CreatePathMarkIcon("PartlySecured"),
             PathStretchMark.Readable => CreatePathMarkIcon("NotSecured"),
             PathStretchMark.InsideVpn => CreatePathPill("VPN"),
+            PathStretchMark.InsideEncryptingVpn => CreatePathPill("VPN", isEncrypted: true),
             PathStretchMark.ByRule => CreatePathPill("Rule"),
             _ => CreatePathMarkIcon("NoInternet"),
         };
 
-        Grid stretch = new() { Height = PathStopCircleSize, VerticalAlignment = VerticalAlignment.Top, ColumnSpacing = 4 };
+        Grid stretch = new() { Height = PathRowHeight, VerticalAlignment = VerticalAlignment.Top, ColumnSpacing = 4 };
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1779,7 +1919,7 @@ public sealed partial class MainWindow : Window
         IconElement icon = stateName switch
         {
             "NotSecured" => new FontIcon { Glyph = "", FontSize = 14 },
-            "NoInternet" => new FontIcon { Glyph = "", FontSize = 14 },
+            "NoInternet" => new FontIcon { Glyph = "", FontSize = 14 },
             _ => new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true },
         };
 
@@ -1791,15 +1931,18 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>A few letters in a pill: the mark of a stretch the app cannot see into.</summary>
-    private static Border CreatePathPill(string letters)
+    /// <param name="letters">The letters.</param>
+    /// <param name="isEncrypted">True for a tunnel that always encrypts: the pill is then in the color of an encrypted stretch.</param>
+    private static Border CreatePathPill(string letters, bool isEncrypted = false)
     {
         return new Border
         {
-            Style = (Style)Application.Current.Resources["DnsGuardianPathPillStyle"],
+            // Styles, not brushes: a style's color follows the theme (App.xaml).
+            Style = (Style)Application.Current.Resources[isEncrypted ? "DnsGuardianPathEncryptedPillStyle" : "DnsGuardianPathPillStyle"],
             Child = new TextBlock
             {
                 Text = letters,
-                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Style = (Style)Application.Current.Resources[isEncrypted ? "DnsGuardianPathEncryptedPillTextStyle" : "CaptionTextBlockStyle"],
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             },
         };

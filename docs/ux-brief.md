@@ -1709,6 +1709,57 @@ section holds.
     the settings they already hold. Not built: "set by policy". Whether a policy
     set a connection's servers is not among what is recorded for it, and reading it
     would be a new reading.
+54. **The strip as numbered rows (owner, 2026-12-10, request 16; replaces the layout
+    of decision 52, whose facts and sources stand).**
+    - **"This PC" is gone.** One row per path, divided by hairlines, at most four.
+      Each row, from the left: the place for its number; the connection it belongs
+      to, as an icon with its label under it; the stretches and stops with the marks
+      they had; the DNS service at the end.
+    - **What a row starts with.** Ethernet, Wi-Fi, cellular: the glyph Details uses,
+      and the connection's name. A VPN or virtual network: the VPN glyph, and the
+      device as Windows names it (`WireGuard Tunnel`); the adapter's name when
+      Windows does not identify it; and `WireGuard Tunnel "Quad9"` when two rows
+      would read the same. A rule for every name: a filter glyph (`E71C`; its card
+      on Details has no icon) and `Rule for every name`. The caption under the
+      state names a VPN as its row does: `WireGuard Tunnel · Checked today at ...`.
+    - **Nothing in a circle** but a row's number. Icons are 24 units (16 before);
+      the lock, eye and question mark stand on the line; the `VPN` and `Rule` pills
+      keep their outline.
+    - **The mark at the end of a row** is the app's DNS lock, 36 units, earned by
+      how the lookup arrives, for any provider: the `DNS Secured` mark (encrypted),
+      the `DNS Partly Secured` mark (Windows may fall back), the `DNS Not Secured`
+      mark (plain DNS). Inside a VPN or behind a rule: a plate with the letters DNS,
+      filled in the color of text. Not known: the same plate as a dashed outline.
+    - **The number,** in a filled circle: `1` for a VPN asked first by its interface
+      metric and `2` for your own connection behind it; `1` for a rule for every
+      name, with no number on the rows beside it; none for a single path.
+    - **The explainer,** centered at the bottom under a hairline, one sentence to a
+      line: for one path the sentences of decision 52; for numbered rows "Windows
+      asks 1 first, then 2." and "DNS Guardian cannot see inside this VPN." (or, for a
+      tunnel made by WireGuard's own driver, "WireGuard encrypts what goes through
+      it. Beyond it, DNS Guardian cannot see."); for a rule
+      "1 comes before your connections' own DNS servers."; without Internet access
+      "Not checked without Internet access." It replaces "Inside the VPN first,
+      which DNS Guardian cannot see into. If it does not answer, lookups ..." and,
+      beside other rows, "Sent by a rule to <where> first, ...". The text is not
+      made smaller; the longest case is three lines at the default size.
+    - **Teal means encrypted on that stretch, by encrypted DNS or by a VPN.** A
+      VPN's line and its `VPN` pill are teal only when Windows reports that the
+      tunnel's device is run by WireGuard's own kernel driver (driver service
+      `WireGuard`, `wireguard.sys`), which cannot carry anything unencrypted. Every
+      other VPN or virtual network stays neutral, also one on Wintun
+      (`wintun.sys`), the general tunnel driver of the same publisher that
+      Tailscale uses and that encrypts nothing itself: "driver provider WireGuard
+      LLC" is therefore not the test. Nothing is decided by a product's or an
+      adapter's name. The row still ends in the neutral DNS plate. Sources:
+      `docs/architecture.md`.
+    - **A VPN asked only for some names has no row on Home** and stays on Details
+      with its tag. Its notification, "A VPN is now asked for some names", is
+      removed on the owner's word.
+    - **For a screen reader** the card is still one element: the rows in order as
+      sentences, the number spoken as "First" and "Next", then the explainer with
+      the rows' names in place of the numbers.
+    - Not confirmed on the development PC: a contrast theme, Text size 200%.
 
 ### Wording from the mock-ups
 

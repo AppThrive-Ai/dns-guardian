@@ -59,15 +59,16 @@ public sealed record VpnLookupRoles(
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three events, each said once when it begins and never repeated while nothing changes:
-/// one starts to be asked first (title "DNS via VPN", the state's own name); one starts
-/// to be asked for some names by name-resolution rules; and one with its own DNS servers
-/// that is neither is seen for the first time ever, which is what the History page calls
-/// "First seen". The first two are said every time they begin, whether the VPN was seen
-/// before or not. And every time one stops being asked first, whatever state follows
-/// (owner, 2026-12-10): a tunnel can drop without the person meaning it to, and that is
-/// when they most need to know. One that stops being asked for some names raises
-/// nothing: nobody new starts to receive lookups.
+/// Two events, each said once when it begins and never repeated while nothing changes:
+/// one starts to be asked first (title "DNS via VPN", the state's own name), said every
+/// time it begins, whether the VPN was seen before or not; and one with its own DNS
+/// servers that is not asked first is seen for the first time ever, which is what the
+/// History page calls "First seen". And every time one stops being asked first,
+/// whatever state follows (owner, 2026-12-10): a tunnel can drop without the person
+/// meaning it to, and that is when they most need to know. One that starts or stops
+/// being asked only for some names by name-resolution rules raises nothing (owner,
+/// 2026-12-10; it raised "A VPN is now asked for some names" before): ordinary lookups
+/// are unchanged, and Details shows it.
 /// </para>
 /// <para>
 /// What is found at the first observation after the app starts is taken as known. The
@@ -84,9 +85,6 @@ public static class VpnConnectedNotificationPolicy
 {
     /// <summary>The title for a VPN or virtual network with its own DNS seen for the first time.</summary>
     public const string Title = "VPN or virtual network connected";
-
-    /// <summary>The title when one starts to be asked for some names.</summary>
-    public const string AskedForSomeNamesTitle = "A VPN is now asked for some names";
 
     /// <summary>Compares this observation with the roles at the observation before.</summary>
     /// <param name="newChanges">The configuration changes found in this observation (<see cref="DnsMonitoringStep.NewChanges"/>).</param>
@@ -147,20 +145,8 @@ public static class VpnConnectedNotificationPolicy
                 continue;
             }
 
-            bool hasStartedToBeAskedForSomeNames = rolesBefore is not null
-                && rolesNow.AdapterIdsAskedForSomeNames.Contains(adapterId)
-                && !rolesBefore.AdapterIdsAskedForSomeNames.Contains(adapterId)
-                && rolesBefore.AdapterIdAskedFirst != adapterId;
-            if (hasStartedToBeAskedForSomeNames)
-            {
-                // The names stay in the window: none is listed here.
-                notifications.Add(new ProtectionNotification(
-                    ProtectionNotificationKind.VpnAskedForSomeNames,
-                    AskedForSomeNamesTitle,
-                    $"\"{card.ConnectionName}\" ({card.Source}). Your other lookups are unchanged. Not managed by DNS Guardian."));
-                continue;
-            }
-
+            // One that starts to be asked only for some names raises nothing (owner,
+            // 2026-12-10): ordinary lookups are unchanged. Details shows it.
             if (!card.HasItsOwnDnsServers || !adapterIdsSeenWithDnsForTheFirstTime.Contains(adapterId))
             {
                 continue;
@@ -326,7 +312,7 @@ public static class VpnConnectedNotificationPolicy
 /// the caller when to read Windows again for this.
 /// </para>
 /// <para>
-/// "Asked for some names" is compared with the observation before, as it has no pair.
+/// Who is asked for some names is kept from the observation before; it raises nothing.
 /// Nothing here can change DNS.
 /// </para>
 /// </remarks>

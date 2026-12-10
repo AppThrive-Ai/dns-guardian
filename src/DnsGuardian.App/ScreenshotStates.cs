@@ -291,10 +291,16 @@ internal static class ScreenshotStates
             return withOneConnection;
         }
 
-        return WithVirtualAdapter(
+        DnsObservation withTunnel = WithVirtualAdapter(
             withOneConnection,
             connectionsShown.EndsWith("Quad9", StringComparison.Ordinal) ? "Quad9" : "Work VPN",
             interfaceMetric: connectionsShown.Contains("First", StringComparison.Ordinal) ? 5u : 50u);
+
+        // "Twin": a second tunnel of the same product, so that the two rows on Home
+        // must be told apart by the adapters' names ("EthernetVpnFirstTwinQuad9").
+        return connectionsShown.Contains("Twin", StringComparison.Ordinal)
+            ? WithVirtualAdapter(withTunnel, "Office", interfaceMetric: 60, adapterId: "88888888-8888-8888-8888-888888888888", dnsServer: "10.9.0.1")
+            : withTunnel;
     }
 
     /// <summary>
@@ -339,17 +345,22 @@ internal static class ScreenshotStates
     }
 
     /// <summary>Adds a virtual adapter with an unencrypted DNS server of its own.</summary>
-    private static DnsObservation WithVirtualAdapter(DnsObservation observation, string adapterName, uint interfaceMetric = 50)
+    private static DnsObservation WithVirtualAdapter(
+        DnsObservation observation,
+        string adapterName,
+        uint interfaceMetric = 50,
+        string adapterId = "99999999-9999-9999-9999-999999999999",
+        string dnsServer = "10.8.0.1")
     {
         // Described as Windows describes a VPN's adapter: Ethernet in kind, without
         // hardware behind it.
         NetworkAdapterDnsConfiguration virtualAdapter = new(
-            Guid.Parse("99999999-9999-9999-9999-999999999999"),
+            Guid.Parse(adapterId),
             adapterName,
-            "WireGuard Tunnel",
+            adapterName == "Work VPN" ? "Work VPN Adapter" : "WireGuard Tunnel",
             "Ethernet",
             IsOperational: true,
-            new[] { IPAddress.Parse("10.8.0.1") },
+            new[] { IPAddress.Parse(dnsServer) },
             Array.Empty<IPAddress>(),
             DnsServerSource.ManuallyConfigured,
             DnsServerSource.Unknown,
@@ -358,6 +369,10 @@ internal static class ScreenshotStates
         {
             Ipv4InterfaceMetric = interfaceMetric,
             Ipv6InterfaceMetric = interfaceMetric,
+
+            // A tunnel named like a provider is shown as WireGuard's own, the other
+            // ("Work VPN") as a VPN the app knows nothing more about.
+            IsMadeByWireGuardDriver = adapterName != "Work VPN",
         };
 
         return observation with

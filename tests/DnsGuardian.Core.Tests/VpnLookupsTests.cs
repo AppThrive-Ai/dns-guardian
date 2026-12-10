@@ -140,7 +140,9 @@ public sealed class VpnLookupsTests
         Assert.Equal(DnsProtectionState.DnsSecured, summary.State);
         Assert.Equal(DnsProtectionState.DnsViaVpn, summary.StateAtTheTop);
         Assert.Equal("Windows asks a VPN first for your lookups", summary.StateSentence);
-        Assert.Equal("VPN \"Quad9\"", summary.CheckedCaption);
+        // Home names the VPN as Windows names its device (request 16); the test
+        // adapters all carry this description. The adapter's name stays elsewhere.
+        Assert.Equal("Test adapter description", summary.CheckedCaption);
         Assert.Equal("Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.", summary.WhySentence);
         Assert.Equal("DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeStateLine(evaluation));
         Assert.Equal("DNS Guardian: DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeForTooltip(evaluation));

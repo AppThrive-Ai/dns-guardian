@@ -296,21 +296,18 @@ public sealed class VpnConnectedNotificationPolicyTests
     }
 
     [Fact]
-    public void WhenAVpnStartsToBeAskedForSomeNames_OneNotificationSaysSo_WithoutAnyName()
+    public void WhenAVpnStartsToBeAskedForSomeNames_NoNotificationIsRaised()
     {
+        // Owner, 2026-12-10: "A VPN is now asked for some names" is removed. Ordinary
+        // lookups are unchanged, and Details shows the VPN with its tag.
         DnsMonitoringState state = StateAfterSeeing(EthernetWithMetric);
 
-        ProtectionNotification notification = Assert.Single(Observe(
+        Assert.Empty(Observe(
             ref state,
             [EthernetWithMetric, TunnelWithoutDns],
             hasDnsOrderToCompareWith: true,
             vpnIdAskedFirstBefore: null,
             rules: RulesForSomeNames(TunnelWithoutDns.AdapterId)));
-
-        Assert.Equal(ProtectionNotificationKind.VpnAskedForSomeNames, notification.Kind);
-        Assert.Equal("A VPN is now asked for some names", notification.Title);
-        Assert.Equal("\"Tailscale\" (Test adapter description). Your other lookups are unchanged. Not managed by DNS Guardian.", notification.Message);
-        Assert.DoesNotContain("ts.net", notification.Message, StringComparison.Ordinal);
     }
 
     [Fact]

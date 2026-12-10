@@ -228,14 +228,39 @@
                 <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="Padding" Value="7,0,7,1" />
             </Style>
-            <Style x:Key="DnsGuardianPathStopOutlineStyle" TargetType="Ellipse">
-                <Setter Property="Stroke" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
-                <Setter Property="StrokeThickness" Value="1" />
+            <!--
+                The strip as rows (request 16). Nothing is drawn in a circle but a
+                row's number. The number's circle and the plate with the letters DNS
+                are filled in the color of text, with the window's own color for what
+                is written on them, so that they hold in either theme and in a
+                contrast theme. The plate for "not known" is a dashed outline (the
+                pattern is set in code).
+            -->
+            <Style x:Key="DnsGuardianPathEncryptedPillStyle" TargetType="Border" BasedOn="{StaticResource DnsGuardianPathPillStyle}">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
             </Style>
-            <Style x:Key="DnsGuardianPathUnknownStopOutlineStyle" TargetType="Ellipse">
+            <Style x:Key="DnsGuardianPathEncryptedPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathHairlineStyle" TargetType="Border">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathFilledShapeStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathOnFilledShapeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+                <Setter Property="FontWeight" Value="Bold" />
+            </Style>
+            <Style x:Key="DnsGuardianPathUnknownPlateOutlineStyle" TargetType="Rectangle">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
-                <Setter Property="StrokeThickness" Value="1" />
-                <Setter Property="StrokeDashArray" Value="3,2" />
+                <Setter Property="StrokeThickness" Value="1.5" />
+            </Style>
+            <Style x:Key="DnsGuardianPathUnknownPlateTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="FontWeight" Value="Bold" />
             </Style>
 
             <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">

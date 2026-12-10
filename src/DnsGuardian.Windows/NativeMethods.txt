@@ -30,3 +30,6 @@ MIB_IPINTERFACE_ROW
 GetBestInterfaceEx
 ConvertInterfaceIndexToLuid
 ConvertInterfaceLuidToGuid
+CM_Locate_DevNode
+CM_Get_DevNode_Property
+DEVPKEY_Device_Service

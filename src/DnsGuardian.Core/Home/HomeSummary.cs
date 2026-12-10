@@ -153,6 +153,13 @@ public sealed record HomeEvidenceRow(
     /// <summary>A sentence under the facts on Details, or empty.</summary>
     public string Note { get; init; } = string.Empty;
 
+    /// <summary>
+    /// True for a tunnel whose driver cannot carry anything unencrypted: today, one
+    /// made by WireGuard's own kernel driver. The strip then draws its stretch as
+    /// encrypted. What happens beyond the tunnel stays unseen.
+    /// </summary>
+    public bool IsTunnelThatAlwaysEncrypts { get; init; }
+
     /// <summary>The tag of a VPN or virtual network that Windows asks first.</summary>
     public const string AskedFirstTag = "Asked first";
 
@@ -457,10 +464,40 @@ public sealed record HomeSummary(
     /// </summary>
     public string CheckedCaption => StateAtTheTop switch
     {
-        DnsProtectionState.DnsViaVpn => $"VPN \"{NameOfVpnAskedFirst}\"",
+        // The VPN as its row in the strip names it, so that Home uses one name for it.
+        DnsProtectionState.DnsViaVpn => EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag) is HomeEvidenceRow vpnAskedFirst
+            ? DescribeVpnOnHome(vpnAskedFirst)
+            : $"VPN \"{NameOfVpnAskedFirst}\"",
         DnsProtectionState.DnsViaRule => HomeRuleCard.RuleForEveryNameTitle,
         _ => Line?.DestinationCaption ?? string.Empty,
     };
+
+    /// <summary>
+    /// How Home names a VPN or virtual network, in the strip and in the caption under
+    /// the state: the device as Windows names it, such as "WireGuard Tunnel", which says
+    /// what it is where the adapter's own name can be anything, even a provider's
+    /// (owner, 2026-12-10, request 16). The adapter's name when Windows does not
+    /// identify the device, and added in quotation marks when two rows on Home would
+    /// otherwise read the same. Details and notifications give both.
+    /// </summary>
+    /// <param name="vpnRow">The VPN's or virtual network's row.</param>
+    public string DescribeVpnOnHome(HomeEvidenceRow vpnRow)
+    {
+        ArgumentNullException.ThrowIfNull(vpnRow);
+
+        bool isIdentified = vpnRow.Source.Length > 0 && vpnRow.Source != AdapterSourceDescriber.NotIdentified;
+        if (!isIdentified)
+        {
+            return vpnRow.ConnectionName;
+        }
+
+        // The rows Home shows: one asked only for some names has none.
+        int rowsWithTheSameSource = EvidenceRows.Count(row =>
+            row.Group == HomeConnectionGroup.VpnOrVirtualNetwork
+            && row.LookupsTag != HomeEvidenceRow.AskedForSomeNamesTag
+            && row.Source == vpnRow.Source);
+        return rowsWithTheSameSource > 1 ? $"{vpnRow.Source} \"{vpnRow.ConnectionName}\"" : vpnRow.Source;
+    }
 
     /// <summary>The second sentence under the state when a VPN or virtual network with its own DNS is active.</summary>
     public const string VpnAlsoUsesItsOwnDns = "A VPN or virtual network also uses its own DNS.";
@@ -1236,6 +1273,7 @@ public static class HomeDescriber
             isVpnOrVirtualNetwork ? HomeDestinationKind.VpnOrVirtualAdapter : HomeDestinationKind.OtherConnection)
         {
             Source = source,
+            IsTunnelThatAlwaysEncrypts = isVpnOrVirtualNetwork && adapter.Configuration.IsMadeByWireGuardDriver,
         };
 
         return WithConnectionFacts(row, adapter, group);

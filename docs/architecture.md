@@ -582,6 +582,31 @@ Rules the window keeps:
 `KeepDnsSettingsBetweenRuns` and `LastAppliedProfileId`; a file that holds any of them is
 still read, and the values are dropped the next time the file is saved.
 
+### A tunnel drawn as encrypted (request 16)
+
+Home's strip draws a VPN's stretch in the color of an encrypted stretch in one case
+only: Windows reports that the adapter's device is run by WireGuard's own kernel driver.
+
+- **What is read.** `WireGuardDriverReader` (Windows layer) asks the configuration
+  manager (`CM_Locate_DevNodeW`, `CM_Get_DevNode_PropertyW`) for the driver service of
+  the device `SWD\WireGuard\{adapter GUID}`, and accepts only the service `WireGuard`.
+  Read-only and unelevated. On the development PC (2026-12-10) the WireGuard tunnel's
+  device is exactly that, with `wireguard.sys` as its driver.
+- **Why that driver.** WireGuard's transport packets are always sealed with
+  ChaCha20-Poly1305, and the protocol has no message for unencrypted data
+  (https://www.wireguard.com/protocol/, read 2026-12-10). WireGuardNT is "an
+  implementation of WireGuard, for the NT Kernel" (https://git.zx2c4.com/wireguard-nt/about/).
+- **What is not accepted.** The driver's publisher is not the test. Wintun
+  (`wintun.sys`, service `wintun`) is published by the same "WireGuard LLC" and is "a
+  very simple and minimal TUN driver" that "provides userspace programs with a simple
+  network adapter for reading and writing packets" (https://www.wintun.net/): whether
+  anything is encrypted is up to the program behind it. The Tailscale tunnel on the
+  development PC is a Wintun adapter and stays neutral. No product or adapter name is
+  matched.
+- **What follows from it.** A color and a sentence on Home. The row still ends in the
+  neutral DNS plate, because nothing is known of what happens beyond the tunnel, and
+  the state, the notifications and every DNS change are untouched by it.
+
 ### Screenshots of states the PC is not in
 
 A developer's own build can show Home in a state the PC is not in, so that screens can be

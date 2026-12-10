@@ -46,4 +46,12 @@ public sealed record NetworkAdapterDnsConfiguration(
 
     /// <summary>The same for the adapter's IPv6 side.</summary>
     public uint? Ipv6InterfaceMetric { get; init; }
+
+    /// <summary>
+    /// True when Windows reports that the adapter's device is run by WireGuard's own
+    /// kernel driver, which carries nothing unencrypted. False for every other adapter,
+    /// also one made by another driver of the same publisher, and when Windows reports
+    /// nothing. It lets Home draw the tunnel's stretch as encrypted, and decides nothing.
+    /// </summary>
+    public bool IsMadeByWireGuardDriver { get; init; }
 }

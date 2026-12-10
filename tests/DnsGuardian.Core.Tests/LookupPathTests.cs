@@ -11,7 +11,8 @@ using Xunit;
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// The strip on Home that draws the path a lookup takes (request 13, part B). The rules
+/// The strip on Home that draws the path a lookup takes (request 13, part B; as numbered
+/// rows since request 16). The rules
 /// these tests protect: from this PC a stretch's mark comes from Windows' settings;
 /// beyond a local first stop it comes from Quad9's test and is otherwise "not known";
 /// what comes from the test is said with the time; and only the order Microsoft states
@@ -35,7 +36,7 @@ public sealed class LookupPathTests
         isOperational: true,
         TestAdapters.SoftwareEthernet,
         displayName: "Quad9",
-        ipv4DnsServers: [IPAddress.Parse("10.2.0.1")]) with { Ipv4InterfaceMetric = 5 };
+        ipv4DnsServers: [IPAddress.Parse("10.2.0.1")]) with { Ipv4InterfaceMetric = 5, AdapterDescription = "WireGuard Tunnel" };
 
     private static readonly NetworkAdapterDnsConfiguration Tailscale =
         TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Tailscale") with { Ipv4InterfaceMetric = 5 };
@@ -48,7 +49,9 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetOnRouter], testReport: null);
 
         LookupPathLine line = Assert.Single(strip.Lines);
-        Assert.Equal(string.Empty, line.Heading);
+        Assert.Equal("Ethernet 2", line.StartLabel);
+        Assert.Equal(AdapterCategory.PhysicalEthernet, line.StartCategory);
+        Assert.Null(line.OrderNumber);
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], line.Stretches);
         Assert.Equal([new PathStop("Your router", PathStopKind.LocalNetwork), new PathStop("Not known", PathStopKind.NotKnown)], line.Stops);
         Assert.Equal("Readable on your network as far as the router. Beyond it, not known.", strip.Sentence);
@@ -132,33 +135,51 @@ public sealed class LookupPathTests
         Assert.Equal("Not checked without Internet access.", strip.Sentence);
     }
 
-    // ---- Several paths -------------------------------------------------------------------
+    // ---- Several paths: numbered rows (request 16) -----------------------------------------
 
     [Fact]
-    public void WithAVpnAskedFirst_ThereIsALinePerPath_InTheOrderWindowsAsks()
+    public void WithAVpnAskedFirst_TheVpnIsRow1_YourConnectionRow2_AndAVpnAskedForSomeNamesHasNoRow()
     {
         LookupPathStrip strip = Describe(
             [EthernetWithQuad9, Tunnel, Tailscale],
             Test(Quad9TestOutcome.AnsweredOverPlainDns),
             rules: [new NameResolutionRule([".ts.net"], [IPAddress.Parse("100.100.100.100")], Tailscale.AdapterId)]);
 
-        Assert.Equal(3, strip.Lines.Count);
-        Assert.StartsWith("Asked first", strip.Lines[0].Heading, StringComparison.Ordinal);
-        Assert.EndsWith("VPN \"Quad9\"", strip.Lines[0].Heading, StringComparison.Ordinal);
-        Assert.StartsWith("Asked next", strip.Lines[1].Heading, StringComparison.Ordinal);
-        Assert.EndsWith("Ethernet 2", strip.Lines[1].Heading, StringComparison.Ordinal);
-        Assert.StartsWith("Asked for some names", strip.Lines[2].Heading, StringComparison.Ordinal);
-        Assert.EndsWith("Tailscale", strip.Lines[2].Heading, StringComparison.Ordinal);
+        Assert.Equal(2, strip.Lines.Count);
+
+        // The VPN is named as Windows names the device, not by the adapter's own name,
+        // which here is a provider's.
+        Assert.Equal("WireGuard Tunnel", strip.Lines[0].StartLabel);
+        Assert.Equal(AdapterCategory.Virtual, strip.Lines[0].StartCategory);
+        Assert.Equal(1, strip.Lines[0].OrderNumber);
         Assert.Equal([PathStretchMark.InsideVpn], strip.Lines[0].Stretches);
         Assert.Equal("Quad9", strip.Lines[0].Stops[0].Label);
+        Assert.Equal(PathEndMark.NotSeenInto, strip.Lines[0].EndMark);
+
+        Assert.Equal("Ethernet 2", strip.Lines[1].StartLabel);
+        Assert.Equal(AdapterCategory.PhysicalEthernet, strip.Lines[1].StartCategory);
+        Assert.Equal(2, strip.Lines[1].OrderNumber);
         Assert.Equal([PathStretchMark.Encrypted], strip.Lines[1].Stretches);
-        Assert.Equal([PathStretchMark.InsideVpn], strip.Lines[2].Stretches);
-        Assert.Equal("Its own DNS", strip.Lines[2].Stops[0].Label);
-        Assert.Equal("Inside the VPN first, which DNS Guardian cannot see into. If it does not answer, lookups go encrypted to Quad9.", strip.Sentence);
+        Assert.Equal(PathEndMark.Encrypted, strip.Lines[1].EndMark);
+
+        Assert.Equal(["Windows asks 1 first, then 2.", "DNS Guardian cannot see inside this VPN."], strip.Explainer);
+        Assert.DoesNotContain(strip.Lines, line => line.StartLabel.Contains("Tailscale", StringComparison.Ordinal));
+        Assert.Equal(0, strip.LinesNotShown);
     }
 
     [Fact]
-    public void AVpnThatQuad9DidNotAnswerThrough_EndsAtItsOwnDns_AndTheTestSaysNothingAboutYourOwnLine()
+    public void ForAScreenReader_TheOrderMarksAreWords_AndTheExplainerNamesTheRows()
+    {
+        LookupPathStrip strip = Describe([EthernetWithQuad9, Tunnel], testReport: null);
+
+        Assert.Equal(
+            "First, WireGuard Tunnel: inside the VPN to Its own DNS. Next, Ethernet 2: encrypted to Quad9. "
+            + "Windows asks WireGuard Tunnel first, then Ethernet 2. DNS Guardian cannot see inside this VPN.",
+            strip.SpokenSentence);
+    }
+
+    [Fact]
+    public void AVpnThatQuad9DidNotAnswerThrough_EndsAtItsOwnDns_AndTheTestSaysNothingAboutYourOwnRow()
     {
         LookupPathStrip strip = Describe([EthernetOnRouter, Tunnel], Test(Quad9TestOutcome.AnotherServiceAnswered));
 
@@ -166,11 +187,12 @@ public sealed class LookupPathTests
 
         // The test's lookup went through the VPN: beyond the router nothing is known.
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], strip.Lines[1].Stretches);
-        Assert.Equal("Inside the VPN first, which DNS Guardian cannot see into. If it does not answer, lookups leave this PC readable as far as the router.", strip.Sentence);
+        Assert.Equal(PathEndMark.NotKnown, strip.Lines[1].EndMark);
+        Assert.Equal(["Windows asks 1 first, then 2.", "DNS Guardian cannot see inside this VPN."], strip.Explainer);
     }
 
     [Fact]
-    public void BesideARuleForEveryName_YourConnectionCarriesNoOrderWord_AndTheSentenceDoesNotSayWhenItIsAsked()
+    public void BesideARuleForEveryName_TheRuleIsRow1_AndYourConnectionCarriesNoNumber()
     {
         LookupPathStrip strip = Describe(
             [EthernetWithQuad9],
@@ -178,30 +200,127 @@ public sealed class LookupPathTests
             rules: [new NameResolutionRule(["."], [IPAddress.Parse("127.0.0.1")], null)]);
 
         Assert.Equal(2, strip.Lines.Count);
-        Assert.StartsWith("Asked first", strip.Lines[0].Heading, StringComparison.Ordinal);
-        Assert.EndsWith("Rule for every name", strip.Lines[0].Heading, StringComparison.Ordinal);
-        Assert.StartsWith("Your connection", strip.Lines[1].Heading, StringComparison.Ordinal);
+        Assert.Equal("Rule for every name", strip.Lines[0].StartLabel);
+        Assert.Null(strip.Lines[0].StartCategory);
+        Assert.Equal(1, strip.Lines[0].OrderNumber);
         Assert.Equal([PathStretchMark.ByRule], strip.Lines[0].Stretches);
         Assert.Equal("A program on this PC (127.0.0.1)", strip.Lines[0].Stops[0].Label);
-        Assert.Equal("Sent by a rule to a program on this PC (127.0.0.1) first, which DNS Guardian cannot see into.", strip.Sentence);
-        Assert.DoesNotContain("If it does not answer", strip.Sentence, StringComparison.Ordinal);
+        Assert.Equal(PathEndMark.NotSeenInto, strip.Lines[0].EndMark);
+
+        // Microsoft's page does not say what Windows does when a rule's servers do not
+        // answer: your own connection gets no number, and no "then 2" is claimed.
+        Assert.Null(strip.Lines[1].OrderNumber);
+        Assert.Equal(["1 comes before your connections' own DNS servers."], strip.Explainer);
+        Assert.EndsWith("The rule for every name comes before your connections' own DNS servers.", strip.SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void WithOnlyAVpnAskedForSomeNamesBeside_YourConnectionIsNotCalledFirstOrNext()
+    public void WithOnlyAVpnAskedForSomeNamesBeside_HomeShowsOneRow_AsOnTheOwnersPc()
     {
+        // Ethernet 2 and Tailscale, which rules send some names to: Tailscale carries
+        // no ordinary lookups and has no row on Home (owner, 2026-12-10).
         LookupPathStrip strip = Describe(
             [EthernetOnRouter, Tailscale],
-            testReport: null,
+            Test(Quad9TestOutcome.AnsweredOverDnsOverHttps),
             rules: [new NameResolutionRule([".ts.net"], [IPAddress.Parse("100.100.100.100")], Tailscale.AdapterId)]);
 
-        Assert.Equal(2, strip.Lines.Count);
-        Assert.StartsWith("Your connection", strip.Lines[0].Heading, StringComparison.Ordinal);
-        Assert.StartsWith("Asked for some names", strip.Lines[1].Heading, StringComparison.Ordinal);
+        LookupPathLine row = Assert.Single(strip.Lines);
+        Assert.Equal("Ethernet 2", row.StartLabel);
+        Assert.Null(row.OrderNumber);
+        Assert.False(strip.HasOrderNumbers);
+        Assert.Equal(
+            ["Readable on your network as far as the router.", "Encrypted from there to Quad9, as Quad9 reported at 11:17 AM."],
+            strip.Explainer);
     }
 
     [Fact]
-    public void AtMostFourLinesAreDrawn_AndTheRestAreCounted()
+    public void ATunnelMadeByWireGuardsOwnDriver_IsDrawnEncrypted_AndStillEndsInThePlate()
+    {
+        NetworkAdapterDnsConfiguration wireGuardTunnel = Tunnel with { IsMadeByWireGuardDriver = true };
+
+        LookupPathStrip strip = Describe([EthernetWithQuad9, wireGuardTunnel], testReport: null);
+
+        Assert.Equal([PathStretchMark.InsideEncryptingVpn], strip.Lines[0].Stretches);
+
+        // Encrypted through the tunnel says nothing about what happens beyond it.
+        Assert.Equal(PathEndMark.NotSeenInto, strip.Lines[0].EndMark);
+        Assert.Equal(
+            ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
+            strip.Explainer);
+        Assert.StartsWith("First, WireGuard Tunnel: encrypted inside the VPN to Its own DNS.", strip.SpokenSentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnyOtherVpn_StaysNeutral_WhateverItIsCalled()
+    {
+        // Named and described like WireGuard, but Windows does not report WireGuard's
+        // driver: nothing is decided by a name.
+        NetworkAdapterDnsConfiguration lookalike = Tunnel with { AdapterDisplayName = "WireGuard", AdapterDescription = "WireGuard Tunnel" };
+
+        LookupPathStrip strip = Describe([EthernetWithQuad9, lookalike], testReport: null);
+
+        Assert.Equal([PathStretchMark.InsideVpn], strip.Lines[0].Stretches);
+        Assert.Contains(LookupPathDescriber.CannotSeeInsideThisVpn, strip.Explainer);
+    }
+
+    [Fact]
+    public void ASinglePath_HasNoNumber_AlsoWhenItIsAVpnOrARule()
+    {
+        Assert.Null(Assert.Single(Describe([Tunnel], testReport: null).Lines).OrderNumber);
+        Assert.Equal(["Inside the VPN first, which DNS Guardian cannot see into."], Describe([Tunnel], testReport: null).Explainer);
+    }
+
+    [Fact]
+    public void TwoTunnelsOfOneProduct_AreToldApartByTheAdaptersNameInQuotationMarks()
+    {
+        NetworkAdapterDnsConfiguration secondTunnel = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.SoftwareEthernet,
+            displayName: "Office",
+            ipv4DnsServers: [IPAddress.Parse("10.3.0.1")]) with { Ipv4InterfaceMetric = 50, AdapterDescription = "WireGuard Tunnel" };
+
+        HomeSummary summary = Summarize([EthernetWithQuad9, Tunnel, secondTunnel]);
+        LookupPathStrip strip = LookupPathDescriber.Describe(summary, null, "11:17 AM", isTestRunning: false);
+
+        Assert.Equal(
+            ["WireGuard Tunnel \"Quad9\"", "Ethernet 2", "WireGuard Tunnel \"Office\""],
+            strip.Lines.Select(line => line.StartLabel));
+        Assert.Equal([1, 2, null], strip.Lines.Select(line => line.OrderNumber));
+
+        // The caption under the state names the VPN as its row does.
+        Assert.Equal("WireGuard Tunnel \"Quad9\"", summary.CheckedCaption);
+    }
+
+    [Fact]
+    public void AVpnThatWindowsDoesNotIdentify_IsNamedByItsAdapter()
+    {
+        NetworkAdapterDnsConfiguration unidentified = Tunnel with { AdapterDescription = string.Empty };
+
+        Assert.Equal("Quad9", Describe([EthernetWithQuad9, unidentified], testReport: null).Lines[0].StartLabel);
+    }
+
+    [Theory]
+    [InlineData(Quad9TestOutcome.AnsweredOverDnsOverHttps, PathEndMark.Encrypted)]
+    [InlineData(Quad9TestOutcome.AnsweredOverPlainDns, PathEndMark.PlainDns)]
+    [InlineData(Quad9TestOutcome.AnsweredNotRecognized, PathEndMark.NotKnown)]
+    [InlineData(Quad9TestOutcome.AnotherServiceAnswered, PathEndMark.NotKnown)]
+    public void TheMarkAtTheEndOfARow_IsEarnedByHowTheLookupArrives_NotByTheProvider(Quad9TestOutcome outcome, PathEndMark expectedEndMark)
+    {
+        // Quad9 only on the router: the row can end in the closed lock while the state
+        // at the top is DNS Not Secured, because the first stretch is readable.
+        Assert.Equal(expectedEndMark, Describe([EthernetOnRouter], Test(outcome)).Lines[0].EndMark);
+    }
+
+    [Fact]
+    public void SetOnThisPc_TheEndMarkFollowsWindowsSettings()
+    {
+        Assert.Equal(PathEndMark.Encrypted, Describe([EthernetWithQuad9], testReport: null).Lines[0].EndMark);
+        Assert.Equal(PathEndMark.EncryptedWithFallback, Describe([CreateEthernetWithQuad9(allowsFallback: true)], testReport: null).Lines[0].EndMark);
+        Assert.Equal(PathEndMark.NotKnown, Describe([EthernetOnRouter], testReport: null).Lines[0].EndMark);
+    }
+
+    [Fact]
+    public void AtMostFourRowsAreDrawn_AndTheRestAreCounted()
     {
         NetworkAdapterDnsConfiguration[] adapters =
         [
@@ -217,7 +336,7 @@ public sealed class LookupPathTests
 
         Assert.Equal(4, strip.Lines.Count);
         Assert.Equal(2, strip.LinesNotShown);
-        Assert.EndsWith("2 more on Details.", strip.SpokenSentence, StringComparison.Ordinal);
+        Assert.Contains("2 more on Details.", strip.SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -226,7 +345,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps));
 
         Assert.Equal(
-            "Readable on your network as far as the router. Encrypted from there to Quad9, as Quad9 reported at 11:17 AM. From this PC readable by others to Your router, then encrypted to Quad9.",
+            "Ethernet 2: readable by others to Your router, then encrypted to Quad9. Readable on your network as far as the router. Encrypted from there to Quad9, as Quad9 reported at 11:17 AM.",
             strip.SpokenSentence);
     }
 
