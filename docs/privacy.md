@@ -142,8 +142,7 @@ name of yours. Rules for particular names are still shown in the window only.
 Changed on 2026-12-10, later again (owner's decision): the change history gets an entry
 when a VPN or virtual network starts or stops being asked for some names by such rules.
 The entry holds the adapter's identity and name, when it was seen, and how many names
-the rules send to it, for example "“Tailscale” is now asked for 67 names by name-resolution
-rules." It holds none of the names and no DNS server address. To tell a start from a
+the rules send to it, for example `"Tailscale" is now asked for 67 names by name-resolution rules.` It holds none of the names and no DNS server address. To tell a start from a
 stop, the same three things (adapter, its name, the number of names) are also kept in
 `dns-change-history.json` as last seen. No notification is shown for it; the notification
 "A VPN is now asked for some names" was removed the same day. The names themselves are
