@@ -261,13 +261,13 @@
                     </StackPanel>
 
                     <!--
-                        One card per connection that is connected and has DNS servers:
-                        the icon of its kind, its name, whether it has Internet access,
-                        who answers with the encryption setting in plain words, and a
-                        mark of its own state. Under two headings when a VPN or virtual
-                        network is active. Its arrow opens Details. Filled in code. Without a connection
-                        there is no such card, and a card named Details stands in, so
-                        that Details and Technical details can still be reached.
+                        The strip that draws the path a lookup takes (request 13): this
+                        PC, the stops, the DNS service, a mark on each stretch, a line
+                        per path when a VPN or a rule is involved, and one or two
+                        sentences that say the same. One card, filled in code; its
+                        arrow opens Details, where the connection cards are. Before
+                        the first reading a card named Details stands in, so that
+                        Details and Technical details can still be reached.
                     -->
                     <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
                     <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details"  Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">

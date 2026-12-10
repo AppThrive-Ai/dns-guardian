@@ -1388,17 +1388,13 @@ public sealed partial class MainWindow : Window
         // after some results the card does.
         homeSummaryShown = homeSummary;
         ShowHomeActions();
-        UseQuad9HomeFirstLineText.Text = homeSummary.UseQuad9Note;
-        UseQuad9HomeSecondLineText.Text = HomeDescriber.UseQuad9SecondLine;
+        ShowUseQuad9Lines(homeSummary);
         // The same holds on Change DNS: the filled look marks the one action the app
         // recommends, and it does not recommend a change it will first question.
         Style useQuad9Style = (Style)Application.Current.Resources[isUseQuad9ConfirmedFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
         UseQuad9HomeButton.Style = useQuad9Style;
         UseQuad9Button.Style = useQuad9Style;
 
-        // The two lines under the button are also its help text, so a screen reader
-        // reads them with the button.
-        AutomationProperties.SetHelpText(UseQuad9HomeButton, $"{homeSummary.UseQuad9Note} {HomeDescriber.UseQuad9SecondLine}");
 
         UseAutomaticDnsHomeNoteText.Text = homeSummary.OffersUseAutomaticDns ? homeSummary.SecondaryLine : string.Empty;
 
@@ -1463,118 +1459,324 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Fills Home's connection cards: one per connection that is connected and has DNS
-    /// servers. Each carries the icon of its kind, as Windows Settings shows it, its
-    /// name, whether it has Internet access, who answers with the encryption setting
-    /// in plain words, and a small mark of its own state. Each opens Details. A screen
-    /// reader gets the connection's whole sentence as the card's description.
+    /// Fills the strip on Home that draws the path a lookup takes: this PC, the stops,
+    /// the DNS service, with a mark on each stretch, a line per path when a VPN or a
+    /// rule is involved, and under it one or two sentences that say the same. It
+    /// stands where the connection cards stood; they are on Details, which the strip
+    /// opens (request 13, part B).
     /// </summary>
     /// <remarks>
-    /// With a VPN or virtual network that has its own DNS servers the cards stand under
-    /// two headings, so that the person's own connections, which decide the state at
-    /// the top, are told from one that is shown and left alone (request 9).
+    /// The strip is one element for the keyboard and for a screen reader, which reads
+    /// the sentences: nothing is conveyed by the drawing alone. In a window too
+    /// narrow for the drawing, at a large Text size, the labels wrap first; when
+    /// there is still not room, the drawing gives way and the sentence remains.
     /// </remarks>
     private void ShowHomeConnectionCards(HomeSummary homeSummary)
     {
-        IReadOnlyList<HomeEvidenceRow> evidenceRows = homeSummary.EvidenceRows;
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestRunning);
+        string testedAt = quad9TestedAt?.ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
+        LookupPathStrip strip = LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestRunning);
+
         HomeConnectionCardsPanel.Children.Clear();
-
-        // A rule for every name is asked before any connection: its card comes first.
-        if (homeSummary.RuleForEveryNameCard is HomeRuleCard ruleCard)
+        HomeConnectionCardsPanel.Margin = new Thickness(0);
+        DetailsHomeCard.Visibility = Visibility.Collapsed;
+        if (strip.Lines.Count == 0 && strip.Sentence.Length == 0)
         {
-            Controls.WrappingRowPanel ruleTitle = new();
-            ruleTitle.Children.Add(new TextBlock { Text = ruleCard.Title, TextWrapping = TextWrapping.Wrap });
-            ruleTitle.Children.Add(CreateTag(ruleCard.Tag));
-            StackPanel ruleWords = new();
-            ruleWords.Children.Add(ruleTitle);
-            ruleWords.Children.Add(new TextBlock
-            {
-                Text = ruleCard.Description,
-                // A style, not a brush: a style's color follows the theme (App.xaml).
-                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
-                TextWrapping = TextWrapping.Wrap,
-            });
-
-            Controls.PageLinkCard ruleLinkCard = new()
-            {
-                Header = ruleWords,
-                // The sign for a list of rules, from Segoe Fluent Icons.
-                HeaderIcon = new FontIcon { Glyph = "\uE8FD" },
-                Tag = nameof(AppPage.Details),
-                Margin = new Thickness(0, 0, 0, 8),
-            };
-            ruleLinkCard.Chosen += OnPageLinkClicked;
-            AutomationProperties.SetName(ruleLinkCard, ruleCard.Title);
-            AutomationProperties.SetFullDescription(ruleLinkCard, ruleCard.SpokenSentence);
-            HomeConnectionCardsPanel.Children.Add(ruleLinkCard);
+            // Before the first reading there is no path to draw; Details is still reached.
+            DetailsHomeCard.Visibility = Visibility.Visible;
+            return;
         }
 
-        bool hasTwoGroups = evidenceRows.Any(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork);
-        HomeConnectionGroup? groupOfCardBefore = null;
-        foreach (HomeEvidenceRow evidenceRow in evidenceRows)
+        FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds);
+        StackPanel stripContent = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
+        stripContent.Children.Add(drawing);
+        if (strip.LinesNotShown > 0)
         {
-            if (hasTwoGroups && evidenceRow.Group != groupOfCardBefore)
+            stripContent.Children.Add(new TextBlock
             {
-                HomeConnectionCardsPanel.Children.Add(CreateConnectionGroupHeading(homeSummary.DescribeGroupHeading(evidenceRow.Group)));
+                Text = LookupPathStrip.DescribeLinesNotShown(strip.LinesNotShown),
+                // A style, not a brush: a style's color follows the theme (App.xaml).
+                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
+            });
+        }
+
+        stripContent.Children.Add(new TextBlock { Text = strip.Sentence, TextWrapping = TextWrapping.Wrap });
+
+        // The drawing gives way when the card is narrower than it needs, as at Text
+        // size 200% in the smallest window. The card's width does not depend on the
+        // drawing, so this cannot go back and forth.
+        stripContent.SizeChanged += (_, sizeChange) =>
+            drawing.Visibility = sizeChange.NewSize.Width >= widthTheDrawingNeeds ? Visibility.Visible : Visibility.Collapsed;
+
+        // The card places its header at the left, as wide as its words. Made as wide
+        // as the card's text column, the drawing has the room there is.
+        stripContent.Loaded += (_, _) =>
+        {
+            if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(stripContent) is FrameworkElement headerPlace)
+            {
+                headerPlace.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
+        };
+
+        Controls.PageLinkCard stripCard = new()
+        {
+            Header = stripContent,
+            Tag = nameof(AppPage.Details),
+        };
+        stripCard.Chosen += OnPageLinkClicked;
+        AutomationProperties.SetName(stripCard, "The path a lookup takes");
+        AutomationProperties.SetFullDescription(stripCard, strip.SpokenSentence);
+        HomeConnectionCardsPanel.Children.Add(stripCard);
+    }
+
+    /// <summary>
+    /// The result of Quad9's test made for the settings as they are now, or null: while
+    /// one is running, when none was made, and when the last was made for an earlier
+    /// observation.
+    /// </summary>
+    private DnsGuardian.Core.Quad9Test.Quad9TestReport? FindQuad9TestReportForWhatIsObserved(out bool isTestRunning)
+    {
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        // A developer's local build only (ScreenshotStates.cs): a test result named in
+        // the state file is shown as if the test had been made. No lookup is made.
+        if (ScreenshotStates.FindQuad9TestResult(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, out isTestRunning) is DnsGuardian.Core.Quad9Test.Quad9TestReport simulatedReport)
+        {
+            quad9TestedAt ??= DateTimeOffset.Now;
+            return simulatedReport;
+        }
+
+        if (isTestRunning)
+        {
+            return null;
+        }
+#endif
+        bool isTestForWhatIsObservedNow = whatWasObservedAtQuad9Test == whatIsObservedNow;
+        isTestRunning = quad9TestRunning is not null && isTestForWhatIsObservedNow;
+        return isTestForWhatIsObservedNow && !isTestRunning ? quad9TestReport : null;
+    }
+
+    /// <summary>
+    /// The lines under <c>Use Quad9</c> on Home, which are also the button's help text.
+    /// When Quad9 already answers through the router, the first line says what setting
+    /// it here would still gain; otherwise the ordinary line stands.
+    /// </summary>
+    private void ShowUseQuad9Lines(HomeSummary homeSummary)
+    {
+        string firstLine = LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(homeSummary, FindQuad9TestReportForWhatIsObserved(out _))
+            ?? homeSummary.UseQuad9Note;
+        UseQuad9HomeFirstLineText.Text = firstLine;
+        UseQuad9HomeSecondLineText.Text = HomeDescriber.UseQuad9SecondLine;
+        AutomationProperties.SetHelpText(UseQuad9HomeButton, $"{firstLine} {HomeDescriber.UseQuad9SecondLine}");
+    }
+
+    /// <summary>
+    /// Draws the strip's lines: this PC once at the left, and for each line its
+    /// heading, then a stretch and a stop in turn. Every part is hidden from a screen
+    /// reader: the card's sentences say it all.
+    /// </summary>
+    /// <param name="strip">What to draw.</param>
+    /// <param name="widthTheDrawingNeeds">The narrowest the drawing can be shown without cutting anything, at the Text size in use.</param>
+    private static Grid CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds)
+    {
+        const double StopWidth = 76;
+        const double ShortestStretch = 44;
+        double textScale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
+        int mostStopsInALine = strip.Lines.Count == 0 ? 0 : strip.Lines.Max(line => line.Stops.Count);
+        widthTheDrawingNeeds = (StopWidth * textScale * (mostStopsInALine + 1)) + (ShortestStretch * mostStopsInALine);
+
+        Grid drawing = new() { ColumnSpacing = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        drawing.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        drawing.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        AutomationProperties.SetAccessibilityView(drawing, AccessibilityView.Raw);
+
+        FrameworkElement thisPc = CreatePathStop("This PC", "", isKnown: true, StopWidth * textScale);
+        thisPc.VerticalAlignment = VerticalAlignment.Center;
+        drawing.Children.Add(thisPc);
+
+        StackPanel lines = new() { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(lines, 1);
+        drawing.Children.Add(lines);
+        foreach (LookupPathLine line in strip.Lines)
+        {
+            StackPanel linePanel = new() { Spacing = 2 };
+            if (line.Heading.Length > 0)
+            {
+                linePanel.Children.Add(new TextBlock
+                {
+                    Text = line.Heading,
+                    // A style, not a brush: a style's color follows the theme (App.xaml).
+                    Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(8, 0, 0, 0),
+                });
             }
 
-            groupOfCardBefore = evidenceRow.Group;
-
-            // The mark stands in the header, at the right of the card's words. As the
-            // card's control it would move under the text in a narrow window, as every
-            // card's control does, and the narrow window is this app's ordinary one.
-            // The description is drawn here too, under the name, and not as the card's
-            // own: the mark is then in the middle of the card's height whatever the
-            // number of lines, level with the arrow, and the marks of all cards stand
-            // in one column (re-check of build 0.1.1110.0).
-            Grid headerGrid = new() { ColumnSpacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            StackPanel cardWords = new();
-            cardWords.Children.Add(CreateConnectionTitle(evidenceRow, titleStyle: null));
-            cardWords.Children.Add(new TextBlock
+            Grid lineGrid = new();
+            for (int index = 0; index < line.Stops.Count; index++)
             {
-                Text = evidenceRow.HomeCardDescription,
-                // A style, not a brush: a style's color follows the theme (App.xaml).
-                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
-                TextWrapping = TextWrapping.Wrap,
-            });
-            headerGrid.Children.Add(cardWords);
-            IconElement stateMark = CreateConnectionStateMark(evidenceRow);
-            stateMark.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(stateMark, 1);
-            headerGrid.Children.Add(stateMark);
+                lineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = ShortestStretch });
+                lineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            // The card places its header at the left, as wide as its words. Made as
-            // wide as the card's text column, the mark stands at the right end, before
-            // the arrow.
-            headerGrid.Loaded += (_, _) =>
-            {
-                if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(headerGrid) is FrameworkElement headerPlace)
+                FrameworkElement stretch = CreatePathStretch(line.Stretches[index]);
+                Grid.SetColumn(stretch, index * 2);
+                lineGrid.Children.Add(stretch);
+
+                PathStop stop = line.Stops[index];
+                string glyph = stop.Kind switch
                 {
-                    headerPlace.HorizontalAlignment = HorizontalAlignment.Stretch;
-                }
-            };
+                    // A router, a cloud, a question mark (Segoe Fluent Icons).
+                    PathStopKind.LocalNetwork => "",
+                    PathStopKind.DnsService => "",
+                    _ => "",
+                };
+                FrameworkElement stopElement = CreatePathStop(stop.Label, glyph, isKnown: stop.Kind != PathStopKind.NotKnown, StopWidth * textScale);
+                Grid.SetColumn(stopElement, (index * 2) + 1);
+                lineGrid.Children.Add(stopElement);
+            }
 
-            Controls.PageLinkCard connectionCard = new()
-            {
-                Header = headerGrid,
-                HeaderIcon = new FontIcon { Glyph = GetConnectionKindGlyph(evidenceRow.Category) },
-                Tag = nameof(AppPage.Details),
-            };
-            connectionCard.Chosen += OnPageLinkClicked;
-            AutomationProperties.SetName(connectionCard, evidenceRow.ConnectionName);
-            AutomationProperties.SetFullDescription(connectionCard, evidenceRow.SpokenSentence);
-            HomeConnectionCardsPanel.Children.Add(connectionCard);
+            linePanel.Children.Add(lineGrid);
+            lines.Children.Add(linePanel);
         }
 
-        // Details, and Technical details behind it, are reached through a connection's
-        // card. Without a connection there is none, so a card named Details stands in.
-        DetailsHomeCard.Visibility = evidenceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        return drawing;
+    }
 
-        // Under two headings, the cards that lead on (Change DNS, History, Settings)
-        // follow after a gap, so that they are not read as part of the second group.
-        HomeConnectionCardsPanel.Margin = new Thickness(0, 0, 0, hasTwoGroups ? 16 : 0);
+    /// <summary>The height of a stop's circle, which a stretch shares so that its line meets the circle's middle.</summary>
+    private const double PathStopCircleSize = 32;
+
+    /// <summary>A stop of the path: a circle with a sign, and its name under it. A stop that is not known has a dashed outline.</summary>
+    private static StackPanel CreatePathStop(string label, string glyph, bool isKnown, double width)
+    {
+        Grid circle = new() { Width = PathStopCircleSize, Height = PathStopCircleSize, HorizontalAlignment = HorizontalAlignment.Center };
+
+        // Styles, not brushes: a style's color follows the theme (App.xaml).
+        circle.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Style = (Style)Application.Current.Resources[isKnown ? "DnsGuardianPathStopOutlineStyle" : "DnsGuardianPathUnknownStopOutlineStyle"],
+        });
+        FontIcon sign = new() { Glyph = glyph, FontSize = 16 };
+        if (!isKnown)
+        {
+            sign.Style = (Style)Application.Current.Resources["DnsGuardianStateNoInternetIconStyle"];
+        }
+
+        circle.Children.Add(sign);
+
+        StackPanel stop = new() { Spacing = 4, Width = width };
+        stop.Children.Add(circle);
+        stop.Children.Add(new TextBlock
+        {
+            Text = label,
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        });
+        return stop;
+    }
+
+    /// <summary>
+    /// One stretch of the path: a line with its mark in the middle. Each mark has its
+    /// own shape and its line its own style, so that nothing depends on color: a lock
+    /// on a solid line, the Partly Secured lock, an eye on a dotted line, a question
+    /// mark on a dashed line, and the letters VPN, or the word Rule, in a pill.
+    /// </summary>
+    private static Grid CreatePathStretch(PathStretchMark mark)
+    {
+        string lineStyleName = mark switch
+        {
+            PathStretchMark.Encrypted => "DnsGuardianPathSecuredLineStyle",
+            PathStretchMark.EncryptedWithFallback => "DnsGuardianPathPartlySecuredLineStyle",
+            PathStretchMark.Readable => "DnsGuardianPathNotSecuredLineStyle",
+            PathStretchMark.InsideVpn or PathStretchMark.ByRule => "DnsGuardianPathNeutralLineStyle",
+            _ => "DnsGuardianPathNotKnownLineStyle",
+        };
+        FrameworkElement markElement = mark switch
+        {
+            PathStretchMark.Encrypted => CreatePathMarkIcon("Secured"),
+            PathStretchMark.EncryptedWithFallback => CreatePathMarkIcon("PartlySecured"),
+            PathStretchMark.Readable => CreatePathMarkIcon("NotSecured"),
+            PathStretchMark.InsideVpn => CreatePathPill("VPN"),
+            PathStretchMark.ByRule => CreatePathPill("Rule"),
+            _ => CreatePathMarkIcon("NoInternet"),
+        };
+
+        Grid stretch = new() { Height = PathStopCircleSize, VerticalAlignment = VerticalAlignment.Top, ColumnSpacing = 4 };
+        stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (int column in (int[])[0, 2])
+        {
+            // Stretched to its column: a line from 0 to 1 that fills the width.
+            Microsoft.UI.Xaml.Shapes.Line lineHalf = new()
+            {
+                X1 = 0,
+                X2 = 1,
+                Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill,
+                VerticalAlignment = VerticalAlignment.Center,
+                Style = (Style)Application.Current.Resources[lineStyleName],
+            };
+
+            // The line's pattern is set here and not in the style: Windows cannot
+            // share one pattern between several lines, and only the first would get it.
+            double[]? pattern = mark switch
+            {
+                PathStretchMark.Readable => [1, 1.5],
+                PathStretchMark.EncryptedWithFallback => [6, 2],
+                PathStretchMark.NotKnown => [3, 3],
+                _ => null,
+            };
+            if (pattern is not null)
+            {
+                Microsoft.UI.Xaml.Media.DoubleCollection dashes = [];
+                foreach (double length in pattern)
+                {
+                    dashes.Add(length);
+                }
+
+                lineHalf.StrokeDashArray = dashes;
+            }
+
+            Grid.SetColumn(lineHalf, column);
+            stretch.Children.Add(lineHalf);
+        }
+
+        markElement.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(markElement, 1);
+        stretch.Children.Add(markElement);
+        return stretch;
+    }
+
+    /// <summary>The lock, the Partly Secured lock, the eye or the question mark, in the color of its state.</summary>
+    private static IconElement CreatePathMarkIcon(string stateName)
+    {
+        IconElement icon = stateName switch
+        {
+            "NotSecured" => new FontIcon { Glyph = "", FontSize = 14 },
+            "NoInternet" => new FontIcon { Glyph = "", FontSize = 14 },
+            _ => new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true },
+        };
+
+        // A style, not a brush: a style's color follows the theme (App.xaml).
+        icon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        icon.Width = 16;
+        icon.Height = 16;
+        return icon;
+    }
+
+    /// <summary>A few letters in a pill: the mark of a stretch the app cannot see into.</summary>
+    private static Border CreatePathPill(string letters)
+    {
+        return new Border
+        {
+            Style = (Style)Application.Current.Resources["DnsGuardianPathPillStyle"],
+            Child = new TextBlock
+            {
+                Text = letters,
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            },
+        };
     }
 
     /// <summary>
@@ -3100,6 +3302,13 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowQuad9TestResult()
     {
+        // The strip on Home and the lines under Use Quad9 follow the test as well.
+        if (homeSummaryShown is not null)
+        {
+            ShowHomeConnectionCards(homeSummaryShown);
+            ShowUseQuad9Lines(homeSummaryShown);
+        }
+
         askQuad9Description ??= AskQuad9SentenceText.Text;
         bool isTestForWhatIsObservedNow = whatWasObservedAtQuad9Test == whatIsObservedNow;
         if (quad9TestRunning is not null && isTestForWhatIsObservedNow)

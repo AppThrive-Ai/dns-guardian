@@ -1641,6 +1641,55 @@ section holds.
       sentences "It was answered from the address ..." and "... from <provider>'s
       network (...)", and the caption "The address is the DNS service's own, as
       Akamai's server saw it."
+52. **The strip on Home: the path a lookup takes (owner, 2026-12-10, request 13,
+    part B; the owner looked at the drawing of the whole page).**
+    - **Where.** One card under the state row, in place of the connection cards and
+      their headings (and of the rule's card of decision 49), which stay on Details.
+      Its arrow opens Details.
+    - **One line** when there is one path: This PC, then "Your router" (or "A server
+      on your network") when lookups are handed over there, then the DNS service.
+      Each stop is a circle with a sign and its name under it; a DNS service that is
+      not known has a dashed outline and the name "Not known".
+    - **The mark on each stretch,** each with its own shape and line style: a lock on
+      a solid line (encrypted), the Partly Secured lock on a long-dashed line
+      (encrypted, fallback allowed), an eye on a dotted line (readable), a question
+      mark on a dashed line (not known), and "VPN" or "Rule" in a pill on a plain
+      line in the color of text.
+    - **A line per path,** at most four, with headings: `Asked first · VPN "Quad9"`,
+      `Asked next · Ethernet 2`, `Asked for some names · Tailscale`, `VPN "<name>"`
+      for one that is neither, `Asked first · Rule for every name`, and `Your
+      connection · Ethernet 2` wherever Microsoft's stated order supports no order
+      word. Beyond four: "2 more on Details."
+    - **The sentence,** from fixed phrases: "Encrypted from this PC all the way to
+      Quad9."; "Encrypted from this PC to Quad9, unless Windows falls back to
+      unencrypted DNS."; "Readable from this PC all the way to <provider>.";
+      "Readable on your network as far as the router. Encrypted from there to
+      Quad9, as Quad9 reported at 11:17 AM." (or "Readable from there ...",
+      "Beyond it, not known.", "Beyond it, the DNS service names itself dns.google
+      (Google Public DNS); how lookups reach it is not known."); "Inside the VPN
+      first, which DNS Guardian cannot see into. If it does not answer, lookups go
+      encrypted to Quad9." (or "... leave this PC readable as far as the router.");
+      "Sent by a rule to <where> first, which DNS Guardian cannot see into."; "Not
+      checked without Internet access."; while a test runs, "Asking Quad9…" with a
+      question mark on the stretch it will fill.
+    - **Under `Use Quad9`,** when the current test says Quad9 answered, the first stop
+      is local and Windows holds no encryption for it: "Quad9 already answers through
+      your router. Set here too, it stays if the router changes, and lookups leave
+      this PC encrypted." The button keeps its style.
+    - **How it gives way.** The labels under the stops wrap; a narrow window scrolls
+      as before; and when the card is narrower than the drawing needs at the Text
+      size in use, the drawing is not shown and the sentence remains.
+    - **For a screen reader** the strip is one element, "The path a lookup takes",
+      described by the sentence and each line in words.
+    - **Proposed, not built:** shorter state sentences now that the strip explains
+      them: "Lookups are set to be encrypted" (`DNS Secured`); "Encrypted, but
+      Windows may fall back" (`DNS Partly Secured`); "Lookups leave this PC without
+      encryption" (`DNS Not Secured`); "Windows asks a VPN first for your lookups"
+      (`DNS via VPN`, keeping "DNS Guardian cannot see inside it." in the strip's
+      sentence); "A rule sends every lookup elsewhere first" (`DNS via Rule`);
+      `No Internet` unchanged. The sentences in the build are the earlier ones.
+    - Not confirmed on the development PC: a contrast theme, Text size 200%, a
+      real tunnel or rule (drawn from simulated states).
 
 ### Wording from the mock-ups
 

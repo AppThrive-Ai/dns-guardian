@@ -116,6 +116,38 @@ internal static class ScreenshotStates
         return words.Length > 3 ? words[3] : string.Empty;
     }
 
+    /// <summary>
+    /// The file's sixth word names a result of Quad9's test to show as if the test had
+    /// been made: "TestDoh", "TestPlain", "TestOther" (another DNS service answered),
+    /// "TestNamed" (the DNS service named itself), or "TestAsking" for a test that is
+    /// running. No lookup is made for any of them. Null without such a word.
+    /// </summary>
+    internal static DnsGuardian.Core.Quad9Test.Quad9TestReport? FindQuad9TestResult(string folderPath, out bool isTestRunning)
+    {
+        string[] words = ReadWords(folderPath);
+        string word = words.Length > 5 ? words[5] : string.Empty;
+        isTestRunning = word == "TestAsking";
+        DnsGuardian.Core.Quad9Test.Quad9TestOutcome? outcome = word switch
+        {
+            "TestDoh" => DnsGuardian.Core.Quad9Test.Quad9TestOutcome.AnsweredOverDnsOverHttps,
+            "TestPlain" => DnsGuardian.Core.Quad9Test.Quad9TestOutcome.AnsweredOverPlainDns,
+            "TestOther" or "TestNamed" => DnsGuardian.Core.Quad9Test.Quad9TestOutcome.AnotherServiceAnswered,
+            _ => null,
+        };
+        if (outcome is null)
+        {
+            return null;
+        }
+
+        DnsGuardian.Core.Quad9Test.Quad9TestReport report = new(
+            outcome.Value,
+            DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.DescribeOutcome(outcome.Value, null),
+            new List<string> { DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.CaptionUnderEveryResult });
+        return word == "TestNamed"
+            ? report with { NameTheDnsServiceGivesItself = "dns.google", ProviderOfThatName = "Google Public DNS" }
+            : report;
+    }
+
     /// <summary>The file's text, or nothing when there is no file. The window reads again when it changes.</summary>
     internal static string ReadFile(string folderPath)
     {

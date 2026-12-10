@@ -195,6 +195,49 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
+            <!--
+                The strip on Home that draws the path a lookup takes (request 13). Each
+                kind of stretch has its own line style as well as its own mark, so that
+                nothing depends on color: solid for encrypted, dotted for readable,
+                dashed for not known (the patterns are set in code). Styles, so that the
+                colors follow the theme and, in a contrast theme, are Windows' own.
+            -->
+            <Style x:Key="DnsGuardianPathSecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+            </Style>
+            <Style x:Key="DnsGuardianPathPartlySecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+            </Style>
+            <Style x:Key="DnsGuardianPathNotSecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+            </Style>
+            <Style x:Key="DnsGuardianPathNotKnownLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+            </Style>
+            <Style x:Key="DnsGuardianPathNeutralLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
+                <Setter Property="StrokeThickness" Value="2" />
+            </Style>
+            <Style x:Key="DnsGuardianPathPillStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
+                <Setter Property="BorderThickness" Value="1.5" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="7,0,7,1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathStopOutlineStyle" TargetType="Ellipse">
+                <Setter Property="Stroke" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathUnknownStopOutlineStyle" TargetType="Ellipse">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+                <Setter Property="StrokeDashArray" Value="3,2" />
+            </Style>
+
             <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">
                 <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
             </Style>
