@@ -64,9 +64,9 @@ Deliberately not declared:
   network connection of its own; its network contacts are lookups that Windows makes for
   it: one of Quad9's own name right after the user sets Quad9; one of Quad9's test name
   then, at the start of the app, on `Check again`, after a network or DNS change (at most
-  once a minute, never on a timer) and when the user presses `Test`; and, only after
-  `Test` and only when Quad9 did not answer, one of a name run by Akamai and one reverse
-  lookup (`docs/privacy.md`,
+  once a minute, never on a timer) and when the user presses `Test`; and with it, only
+  when Quad9 did not answer and the router is asked first, one that asks the DNS service
+  in use to name itself (RFC 9462). No third party is contacted (`docs/privacy.md`,
   "Every network contact DNS Guardian makes"; revised 2026-12-10).
 - Any background task, service, driver, or protocol or file association.
 
@@ -92,8 +92,9 @@ submission. The owner sends it; a draft follows.
 > contacts are DNS lookups made by Windows: of Quad9's own name right after the user sets
 > Quad9; of Quad9's documented test name then, when the app starts, when the user chooses
 > Check again or presses Test, and after a network or DNS change, at most once a minute
-> and never on a timer; and, only after Test and only if Quad9 did not answer, of one name
-> run by Akamai and one reverse lookup.
+> and never on a timer; and with it, only if Quad9 did not answer and the router is asked
+> first, one lookup that asks the DNS service already in use to name itself (RFC 9462).
+> No third party is contacted.
 >
 > **Where elevation comes in.** When the user presses a button to change DNS settings (set
 > a DNS-over-HTTPS provider, go back to automatic DNS, or restore the previous settings),
@@ -162,7 +163,6 @@ Owner actions unless marked otherwise.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
-- [ ] Akamai's whoami.ds.akahelp.net is still offered; it is a best-effort public service with no guarantee.
 - [ ] Listing text (draft below) and support contact: the repository's issues page.
 - [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
       app never changes DNS by itself, and how to restore settings.

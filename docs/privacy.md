@@ -263,21 +263,22 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
   nothing read from your PC goes into it. The answer is shown in the window and is not
   written to disk, to the history or to a notification. Nothing is sent to AppThrive.
   Code: `WindowsDnsTestLookup`, called only from `Quad9ProtocolTest.RunAsync`.
-- **Two more lookups, only after `Test`, only when Quad9 did not answer (added
-  2026-12-10).** To say which DNS service answered instead, DNS Guardian asks Windows to
-  look up `whoami.ds.akahelp.net`, a name run by Akamai, and then to look up the name that
-  belongs to one address (a reverse lookup). Akamai is a third party that you did not
-  choose. Akamai documents that its server answers with the address of the DNS service
-  that asked it, and offers the name to the public without a guarantee. Akamai's server
-  learns the address of the DNS service you use and, if that service passes it on, part of
-  your own network address, as it would for a lookup of any website hosted by Akamai. Its
-  answer has three parts. DNS Guardian reads one, the DNS service's address; the two that
-  describe your own network are discarded unread: they are not copied out of Windows'
-  answer, not shown, not kept and not logged. The reverse lookup asks for the name of the
-  DNS service's address and goes through your DNS service like any lookup. The address and
-  that name are shown on the card and nowhere else: not in the history, not in a
-  notification, not in any file. These two lookups are never made after `Use Quad9`, and
-  never without the button.
+- **One lookup that asks your DNS service to name itself (added 2026-12-10; it replaces,
+  the same day, two lookups that involved Akamai, a third party, which are no longer
+  made).** When Quad9 did not answer its test and the first stop for your lookups is on
+  your local network, usually your router, DNS Guardian asks Windows to look up
+  `_dns.resolver.arpa` with the record type SVCB. An Internet standard (RFC 9462, Discovery
+  of Designated Resolvers) defines this question: a DNS service answers it with the name
+  of its own encrypted service. It goes only to the DNS service you already use, by the
+  same way as any lookup; no one else is involved, and nothing about you is in it. It is
+  made with Quad9's test, at the same moments, and never otherwise. Many routers do not
+  pass the question on, which is ordinary and is shown as "DNS Guardian cannot tell which
+  from this PC". Of the answer DNS Guardian reads the host names and ignores everything
+  else. A name on its list of providers (`docs/dns-providers.md`) gives the provider; any
+  other name is shown as given. The app says the service "names itself" so, because an
+  answer that arrived over an unencrypted stretch could be forged by someone on that
+  stretch. The name is shown in the window and is not written to disk, to the history or
+  to a notification.
 
 What was found that could look like one, and is not:
 
@@ -320,7 +321,7 @@ analytics, advertising or crash-reporting library.
 | No browsing-history collection | Met, for the same reason. |
 | No domain logging | Met. No file holds a domain you looked up. The files hold DNS server addresses and DNS-over-HTTPS addresses, which are settings. |
 | No third-party analytics SDK | Met. See the list of packages above. |
-| No AppThrive cloud dependency for normal operation | Met. The app contacts nothing of AppThrive's. Its network contacts are the test lookup of the provider's own name after you set a provider, the lookup of Quad9's test name then and when you press `Test`, and the two lookups that name another DNS service after `Test` (see above). |
+| No AppThrive cloud dependency for normal operation | Met. The app contacts nothing of AppThrive's. Its network contacts are the test lookup of the provider's own name after you set a provider, the lookup of Quad9's test name at the moments named there, and with it, when Quad9 did not answer behind your router, one lookup that asks your DNS service to name itself (see above). |
 | No AppThrive connectivity probe | Met. Connectivity comes from Windows (`WindowsConnectivityMonitor`). |
 | Logs hold configuration and application events only | Met. The only record is the DNS change history, which holds settings. |
 | No telemetry by default (section 24) | Met. There is none at all. |

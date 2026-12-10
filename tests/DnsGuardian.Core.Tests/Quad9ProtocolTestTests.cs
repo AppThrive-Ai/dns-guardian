@@ -1,15 +1,14 @@
-using System.Net;
 using DnsGuardian.Core.Quad9Test;
 using Xunit;
 
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// The test "Ask Quad9" (request 11). The rules these tests protect: only the two fixed
-/// names and one reverse lookup are ever asked for; the second lookup is made only for
-/// a test the person started and only when Quad9 did not answer; of Akamai's reply only
-/// the DNS service's address is used; a provider is named only on the documented
-/// pattern; and each sentence says what Quad9 received, never more.
+/// The test "Ask Quad9" (requests 11 and 15). The rules these tests protect: only the
+/// two fixed names are ever looked up; the DNS service is asked to name itself only
+/// when Quad9 did not answer and the first stop is on the local network; a provider is
+/// named only for a host name on the list; the service "names itself", never "is"; and
+/// each sentence says what Quad9 received, never more.
 /// </summary>
 public sealed class Quad9ProtocolTestTests
 {
@@ -28,15 +27,14 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = Answered([text]) };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
 
         Assert.Equal(expectedOutcome, report.Outcome);
         Assert.Equal(expectedSentence, report.Sentence);
-        Assert.Equal(["One lookup, just now. It shows this lookup, not every lookup."], report.Captions);
 
         // Quad9 answered: nothing more is looked up.
-        Assert.Equal([FixedTestLookupName.Quad9ProtocolTest], lookup.TextLookups);
-        Assert.Empty(lookup.ReverseLookups);
+        Assert.Equal(1, lookup.Quad9Lookups);
+        Assert.Equal(0, lookup.SelfNamingLookups);
     }
 
     [Fact]
@@ -44,7 +42,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = Answered(["do53-udp"]) };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: "Quad9", TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: "Quad9", TimeLimit);
 
         Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which may protect it in its own way.", report.Sentence);
     }
@@ -62,7 +60,7 @@ public sealed class Quad9ProtocolTestTests
         FakeTestLookup lookup = new() { Quad9Reply = Answered([text]) };
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
 
         Assert.Equal(expectedSentence, report.Sentence);
     }
@@ -73,7 +71,7 @@ public sealed class Quad9ProtocolTestTests
         FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist };
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, mayAskWhoAnswered: false, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
 
         Assert.Equal("Quad9 did not answer this lookup. Another DNS service did.", report.Sentence);
     }
@@ -83,138 +81,121 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = DnsTestLookupResult.NoReply };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
 
         Assert.Equal(Quad9TestOutcome.NoResult, report.Outcome);
         Assert.Equal("The test lookup got no reply.", report.Sentence);
-        Assert.Equal([FixedTestLookupName.Quad9ProtocolTest], lookup.TextLookups);
+        Assert.Equal(0, lookup.SelfNamingLookups);
     }
 
     [Fact]
-    public async Task AfterUseQuad9_WhenQuad9DidNotAnswer_TheSecondLookupIsNeverMade()
+    public async Task WhenQuad9DidNotAnswer_AndTheFirstStopIsNotLocal_TheServiceIsNotAskedToNameItself()
     {
-        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist };
+        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["dns.google"] };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: false, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: null, TimeLimit);
 
         Assert.Equal(Quad9TestOutcome.AnotherServiceAnswered, report.Outcome);
         Assert.Equal("Quad9 did not answer this lookup. Another DNS service did.", report.Sentence);
-        Assert.Equal(["One lookup, just now. It shows this lookup, not every lookup."], report.Captions);
-        Assert.Equal([FixedTestLookupName.Quad9ProtocolTest], lookup.TextLookups);
-        Assert.Empty(lookup.ReverseLookups);
+        Assert.Equal(0, lookup.SelfNamingLookups);
+        Assert.Null(report.NameTheDnsServiceGivesItself);
     }
 
     [Fact]
-    public async Task WithTheButton_WhenQuad9DidNotAnswer_TheAddressOfTheServiceThatDidIsShown_WithItsReverseName()
+    public async Task BehindALocalFirstStop_AListedName_GivesTheProvider_AndTheServiceIsSaidToNameItself()
     {
-        FakeTestLookup lookup = new()
-        {
-            Quad9Reply = NameDoesNotExist,
-            AkamaiReply = Answered(["ns", "203.0.113.53"]),
-            ReverseName = "dns.example-isp.net.",
-        };
+        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["dns.google."] };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
 
-        Assert.Equal("Quad9 did not answer this lookup. It was answered from the address 203.0.113.53 (dns.example-isp.net).", report.Sentence);
+        Assert.Equal("Quad9 did not answer this lookup. The DNS service behind your router names itself dns.google (Google Public DNS).", report.Sentence);
+        Assert.Equal("dns.google", report.NameTheDnsServiceGivesItself);
+        Assert.Equal("Google Public DNS", report.ProviderOfThatName);
+        Assert.Equal(1, lookup.SelfNamingLookups);
+        Assert.DoesNotContain(" is ", report.Sentence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnUnlistedName_IsShownAsGiven_WithoutAProvider()
+    {
+        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["resolver.example-isp.net"] };
+
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+
+        Assert.Equal("Quad9 did not answer this lookup. The DNS service behind your router names itself resolver.example-isp.net.", report.Sentence);
+        Assert.Null(report.ProviderOfThatName);
+    }
+
+    [Fact]
+    public async Task OfSeveralNames_AListedOneIsTaken_OtherwiseTheFirst()
+    {
+        FakeTestLookup withAListedName = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["other.example.net", "one.one.one.one", "cloudflare-dns.com"] };
+        FakeTestLookup withoutOne = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["b.example.net", "a.example.net"] };
+
         Assert.Equal(
-            ["One lookup, just now. It shows this lookup, not every lookup.", "The address is the DNS service's own, as Akamai's server saw it."],
-            report.Captions);
-        Assert.Equal([FixedTestLookupName.Quad9ProtocolTest, FixedTestLookupName.AkamaiWhoAsked], lookup.TextLookups);
-        Assert.Equal([IPAddress.Parse("203.0.113.53")], lookup.ReverseLookups);
+            "Quad9 did not answer this lookup. The DNS service behind your router names itself one.one.one.one (Cloudflare).",
+            (await Quad9ProtocolTest.RunAsync(withAListedName, true, null, TimeLimit)).Sentence);
+        Assert.Equal(
+            "Quad9 did not answer this lookup. The DNS service behind your router names itself b.example.net.",
+            (await Quad9ProtocolTest.RunAsync(withoutOne, true, null, TimeLimit)).Sentence);
     }
 
     [Fact]
-    public async Task WithoutAReverseName_OrWithOneThatIsNotAHostName_OnlyTheAddressIsShown()
+    public async Task NoAnswer_OrAnAnswerThatIsNotAHostName_IsOrdinary_AndSaidWithoutAFault()
     {
-        foreach (string? reverseName in (string?[])[null, "", "<b>not a name</b>", "name with spaces.example"])
+        foreach (string[] names in (string[][])[[], [""], ["<b>not a name</b>"], ["name with spaces.example"]])
         {
-            FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, AkamaiReply = Answered(["ns", "203.0.113.53"]), ReverseName = reverseName };
+            FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = names };
 
-            Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
+            Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
 
-            Assert.Equal("Quad9 did not answer this lookup. It was answered from the address 203.0.113.53.", report.Sentence);
+            Assert.Equal("Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.", report.Sentence);
+            Assert.Null(report.NameTheDnsServiceGivesItself);
         }
     }
 
     [Fact]
-    public async Task WhenAkamaisLookupFindsNothing_TheSentenceSaysOnlyThatAnotherServiceAnswered()
+    public async Task WhenQuad9Answered_TheServiceIsNeverAskedToNameItself()
     {
-        foreach (DnsTestLookupResult akamaiReply in (DnsTestLookupResult[])[DnsTestLookupResult.NoReply, NameDoesNotExist, Answered(), Answered(["ns", "not an address"]), Answered(["ns"])])
-        {
-            FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, AkamaiReply = akamaiReply };
+        FakeTestLookup lookup = new() { Quad9Reply = Answered(["doh"]), NamesTheServiceGivesItself = ["dns.quad9.net"] };
 
-            Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
+        await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
 
-            Assert.Equal("Quad9 did not answer this lookup. Another DNS service did.", report.Sentence);
-            Assert.Empty(lookup.ReverseLookups);
-        }
+        Assert.Equal(0, lookup.SelfNamingLookups);
     }
 
     [Fact]
-    public async Task TheValuesAboutThePersonsOwnNetwork_AreNeverUsedOrShown()
+    public async Task EveryResult_CarriesTheTwoCaptions()
     {
-        // A boundary that, against its contract, hands over every record: still only
-        // the one labelled "ns" is used, and nothing of the others reaches the report.
-        FakeTestLookup lookup = new()
+        foreach (FakeTestLookup lookup in (FakeTestLookup[])[new() { Quad9Reply = Answered(["doh"]) }, new() { Quad9Reply = NameDoesNotExist }, new()])
         {
-            Quad9Reply = NameDoesNotExist,
-            AkamaiReply = new DnsTestLookupResult(
-                DnsTestLookupOutcome.Answered,
-                [["ecs", "198.51.100.0/24/24"], ["ip", "198.51.100.77"], ["ns", "203.0.113.53"]]),
-        };
-
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
-
-        string everythingShown = report.Sentence + string.Concat(report.Captions);
-        Assert.DoesNotContain("198.51.100", everythingShown, StringComparison.Ordinal);
-        Assert.Contains("203.0.113.53", everythingShown, StringComparison.Ordinal);
-        Assert.Equal([IPAddress.Parse("203.0.113.53")], lookup.ReverseLookups);
-    }
-
-    [Theory]
-    [InlineData("res100.iad.rrdns.pch.net", true)]
-    [InlineData("res6000.ams-1.rrdns.pch.net.", true)]
-    [InlineData("RES100.IAD.RRDNS.PCH.NET", true)]
-    [InlineData("res100.iad.rrdns.pch.net.example.org", false)]
-    [InlineData("resx.iad.rrdns.pch.net", false)]
-    [InlineData("iad.rrdns.pch.net", false)]
-    [InlineData("dns.quad9.net", false)]
-    [InlineData("dns.google", false)]
-    public async Task AProviderIsNamedOnlyOnTheDocumentedPattern(string reverseName, bool isNamedAsQuad9)
-    {
-        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, AkamaiReply = Answered(["ns", "203.0.113.53"]), ReverseName = reverseName };
-
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeLimit);
-
-        if (isNamedAsQuad9)
-        {
-            // Both facts as found: Quad9's own name did not exist, and the address is Quad9's.
-            Assert.Equal("Quad9 did not answer this lookup. It was answered from Quad9's network (203.0.113.53).", report.Sentence);
-        }
-        else
-        {
-            Assert.StartsWith("Quad9 did not answer this lookup. It was answered from the address 203.0.113.53", report.Sentence, StringComparison.Ordinal);
-            Assert.DoesNotContain("network", report.Sentence, StringComparison.Ordinal);
+            Assert.Equal(
+                ["One lookup, just now. It shows this lookup, not every lookup.", "An answer that arrived over an unencrypted stretch could be forged by someone on that stretch."],
+                (await Quad9ProtocolTest.RunAsync(lookup, true, null, TimeLimit)).Captions);
         }
     }
 
     [Fact]
     public async Task TheTimeLimitGiven_IsTheOneEveryLookupGets()
     {
-        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, AkamaiReply = Answered(["ns", "203.0.113.53"]), ReverseName = "dns.example.net" };
+        FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["dns.google"] };
 
-        await Quad9ProtocolTest.RunAsync(lookup, mayAskWhoAnswered: true, nameOfVpnAskedFirst: null, TimeSpan.FromSeconds(3));
+        await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeSpan.FromSeconds(3));
 
-        Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3)], lookup.TimeLimits);
+        Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3)], lookup.TimeLimits);
     }
 
     [Fact]
-    public void TheNamesAreFixed()
+    public void TheNamesAreFixed_AndTheBoundaryTakesNoName()
     {
-        Assert.Equal("proto.on.quad9.net.", Quad9ProtocolTest.GetName(FixedTestLookupName.Quad9ProtocolTest));
-        Assert.Equal("whoami.ds.akahelp.net.", Quad9ProtocolTest.GetName(FixedTestLookupName.AkamaiWhoAsked));
-        Assert.Equal(2, Enum.GetValues<FixedTestLookupName>().Length);
+        Assert.Equal("proto.on.quad9.net.", Quad9ProtocolTest.Quad9TestName);
+        Assert.Equal("_dns.resolver.arpa.", Quad9ProtocolTest.DnsServiceNamesItselfName);
+
+        // Nothing but the two fixed names can be looked up: no method of the boundary
+        // takes a name or an address.
+        Assert.All(
+            typeof(IDnsTestLookup).GetMethods(),
+            method => Assert.Equal([typeof(TimeSpan)], method.GetParameters().Select(parameter => parameter.ParameterType)));
     }
 
     private static DnsTestLookupResult NameDoesNotExist { get; } = new(DnsTestLookupOutcome.NameDoesNotExist, []);
@@ -228,28 +209,26 @@ public sealed class Quad9ProtocolTestTests
     {
         public DnsTestLookupResult Quad9Reply { get; init; } = DnsTestLookupResult.NoReply;
 
-        public DnsTestLookupResult AkamaiReply { get; init; } = DnsTestLookupResult.NoReply;
+        public IReadOnlyList<string> NamesTheServiceGivesItself { get; init; } = [];
 
-        public string? ReverseName { get; init; }
+        public int Quad9Lookups { get; private set; }
 
-        public List<FixedTestLookupName> TextLookups { get; } = [];
-
-        public List<IPAddress> ReverseLookups { get; } = [];
+        public int SelfNamingLookups { get; private set; }
 
         public List<TimeSpan> TimeLimits { get; } = [];
 
-        public Task<DnsTestLookupResult> LookUpTextAsync(FixedTestLookupName name, TimeSpan timeLimit)
+        public Task<DnsTestLookupResult> LookUpQuad9TestTextAsync(TimeSpan timeLimit)
         {
-            TextLookups.Add(name);
+            Quad9Lookups++;
             TimeLimits.Add(timeLimit);
-            return Task.FromResult(name == FixedTestLookupName.Quad9ProtocolTest ? Quad9Reply : AkamaiReply);
+            return Task.FromResult(Quad9Reply);
         }
 
-        public Task<string?> LookUpReverseNameAsync(IPAddress address, TimeSpan timeLimit)
+        public Task<IReadOnlyList<string>> LookUpNamesTheDnsServiceGivesItselfAsync(TimeSpan timeLimit)
         {
-            ReverseLookups.Add(address);
+            SelfNamingLookups++;
             TimeLimits.Add(timeLimit);
-            return Task.FromResult(ReverseName);
+            return Task.FromResult(NamesTheServiceGivesItself);
         }
     }
 }

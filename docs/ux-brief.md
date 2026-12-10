@@ -1548,7 +1548,7 @@ section holds.
     - **The card,** on Details above History: title `Ask Quad9`, "Sends one lookup
       that only Quad9 answers, to see whether Quad9 answers yours and how it
       arrived. If Quad9 does not answer, one more lookup, of a name Akamai runs,
-      shows which DNS service did.", button `Test`. While it runs: "Asking…" and
+      shows which DNS service did." (replaced by decision 51), button `Test`. While it runs: "Asking…" and
       the button unavailable. Then the result sentence, and as a caption "Tested
       today at <time>. One lookup, just now. It shows this lookup, not every
       lookup." (and "The address is the DNS service's own, as Akamai's server saw
@@ -1616,6 +1616,31 @@ section holds.
     settings as they are, with its time, and goes back to its description when the
     settings change; it no longer goes back when the page is left. After `Use
     Quad9` the result card takes its sentence from that same test.
+51. **The DNS service names itself; Akamai is no longer asked (owner, 2026-12-10,
+    request 15).**
+    - **What Windows can ask.** Windows' resolver sends a lookup of record type 64
+      (SVCB) like any other and hands back each answer's data; on the owner's PC the
+      router passed the question on and three answers named `dns.quad9.net`. The app
+      reads the target name of each answer strictly and ignores the rest. It sends
+      no request of its own.
+    - **When.** Only when Quad9's test was not answered by Quad9 and the first stop
+      is on the local network. With the `Test` button and with the test made by
+      itself.
+    - **Wording.** "Quad9 did not answer this lookup. The DNS service behind your
+      router names itself dns.google (Google Public DNS)."; without a match on the
+      list, without the bracket; no answer: "Quad9 did not answer this lookup.
+      Another DNS service did. DNS Guardian cannot tell which from this PC." When the
+      first stop is not local the sentence stays "... Another DNS service did."
+    - **A second caption under every result:** "An answer that arrived over an
+      unencrypted stretch could be forged by someone on that stretch."
+    - **The card's description:** "... If Quad9 does not answer and your router is
+      asked first, one more lookup asks the DNS service behind it to name itself."
+    - **The list** has eleven entries, each with its host names
+      (`docs/dns-providers.md`). OpenDNS and Mullvad were looked at and not added.
+    - Removed: the lookup of `whoami.ds.akahelp.net`, the reverse lookup, the
+      sentences "It was answered from the address ..." and "... from <provider>'s
+      network (...)", and the caption "The address is the DNS service's own, as
+      Akamai's server saw it."
 
 ### Wording from the mock-ups
 

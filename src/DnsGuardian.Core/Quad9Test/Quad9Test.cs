@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.RegularExpressions;
 
 namespace DnsGuardian.Core.Quad9Test;
@@ -32,7 +31,18 @@ public enum Quad9TestOutcome
 /// <param name="Outcome">What was found.</param>
 /// <param name="Sentence">What it means, in one or two sentences. It says what Quad9 received, never more.</param>
 /// <param name="Captions">The small print under it.</param>
-public sealed record Quad9TestReport(Quad9TestOutcome Outcome, string Sentence, IReadOnlyList<string> Captions);
+public sealed record Quad9TestReport(Quad9TestOutcome Outcome, string Sentence, IReadOnlyList<string> Captions)
+{
+    /// <summary>
+    /// The host name the DNS service gave itself when Quad9 did not answer and the
+    /// service was asked, or null. It "names itself" so: the answer came over an
+    /// unencrypted stretch and has not been verified.
+    /// </summary>
+    public string? NameTheDnsServiceGivesItself { get; init; }
+
+    /// <summary>The provider that publishes that host name, when it is on the list, or null.</summary>
+    public string? ProviderOfThatName { get; init; }
+}
 
 /// <summary>
 /// The test "Ask Quad9": one lookup that only Quad9 answers, to see whether Quad9 answers
@@ -45,25 +55,27 @@ public sealed record Quad9TestReport(Quad9TestOutcome Outcome, string Sentence, 
 /// for any other DNS service the name does not exist.
 /// </para>
 /// <para>
+/// When Quad9 did not answer and the first stop is on the local network, the DNS service
+/// behind it is asked to name itself (request 15): an Internet standard, Discovery of
+/// Designated Resolvers (RFC 9462), lets a client ask a DNS service for the name of its
+/// own encrypted service. Only the DNS service already in use is asked; no third party
+/// is involved.
+/// </para>
+/// <para>
 /// The test is information shown beside the state. It never decides the state, and it
-/// never changes DNS. It is made only when the person presses Test, and once after a
-/// change to Quad9 that was kept. Never on a timer, at a network change, at the start of
-/// the app or by Check again.
+/// never changes DNS.
 /// </para>
 /// </remarks>
 public static partial class Quad9ProtocolTest
 {
-    /// <summary>Quad9's test name. Fixed here; nothing else is ever looked up for this test.</summary>
+    /// <summary>Quad9's test name. Fixed here.</summary>
     public const string Quad9TestName = "proto.on.quad9.net.";
 
     /// <summary>
-    /// Akamai's name that answers with the address of the DNS service that asked. Not
-    /// <c>whoami.akamai.net</c>, whose retirement its operator announced.
+    /// The name a client asks a DNS service for, with record type SVCB, to learn the name
+    /// of the service's own encrypted DNS (RFC 9462, section 4). Fixed here.
     /// </summary>
-    public const string AkamaiWhoAskedName = "whoami.ds.akahelp.net.";
-
-    /// <summary>The label of the one record of Akamai's reply that is read.</summary>
-    public const string AkamaiLabelOfTheDnsServiceAddress = "ns";
+    public const string DnsServiceNamesItselfName = "_dns.resolver.arpa.";
 
     /// <summary>
     /// Added when Quad9 received the lookup encrypted although Windows holds no DNS
@@ -74,26 +86,20 @@ public static partial class Quad9ProtocolTest
     /// <summary>The caption under every result.</summary>
     public const string CaptionUnderEveryResult = "One lookup, just now. It shows this lookup, not every lookup.";
 
-    /// <summary>The caption added when the second lookup, of Akamai's name, was made.</summary>
-    public const string CaptionWhenTheAddressIsShown = "The address is the DNS service's own, as Akamai's server saw it.";
+    /// <summary>
+    /// The second caption under every result. It holds for Quad9's own test as well as
+    /// for the name a DNS service gives itself.
+    /// </summary>
+    public const string CaptionAboutForgedAnswers = "An answer that arrived over an unencrypted stretch could be forged by someone on that stretch.";
 
-    /// <summary>The name behind each of the fixed lookups.</summary>
-    public static string GetName(FixedTestLookupName name)
-    {
-        return name switch
-        {
-            FixedTestLookupName.Quad9ProtocolTest => Quad9TestName,
-            FixedTestLookupName.AkamaiWhoAsked => AkamaiWhoAskedName,
-            _ => throw new ArgumentOutOfRangeException(nameof(name)),
-        };
-    }
+    private static readonly string[] Captions = [CaptionUnderEveryResult, CaptionAboutForgedAnswers];
 
     /// <summary>Makes the test and says what it found.</summary>
     /// <param name="testLookup">The boundary that lets Windows make the lookups.</param>
-    /// <param name="mayAskWhoAnswered">
-    /// True only for a test the person started with the Test button. When Quad9 did not
-    /// answer, one lookup of Akamai's name and one reverse lookup then say which DNS
-    /// service did. False after Use Quad9: those two are never made then.
+    /// <param name="isFirstStopOnTheLocalNetwork">
+    /// True when the connection Windows asks first is one of the person's own and its DNS
+    /// server is on the local network, usually the router. Only then, and only when
+    /// Quad9 did not answer, is the DNS service behind it asked to name itself.
     /// </param>
     /// <param name="nameOfVpnAskedFirst">The VPN or virtual network Windows asks first, or null. A plain lookup went through it, and it may protect it in its own way.</param>
     /// <param name="timeLimit">How long to wait for each reply.</param>
@@ -102,18 +108,20 @@ public static partial class Quad9ProtocolTest
     /// Windows holds no DNS encryption for it. When Quad9 then says the lookup arrived
     /// encrypted, it was not this PC that encrypted it, and the report says so.
     /// </param>
+    /// <param name="recognizedProviders">The providers whose host names are known, to match the name a DNS service gives itself. Null for the built-in list.</param>
     public static async Task<Quad9TestReport> RunAsync(
         IDnsTestLookup testLookup,
-        bool mayAskWhoAnswered,
+        bool isFirstStopOnTheLocalNetwork,
         string? nameOfVpnAskedFirst,
         TimeSpan timeLimit,
-        bool doesWindowsHoldNoEncryptionForTheConnectionAskedFirst = false)
+        bool doesWindowsHoldNoEncryptionForTheConnectionAskedFirst = false,
+        IReadOnlyList<Evaluation.DnsProvider>? recognizedProviders = null)
     {
         ArgumentNullException.ThrowIfNull(testLookup);
 
-        DnsTestLookupResult reply = await testLookup.LookUpTextAsync(FixedTestLookupName.Quad9ProtocolTest, timeLimit).ConfigureAwait(false);
+        DnsTestLookupResult reply = await testLookup.LookUpQuad9TestTextAsync(timeLimit).ConfigureAwait(false);
         Quad9TestOutcome outcome = InterpretReply(reply);
-        if (outcome != Quad9TestOutcome.AnotherServiceAnswered || !mayAskWhoAnswered)
+        if (outcome != Quad9TestOutcome.AnotherServiceAnswered || !isFirstStopOnTheLocalNetwork)
         {
             string sentence = DescribeOutcome(outcome, nameOfVpnAskedFirst);
 
@@ -129,32 +137,43 @@ public static partial class Quad9ProtocolTest
                 sentence = $"{sentence} {EncryptedOnTheWaySentence}";
             }
 
-            return new Quad9TestReport(outcome, sentence, [CaptionUnderEveryResult]);
+            return new Quad9TestReport(outcome, sentence, Captions);
         }
 
-        // Quad9 did not answer a test the person started: say who did, as far as
-        // documented evidence goes.
-        DnsTestLookupResult akamaiReply = await testLookup.LookUpTextAsync(FixedTestLookupName.AkamaiWhoAsked, timeLimit).ConfigureAwait(false);
-        IPAddress? addressOfTheDnsService = FindAddressOfTheDnsService(akamaiReply);
-        if (addressOfTheDnsService is null)
+        // Quad9 did not answer, and the first stop is local: the DNS service behind it
+        // is asked to name itself. A name on the list gives the provider; a name not
+        // on the list is shown as given; everything else in the answer is ignored.
+        List<string> names = (await testLookup.LookUpNamesTheDnsServiceGivesItselfAsync(timeLimit).ConfigureAwait(false))
+            .Select(CleanHostName)
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (names.Count == 0)
         {
-            return new Quad9TestReport(outcome, DescribeOutcome(outcome, nameOfVpnAskedFirst), [CaptionUnderEveryResult, CaptionWhenTheAddressIsShown]);
+            // Many routers do not pass the question on: the standard tells a forwarder
+            // not to. No answer is ordinary and is not shown as a fault.
+            return new Quad9TestReport(
+                outcome,
+                "Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.",
+                Captions);
         }
 
-        string? reverseName = CleanReverseName(await testLookup.LookUpReverseNameAsync(addressOfTheDnsService, timeLimit).ConfigureAwait(false));
-        string? providerName = FindProviderByReverseName(reverseName);
+        IReadOnlyList<Evaluation.DnsProvider> providers = recognizedProviders ?? Evaluation.DnsProvider.BuiltIn;
+        string name = names.FirstOrDefault(candidate => Evaluation.DnsProvider.FindByEncryptedDnsHostName(candidate, providers) is not null) ?? names[0];
+        string? providerName = Evaluation.DnsProvider.FindByEncryptedDnsHostName(name, providers)?.ProviderName;
 
-        // Should the address turn out to be Quad9's although Quad9's own test name did
-        // not exist, both facts are shown as found. The contradiction is not resolved.
-        string whoAnswered = providerName is not null
-            ? $"It was answered from {providerName}'s network ({addressOfTheDnsService})."
-            : reverseName is not null
-                ? $"It was answered from the address {addressOfTheDnsService} ({reverseName})."
-                : $"It was answered from the address {addressOfTheDnsService}.";
+        // "Names itself", never "is": the answer came over an unencrypted stretch and
+        // the standard itself requires verification before a client relies on it.
         return new Quad9TestReport(
             outcome,
-            $"Quad9 did not answer this lookup. {whoAnswered}",
-            [CaptionUnderEveryResult, CaptionWhenTheAddressIsShown]);
+            providerName is null
+                ? $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name}."
+                : $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name} ({providerName}).",
+            Captions)
+        {
+            NameTheDnsServiceGivesItself = name,
+            ProviderOfThatName = providerName,
+        };
     }
 
     /// <summary>Reads the reply to the lookup of Quad9's test name.</summary>
@@ -212,51 +231,14 @@ public static partial class Quad9ProtocolTest
     }
 
     /// <summary>
-    /// The address of the DNS service that asked Akamai's server: the value of the
-    /// record labelled <c>ns</c>. Nothing else of the reply is read.
+    /// A host name from an answer is text from the network. It is used only when it has
+    /// the shape of a host name and an ordinary length; otherwise it is ignored.
     /// </summary>
-    internal static IPAddress? FindAddressOfTheDnsService(DnsTestLookupResult akamaiReply)
+    internal static string? CleanHostName(string? hostName)
     {
-        if (akamaiReply.Outcome != DnsTestLookupOutcome.Answered)
-        {
-            return null;
-        }
-
-        foreach (IReadOnlyList<string> record in akamaiReply.Records)
-        {
-            if (record.Count == 2
-                && string.Equals(record[0], AkamaiLabelOfTheDnsServiceAddress, StringComparison.Ordinal)
-                && IPAddress.TryParse(record[1], out IPAddress? address))
-            {
-                return address;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Names a provider from a reverse name, only on documented evidence. Today that is
-    /// one pattern: Quad9's FAQ states that its resolvers' reverse names have the form
-    /// <c>res{digits}.{site}.rrdns.pch.net</c>. A name that merely looks right names nobody.
-    /// </summary>
-    internal static string? FindProviderByReverseName(string? reverseName)
-    {
-        return reverseName is not null && Quad9ReverseNamePattern().IsMatch(reverseName) ? "Quad9" : null;
-    }
-
-    /// <summary>
-    /// A reverse name is text from the network. It is shown only when it has the shape
-    /// of a host name and an ordinary length; otherwise nothing of it is shown.
-    /// </summary>
-    internal static string? CleanReverseName(string? reverseName)
-    {
-        string? name = reverseName?.Trim().TrimEnd('.');
+        string? name = hostName?.Trim().TrimEnd('.');
         return name is { Length: > 0 and <= 253 } && HostNamePattern().IsMatch(name) ? name : null;
     }
-
-    [GeneratedRegex(@"^res\d+\.[a-z0-9-]+\.rrdns\.pch\.net$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Quad9ReverseNamePattern();
 
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HostNamePattern();

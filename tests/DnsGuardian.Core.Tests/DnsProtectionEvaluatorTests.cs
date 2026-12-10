@@ -1506,12 +1506,42 @@ public sealed class DnsProtectionEvaluatorTests
     }
 
     [Fact]
-    public void TheBuiltInProviders_AreQuad9_CloudflareAndGooglePublicDns_Quad9WithoutMalwareBlocking_AndAdGuard()
+    public void TheBuiltInProviders_AreTheWellKnownPublicServices_EachWithItsOwnAddressesAndHostNames()
     {
         Assert.Equal(
-            new[] { Quad9Name, CloudflareName, GoogleName, "Quad9 (no malware blocking)", "AdGuard" },
+            new[]
+            {
+                Quad9Name, CloudflareName, GoogleName, "Quad9 (no malware blocking)", "AdGuard",
+                "Quad9 (with ECS)", "Quad9 (no malware blocking, with ECS)",
+                "Cloudflare (malware blocking)", "Cloudflare (malware and adult content blocking)",
+                "AdGuard (family protection)", "AdGuard (no filtering)",
+            },
             DnsProvider.BuiltIn.Select(provider => provider.ProviderName));
         Assert.Same(DnsProvider.Quad9, DnsProvider.BuiltIn[0]);
+
+        // An address or a host name on two entries would name the wrong provider.
+        List<System.Net.IPAddress> allAddresses = DnsProvider.BuiltIn.SelectMany(provider => provider.ServerAddresses).ToList();
+        List<string> allHostNames = DnsProvider.BuiltIn.SelectMany(provider => provider.EncryptedDnsHostNames).ToList();
+        Assert.Equal(allAddresses.Count, allAddresses.Distinct().Count());
+        Assert.Equal(allHostNames.Count, allHostNames.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.All(DnsProvider.BuiltIn, provider => Assert.NotEmpty(provider.EncryptedDnsHostNames));
+
+        // Every provider's own DNS-over-HTTPS address is at one of its host names.
+        Assert.All(DnsProvider.BuiltIn, provider => Assert.Contains(new Uri(provider.DnsOverHttpsTemplate).Host, provider.EncryptedDnsHostNames));
+    }
+
+    [Theory]
+    [InlineData("dns.quad9.net", "Quad9")]
+    [InlineData("DNS.QUAD9.NET.", "Quad9")]
+    [InlineData("dns10.quad9.net", "Quad9 (no malware blocking)")]
+    [InlineData("one.one.one.one", "Cloudflare")]
+    [InlineData("dns.google", "Google Public DNS")]
+    [InlineData("family.adguard-dns.com", "AdGuard (family protection)")]
+    [InlineData("quad9.net", null)]
+    [InlineData("dns.quad9.net.example.org", null)]
+    public void AProviderIsFoundByAHostNameOnItsList_AndByNoOther(string hostName, string? expectedProviderName)
+    {
+        Assert.Equal(expectedProviderName, DnsProvider.FindByEncryptedDnsHostName(hostName, DnsProvider.BuiltIn)?.ProviderName);
     }
 
     // ---- Invariants -----------------------------------------------------------------

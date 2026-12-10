@@ -363,7 +363,7 @@
                         </toolkit:SettingsCard.HeaderIcon>
                         <toolkit:SettingsCard.Description>
                             <StackPanel Spacing="4">
-                                <TextBlock x:Name="AskQuad9SentenceText" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" Text="Sends one lookup that only Quad9 answers, to see whether Quad9 answers yours and how it arrived. If Quad9 does not answer, one more lookup, of a name Akamai runs, shows which DNS service did." />
+                                <TextBlock x:Name="AskQuad9SentenceText" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" Text="Sends one lookup that only Quad9 answers, to see whether Quad9 answers yours and how it arrived. If Quad9 does not answer and your router is asked first, one more lookup asks the DNS service behind it to name itself." />
                                 <TextBlock x:Name="AskQuad9CaptionText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" Visibility="Collapsed" />
                             </StackPanel>
                         </toolkit:SettingsCard.Description>

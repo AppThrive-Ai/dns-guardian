@@ -1,26 +1,4 @@
-using System.Net;
-
 namespace DnsGuardian.Core.Quad9Test;
-
-/// <summary>
-/// The names DNS Guardian may ask Windows to look up for the test "Ask Quad9". There is
-/// no way to pass any other name: nothing a person types and nothing read from the PC
-/// can become a lookup (request 11, part A).
-/// </summary>
-public enum FixedTestLookupName
-{
-    /// <summary>
-    /// Quad9's documented test name, <c>proto.on.quad9.net.</c>: only Quad9 answers it,
-    /// with a text that says how the lookup reached Quad9.
-    /// </summary>
-    Quad9ProtocolTest = 0,
-
-    /// <summary>
-    /// Akamai's public name <c>whoami.ds.akahelp.net.</c>: its server answers with the
-    /// address of the DNS service that asked it.
-    /// </summary>
-    AkamaiWhoAsked = 1,
-}
 
 /// <summary>How a test lookup ended.</summary>
 public enum DnsTestLookupOutcome
@@ -45,7 +23,8 @@ public sealed record DnsTestLookupResult(DnsTestLookupOutcome Outcome, IReadOnly
 }
 
 /// <summary>
-/// Asks Windows to make the lookups of the test "Ask Quad9", through its normal resolver.
+/// Asks Windows to make the two lookups of the test "Ask Quad9", through its normal
+/// resolver.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -56,25 +35,29 @@ public sealed record DnsTestLookupResult(DnsTestLookupOutcome Outcome, IReadOnly
 /// test is a fresh lookup. No retry.
 /// </para>
 /// <para>
-/// PRIVACY: for <see cref="FixedTestLookupName.AkamaiWhoAsked"/> an implementation
-/// returns only the record labelled <c>ns</c>, the address of the DNS service that
-/// asked. The records labelled <c>ecs</c> and <c>ip</c> describe the person's own
-/// network: they are discarded unread, never returned, kept or logged.
+/// Neither method takes a name: the two names are fixed in <see cref="Quad9ProtocolTest"/>,
+/// so nothing a person types and nothing read from the PC can become a lookup. Both
+/// lookups go only to the DNS service already in use. No third party is involved.
 /// </para>
 /// </remarks>
 public interface IDnsTestLookup
 {
     /// <summary>
-    /// Looks up the text records of one of the fixed names.
+    /// Looks up the text records of Quad9's test name (<see cref="Quad9ProtocolTest.Quad9TestName"/>).
     /// SIDE EFFECT: one DNS lookup leaves the PC.
     /// </summary>
-    Task<DnsTestLookupResult> LookUpTextAsync(FixedTestLookupName name, TimeSpan timeLimit);
+    Task<DnsTestLookupResult> LookUpQuad9TestTextAsync(TimeSpan timeLimit);
 
     /// <summary>
-    /// Looks up the name the owner of an address gave it (a reverse lookup). The address
-    /// is the DNS service's own, as Akamai's server reported it; no other is ever passed.
+    /// Asks the DNS service in use to name its own encrypted service
+    /// (<see cref="Quad9ProtocolTest.DnsServiceNamesItselfName"/>, RFC 9462) and returns the
+    /// host names of the answers. Everything else in the answers is ignored.
     /// SIDE EFFECT: one DNS lookup leaves the PC.
     /// </summary>
-    /// <returns>The name, or null when there is none or no reply came in time.</returns>
-    Task<string?> LookUpReverseNameAsync(IPAddress address, TimeSpan timeLimit);
+    /// <returns>
+    /// The host names, in the order of the answers. Empty when there was no answer, no
+    /// such record, or an answer that was not understood: many routers do not pass this
+    /// question on, so no answer is ordinary and never a fault.
+    /// </returns>
+    Task<IReadOnlyList<string>> LookUpNamesTheDnsServiceGivesItselfAsync(TimeSpan timeLimit);
 }
