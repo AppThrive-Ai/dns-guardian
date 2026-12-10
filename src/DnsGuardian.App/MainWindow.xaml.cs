@@ -65,6 +65,12 @@ public sealed partial class MainWindow : Window
     // shows one only when the last thing the person used was the keyboard.
     private bool wasLastInputFromKeyboard;
 
+    // The adapter whose DNS servers Windows put first at the last observation
+    // compared, to notice when a VPN takes that place. Nothing to compare with before
+    // the first such observation since the app started.
+    private bool hasDnsOrderToCompareWith;
+    private Guid? adapterIdWhoseDnsServersWindowsPutFirst;
+
     // The title bar's two texts, found once, and the widths they need when whole.
     private TextBlock? titleBarTitleTextBlock;
     private TextBlock? titleBarSubtitleTextBlock;
@@ -1949,12 +1955,21 @@ public sealed partial class MainWindow : Window
         }
 
         // A VPN or virtual network with its own DNS does not change the state at the
-        // top, so it is said once by a notification of its own: the first time it is
-        // seen, and not when the same one connects again.
+        // top, so it is said by a notification of its own: every time its DNS servers
+        // take the first place in Windows' order from the person's own connection,
+        // and otherwise once, the first time it is seen.
         // This only informs: nothing is changed or put back because a VPN connected.
+        IReadOnlyList<ProtectionNotification> vpnNotifications = VpnConnectedNotificationPolicy.Decide(
+            monitoringStep.NewChanges,
+            homeSummary,
+            observation,
+            hasDnsOrderToCompareWith,
+            adapterIdWhoseDnsServersWindowsPutFirst);
+        hasDnsOrderToCompareWith = true;
+        adapterIdWhoseDnsServersWindowsPutFirst = observation.AdapterWhoseDnsServersWindowsPutsFirst?.Configuration.AdapterId;
         if (appPreferences.ShowNotifications)
         {
-            foreach (ProtectionNotification vpnNotification in VpnConnectedNotificationPolicy.Decide(monitoringStep.NewChanges, homeSummary, observation))
+            foreach (ProtectionNotification vpnNotification in vpnNotifications)
             {
                 NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, IsWarning: false, GetStateIconName(evaluation.State)));
             }

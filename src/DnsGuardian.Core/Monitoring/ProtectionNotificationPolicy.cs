@@ -19,6 +19,13 @@ public enum ProtectionNotificationKind
 
     /// <summary>A VPN or virtual network with its own DNS servers was seen for the first time. The state did not change.</summary>
     VpnOrVirtualNetworkConnected = 4,
+
+    /// <summary>
+    /// A VPN or virtual network connected and Windows now puts its DNS servers first,
+    /// ahead of the person's own connection. The person's settings and the state did
+    /// not change.
+    /// </summary>
+    VpnDnsServersComeFirst = 5,
 }
 
 /// <summary>One notification to show the user.</summary>

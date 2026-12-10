@@ -35,4 +35,15 @@ public sealed record NetworkAdapterDnsConfiguration(
     DnsServerSource Ipv4DnsServerSource,
     DnsServerSource Ipv6DnsServerSource,
     IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings,
-    NetworkAdapterHardwareFacts? HardwareFacts);
+    NetworkAdapterHardwareFacts? HardwareFacts)
+{
+    /// <summary>
+    /// The interface metric Windows holds for this adapter's IPv4 side, or null when
+    /// Windows did not report one. Windows puts the DNS servers of the adapter with
+    /// the lowest metric first.
+    /// </summary>
+    public uint? Ipv4InterfaceMetric { get; init; }
+
+    /// <summary>The same for the adapter's IPv6 side.</summary>
+    public uint? Ipv6InterfaceMetric { get; init; }
+}

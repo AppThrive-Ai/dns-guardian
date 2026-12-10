@@ -183,6 +183,55 @@ public sealed record DnsObservation(
             && adapter.Assessment.Category is not (AdapterCategory.VpnOrTunnel or AdapterCategory.Virtual or AdapterCategory.Loopback)
             && HasConfiguredDnsServer(adapter));
 
+    /// <summary>
+    /// The connected adapter whose DNS servers Windows puts first: among the adapters
+    /// that are connected and have DNS servers, the one with the lowest interface
+    /// metric. Null when that cannot be said: no such adapter, a metric Windows did not
+    /// report, or two adapters with the same lowest metric.
+    /// </summary>
+    /// <remarks>
+    /// This is the order Windows holds, read from its settings. It is not proof of
+    /// where a given lookup goes: Windows may ask the servers of several adapters at
+    /// once, and name-resolution policy rules can send some names elsewhere.
+    /// </remarks>
+    public ObservedNetworkAdapter? AdapterWhoseDnsServersWindowsPutsFirst
+    {
+        get
+        {
+            List<(ObservedNetworkAdapter Adapter, uint? Metric)> adaptersWithDns = Adapters
+                .Where(adapter => adapter.Configuration.IsOperational
+                    && adapter.Assessment.Category != AdapterCategory.Loopback
+                    && HasConfiguredDnsServer(adapter))
+                .Select(adapter => (adapter, FindLowestMetricOfAFamilyWithDnsServers(adapter)))
+                .ToList();
+            if (adaptersWithDns.Count == 0 || adaptersWithDns.Any(entry => entry.Metric is null))
+            {
+                return null;
+            }
+
+            uint lowestMetric = adaptersWithDns.Min(entry => entry.Metric!.Value);
+            List<ObservedNetworkAdapter> adaptersWithLowestMetric = adaptersWithDns
+                .Where(entry => entry.Metric == lowestMetric)
+                .Select(entry => entry.Adapter)
+                .ToList();
+            return adaptersWithLowestMetric.Count == 1 ? adaptersWithLowestMetric[0] : null;
+        }
+    }
+
+    private static uint? FindLowestMetricOfAFamilyWithDnsServers(ObservedNetworkAdapter adapter)
+    {
+        bool hasIpv4Servers = adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress);
+        bool hasIpv6Servers = adapter.GetDnsServers(AddressFamily.InterNetworkV6).Any(server => !server.IsWindowsPlaceholderAddress);
+        uint? ipv4Metric = hasIpv4Servers ? adapter.Configuration.Ipv4InterfaceMetric : null;
+        uint? ipv6Metric = hasIpv6Servers ? adapter.Configuration.Ipv6InterfaceMetric : null;
+        if ((hasIpv4Servers && ipv4Metric is null) || (hasIpv6Servers && ipv6Metric is null))
+        {
+            return null;
+        }
+
+        return ipv4Metric is not null && ipv6Metric is not null ? Math.Min(ipv4Metric.Value, ipv6Metric.Value) : ipv4Metric ?? ipv6Metric;
+    }
+
     /// <summary>True when the adapter has at least one DNS server that someone or some network configured.</summary>
     public static bool HasConfiguredDnsServer(ObservedNetworkAdapter adapter)
     {

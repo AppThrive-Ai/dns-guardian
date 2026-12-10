@@ -25,3 +25,5 @@ NetGetAadJoinInformation
 NetFreeAadJoinInformation
 IsDeviceRegisteredWithManagement
 WIN32_ERROR
+GetIpInterfaceEntry
+MIB_IPINTERFACE_ROW

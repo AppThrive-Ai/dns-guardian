@@ -59,7 +59,11 @@ public static class NetworkAdapterDnsReader
             DetermineDnsServerSource(ipv4Settings),
             DetermineDnsServerSource(ipv6Settings),
             dnsOverHttpsServerSettings,
-            InterfaceHardwareFactsReader.TryRead(adapterId));
+            InterfaceHardwareFactsReader.TryRead(adapterId))
+        {
+            Ipv4InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetwork),
+            Ipv6InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetworkV6),
+        };
     }
 
     /// <summary>

@@ -1472,6 +1472,17 @@ section holds.
       settings of <name> changed." (developer's proposal for the wording). A VPN or
       virtual network is never named as the cause: it does not count towards the
       state.
+    - **When a VPN's DNS servers take the first place (owner, 2026-12-10, later the
+      same day).** Every time a VPN or virtual network connects and Windows then puts
+      its DNS servers ahead of the person's own connection, whether that VPN was seen
+      before or not: "A VPN's DNS now comes first", ""<name>" (<its device>)
+      connected, and Windows now puts its DNS servers first, before <who answers> on
+      <the person's connection>. Your settings are unchanged and come first again
+      when it disconnects." It replaces "VPN or virtual network connected" for that
+      connect. "First" is the lowest interface metric among the connected adapters
+      with DNS servers, as Windows holds it. Not at the start of the app, not when
+      the order goes back, and not when the order cannot be told. Title and wording
+      are the developer's proposal.
     - **Tooltips under the pointer only** now also on the X of every result card
       (issue 30). On the card "Start with Windows?" Tab reaches `Turn on` before the
       X (issue 31). On Technical details all rows of "All network adapters" are

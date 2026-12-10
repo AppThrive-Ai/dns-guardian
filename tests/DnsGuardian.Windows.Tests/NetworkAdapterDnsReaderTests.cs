@@ -28,6 +28,25 @@ public sealed class NetworkAdapterDnsReaderTests(ITestOutputHelper testOutput)
     }
 
     [Fact]
+    public void ReadingAllAdapters_ReportsTheInterfaceMetricOfConnectedAdapters()
+    {
+        IReadOnlyList<NetworkAdapterDnsConfiguration> adapters = NetworkAdapterDnsReader.ReadAllAdapters();
+
+        foreach (NetworkAdapterDnsConfiguration adapter in adapters.Where(adapter => adapter.IsOperational))
+        {
+            testOutput.WriteLine($"{adapter.AdapterTypeName} ipv4Metric={adapter.Ipv4InterfaceMetric} ipv6Metric={adapter.Ipv6InterfaceMetric}");
+        }
+
+        // Proves GetIpInterfaceEntry answers on this Windows build: the order of DNS
+        // servers is read from it. A connected adapter with IPv4 DNS servers has an
+        // IPv4 side, and so a metric.
+        Assert.All(
+            adapters.Where(adapter => adapter.IsOperational && adapter.EffectiveIpv4DnsServers.Count > 0),
+            adapter => Assert.NotNull(adapter.Ipv4InterfaceMetric));
+        Assert.Contains(adapters, adapter => adapter.Ipv4InterfaceMetric is not null || adapter.Ipv6InterfaceMetric is not null);
+    }
+
+    [Fact]
     public void ReadingAllAdapters_DeterminesTheDnsSourceOfAtLeastOneAdapter()
     {
         IReadOnlyList<NetworkAdapterDnsConfiguration> adapters = NetworkAdapterDnsReader.ReadAllAdapters();

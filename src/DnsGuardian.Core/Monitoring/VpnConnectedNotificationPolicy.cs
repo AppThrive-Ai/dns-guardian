@@ -25,6 +25,17 @@ namespace DnsGuardian.Core.Monitoring;
 /// nothing: there is nothing to compare it with.
 /// </para>
 /// <para>
+/// One case is said every time, whether the VPN was seen before or not (owner,
+/// 2026-12-10): the VPN's DNS servers now come first in Windows' order, ahead of the
+/// person's own connection (<see cref="DnsObservation.AdapterWhoseDnsServersWindowsPutsFirst"/>),
+/// and did not at the observation before. The DNS the person set on Wi-Fi, Ethernet
+/// or cellular is then no longer the first Windows turns to, although nothing in those
+/// settings changed, and the state at the top does not show it. The notification
+/// names the tunnel and says what it means for those settings. What is found at the
+/// first observation after the app starts is taken as known, and nothing is said
+/// when the order goes back.
+/// </para>
+/// <para>
 /// A notification only informs. It never changes DNS, and nothing is put back or
 /// "repaired" because a VPN connected (AGENTS.md, "Network-change event rule").
 /// </para>
@@ -34,15 +45,25 @@ public static class VpnConnectedNotificationPolicy
     /// <summary>The notification's title.</summary>
     public const string Title = "VPN or virtual network connected";
 
-    /// <summary>Finds the VPN or virtual networks that were seen with DNS servers for the first time in this observation.</summary>
+    /// <summary>The title when a VPN's DNS servers now come first.</summary>
+    public const string DnsServersComeFirstTitle = "A VPN's DNS now comes first";
+
+    /// <summary>
+    /// Finds the VPN or virtual network whose DNS servers Windows now puts first, and
+    /// those that were seen with DNS servers for the first time in this observation.
+    /// </summary>
     /// <param name="newChanges">The configuration changes found in this observation (<see cref="DnsMonitoringStep.NewChanges"/>).</param>
     /// <param name="homeSummary">Home's description of the observation made now: the cards' own words are used.</param>
     /// <param name="observation">The observation made now, from the debounced reevaluation.</param>
-    /// <returns>One notification for each. Usually none.</returns>
+    /// <param name="hasDnsOrderToCompareWith">False for the first observation compared since the app started: the order found then is taken as known.</param>
+    /// <param name="adapterIdPutFirstBefore">The adapter whose DNS servers Windows put first at the observation before, or null when that could not be said.</param>
+    /// <returns>One notification for each VPN or virtual network there is something to say about. Usually none.</returns>
     public static IReadOnlyList<ProtectionNotification> Decide(
         IReadOnlyList<DnsConfigurationChangeEvent> newChanges,
         HomeSummary homeSummary,
-        DnsObservation observation)
+        DnsObservation observation,
+        bool hasDnsOrderToCompareWith = false,
+        Guid? adapterIdPutFirstBefore = null)
     {
         ArgumentNullException.ThrowIfNull(newChanges);
         ArgumentNullException.ThrowIfNull(homeSummary);
@@ -55,9 +76,21 @@ public static class VpnConnectedNotificationPolicy
             .Select(change => change.NewConfiguration.AdapterId)
             .ToHashSet();
 
+        Guid? adapterIdPutFirstNow = observation.AdapterWhoseDnsServersWindowsPutsFirst?.Configuration.AdapterId;
+        bool hasTheOrderChanged = hasDnsOrderToCompareWith && adapterIdPutFirstNow is not null && adapterIdPutFirstNow != adapterIdPutFirstBefore;
+
         List<ProtectionNotification> notifications = [];
         foreach (ObservedNetworkAdapter adapter in observation.ActiveVpnOrVirtualAdaptersWithDns)
         {
+            bool doItsDnsServersNowComeFirst = hasTheOrderChanged && adapter.Configuration.AdapterId == adapterIdPutFirstNow;
+            if (doItsDnsServersNowComeFirst
+                && DescribeDnsServersNowFirst(adapter, homeSummary, observation, adapterIdPutFirstBefore) is ProtectionNotification orderNotification)
+            {
+                // This says that the VPN connected as well, so it is the only one.
+                notifications.Add(orderNotification);
+                continue;
+            }
+
             if (!adapterIdsSeenWithDnsForTheFirstTime.Contains(adapter.Configuration.AdapterId))
             {
                 continue;
@@ -82,5 +115,45 @@ public static class VpnConnectedNotificationPolicy
         }
 
         return notifications;
+    }
+
+    /// <summary>
+    /// The notification for a VPN whose DNS servers Windows now puts first. It says
+    /// which of the person's own connections they come before, with who answers there
+    /// in the card's words, and that the person's settings are unchanged.
+    /// </summary>
+    private static ProtectionNotification? DescribeDnsServersNowFirst(
+        ObservedNetworkAdapter vpnAdapter,
+        HomeSummary homeSummary,
+        DnsObservation observation,
+        Guid? adapterIdPutFirstBefore)
+    {
+        HomeEvidenceRow? vpnCard = homeSummary.EvidenceRows.FirstOrDefault(row =>
+            row.Group == HomeConnectionGroup.VpnOrVirtualNetwork
+            && row.ConnectionName == vpnAdapter.Configuration.AdapterDisplayName);
+
+        // The person's own connection that came first before, or else the first of
+        // their own cards. Without one there is no setting of theirs to speak of.
+        string? nameOfConnectionPutFirstBefore = observation.Adapters
+            .FirstOrDefault(adapter => adapter.Configuration.AdapterId == adapterIdPutFirstBefore)?.Configuration.AdapterDisplayName;
+        List<HomeEvidenceRow> ownCards = homeSummary.EvidenceRows.Where(row => row.Group == HomeConnectionGroup.WifiAndEthernet).ToList();
+        HomeEvidenceRow? ownCard = ownCards.FirstOrDefault(row => row.ConnectionName == nameOfConnectionPutFirstBefore) ?? ownCards.FirstOrDefault();
+        if (vpnCard is null || ownCard is null)
+        {
+            return null;
+        }
+
+        // "Quad9 on Ethernet"; "your router on Wi-Fi", in lower case inside the
+        // sentence; and for a label that names nobody ("Not recognized"), the
+        // connection alone.
+        string label = ownCard.ProviderLabel;
+        string ownDns = label.StartsWith("Not ", StringComparison.Ordinal) ? $"the DNS servers of {ownCard.ConnectionName}"
+            : label.StartsWith("Your ", StringComparison.Ordinal) || label.StartsWith("A ", StringComparison.Ordinal) ? $"{char.ToLowerInvariant(label[0])}{label[1..]} on {ownCard.ConnectionName}"
+            : $"{label} on {ownCard.ConnectionName}";
+
+        return new ProtectionNotification(
+            ProtectionNotificationKind.VpnDnsServersComeFirst,
+            DnsServersComeFirstTitle,
+            $"\"{vpnCard.ConnectionName}\" ({vpnCard.Source}) connected, and Windows now puts its DNS servers first, before {ownDns}. Your settings are unchanged and come first again when it disconnects.");
     }
 }
