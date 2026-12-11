@@ -32,7 +32,7 @@ namespace DnsGuardian.App;
 /// The DNS Guardian window: what Windows reports about connectivity, the active connections,
 /// their DNS servers and encryption settings, and the actions that change DNS settings.
 /// The window itself never changes a setting. A change is made only by the elevated helper,
-/// only when the user chose one of the actions under "Change DNS".
+/// only when the user chose one of the actions on Home or on the page "DNS setting".
 /// Closing the window hides it; the app keeps running in the notification area.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The monitors live as long as the window and are disposed in CloseForExit. A XAML Window is closed, not disposed.")]
@@ -69,7 +69,7 @@ public sealed partial class MainWindow : Window
     // notice when that begins or ends, and holds back notifications that would repeat.
     private readonly VpnNotificationTracker vpnNotificationTracker = new();
 
-    // The test "Ask Quad9". Windows makes its lookups; the app opens no connection.
+    // Quad9's test. Windows makes its lookups; the app opens no connection.
     private readonly DnsGuardian.Core.Quad9Test.IDnsTestLookup dnsTestLookup = new WindowsDnsTestLookup();
 
     // What Details says on the card before a test. Read from the page once, so that the
@@ -174,9 +174,6 @@ public sealed partial class MainWindow : Window
     // The title bar's own Back button, once found, and the name it has on this page.
     private Button? titleBarBackButton;
     private string backButtonName = "Back to Home";
-
-    // Who answers lookups, in the few words that begin the caption under Home's sentence.
-    private string providerCaptionShown = string.Empty;
 
     // True while one of the app's own questions is on screen.
     private bool isQuestionShown;
@@ -337,7 +334,6 @@ public sealed partial class MainWindow : Window
         // The adapters' rows are all drawn, so that the page's height is exact and the
         // mouse wheel reaches its end (issue 32).
         DrawAllAdapterRowsOnceTheListExists();
-        HomeStatusRow.SizeChanged += (_, _) => PlaceHomeAction();
         AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
         AppTitleBar.Loaded += (_, _) =>
         {
@@ -519,7 +515,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Opens the window from the tray menu's <c>Use automatic DNS…</c> and asks the
-    /// question that Change DNS asks, with Cancel as the default. From there on it is the
+    /// question that the DNS setting page asks, with Cancel as the default. From there on it is the
     /// same flow: nothing changes unless the person confirms here and then approves the
     /// Windows prompt.
     /// </summary>
@@ -660,7 +656,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The window's pages. Home is the first. Details, Change DNS and Settings are reached
+    /// The window's pages. Home is the first. Details, DNS setting and Settings are reached
     /// from Home; History and Technical details from Details.
     /// </summary>
     private enum AppPage
@@ -677,7 +673,7 @@ public sealed partial class MainWindow : Window
     {
         return page switch
         {
-            AppPage.ChangeDns => "Change DNS",
+            AppPage.ChangeDns => "DNS setting",
             AppPage.History => "History",
             AppPage.Settings => "Settings",
             AppPage.Details => "Details",
@@ -710,7 +706,7 @@ public sealed partial class MainWindow : Window
 
 
         // A page opens with its sections closed, each time it is opened.
-        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, OtherOptionsExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
+        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
         {
             section.IsExpanded = false;
         }
@@ -771,7 +767,7 @@ public sealed partial class MainWindow : Window
     /// <remarks>
     /// The focus never starts on a button that changes DNS. On a page it starts on
     /// Back, which is in the title bar; without this it would fall on the first
-    /// control of the page, which on Change DNS is Use Quad9. When the button cannot
+    /// control of the page, which on DNS setting is Use Quad9. When the button cannot
     /// be found, the page title takes the focus instead: it changes nothing either.
     /// </remarks>
     private void NameAndFocusTitleBarBackButton()
@@ -1046,25 +1042,59 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Shows or hides Home's action. It is hidden while a change runs, when its
-    /// progress stands in its place, and while a result card stands in for it.
+    /// Shows or hides Home's card with the action and its reason (request 17, part
+    /// B), and fills it. It is hidden while a change runs, when the change's progress
+    /// is shown, and while a result card stands in for it. In DNS via VPN and DNS via
+    /// Rule the card comes after the strip. Changes nothing in Windows.
     /// </summary>
     private void ShowHomeActions()
     {
-        bool isActionShown = !isDnsChangeRunning && !isActionHeldBackByResult;
-        Visibility useQuad9Visibility = isActionShown && homeSummaryShown is { OffersUseQuad9: true } ? Visibility.Visible : Visibility.Collapsed;
-        Visibility useAutomaticDnsVisibility = isActionShown && homeSummaryShown is { OffersUseAutomaticDns: true } ? Visibility.Visible : Visibility.Collapsed;
+        HomeRecommendation? recommendation = homeSummaryShown is null
+            ? null
+            : HomeRecommendationDescriber.Describe(homeSummaryShown, FindQuad9TestReportForWhatIsObserved(out _), isUseQuad9ConfirmedFirst);
+        bool isCardShown = recommendation is not null && !isDnsChangeRunning && !isActionHeldBackByResult;
+        RecommendationCard.Visibility = isCardShown ? Visibility.Visible : Visibility.Collapsed;
+        if (recommendation is null)
+        {
+            return;
+        }
 
-        // Each action is a button in the status row and its lines under the row.
-        UseQuad9HomeButton.Visibility = useQuad9Visibility;
-        UseQuad9HomeArea.Visibility = useQuad9Visibility;
-        UseAutomaticDnsHomeButton.Visibility = useAutomaticDnsVisibility;
-        UseAutomaticDnsHomeArea.Visibility = useAutomaticDnsVisibility;
+        RecommendationTitleText.Text = recommendation.Title;
+        RecommendationDescriptionText.Text = recommendation.Description;
+        RecommendationTag.Visibility = recommendation.IsRecommended ? Visibility.Visible : Visibility.Collapsed;
+
+        // The filled button, the tag and the accent border mark the one action the
+        // app recommends, and it does not recommend a change it will first question.
+        // A style, not a brush: a style's color follows the theme (App.xaml).
+        RecommendationCard.Style = recommendation.IsRecommended
+            ? (Style)Application.Current.Resources["DnsGuardianRecommendedCardStyle"]
+            : null;
+        UseQuad9HomeButton.Style = (Style)Application.Current.Resources[recommendation.IsRecommended ? "AccentButtonStyle" : "DefaultButtonStyle"];
+
+        bool isUseQuad9 = recommendation.Action == HomeRecommendationAction.UseQuad9;
+        UseQuad9HomeButton.Visibility = isUseQuad9 ? Visibility.Visible : Visibility.Collapsed;
+        UseAutomaticDnsHomeButton.Visibility = isUseQuad9 ? Visibility.Collapsed : Visibility.Visible;
+
+        // The reason is read with the button, wherever a screen reader lands on it.
+        string reason = $"{recommendation.Title}. {recommendation.Description}";
+        AutomationProperties.SetHelpText(UseQuad9HomeButton, isUseQuad9 ? reason : string.Empty);
+        AutomationProperties.SetHelpText(UseAutomaticDnsHomeButton, isUseQuad9 ? string.Empty : reason);
+
+        // Directly under the status row, or after the strip. Moved only when its
+        // place changes, so that keyboard focus inside it is not lost at each reading.
+        int placeNow = HomePage.Children.IndexOf(RecommendationCard);
+        int placeWanted = recommendation.IsAfterTheStrip
+            ? HomePage.Children.IndexOf(DetailsHomeCard) + (placeNow < HomePage.Children.IndexOf(DetailsHomeCard) ? 0 : 1)
+            : HomePage.Children.IndexOf(HomeStatusRow) + 1;
+        if (placeNow != placeWanted)
+        {
+            HomePage.Children.Move((uint)placeNow, (uint)placeWanted);
+        }
     }
 
     /// <summary>
     /// Home shows one card under its status row. When several apply, the one that
-    /// matters most now is shown: the result of a change, then the organization or VPN
+    /// matters most now is shown: the result of a change, then the organization
     /// card, then the introduction, then the offer to start with Windows. The next
     /// shows when the one before it is closed or no longer applies.
     /// </summary>
@@ -1183,16 +1213,15 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Shows on Home, where the change's button stood, where a running change stands,
-    /// and has a screen reader say it.
+    /// Shows on Home, under the status row's text, where a running change stands, and
+    /// has a screen reader say it. The card with the action is not shown meanwhile.
     /// </summary>
     private void ShowDnsChangeProgress(DnsChangeProgress progress)
     {
         ChangeProgressTitleText.Text = progress.Title;
         ChangeProgressMessageText.Text = progress.Message;
         ChangeProgressRing.IsActive = true;
-        UseQuad9HomeArea.Visibility = Visibility.Collapsed;
-        UseAutomaticDnsHomeArea.Visibility = Visibility.Collapsed;
+        RecommendationCard.Visibility = Visibility.Collapsed;
         HomeChangeProgressArea.Visibility = Visibility.Visible;
         AnnounceToScreenReader(ChangeProgressTitleText, $"{progress.Title}. {progress.Message}", "DnsGuardianDnsChange");
     }
@@ -1238,6 +1267,10 @@ public sealed partial class MainWindow : Window
         ChangeResultDetailText.Text = isDetailShown ? "Technical detail: " + changeResult.TechnicalDetail : string.Empty;
         ChangeResultDetailText.Visibility = isDetailShown ? Visibility.Visible : Visibility.Collapsed;
         RestoreFromResultButton.Visibility = offersRestore ? Visibility.Visible : Visibility.Collapsed;
+
+        // The link to Quad9's own check page is added only after Quad9's test, made
+        // for this change, says Quad9 answered (AddQuad9TestToResultCardAsync).
+        ChangeResultCheckPageText.Visibility = Visibility.Collapsed;
 
         // A result that needs no attention is a plain card, as drawn; a warning or an
         // error keeps Windows' sign for it.
@@ -1312,7 +1345,7 @@ public sealed partial class MainWindow : Window
         isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication
             || evaluation.RuleForEveryName is not null;
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely);
-        ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment, homeSummary.OffersUseQuad9));
+        ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;
         ShowCheckedAndLastChange();
@@ -1430,11 +1463,7 @@ public sealed partial class MainWindow : Window
         StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
 
         StateTitleText.Text = homeSummary.StateTitle;
-        StateSentenceText.Text = homeSummary.StateSentence;
-
-        // The caption under the sentence begins with who answers lookups, as the far
-        // end of Home's line named it before decision 40.
-        providerCaptionShown = homeSummary.CheckedCaption;
+        StateSentenceText.Text = homeSummary.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out _));
         ShowCheckedAndLastChange();
         ShowHomeConnectionCards(homeSummary);
 
@@ -1461,21 +1490,16 @@ public sealed partial class MainWindow : Window
         OrganizationCardMessageText.Text = organizationCard?.Message ?? string.Empty;
 
         // With signs of an organization or a VPN the change is confirmed first, so Use
-        // Quad9 is not the button the eye is led to: it stays in its place as an
-        // ordinary button, and the card in the slot below says why.
-        // While a change runs its progress stands in the place of the action, and
-        // after some results the card does.
+        // Quad9 is not the button the eye is led to: it is an ordinary button, and
+        // its card has no tag. The dialog after it is pressed says why.
+        // While a change runs its progress is shown and the card is not, and after
+        // some results the result card stands in for it.
         homeSummaryShown = homeSummary;
         ShowHomeActions();
-        ShowUseQuad9Lines(homeSummary);
-        // The same holds on Change DNS: the filled look marks the one action the app
-        // recommends, and it does not recommend a change it will first question.
-        Style useQuad9Style = (Style)Application.Current.Resources[isUseQuad9ConfirmedFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
-        UseQuad9HomeButton.Style = useQuad9Style;
-        UseQuad9Button.Style = useQuad9Style;
-
-
-        UseAutomaticDnsHomeNoteText.Text = homeSummary.OffersUseAutomaticDns ? homeSummary.SecondaryLine : string.Empty;
+        // The same holds on the DNS setting page: the filled look marks the one
+        // action the app recommends, and it does not recommend a change it will
+        // first question.
+        UseQuad9Button.Style = (Style)Application.Current.Resources[isUseQuad9ConfirmedFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
 
         // Until the first check Check again is unavailable and cannot take the keyboard
         // focus, which then falls on the first control of the page. Once the button is
@@ -1529,7 +1553,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        // On Home this sentence is the note under Use automatic DNS, so it is not said twice.
+        // On Home this sentence is the reason on the card with Use automatic DNS, so it is not said twice.
         bool isSecondaryLineOnDetails = homeSummary.SecondaryLine.Length > 0 && !homeSummary.OffersUseAutomaticDns;
         SecondaryLineText.Text = isSecondaryLineOnDetails ? homeSummary.SecondaryLine : string.Empty;
         SecondaryLineText.Visibility = isSecondaryLineOnDetails ? Visibility.Visible : Visibility.Collapsed;
@@ -1581,15 +1605,21 @@ public sealed partial class MainWindow : Window
         }
 
         // One short explainer, centered at the bottom of the card, under a hairline.
+        // Where the sentence would only repeat the header there is none (request 17,
+        // part D), and no hairline; that sentence then shows only in place of the
+        // drawing, so that the card is never empty.
+        bool hasExplainer = strip.Explainer.Count > 0;
         stripContent.Children.Add(hairlineAboveTheExplainer);
 
         StackPanel explainer = new() { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (string sentence in strip.Explainer)
+        foreach (string sentence in hasExplainer ? strip.Explainer : strip.ExplainerInPlaceOfTheDrawing)
         {
             explainer.Children.Add(CreatePathExplainerLine(sentence, strip.HasOrderNumbers));
         }
 
         stripContent.Children.Add(explainer);
+        hairlineAboveTheExplainer.Visibility = hasExplainer ? Visibility.Visible : Visibility.Collapsed;
+        explainer.Visibility = hasExplainer ? Visibility.Visible : Visibility.Collapsed;
 
         // The drawing gives way when the card is narrower than it needs, as at Text
         // size 200% in the smallest window. The card's width does not depend on the
@@ -1597,7 +1627,9 @@ public sealed partial class MainWindow : Window
         stripContent.SizeChanged += (_, sizeChange) =>
         {
             drawing.Visibility = sizeChange.NewSize.Width >= widthTheDrawingNeeds ? Visibility.Visible : Visibility.Collapsed;
-            hairlineAboveTheExplainer.Visibility = drawing.Visibility;
+            bool isDrawingShown = drawing.Visibility == Visibility.Visible;
+            hairlineAboveTheExplainer.Visibility = isDrawingShown && hasExplainer ? Visibility.Visible : Visibility.Collapsed;
+            explainer.Visibility = hasExplainer || !isDrawingShown ? Visibility.Visible : Visibility.Collapsed;
         };
 
         // The card places its header at the left, as wide as its words. Made as wide
@@ -1671,20 +1703,6 @@ public sealed partial class MainWindow : Window
         bool isTestForWhatIsObservedNow = whatWasObservedAtQuad9Test == whatIsObservedNow;
         isTestRunning = quad9TestRunning is not null && isTestForWhatIsObservedNow;
         return isTestForWhatIsObservedNow && !isTestRunning ? quad9TestReport : null;
-    }
-
-    /// <summary>
-    /// The lines under <c>Use Quad9</c> on Home, which are also the button's help text.
-    /// When Quad9 already answers through the router, the first line says what setting
-    /// it here would still gain; otherwise the ordinary line stands.
-    /// </summary>
-    private void ShowUseQuad9Lines(HomeSummary homeSummary)
-    {
-        string firstLine = LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(homeSummary, FindQuad9TestReportForWhatIsObserved(out _))
-            ?? homeSummary.UseQuad9Note;
-        UseQuad9HomeFirstLineText.Text = firstLine;
-        UseQuad9HomeSecondLineText.Text = HomeDescriber.UseQuad9SecondLine;
-        AutomationProperties.SetHelpText(UseQuad9HomeButton, $"{firstLine} {HomeDescriber.UseQuad9SecondLine}");
     }
 
     /// <summary>
@@ -2096,7 +2114,7 @@ public sealed partial class MainWindow : Window
         return titleRow;
     }
 
-    /// <summary>A small outlined tag, as "Recommended" on Change DNS is drawn.</summary>
+    /// <summary>A small outlined tag, as "Recommended" on the DNS setting page is drawn.</summary>
     private static Border CreateTag(string tagText)
     {
         return new Border
@@ -2180,35 +2198,6 @@ public sealed partial class MainWindow : Window
         stateMark.Height = 16;
         AutomationProperties.SetAccessibilityView(stateMark, AccessibilityView.Raw);
         return stateMark;
-    }
-
-    /// <summary>
-    /// Puts Home's action at the right end of the status row when the row is wide
-    /// enough for the state's words beside it, and under the words, at the right,
-    /// when it is not: the ordinary case in this app's narrow window.
-    /// </summary>
-    private void PlaceHomeAction()
-    {
-        const double NarrowestTextBesideTheAction = 260;
-
-        double widthOfMark = (double)Application.Current.Resources["DnsGuardianStateMarkSize"];
-        double widthLeftForText = HomeStatusRow.ActualWidth - widthOfMark - HomeActionPanel.ActualWidth - (2 * HomeStatusRow.ColumnSpacing);
-        bool isBesideTheText = HomeActionPanel.ActualWidth > 0 && widthLeftForText >= NarrowestTextBesideTheAction * textScaleSettings.TextScaleFactor;
-
-        int row = isBesideTheText ? 0 : 1;
-        int column = isBesideTheText ? 2 : 1;
-        if (Grid.GetRow(HomeActionPanel) != row || Grid.GetColumn(HomeActionPanel) != column)
-        {
-            Grid.SetRow(HomeActionPanel, row);
-            Grid.SetColumn(HomeActionPanel, column);
-            Grid.SetColumnSpan(HomeActionPanel, isBesideTheText ? 1 : 2);
-        }
-
-        // Beside the text the button is centred on it; under the text it keeps the
-        // distance its lines keep from it.
-        Thickness buttonMargin = new(0, isBesideTheText ? 0 : 12, 0, 0);
-        UseQuad9HomeButton.Margin = buttonMargin;
-        UseAutomaticDnsHomeButton.Margin = buttonMargin;
     }
 
     // ---- The window's size while Home is shown (owner, 2026-12-10) -------------------------
@@ -2809,8 +2798,9 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// When DNS was last checked, beside Check again on Home, and the latest change DNS
-    /// Guardian saw, on Details.
+    /// The small line of Home's header: when DNS was last checked, before Check again,
+    /// and the latest change DNS Guardian saw, short, before the link to History. The
+    /// longer sentence about that change describes the History card on Details.
     /// </summary>
     private void ShowCheckedAndLastChange()
     {
@@ -2820,17 +2810,15 @@ public sealed partial class MainWindow : Window
         }
 
         DateTimeOffset now = DateTimeOffset.Now;
-        string checkedText = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
-        CheckedText.Text = providerCaptionShown.Length > 0 ? $"{providerCaptionShown} · {checkedText}" : checkedText;
-        string lastChangeText = HomeDescriber.DescribeLastChange(
-            monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null,
-            now,
-            CultureInfo.CurrentCulture);
-        // On Home the sentence stands in the header, before the link to History; on
-        // Details it describes the History card. The space that does not break keeps
-        // the link with the sentence's last word.
-        LastChangeSentence.Text = lastChangeText + (char)0x00A0;
-        HistoryDetailsCard.Description = lastChangeText;
+        DnsConfigurationChangeEvent? latestChange = monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null;
+        CheckedRun.Text = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
+
+        // Middle dots divide the three parts. The spaces around the last dot do not
+        // break, so the link stays with the words before it when the line wraps.
+        const char spaceThatDoesNotBreak = (char)0x00A0;
+        const char middleDot = (char)0x00B7;
+        LastChangeRun.Text = $" {middleDot} {HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
+        HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 
     /// <summary>
@@ -3576,7 +3564,7 @@ public sealed partial class MainWindow : Window
         // connection is gone by then, as with a cable pulled.
         DnsObservation? observationBeforeChange = lastObservationShown;
 
-        // A change can start from Home, from Change DNS or from a card. The window
+        // A change can start from Home, from the DNS setting page or from a card. The window
         // does not leave Home while it runs: the state, the progress and then the
         // result are all there. Buttons that would start another change are
         // unavailable until it ends.
@@ -3683,6 +3671,14 @@ public sealed partial class MainWindow : Window
         }
 
         ChangeResultInfoBar.Message = $"{resultShown.Message} {report.Sentence}".Trim();
+
+        // Quad9's own page is offered only when the app's own test says Quad9
+        // answered: otherwise the page would only say "No", which is known already.
+        if (DnsGuardian.Core.Quad9Test.Quad9CheckPage.IsLinkShown(report))
+        {
+            ChangeResultCheckPageOpensInRun.Text = " " + DnsGuardian.Core.Quad9Test.Quad9CheckPage.DescribeWhereItOpens(DefaultBrowserName.Read());
+            ChangeResultCheckPageText.Visibility = Visibility.Visible;
+        }
     }
 
     /// <summary>
@@ -3843,43 +3839,37 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The Test button on the card "Ask Quad9". It makes the test at once, whatever
-    /// the limit for tests made by themselves.
-    /// </summary>
-    private async void OnAskQuad9TestClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        await MakeQuad9TestAsync(isMadeByItself: false);
-    }
-
-    /// <summary>
-    /// Shows on the card "Ask Quad9" what is known now: "Asking…" while a test runs,
-    /// the result of the test made for the settings as they are, or else what the test
-    /// is. A result made for an earlier observation is not shown.
+    /// Shows on the card "Checked with Quad9" what is known now: "Asking…" while a
+    /// test runs, the result of the test made for the settings as they are with its
+    /// time, or else what the test is. A result made for an earlier observation is
+    /// not shown. When the result says Quad9 answered, the link to Quad9's own check
+    /// page is shown with it (request 17, parts F and H).
     /// </summary>
     private void ShowQuad9TestResult()
     {
-        // The strip on Home and the lines under Use Quad9 follow the test as well.
+        // The strip on Home, the sentence under the state and the card with Use
+        // Quad9 follow the test as well.
         if (homeSummaryShown is not null)
         {
             ShowHomeConnectionCards(homeSummaryShown);
-            ShowUseQuad9Lines(homeSummaryShown);
+            StateSentenceText.Text = homeSummaryShown.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out _));
+            ShowHomeActions();
         }
 
         askQuad9Description ??= AskQuad9SentenceText.Text;
-        bool isTestForWhatIsObservedNow = whatWasObservedAtQuad9Test == whatIsObservedNow;
-        if (quad9TestRunning is not null && isTestForWhatIsObservedNow)
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? reportShown = FindQuad9TestReportForWhatIsObserved(out bool isTestRunning);
+        if (isTestRunning)
         {
-            AskQuad9TestButton.IsEnabled = false;
             AskQuad9SentenceText.Text = "Asking…";
             AskQuad9CaptionText.Visibility = Visibility.Collapsed;
+            Quad9CheckPageArea.Visibility = Visibility.Collapsed;
             return;
         }
 
-        AskQuad9TestButton.IsEnabled = true;
-        if (quad9TestReport is not null && isTestForWhatIsObservedNow && quad9TestedAt is DateTimeOffset testedAt)
+        if (reportShown is not null && quad9TestedAt is DateTimeOffset testedAt)
         {
-            AskQuad9SentenceText.Text = quad9TestReport.Sentence;
-            AskQuad9CaptionText.Text = $"Tested today at {testedAt.ToString("t", CultureInfo.CurrentCulture)}. {string.Join(" ", quad9TestReport.Captions)}";
+            AskQuad9SentenceText.Text = reportShown.Sentence;
+            AskQuad9CaptionText.Text = $"Tested today at {testedAt.ToString("t", CultureInfo.CurrentCulture)}. {string.Join(" ", reportShown.Captions)}";
             AskQuad9CaptionText.Visibility = Visibility.Visible;
         }
         else
@@ -3887,17 +3877,81 @@ public sealed partial class MainWindow : Window
             AskQuad9SentenceText.Text = askQuad9Description;
             AskQuad9CaptionText.Visibility = Visibility.Collapsed;
         }
+
+        bool isLinkShown = DnsGuardian.Core.Quad9Test.Quad9CheckPage.IsLinkShown(reportShown);
+        Quad9CheckPageArea.Visibility = isLinkShown ? Visibility.Visible : Visibility.Collapsed;
+        if (isLinkShown)
+        {
+            // Asked of Windows each time the card is filled: the default can change
+            // while the app runs. Nothing of it is kept.
+            string? browserName = DefaultBrowserName.Read();
+            Quad9CheckPageOpensInRun.Text = " " + DnsGuardian.Core.Quad9Test.Quad9CheckPage.DescribeWhereItOpens(browserName);
+            Quad9CheckPageCautionText.Text = DnsGuardian.Core.Quad9Test.Quad9CheckPage.DescribeCaution(browserName);
+            Quad9CheckPageWhatANoMeansText.Text = DnsGuardian.Core.Quad9Test.Quad9CheckPage.WhatANoMeans;
+        }
     }
 
     /// <summary>
-    /// On Change DNS, puts "In use" in the place of the button of a choice that is
-    /// already what Windows holds, and shows Restore previous settings only when there
-    /// may be something to restore. Choosing such a button would raise the Windows
-    /// prompt and then change nothing.
+    /// The link "See Quad9's own check page", on Details and on the result card. It
+    /// hands the page's address to the Windows launcher, which opens it in the
+    /// person's browser. The address is fixed; DNS Guardian makes no request to the
+    /// page itself, and nothing in Windows is changed.
+    /// </summary>
+    private async void OnQuad9CheckPageLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
+    {
+        // Not while the app is closing: a click queued behind the exit opens nothing.
+        if (isExiting)
+        {
+            return;
+        }
+
+        await global::Windows.System.Launcher.LaunchUriAsync(DnsGuardian.Core.Quad9Test.Quad9CheckPage.Address);
+    }
+
+    /// <summary>
+    /// The link "Try another browser" on Details: the same fixed address, handed to
+    /// the Windows launcher with the request to show Windows' own Open with chooser,
+    /// so that browsers set up differently can each be tried. The app lists no
+    /// browsers and starts none by the path of its program: Windows shows the
+    /// chooser and starts what the person picks.
+    /// </summary>
+    private async void OnTryAnotherBrowserLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
+    {
+        global::Windows.System.LauncherOptions options = new() { DisplayApplicationPicker = true };
+
+        // The chooser is a window of Windows' own and needs to know which window it
+        // belongs to; without this a desktop app's request for it fails.
+        WinRT.Interop.InitializeWithWindow.Initialize(options, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        await global::Windows.System.Launcher.LaunchUriAsync(DnsGuardian.Core.Quad9Test.Quad9CheckPage.Address, options);
+    }
+
+    /// <summary>
+    /// The link "Set it in Windows Settings" on the DNS setting page. It opens Windows
+    /// Settings at Network &amp; internet and changes nothing.
+    /// </summary>
+    private async void OnSetItInWindowsSettingsLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
+    {
+        // Not while the app is closing: a click queued behind the exit opens nothing.
+        if (isExiting)
+        {
+            return;
+        }
+
+        await global::Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:network"));
+    }
+
+    /// <summary>
+    /// On the DNS setting page, puts a check mark and "In use" in the place of the
+    /// button of a choice that is already what Windows holds, gives that card the
+    /// accent border, and shows Your previous settings only when there may be
+    /// something to restore. Choosing such a button would raise the Windows prompt
+    /// and then change nothing. When what is in use is none of the choices, a last
+    /// row says what it is. Home's card DNS setting says the same in a few words.
     /// </summary>
     /// <remarks>
-    /// This decides what is offered and nothing else. The helper still reads the
-    /// settings itself and decides for itself whether anything is to be changed.
+    /// This decides what is offered and shown, and nothing else. The helper still
+    /// reads the settings itself and decides for itself whether anything is to be
+    /// changed.
     /// </remarks>
     private void ShowWhichChangesAreOffered()
     {
@@ -3906,18 +3960,41 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        ShowButtonOrInUse(UseQuad9Button, UseQuad9InUseText, DnsChangeOffers.IsProfileInUse(lastObservationShown, DnsProfile.Quad9Secure));
-        ShowButtonOrInUse(UseQuad9WithoutMalwareBlockingButton, UseQuad9WithoutMalwareBlockingInUseText, DnsChangeOffers.IsProfileInUse(lastObservationShown, DnsProfile.Quad9WithoutMalwareBlocking));
-        ShowButtonOrInUse(UseAutomaticDnsButton, UseAutomaticDnsInUseText, DnsChangeOffers.IsAutomaticDnsInUse(lastObservationShown));
+        DnsSettingInUse settingInUse = DnsSettingDescriber.Describe(lastObservationShown, DnsProvider.BuiltIn);
+        DnsSettingHomeCard.Description = settingInUse.DescriptionOnHome;
+
+        ShowButtonOrInUse(UseQuad9Row, UseQuad9Button, UseQuad9InUseMark, settingInUse.Kind == DnsSettingKind.Quad9);
+        ShowButtonOrInUse(UseQuad9WithoutMalwareBlockingRow, UseQuad9WithoutMalwareBlockingButton, UseQuad9WithoutMalwareBlockingInUseMark, settingInUse.Kind == DnsSettingKind.Quad9WithoutMalwareBlocking);
+        ShowButtonOrInUse(UseAutomaticDnsRow, UseAutomaticDnsButton, UseAutomaticDnsInUseMark, settingInUse.Kind == DnsSettingKind.Automatic);
+
+        bool isSomethingElseInUse = settingInUse.Kind is DnsSettingKind.ProviderSetInWindows
+            or DnsSettingKind.ServersSetInWindows
+            or DnsSettingKind.DifferentOnDifferentConnections;
+        OtherSettingInUseRow.Header = isSomethingElseInUse ? settingInUse.NameAsTitle : string.Empty;
+        OtherSettingInUseRow.Visibility = isSomethingElseInUse ? Visibility.Visible : Visibility.Collapsed;
+
+        string? previousSettings = DnsSettingDescriber.DescribePreviousSettings(
+            appPreferences.KeptChange,
+            monitoringState.RecentChanges,
+            DnsProvider.BuiltIn,
+            DateTimeOffset.Now,
+            CultureInfo.CurrentCulture);
         RestorePreviousSettingsRow.Visibility = DnsChangeOffers.ShouldOfferRestore(appPreferences.KeptChange)
             ? Visibility.Visible
             : Visibility.Collapsed;
+        if (previousSettings is not null)
+        {
+            RestorePreviousSettingsSentenceText.Text = previousSettings;
+        }
     }
 
-    private static void ShowButtonOrInUse(Button button, TextBlock inUseText, bool isInUse)
+    private static void ShowButtonOrInUse(CommunityToolkit.WinUI.Controls.SettingsCard row, Button button, StackPanel inUseMark, bool isInUse)
     {
         button.Visibility = isInUse ? Visibility.Collapsed : Visibility.Visible;
-        inUseText.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
+        inUseMark.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
+
+        // A style, not a brush: a style's color follows the theme (App.xaml).
+        row.Style = isInUse ? (Style)Application.Current.Resources["DnsGuardianInUseCardStyle"] : null;
     }
 
     /// <summary>The three kinds of DNS change the window can ask for.</summary>

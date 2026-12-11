@@ -269,7 +269,7 @@ public sealed class HomeDescriberTests
         Assert.False(summary.OffersUseQuad9);
         Assert.False(summary.LinksToDetails);
         Assert.True(summary.HasVpnOrVirtualNetwork);
-        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
+        Assert.Equal("Lookups go to Quad9, encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
 
         Assert.Equal(2, summary.EvidenceRows.Count);
         Assert.Equal("Wi-Fi, encryption required", summary.EvidenceRows[0].SettingSentence);
@@ -443,7 +443,7 @@ public sealed class HomeDescriberTests
     public void EachStateWithItsOrdinaryCause_HasItsFixedSentence()
     {
         Assert.Equal(
-            "Encrypted Internet DNS lookups are sent to Quad9",
+            "Lookups go to Quad9, encrypted",
             Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).StateSentence);
         Assert.Equal(
             "Encrypted, but Windows may fall back",
@@ -764,24 +764,23 @@ public sealed class HomeDescriberTests
     }
 
     [Fact]
-    public void UnderDnsSecured_TheSentenceNamesTheProvider_AndTheCaptionIsOnlyWhenItWasChecked()
+    public void UnderDnsSecured_TheSentenceNamesTheProviderFirst_ThenSaysEncrypted()
     {
         HomeSummary secured = Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)));
 
-        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9", secured.StateSentence);
-        Assert.Equal(string.Empty, secured.CheckedCaption);
+        Assert.Equal("Lookups go to Quad9, encrypted", secured.StateSentence);
+        Assert.Equal("Lookups go to Quad9, encrypted.", secured.DescribeSentenceOnHome(testReport: null));
     }
 
     [Fact]
-    public void UnderDnsSecured_AProviderThatIsNotKnownByName_IsCalledUnknown()
+    public void UnderDnsSecured_AProviderThatIsNotKnownByName_IsCalledAnUnrecognizedDnsService()
     {
         IPAddress serverNobodyKnows = IPAddress.Parse("203.0.113.53");
 
         HomeSummary secured = Describe(CreateWifi([serverNobodyKnows], [], Encrypted(serverNobodyKnows, "https://dns.example/dns-query")));
 
         Assert.Equal(DnsProtectionState.DnsSecured, secured.State);
-        Assert.Equal("Encrypted Internet DNS lookups are sent to Unknown", secured.StateSentence);
-        Assert.Equal(string.Empty, secured.CheckedCaption);
+        Assert.Equal("Lookups go to an unrecognized DNS service, encrypted", secured.StateSentence);
     }
 
     [Fact]

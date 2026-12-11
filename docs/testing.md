@@ -214,7 +214,7 @@ Not covered by automated tests, and so part of the owner checklist:
 - Windows Administrator Protection, and a standard user elevating with another
   administrator's credentials. Not tested anywhere yet.
 - The question on exit and the offer at start, which are in the window.
-- The `Change DNS` section of the window.
+- The `DNS setting` page of the window.
 
 ## Milestone 6 tests (monitoring, change history, notifications)
 

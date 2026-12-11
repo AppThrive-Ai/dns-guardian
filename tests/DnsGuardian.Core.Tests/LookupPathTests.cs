@@ -55,7 +55,7 @@ public sealed class LookupPathTests
         Assert.Null(line.OrderNumber);
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], line.Stretches);
         Assert.Equal([new PathStop("Your router", PathStopKind.LocalNetwork), new PathStop("Not known", PathStopKind.NotKnown)], WithoutHoverText(line.Stops));
-        Assert.Equal("Readable on your network as far as the router. Beyond it, not known.", strip.Sentence);
+        Assert.Equal("Readable as far as your router. How lookups travel after that is not known.", strip.Sentence);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class LookupPathTests
         LookupPathLine line = Assert.Single(strip.Lines);
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.Encrypted], line.Stretches);
         Assert.Equal("Quad9", line.Stops[1].Label);
-        Assert.Equal("Readable on your network as far as the router. Encrypted from there to Quad9, as Quad9 reported at 11:17 AM.", strip.Sentence);
+        Assert.Equal("Readable as far as your router. Encrypted from there to Quad9.", strip.Sentence);
     }
 
     [Fact]
@@ -77,7 +77,11 @@ public sealed class LookupPathTests
         LookupPathLine line = Assert.Single(strip.Lines);
         Assert.Equal([PathStretchMark.Encrypted], line.Stretches);
         Assert.Equal([new PathStop("Quad9", PathStopKind.DnsService)], WithoutHoverText(line.Stops));
-        Assert.Equal("Encrypted from this PC all the way to Quad9.", strip.Sentence);
+        // The sentence would only repeat the header, "Lookups go to Quad9, encrypted."
+        // (request 17, part D). It is kept for a window too narrow for the drawing.
+        Assert.Empty(strip.Explainer);
+        Assert.Equal(["Encrypted from this PC all the way to Quad9."], strip.ExplainerInPlaceOfTheDrawing);
+        Assert.Equal("Ethernet 2: encrypted to Quad9.", strip.SpokenSentence);
     }
 
     [Fact]
@@ -90,11 +94,11 @@ public sealed class LookupPathTests
     }
 
     [Theory]
-    [InlineData(Quad9TestOutcome.AnsweredOverPlainDns, PathStretchMark.Readable, "Quad9", "Readable on your network as far as the router. Readable from there to Quad9, as Quad9 reported at 11:17 AM.")]
-    [InlineData(Quad9TestOutcome.AnsweredOverDnsOverTls, PathStretchMark.Encrypted, "Quad9", "Readable on your network as far as the router. Encrypted from there to Quad9, as Quad9 reported at 11:17 AM.")]
-    [InlineData(Quad9TestOutcome.AnsweredNotRecognized, PathStretchMark.NotKnown, "Quad9", "Readable on your network as far as the router. Beyond it Quad9 answers, as Quad9 reported at 11:17 AM; how lookups reach it is not known.")]
-    [InlineData(Quad9TestOutcome.AnotherServiceAnswered, PathStretchMark.NotKnown, "Not known", "Readable on your network as far as the router. Beyond it, not known.")]
-    [InlineData(Quad9TestOutcome.NoResult, PathStretchMark.NotKnown, "Not known", "Readable on your network as far as the router. Beyond it, not known.")]
+    [InlineData(Quad9TestOutcome.AnsweredOverPlainDns, PathStretchMark.Readable, "Quad9", "Readable as far as your router. Readable from there to Quad9.")]
+    [InlineData(Quad9TestOutcome.AnsweredOverDnsOverTls, PathStretchMark.Encrypted, "Quad9", "Readable as far as your router. Encrypted from there to Quad9.")]
+    [InlineData(Quad9TestOutcome.AnsweredNotRecognized, PathStretchMark.NotKnown, "Quad9", "Readable as far as your router. Quad9 answers beyond it; how lookups reach it is not known.")]
+    [InlineData(Quad9TestOutcome.AnotherServiceAnswered, PathStretchMark.NotKnown, "Not known", "Readable as far as your router. How lookups travel after that is not known.")]
+    [InlineData(Quad9TestOutcome.NoResult, PathStretchMark.NotKnown, "Not known", "Readable as far as your router. How lookups travel after that is not known.")]
     public void BeyondTheRouter_TheMarkAndTheServiceComeFromTheTest(Quad9TestOutcome outcome, PathStretchMark expectedMark, string expectedService, string expectedSentence)
     {
         LookupPathStrip strip = Describe([EthernetOnRouter], Test(outcome));
@@ -105,7 +109,7 @@ public sealed class LookupPathTests
     }
 
     [Fact]
-    public void WhenTheDnsServiceNamesItself_ThatNameStandsAtTheEnd_AndTheSentenceSaysNamesItself()
+    public void WhenTheDnsServiceNamesItself_ThatNameStandsAtTheEnd_AndTheSentenceStaysShort()
     {
         Quad9TestReport named = Test(Quad9TestOutcome.AnotherServiceAnswered) with { NameTheDnsServiceGivesItself = "dns.google", ProviderOfThatName = "Google Public DNS" };
         Quad9TestReport unlisted = Test(Quad9TestOutcome.AnotherServiceAnswered) with { NameTheDnsServiceGivesItself = "resolver.example.net" };
@@ -113,7 +117,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetOnRouter], named);
         Assert.Equal(new PathStop("Google Public DNS", PathStopKind.DnsService), strip.Lines[0].Stops[1] with { HoverText = null });
         Assert.Equal(PathStretchMark.NotKnown, strip.Lines[0].Stretches[1]);
-        Assert.Equal("Readable on your network as far as the router. Beyond it, the DNS service names itself dns.google (Google Public DNS); how lookups reach it is not known.", strip.Sentence);
+        Assert.Equal("Readable as far as your router. How lookups travel after that is not known.", strip.Sentence);
 
         Assert.Equal("resolver.example.net", Describe([EthernetOnRouter], unlisted).Lines[0].Stops[1].Label);
     }
@@ -232,7 +236,7 @@ public sealed class LookupPathTests
         Assert.Null(row.OrderNumber);
         Assert.False(strip.HasOrderNumbers);
         Assert.Equal(
-            ["Readable on your network as far as the router.", "Encrypted from there to Quad9, as Quad9 reported at 11:17 AM."],
+            ["Readable as far as your router. Encrypted from there to Quad9."],
             strip.Explainer);
     }
 
@@ -321,9 +325,6 @@ public sealed class LookupPathTests
             ["WireGuard Tunnel \"Quad9\"", "Ethernet 2", "WireGuard Tunnel \"Office\""],
             strip.Lines.Select(line => line.StartLabel));
         Assert.Equal([1, 2, null], strip.Lines.Select(line => line.OrderNumber));
-
-        // The caption under the state names the VPN as its row does.
-        Assert.Equal("WireGuard Tunnel \"Quad9\"", summary.CheckedCaption);
     }
 
     [Fact]
@@ -456,7 +457,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps));
 
         Assert.Equal(
-            "Ethernet 2: readable by others to Your router, then encrypted to Quad9. Readable on your network as far as the router. Encrypted from there to Quad9, as Quad9 reported at 11:17 AM.",
+            "Ethernet 2: readable by others to Your router, then encrypted to Quad9. Readable as far as your router. Encrypted from there to Quad9.",
             strip.SpokenSentence);
     }
 

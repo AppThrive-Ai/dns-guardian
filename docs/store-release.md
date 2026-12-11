@@ -159,7 +159,7 @@ Owner actions unless marked otherwise.
 - [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
       communication between users and no advertising.
 - [ ] Screenshots: the main window in each of the four states where practical, `Details`,
-      `Change DNS`, and the notification-area menu, in light and dark themes.
+      `DNS setting`, and the notification-area menu, in light and dark themes.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.

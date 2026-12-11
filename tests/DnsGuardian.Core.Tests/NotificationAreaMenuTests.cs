@@ -51,7 +51,7 @@ public sealed class NotificationAreaMenuTests
             NotificationAreaMenuAction.UseAutomaticDns,
             Choose(HomeOfferingNothing, state: DnsProtectionState.DnsSecured));
 
-        // Secured by the network's own encrypted DNS: Change DNS shows "In use" there.
+        // Secured by the network's own encrypted DNS: the DNS setting page shows "In use" there.
         Assert.Equal(
             NotificationAreaMenuAction.None,
             Choose(HomeOfferingNothing, state: DnsProtectionState.DnsSecured, isAutomaticDnsInUse: true));

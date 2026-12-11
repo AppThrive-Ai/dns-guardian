@@ -60,7 +60,7 @@ public static class DnsChangeOffers
     }
 
     /// <summary>
-    /// Whether to offer <c>Restore previous settings</c>, on Change DNS and on a result
+    /// Whether to offer <c>Restore previous settings</c>, on the DNS setting page and on a result
     /// card: exactly when the app's own note says that DNS Guardian made a change that
     /// was kept, has not put those settings back since, and nothing else has changed the
     /// DNS settings of the same connections since (<see cref="KeptDnsChange"/>).

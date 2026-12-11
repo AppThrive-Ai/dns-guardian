@@ -12,7 +12,7 @@ public enum NotificationAreaMenuAction
     /// <summary><c>Use Quad9…</c>: opens the window on Home, where the button is.</summary>
     UseQuad9,
 
-    /// <summary><c>Use automatic DNS…</c>: opens the window and asks the question that Change DNS asks.</summary>
+    /// <summary><c>Use automatic DNS…</c>: opens the window and asks the question that the DNS setting page asks.</summary>
     UseAutomaticDns,
 }
 
@@ -47,7 +47,7 @@ public static class NotificationAreaMenu
     /// <param name="isHomeShowingItsAction">False while a DNS change runs or the result of one stands in the action's place on Home.</param>
     /// <param name="areThereSignsOfAnOrganizationOrVpn">True when Home shows <c>Use Quad9</c> as an ordinary button with a caution, not as the recommended action.</param>
     /// <param name="state">The protection state shown.</param>
-    /// <param name="isAutomaticDnsInUse">True when automatic DNS is what Windows already has, so that Change DNS does not offer it.</param>
+    /// <param name="isAutomaticDnsInUse">True when automatic DNS is what Windows already has, so that the DNS setting page does not offer it.</param>
     /// <param name="isDnsChangeRunning">True while a DNS change runs. No change is offered then.</param>
     public static NotificationAreaMenuAction ChooseAction(
         HomeSummary? homeSummary,

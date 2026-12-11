@@ -8,6 +8,7 @@ using DnsGuardian.Core.Explanation;
 using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
+using DnsGuardian.Core.Quad9Test;
 
 namespace DnsGuardian.Core.Home;
 
@@ -334,7 +335,7 @@ public sealed record HomeRuleCard(string Title, string Tag, string Description, 
     public const string OtherRulesHeading = "Name-resolution rules";
 
     /// <summary>The caption under the rule card on Details.</summary>
-    public const string AskQuad9Caption = "Ask Quad9, below, shows whether Quad9 answers behind this rule.";
+    public const string AskQuad9Caption = "Checked with Quad9, below, shows whether Quad9 answers behind this rule.";
 }
 
 /// <summary>Everything Home says about one observation, in words (docs/ux-brief.md).</summary>
@@ -344,7 +345,7 @@ public sealed record HomeRuleCard(string Title, string Tag, string Description, 
 /// <param name="WhySentence">Why the state is what it is. Empty before the first read.</param>
 /// <param name="EvidenceRows">One row per active connection of the user.</param>
 /// <param name="OffersUseQuad9">True when Home shows <c>Use Quad9</c>: for DNS Not Secured and DNS Partly Secured.</param>
-/// <param name="UseQuad9Note">The first of the two lines under <c>Use Quad9</c>: what the button does in this state. The second is <see cref="HomeDescriber.UseQuad9SecondLine"/>. Empty when the button is not shown.</param>
+/// <param name="UseQuad9Note">What <c>Use Quad9</c> does in this state. With <see cref="HomeDescriber.UseQuad9SecondLine"/> it is the reason on Home's card with the button (<see cref="HomeRecommendationDescriber"/>). Empty when the button is not shown.</param>
 /// <param name="OffersUseAutomaticDns">True when Home shows <c>Use automatic DNS</c>: without Internet access, when DNS servers are set by hand.</param>
 /// <param name="SecondaryLine">A further sentence under the buttons, or empty.</param>
 /// <param name="LinksToDetails">
@@ -372,56 +373,125 @@ public sealed record HomeSummary(
     /// help, or the settings could not be confirmed, it is <see cref="ProviderLine"/>,
     /// which names that cause; the fixed sentence would then say something untrue.
     /// </summary>
-    public string StateSentence
+    public string StateSentence => ComposeStateSentence(whoCanSeeLookups: string.Empty);
+
+    /// <summary>
+    /// The sentence as Home shows it: <see cref="StateSentence"/>, in DNS Not Secured
+    /// followed by who can see the lookups (request 17, part A), and ended with a full
+    /// stop. The addition depends on Quad9's test, so it is not part of
+    /// <see cref="StateSentence"/>, which a screen reader is told once per change of
+    /// state.
+    /// </summary>
+    /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>
+    public string DescribeSentenceOnHome(Quad9TestReport? testReport)
     {
-        get
-        {
-            bool isCauseNamedByProviderLine = LinksToDetails
-                || (State == DnsProtectionState.DnsNotSecured && Line?.LineKind == EvidenceLineKind.NotConfirmed);
-            if (State is null)
-            {
-                return ProviderLine;
-            }
-
-            if (StateAtTheTop == DnsProtectionState.DnsViaVpn)
-            {
-                return ViaVpnSentence;
-            }
-
-            if (StateAtTheTop == DnsProtectionState.DnsViaRule)
-            {
-                return ViaRuleShortSentence;
-            }
-
-            string sentence = isCauseNamedByProviderLine
-                ? ProviderLine
-                : State switch
-                {
-                    // The sentence names who the lookups go to, so that the caption
-                    // under it holds only when DNS was checked (owner, 2026-12-10).
-                    // "Unknown" when the far end is not a provider DNS Guardian knows.
-                    DnsProtectionState.DnsSecured => $"{SecuredSentenceBeforeTheProvider} {(Line is { DestinationKind: HomeDestinationKind.DnsProvider } ? Line.DestinationCaption : ProviderNotKnown)}",
-                    DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back",
-                    DnsProtectionState.DnsNotSecured => "Lookups leave this PC without encryption",
-                    _ => "DNS cannot be checked without a connection",
-                };
-
-            // The state is that of the person's own connections. A VPN or virtual
-            // network with its own DNS is said beside it, never folded into it.
-            // Not said for one that rules send some names to: its card says that.
-            bool doesAVpnOnlyUseItsOwnDns = EvidenceRows.Any(row =>
-                row.Group == HomeConnectionGroup.VpnOrVirtualNetwork && row.LookupsTag.Length == 0);
-            return doesAVpnOnlyUseItsOwnDns
-                ? $"{sentence.TrimEnd('.')}. {VpnAlsoUsesItsOwnDns}"
-                : sentence;
-        }
+        string sentence = ComposeStateSentence(DescribeWhoCanSeeLookups(testReport));
+        return sentence.EndsWith('.') ? sentence : sentence + ".";
     }
 
-    /// <summary>The sentence under the state DNS Secured, before the provider's name.</summary>
-    public const string SecuredSentenceBeforeTheProvider = "Encrypted Internet DNS lookups are sent to";
+    /// <summary>Who can see lookups that leave this PC unencrypted, when a router stands first and nothing is known beyond it.</summary>
+    public const string WhoeverRunsThisNetworkAndPossiblyYourProvider =
+        "Whoever runs this network, and possibly your Internet provider, can see which websites you look up.";
 
-    /// <summary>What stands for the provider in that sentence when DNS Guardian does not know it by name.</summary>
-    public const string ProviderNotKnown = "Unknown";
+    /// <summary>The same when Quad9's test says the lookup arrived at Quad9 encrypted: the router forwards it encrypted.</summary>
+    public const string WhoeverRunsThisNetwork = "Whoever runs this network can see which websites you look up.";
+
+    /// <summary>The same when lookups go unencrypted straight to a DNS service on the Internet.</summary>
+    public const string WhoeverRunsThisNetworkAndYourProvider =
+        "Whoever runs this network, and your Internet provider, can see which websites you look up.";
+
+    /// <summary>
+    /// What follows from unencrypted lookups for the person (request 17, part A; owner,
+    /// 2026-12-11), or empty when nothing is added. Said only in DNS Not Secured with
+    /// its ordinary cause, about the connection Windows asks first, which is the way
+    /// the test's lookup took.
+    /// </summary>
+    /// <remarks>
+    /// "Can see" is what unencrypted DNS means for whoever carries it (RFC 9076,
+    /// sections 5.1 and 6.1). "Possibly" where the app does not know who the router
+    /// forwards to or whether it encrypts. Nothing is added where an organization
+    /// likely runs the network: who sees lookups there is the organization's matter,
+    /// and the app knows nothing of it.
+    /// </remarks>
+    public string DescribeWhoCanSeeLookups(Quad9TestReport? testReport)
+    {
+        bool isOrdinaryNotSecured = StateAtTheTop == DnsProtectionState.DnsNotSecured
+            && !LinksToDetails
+            && Line?.LineKind != EvidenceLineKind.NotConfirmed;
+        HomeEvidenceRow? ownConnectionAskedFirst = EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
+        if (!isOrdinaryNotSecured || ownConnectionAskedFirst is not { LineKind: EvidenceLineKind.NotEncrypted })
+        {
+            return string.Empty;
+        }
+
+        if (ownConnectionAskedFirst.DestinationKind != HomeDestinationKind.LocalNetwork)
+        {
+            return WhoeverRunsThisNetworkAndYourProvider;
+        }
+
+        if (IsOrganizationLikely)
+        {
+            return string.Empty;
+        }
+
+        bool didTheLookupArriveEncrypted = testReport?.Outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
+            or Quad9TestOutcome.AnsweredOverDnsOverTls
+            or Quad9TestOutcome.AnsweredOverDnsCrypt;
+        return didTheLookupArriveEncrypted ? WhoeverRunsThisNetwork : WhoeverRunsThisNetworkAndPossiblyYourProvider;
+    }
+
+    /// <summary>True when an organization likely runs this PC. A DNS server at a private address is then "a server on your network".</summary>
+    public bool IsOrganizationLikely { get; init; }
+
+    private string ComposeStateSentence(string whoCanSeeLookups)
+    {
+        bool isCauseNamedByProviderLine = LinksToDetails
+            || (State == DnsProtectionState.DnsNotSecured && Line?.LineKind == EvidenceLineKind.NotConfirmed);
+        if (State is null)
+        {
+            return ProviderLine;
+        }
+
+        if (StateAtTheTop == DnsProtectionState.DnsViaVpn)
+        {
+            return ViaVpnSentence;
+        }
+
+        if (StateAtTheTop == DnsProtectionState.DnsViaRule)
+        {
+            return ViaRuleShortSentence;
+        }
+
+        string sentence = isCauseNamedByProviderLine
+            ? ProviderLine
+            : State switch
+            {
+                // The provider first, then the qualifier (request 17, part G; owner,
+                // 2026-12-11). Where the far end is not a provider DNS Guardian
+                // knows by name, it says so in place of a name.
+                DnsProtectionState.DnsSecured => $"Lookups go to {(Line is { DestinationKind: HomeDestinationKind.DnsProvider } ? Line.DestinationCaption : ProviderNotRecognized)}, encrypted",
+                DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back",
+                DnsProtectionState.DnsNotSecured => "Lookups leave this PC without encryption",
+                _ => "DNS cannot be checked without a connection",
+            };
+
+        if (whoCanSeeLookups.Length > 0)
+        {
+            sentence = $"{sentence.TrimEnd('.')}. {whoCanSeeLookups}";
+        }
+
+        // The state is that of the person's own connections. A VPN or virtual
+        // network with its own DNS is said beside it, never folded into it.
+        // Not said for one that rules send some names to: its card says that.
+        bool doesAVpnOnlyUseItsOwnDns = EvidenceRows.Any(row =>
+            row.Group == HomeConnectionGroup.VpnOrVirtualNetwork && row.LookupsTag.Length == 0);
+        return doesAVpnOnlyUseItsOwnDns
+            ? $"{sentence.TrimEnd('.')}. {VpnAlsoUsesItsOwnDns}"
+            : sentence;
+    }
+
+    /// <summary>What stands for the provider in the sentence under DNS Secured when DNS Guardian does not know it by name.</summary>
+    public const string ProviderNotRecognized = "an unrecognized DNS service";
 
     /// <summary>
     /// The sentence under the state DNS via VPN. The sentences under the states are
@@ -482,28 +552,7 @@ public sealed record HomeSummary(
     public IReadOnlyList<HomeRuleCard> OtherNameResolutionRules { get; init; } = [];
 
     /// <summary>
-    /// The beginning of the caption under the sentence, before "Checked today at ...":
-    /// who answers, or in the state DNS via VPN the VPN's name in quotation marks,
-    /// because a tunnel can be named like a provider. Empty before the first read.
-    /// </summary>
-    public string CheckedCaption => StateAtTheTop switch
-    {
-        // The VPN as its row in the strip names it, so that Home uses one name for it.
-        DnsProtectionState.DnsViaVpn => EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag) is HomeEvidenceRow vpnAskedFirst
-            ? DescribeVpnOnHome(vpnAskedFirst)
-            : $"VPN \"{NameOfVpnAskedFirst}\"",
-        DnsProtectionState.DnsViaRule => HomeRuleCard.RuleForEveryNameTitle,
-
-        // In DNS Secured the sentence above names who answers (owner, 2026-12-10), so
-        // the caption is only "Checked today at ..." with Check again. Not when the
-        // sentence names a cause instead: then the caption still says who answers.
-        DnsProtectionState.DnsSecured when StateSentence.StartsWith(SecuredSentenceBeforeTheProvider, StringComparison.Ordinal) => string.Empty,
-        _ => Line?.DestinationCaption ?? string.Empty,
-    };
-
-    /// <summary>
-    /// How Home names a VPN or virtual network, in the strip and in the caption under
-    /// the state: the device as Windows names it, such as "WireGuard Tunnel", which says
+    /// How Home names a VPN or virtual network in the strip: the device as Windows names it, such as "WireGuard Tunnel", which says
     /// what it is where the adapter's own name can be anything, even a provider's
     /// (owner, 2026-12-10, request 16). The adapter's name when Windows does not
     /// identify the device, and added in quotation marks when two rows on Home would
@@ -640,13 +689,13 @@ public static class HomeDescriber
     public const string SettingsNote = "These are the settings Windows holds, not proof of how each lookup travels.";
 
     /// <summary>
-    /// The second line under <c>Use Quad9</c> on Home, the same whatever the first says:
+    /// The last sentence of the reason beside <c>Use Quad9</c> on Home, the same whatever comes before it:
     /// Windows shows its approval prompt before anything changes, and the previous
     /// settings are saved, so the change can be undone with Restore previous settings.
     /// </summary>
     public const string UseQuad9SecondLine = "Windows asks you first, and you can undo it.";
 
-    private const string WhatUseQuad9UsuallyDoes = "Sets encrypted DNS from Quad9, a non-profit.";
+    internal const string WhatUseQuad9UsuallyDoes = "Sets encrypted DNS from Quad9, a non-profit.";
 
     // One name for it everywhere: "VPN or virtual network" (owner, 2026-12-10). A
     // connection of another kind that DNS Guardian leaves alone is "another connection".
@@ -713,7 +762,7 @@ public static class HomeDescriber
             _ => DescribeNoInternet(evaluation, connections, evidenceRows),
         };
 
-        summary = summary with { WhySentence = ScopeToOwnConnections(summary.WhySentence, summary) };
+        summary = summary with { WhySentence = ScopeToOwnConnections(summary.WhySentence, summary), IsOrganizationLikely = isOrganizationLikely };
 
         // DNS via VPN is not a verdict. Everything above was worked out for the
         // person's own connections and stays: what Home offers, and each card's mark.
@@ -1688,6 +1737,62 @@ public static class HomeDescriber
         }
 
         return $"Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";
+    }
+
+    /// <summary>
+    /// The latest change in the small line of Home's header, short and without a full
+    /// stop, since the link to History follows it (request 17, part A): "Last change
+    /// today 3:03 AM, by DNS Guardian", "Last change today 2:27 AM, WireGuard Tunnel
+    /// first seen", or "No changes seen yet". Details' History card keeps
+    /// <see cref="DescribeLastChange"/>.
+    /// </summary>
+    /// <param name="latestChange">The newest entry of the change history, or null when it is empty.</param>
+    /// <param name="now">The current time, in the time zone the times are to be shown in.</param>
+    /// <param name="formatProvider">The culture whose time and date formats are used.</param>
+    public static string DescribeLastChangeOnHome(DnsConfigurationChangeEvent? latestChange, DateTimeOffset now, IFormatProvider formatProvider)
+    {
+        if (latestChange is null)
+        {
+            return "No changes seen yet";
+        }
+
+        DateTimeOffset changedAtLocal = latestChange.ObservedAtUtc.ToOffset(now.Offset);
+        string when = $"Last change {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}";
+        string connection = latestChange.NewConfiguration.AdapterDisplayName;
+        if (latestChange.Attribution == DnsChangeAttribution.DnsGuardian)
+        {
+            return $"{when}, by DNS Guardian";
+        }
+
+        if (latestChange.Attribution == DnsChangeAttribution.DnsGuardianPutBack)
+        {
+            return $"{when}, put back by DNS Guardian";
+        }
+
+        // How it came about, in History's words, as the longer line has it.
+        string origin = DnsConfigurationChangeDescriber.DescribeHowItCameAbout(latestChange);
+        const string changedOnThisPc = "changed on this PC, ";
+        if (origin.StartsWith(changedOnThisPc, StringComparison.Ordinal))
+        {
+            origin = origin[changedOnThisPc.Length..];
+        }
+
+        return origin.StartsWith("first seen", StringComparison.Ordinal)
+            ? $"{when}, {connection} {origin}"
+            : $"{when}, {connection}, {origin}";
+    }
+
+    /// <summary>
+    /// A day and a time in Home's words, such as "yesterday at 7:18 PM", for a
+    /// sentence that says when something was saved.
+    /// </summary>
+    /// <param name="moment">The moment to describe.</param>
+    /// <param name="now">The current time, in the time zone the times are to be shown in.</param>
+    /// <param name="formatProvider">The culture whose time and date formats are used.</param>
+    public static string DescribeDayAndTime(DateTimeOffset moment, DateTimeOffset now, IFormatProvider formatProvider)
+    {
+        DateTimeOffset momentLocal = moment.ToOffset(now.Offset);
+        return $"{DescribeDay(momentLocal, now, formatProvider)} at {momentLocal.ToString("t", formatProvider)}";
     }
 
     /// <summary>

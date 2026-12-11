@@ -2,7 +2,8 @@
 <Application
     x:Class="DnsGuardian.App.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -183,10 +184,31 @@
             </Style>
 
             <!--
-                A small outlined tag beside a card's title: "Recommended" on Change DNS,
+                A small outlined tag beside a card's title: "Recommended" on Home and on the DNS setting page,
                 "Asked first" and "Asked for some names" on a VPN's card. A style, so
                 that its outline follows the theme also where the tag is made in code.
             -->
+            <!--
+                A card that stands out by an accent border: the recommended action on Home,
+                and the choice in use on the DNS setting page (request 17). Only the border
+                is set; the card's own style from the toolkit stays underneath. Styles, so
+                that the color follows the theme.
+            -->
+            <Style x:Key="DnsGuardianRecommendedCardStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianInUseCardStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            </Style>
+
+            <!-- The check mark and the words "In use", where a choice's button would stand. -->
+            <Style x:Key="DnsGuardianInUseMarkStyle" TargetType="StackPanel">
+                <Setter Property="Orientation" Value="Horizontal" />
+                <Setter Property="Spacing" Value="6" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
             <Style x:Key="DnsGuardianTagStyle" TargetType="Border">
                 <Setter Property="BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />

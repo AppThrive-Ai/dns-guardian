@@ -1961,6 +1961,98 @@ section holds.
       the keyboard order and the card's accessible text are unchanged. The hover
       text is Windows' own tooltip, so it follows Text size and the contrast theme.
 
+64. **Home reviewed (request 17; owner, 2026-12-11; drawing
+    `artifacts/concepts/d-home-review.png`).** Nothing here changes when or how DNS
+    is changed, what is read, or what is stored, except that a web page is opened
+    when its link is pressed and Windows is asked which app opens web addresses.
+    Where an earlier decision differs, this one stands.
+    - **A. The header in one reading order:** the state, one sentence, then one
+      line of small text: "Checked today at {time}" with `Check again`, a middle
+      dot, the last change in short form ("Last change today 3:03 AM, by DNS
+      Guardian"; "Last change today 2:27 AM, WireGuard Tunnel first seen";
+      "No changes seen yet"), a middle dot, the link `History`. The line wraps as
+      text and the link stays last. The caption no longer begins with who answers
+      (decision 62). The button and its reason are not in the header. Every
+      sentence under a state ends with a full stop.
+    - **The second sentence under `DNS Not Secured`,** after "Lookups leave this
+      PC without encryption.": behind a router with nothing known beyond it, or
+      another service answering, "Whoever runs this network, and possibly your
+      Internet provider, can see which websites you look up."; behind a router
+      when Quad9's test says the lookup arrived encrypted, "Whoever runs this
+      network can see which websites you look up."; unencrypted straight to a DNS
+      service on the Internet, "Whoever runs this network, and your Internet
+      provider, can see which websites you look up."; where an organization likely
+      runs the network, none. It is about the connection Windows asks first, and
+      is not added where the cause is one `Use Quad9` would not fix. It comes
+      before "A VPN or virtual network also uses its own DNS."
+    - **B. The action and its reason in one card,** a settings card with a title,
+      the tag `Recommended`, a description, and the button at the right:
+
+      | Case | Title | Description |
+      |---|---|---|
+      | `DNS Not Secured`, ordinary | Encrypt your lookups with Quad9 | A free DNS service run by a non-profit. Windows asks you first, and you can undo it. |
+      | Quad9 already answers through the router | Set Quad9 on this PC too | Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted. |
+      | `DNS Not Secured`, a provider or server set by hand | Encrypt your lookups with Quad9 | Replaces {provider} with Quad9, with encryption required. Windows asks you first, and you can undo it. |
+      | `DNS Partly Secured` | Require encryption with Quad9 | The reason as before, then "Windows asks you first, and you can undo it." |
+      | `DNS via VPN`, own connection not secured | {Connection} is asked second, without encryption | You can set Quad9 on it. The VPN is still asked first. Windows asks you first, and you can undo it. |
+      | `DNS via Rule`, own connection not secured | {Connection} is set without encryption | You can set Quad9 on it. The rule is still asked first. Windows asks you first, and you can undo it. |
+      | `No Internet`, DNS servers set by hand | Use this network's own DNS | If the sign-in page will not open, Use automatic DNS takes DNS servers from this network. Windows asks for your approval first. |
+
+      In `DNS Not Secured` and `DNS Partly Secured` the card is directly under the
+      header, above the first-run card, with the tag, an accent border and the
+      filled button; when the change is confirmed first (decision 35) it has no
+      tag, no accent border and an ordinary button. In `DNS via VPN` and `DNS via
+      Rule` it comes after the strip, with no tag and an ordinary button. "Asked
+      second" is said only behind a VPN, where Microsoft's stated order supports
+      it. The button's accessible name stays `Use Quad9`; the card's title and
+      description are read before it and are its help text. While a change runs
+      the card is not shown and the progress stands under the header's text.
+    - **C. The card "A VPN, a work account or DNS rules were found" leaves Home.**
+      The dialog after `Use Quad9` is unchanged. The card "An organization appears
+      to run this PC" stays.
+    - **D. The strip's sentence** is not shown where it would only repeat the
+      header (one row, your own connection, encrypted with no stop); it then
+      shows only in a window too narrow for the drawing. Behind a router:
+      "Readable as far as your router. How lookups travel after that is not
+      known."; "… Encrypted from there to Quad9."; "… Readable from there to
+      Quad9."; "… Quad9 answers beyond it; how lookups reach it is not known."
+      The time of the test and the name a DNS service gives itself are in the
+      hover text and on Details. The VPN sentences are unchanged.
+    - **E. `Change DNS` is `DNS setting`.** The card on Home says what is in use:
+      "In use: Quad9", "In use: Quad9 without malware blocking", "In use:
+      automatic, from your network", "In use: {provider}, set in Windows", "In
+      use: DNS servers set in Windows", "In use: different settings on different
+      connections". The page is a flat list: `Quad9` with `Recommended`, `Quad9
+      without malware blocking`, `Automatic` ("From your network. Usually not
+      encrypted"), and `Your previous settings` when some are saved (what they
+      were, in the same words, when the change history still holds that, and
+      "Saved {day} at {time}"), with `Restore`. The choice in use has no button:
+      a check mark, "In use", and the accent border. When what is in use is none
+      of them, a last row names it. Under the list: "Prefer another provider? Set
+      it in Windows Settings. DNS Guardian still tells you whether your DNS is
+      encrypted.", the middle sentence a link to `ms-settings:network`. Every
+      confirmation, the Windows prompt, the rollback and decision 35 are
+      unchanged, and so is the notification-area menu.
+    - **F and H. `Checked with Quad9`** in place of `Ask Quad9`, with no `Test`
+      button: the result, "Tested today at {time}. One lookup, not every
+      lookup.", and the sentence about forged answers where it applies. Only when
+      the app's own test says Quad9 answered: the link "See Quad9's own check
+      page", then "Opens on.quad9.net in {browser}." ("your browser" when Windows
+      gives no name); the caution, "That page shows what {browser} uses. A browser
+      with its own secure DNS setting, or a VPN, can show a different answer from
+      Windows.", or for Firefox and Brave "{Browser} can use its own DNS service
+      by default. If the page says No, look at DNS over HTTPS in {Browser}'s
+      settings."; the link "Try another browser", which opens the address through
+      Windows' Open with chooser; and "If that page says No while DNS Guardian
+      says Quad9 answered, that browser is not using Windows' DNS. Look for
+      "secure DNS" or "DNS over HTTPS" in its settings." The result card after
+      `Use Quad9` carries the first link and where it opens. The app makes no
+      request itself and never looks into a browser.
+    - **G.** Under `DNS Secured`: "Lookups go to {provider}, encrypted." Where the
+      provider is not known by name: "Lookups go to an unrecognized DNS service,
+      encrypted." (in place of "Unknown" of decision 62, which does not read in
+      this sentence).
+
 
 ### Wording from the mock-ups
 

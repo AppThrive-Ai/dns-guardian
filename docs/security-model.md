@@ -36,6 +36,27 @@ Failure must be visible. Never convert uncertainty into `DNS Secured`. A rollbac
 
 No DNS queries, browsing history, or domain activity are collected by DNS Guardian. Connectivity determination must not depend on AppThrive infrastructure.
 
+### Links that open something outside the app (added 2026-12-11, request 17)
+
+The app opens three things outside itself, each only when its link or button is pressed,
+each through the Windows launcher, and each a fixed address compiled into the app: the
+Windows Settings pages `ms-settings:startupapps` and `ms-settings:network`, and Quad9's
+check page `https://on.quad9.net/`. Nothing typed, nothing read from the PC and nothing
+received from the network goes into an address. The app starts no program by a path
+except its own elevated helper. "Try another browser" passes the same fixed address with
+the request for Windows' own "Open with" chooser; Windows shows the chooser and starts
+what the person picks. None of this runs elevated, and none of it is a step of a DNS
+change.
+
+To name the browser beside the link, the unelevated app asks Windows which app opens
+web addresses (`AssocQueryString` for `https`, friendly app name). The name is shown and
+used to choose between two fixed cautions; it is never used to judge DNS, never kept,
+and never passed to the helper. The app must never read a file in a browser's profile
+or installation, read a browser's settings or policies, list installed browsers, or
+start a browser by the path of its program. In Chrome and Edge the file that holds the
+secure DNS setting also holds the key that protects saved passwords; reading it is what
+password-stealing malware does.
+
 ## External DNS changes
 
 Treat externally observed DNS changes as facts to evaluate, not commands to reverse. DNS Guardian must not enter a configuration tug-of-war with VPNs, DHCP, corporate policy, other security software, or the user. Reevaluate protection, record non-sensitive configuration history, notify on meaningful degradation, and require explicit action before changing DNS.

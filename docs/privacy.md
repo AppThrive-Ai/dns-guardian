@@ -260,9 +260,9 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
   Quad9 answers, `proto.on.quad9.net`, whose answer says how the lookup reached Quad9
   (encrypted over DNS over HTTPS, as plain DNS, and so on). DNS Guardian asks Windows to
   look it up at these moments and at no other (changed on 2026-12-10, later the same day:
-  until then only after `Use Quad9` and when `Test` was pressed): after `Use Quad9`
-  (either service) changed your settings and the change was kept; each time you press
-  `Test` on the card "Ask Quad9" on the Details page; and by itself at the first reading
+  until then only after `Use Quad9` and when `Test` was pressed; changed again on
+  2026-12-11: the `Test` button is gone, and `Check again` does the same): after `Use Quad9`
+  (either service) changed your settings and the change was kept; and by itself at the first reading
   after the app starts, when you choose `Check again`, and after a network or DNS change
   when what the app observed has changed. By itself it is made only while Windows reports
   normal Internet access, at most once a minute (a change within that minute is tested
@@ -306,7 +306,27 @@ What was found that could look like one, and is not:
   yet)". Once one is set, it is a link: Windows opens it in your default browser when you
   select it. DNS Guardian itself contacts none of them.
 - The button that opens Windows' startup settings opens the Windows Settings page
-  `ms-settings:startupapps` on this PC.
+  `ms-settings:startupapps` on this PC. The link "Set it in Windows Settings" on the page
+  DNS setting opens `ms-settings:network` in the same way.
+- **The link to Quad9's own check page (added 2026-12-11).** When DNS Guardian's own test
+  says Quad9 answered, the card "Checked with Quad9" on the Details page, and the result
+  card after `Use Quad9`, show a link, "See Quad9's own check page". Only when you press
+  it, DNS Guardian hands the fixed address `https://on.quad9.net/` to Windows, which opens
+  it in your browser. DNS Guardian makes no request to that page and never reads its
+  answer. Your browser makes the request, so Quad9's web server sees it as it sees any
+  visit: your address, and what your browser sends with every request. "Try another
+  browser" on Details hands the same address to Windows with the request to show its own
+  "Open with" chooser; Windows shows the chooser and starts what you pick there. If you
+  choose "Always" in that chooser, Windows changes your default browser: that is Windows'
+  own setting and your choice, not something DNS Guardian sets.
+- **The name of your default browser (added 2026-12-11).** To say where that link opens
+  ("Opens on.quad9.net in Microsoft Edge."), DNS Guardian asks Windows which app opens web
+  addresses, through Windows' documented default-app lookup, and shows the name it gets.
+  The name is not written to disk, to the history or to a notification, and is sent
+  nowhere. Nothing else is learned of any browser: DNS Guardian reads no file in a
+  browser's profile or installation, no browser setting or policy, does not list the
+  browsers you have, and never starts a browser by the path of its program.
+  Code: `DefaultBrowserName`.
 - The app starts one other program: its own elevated helper, installed beside it.
 - The pipe between the app and the helper is local and denies access from the network.
 
@@ -315,6 +335,7 @@ Consequences worth stating plainly:
 - Connectivity is what Windows reports. DNS Guardian sends no probe of its own.
 - Its only tests of a DNS server are the lookups described above. It does not check for
   updates.
+- A web page is opened only when you press a link, and then by Windows in your browser.
 - After you set a provider, Windows sends your lookups to that provider. That is the
   purpose of the setting, and it is Windows doing it, not DNS Guardian.
 - Quad9 is the one provider DNS Guardian sets. DNS Guardian is not connected with Quad9.

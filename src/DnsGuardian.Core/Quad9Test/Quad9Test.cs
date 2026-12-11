@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace DnsGuardian.Core.Quad9Test;
 
-/// <summary>What the test "Ask Quad9" found.</summary>
+/// <summary>What Quad9's test found.</summary>
 public enum Quad9TestOutcome
 {
     /// <summary>No reply within the time limit, or an error.</summary>
@@ -45,7 +45,7 @@ public sealed record Quad9TestReport(Quad9TestOutcome Outcome, string Sentence, 
 }
 
 /// <summary>
-/// The test "Ask Quad9": one lookup that only Quad9 answers, to see whether Quad9 answers
+/// Quad9's test, shown on Details as "Checked with Quad9": one lookup that only Quad9 answers, to see whether Quad9 answers
 /// this PC's lookups and how the lookup reached it (request 11; owner, 2026-12-10).
 /// </summary>
 /// <remarks>
@@ -84,7 +84,7 @@ public static partial class Quad9ProtocolTest
     public const string EncryptedOnTheWaySentence = "It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.";
 
     /// <summary>The caption under every result.</summary>
-    public const string CaptionUnderEveryResult = "One lookup, just now. It shows this lookup, not every lookup.";
+    public const string CaptionUnderEveryResult = "One lookup, not every lookup.";
 
     /// <summary>
     /// The second caption under every result. It holds for Quad9's own test as well as

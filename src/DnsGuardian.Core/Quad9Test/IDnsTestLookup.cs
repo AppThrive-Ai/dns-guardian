@@ -23,7 +23,7 @@ public sealed record DnsTestLookupResult(DnsTestLookupOutcome Outcome, IReadOnly
 }
 
 /// <summary>
-/// Asks Windows to make the two lookups of the test "Ask Quad9", through its normal
+/// Asks Windows to make the two lookups of Quad9's test, through its normal
 /// resolver.
 /// </summary>
 /// <remarks>

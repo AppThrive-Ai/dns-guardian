@@ -167,6 +167,14 @@ public sealed record LookupPathLine(
 /// </param>
 public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int LinesNotShown, IReadOnlyList<string> Explainer, string SpokenExplainer)
 {
+    /// <summary>
+    /// The sentence shown only where the drawing is not: in a window too narrow for
+    /// it. Set when <see cref="Explainer"/> is left empty because it would only repeat
+    /// Home's header (request 17, part D); the card must still say something when its
+    /// drawing gives way.
+    /// </summary>
+    public IReadOnlyList<string> ExplainerInPlaceOfTheDrawing { get; init; } = [];
+
     /// <summary>The most rows the strip draws.</summary>
     public const int MostLinesShown = 4;
 
@@ -359,15 +367,36 @@ public static class LookupPathDescriber
             spokenExplainer = string.Join(" ", explainer);
         }
 
-        return new LookupPathStrip(linesShown, Math.Max(0, lines.Count - LookupPathStrip.MostLinesShown), explainer, spokenExplainer);
+        // One row, the person's own connection, encrypted all the way with no stop:
+        // the sentence would only repeat the header ("Lookups go to Quad9,
+        // encrypted."), so it is not shown, and not read: the row's own words say it.
+        IReadOnlyList<string> explainerInPlaceOfTheDrawing = [];
+        bool doesTheSentenceOnlyRepeatTheHeader = hasInternetAccess
+            && isOwnConnectionAskedFirst
+            && lines.Count == 1
+            && ownRows.Count == 1
+            && lines[0] is { Stops.Count: 1 } onlyLine
+            && onlyLine.Stretches[0] == PathStretchMark.Encrypted;
+        if (doesTheSentenceOnlyRepeatTheHeader)
+        {
+            explainerInPlaceOfTheDrawing = DescribeSentences(homeSummary, vpnAskedFirst, isRuleAskedFirst, ownRows, lines, testReport, testedAt, hasInternetAccess);
+            explainer = [];
+            spokenExplainer = string.Empty;
+        }
+
+        return new LookupPathStrip(linesShown, Math.Max(0, lines.Count - LookupPathStrip.MostLinesShown), explainer, spokenExplainer)
+        {
+            ExplainerInPlaceOfTheDrawing = explainerInPlaceOfTheDrawing,
+        };
     }
 
     /// <summary>
-    /// The lines under <c>Use Quad9</c> when Quad9 already answers through the router:
+    /// The reason on Home's card with <c>Use Quad9</c> when Quad9 already answers through the router:
     /// the current test says Quad9 answered, the first stop is on the local network,
     /// and Windows holds no encryption for it. The button stays the recommended action
     /// there, because the first stretch is still readable; its reason changes (owner,
-    /// 2026-12-10). Null in every other case: the ordinary lines then stand.
+    /// 2026-12-10). Null in every other case: the ordinary words then stand
+    /// (<see cref="HomeRecommendationDescriber"/>).
     /// </summary>
     public static string? DescribeUseQuad9WhenQuad9AlreadyAnswers(HomeSummary homeSummary, Quad9TestReport? testReport)
     {
@@ -386,7 +415,7 @@ public static class LookupPathDescriber
         return isApplicable ? UseQuad9WhenQuad9AlreadyAnswers : null;
     }
 
-    /// <summary>The first line under <c>Use Quad9</c> when Quad9 already answers through the router.</summary>
+    /// <summary>The reason on the card with <c>Use Quad9</c> when Quad9 already answers through the router.</summary>
     public const string UseQuad9WhenQuad9AlreadyAnswers =
         "Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted.";
 
@@ -615,28 +644,29 @@ public static class LookupPathDescriber
         }
 
         // A first stop on the local network. What lies beyond it comes from the test.
-        string stop = ownRow.ProviderLabel.StartsWith("Your router", StringComparison.Ordinal) ? "the router" : "the server on your network";
+        // One short line (request 17, part D): the time of the test and the name the
+        // DNS service gives itself are in the hover text and on Details, not here.
+        string stop = ownRow.ProviderLabel.StartsWith("Your router", StringComparison.Ordinal) ? "your router" : "the server on your network";
         string asFarAsTheStop = ownLine.Stretches[0] switch
         {
             PathStretchMark.Encrypted => $"Encrypted from this PC as far as {stop}.",
             PathStretchMark.EncryptedWithFallback => $"Encrypted from this PC as far as {stop}, unless Windows falls back to unencrypted DNS.",
-            PathStretchMark.Readable => $"Readable on your network as far as {stop}.",
+            PathStretchMark.Readable => $"Readable as far as {stop}.",
             _ => $"As far as {stop}, not known.",
         };
         string beyond = testReport?.Outcome switch
         {
             Quad9TestOutcome.AnsweredOverDnsOverHttps or Quad9TestOutcome.AnsweredOverDnsOverTls or Quad9TestOutcome.AnsweredOverDnsCrypt =>
-                $"Encrypted from there to Quad9, as Quad9 reported at {testedAt}.",
-            Quad9TestOutcome.AnsweredOverPlainDns => $"Readable from there to Quad9, as Quad9 reported at {testedAt}.",
-            Quad9TestOutcome.AnsweredNotRecognized => $"Beyond it Quad9 answers, as Quad9 reported at {testedAt}; how lookups reach it is not known.",
-            Quad9TestOutcome.AnotherServiceAnswered when testReport.NameTheDnsServiceGivesItself is string name =>
-                testReport.ProviderOfThatName is string provider
-                    ? $"Beyond it, the DNS service names itself {name} ({provider}); how lookups reach it is not known."
-                    : $"Beyond it, the DNS service names itself {name}; how lookups reach it is not known.",
-            _ => "Beyond it, not known.",
+                "Encrypted from there to Quad9.",
+            Quad9TestOutcome.AnsweredOverPlainDns => "Readable from there to Quad9.",
+            Quad9TestOutcome.AnsweredNotRecognized => "Quad9 answers beyond it; how lookups reach it is not known.",
+            _ => HowLookupsTravelAfterThatIsNotKnown,
         };
-        return [asFarAsTheStop, beyond];
+        return [$"{asFarAsTheStop} {beyond}"];
     }
+
+    /// <summary>The strip's words for what lies beyond a first stop on the local network when nothing tells the app.</summary>
+    public const string HowLookupsTravelAfterThatIsNotKnown = "How lookups travel after that is not known.";
 
     /// <summary>
     /// The mark on a VPN's stretch: encrypted only where the tunnel's driver cannot

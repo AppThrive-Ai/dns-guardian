@@ -192,7 +192,7 @@ public sealed class Quad9ProtocolTestTests
         foreach (FakeTestLookup lookup in (FakeTestLookup[])[new() { Quad9Reply = Answered(["doh"]) }, new() { Quad9Reply = NameDoesNotExist }, new()])
         {
             Assert.Equal(
-                ["One lookup, just now. It shows this lookup, not every lookup.", "An answer that arrived over an unencrypted stretch could be forged by someone on that stretch."],
+                ["One lookup, not every lookup.", "An answer that arrived over an unencrypted stretch could be forged by someone on that stretch."],
                 (await Quad9ProtocolTest.RunAsync(lookup, true, null, TimeLimit)).Captions);
         }
     }

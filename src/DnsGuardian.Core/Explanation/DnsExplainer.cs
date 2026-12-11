@@ -294,7 +294,7 @@ public static class DnsExplainer
 
         if (canUserImproveOwnConnection)
         {
-            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open Change DNS and choose Use automatic DNS, sign in, and check again.");
+            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open DNS setting and choose Automatic, sign in, and check again.");
         }
 
         if (isVpnWithoutEncryptionSettingActive)

@@ -1,0 +1,183 @@
+using System.Net;
+using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.Evaluation;
+using DnsGuardian.Core.Monitoring;
+using DnsGuardian.Core.Observation;
+using DnsGuardian.Core.Profiles;
+
+namespace DnsGuardian.Core.DnsChange;
+
+/// <summary>What Windows holds as the DNS setting of the person's active Wi-Fi and Ethernet connections, as one of a few kinds.</summary>
+public enum DnsSettingKind
+{
+    /// <summary>No active Wi-Fi or Ethernet connection was found, so nothing is in use.</summary>
+    NoConnection = 0,
+
+    /// <summary>Exactly what <c>Use Quad9</c> sets.</summary>
+    Quad9 = 1,
+
+    /// <summary>Exactly what <c>Quad9 without malware blocking</c> sets.</summary>
+    Quad9WithoutMalwareBlocking = 2,
+
+    /// <summary>DNS servers come from the network, with no encrypted-DNS settings.</summary>
+    Automatic = 3,
+
+    /// <summary>The servers of one recognized provider, set in Windows.</summary>
+    ProviderSetInWindows = 4,
+
+    /// <summary>DNS servers set in Windows that are not all of one recognized provider.</summary>
+    ServersSetInWindows = 5,
+
+    /// <summary>The connections do not all have the same setting.</summary>
+    DifferentOnDifferentConnections = 6,
+}
+
+/// <summary>The DNS setting in use, as a kind and in words.</summary>
+/// <param name="Kind">Which kind it is.</param>
+/// <param name="Name">
+/// The words after "In use: " on Home's card: "Quad9", "automatic, from your network",
+/// "Cloudflare, set in Windows", "DNS servers set in Windows", "different settings on
+/// different connections".
+/// </param>
+public sealed record DnsSettingInUse(DnsSettingKind Kind, string Name)
+{
+    /// <summary>The description of Home's card <c>DNS setting</c>.</summary>
+    public string DescriptionOnHome => Kind == DnsSettingKind.NoConnection ? Name : $"In use: {Name}";
+
+    /// <summary>The same words as the title of a row, with a capital first letter.</summary>
+    public string NameAsTitle => char.ToUpperInvariant(Name[0]) + Name[1..];
+}
+
+/// <summary>
+/// Says which DNS setting is in use and what the saved previous settings were (request
+/// 17, part E). Pure: it restates what was observed and what the change history already
+/// holds. It reads nothing, stores nothing, and decides nothing about a change.
+/// </summary>
+public static class DnsSettingDescriber
+{
+    /// <summary>The words for DNS servers that come from the network.</summary>
+    public const string AutomaticFromYourNetwork = "automatic, from your network";
+
+    /// <summary>The second choice as its row on the DNS setting page names it.</summary>
+    private const string Quad9WithoutMalwareBlocking = "Quad9 without malware blocking";
+
+    private const string ServersSetInWindows = "DNS servers set in Windows";
+
+    private const string DifferentSettings = "different settings on different connections";
+
+    /// <summary>
+    /// The setting in use on the connections DNS Guardian changes: the person's active
+    /// Wi-Fi and Ethernet connections.
+    /// </summary>
+    /// <param name="observation">What was read from Windows.</param>
+    /// <param name="recognizedProviders">The providers DNS Guardian knows by name.</param>
+    public static DnsSettingInUse Describe(DnsObservation observation, IReadOnlyList<DnsProvider> recognizedProviders)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+        ArgumentNullException.ThrowIfNull(recognizedProviders);
+
+        List<ObservedNetworkAdapter> connections = observation.ManagementCandidates.ToList();
+        if (connections.Count == 0)
+        {
+            return new DnsSettingInUse(DnsSettingKind.NoConnection, "No active Wi-Fi or Ethernet connection");
+        }
+
+        // The same checks that decide whether a choice's button is shown, so that the
+        // card on Home and the page never disagree.
+        if (DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9Secure))
+        {
+            return new DnsSettingInUse(DnsSettingKind.Quad9, DnsProfile.Quad9Secure.DisplayName);
+        }
+
+        if (DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9WithoutMalwareBlocking))
+        {
+            return new DnsSettingInUse(DnsSettingKind.Quad9WithoutMalwareBlocking, Quad9WithoutMalwareBlocking);
+        }
+
+        if (DnsChangeOffers.IsAutomaticDnsInUse(observation))
+        {
+            return new DnsSettingInUse(DnsSettingKind.Automatic, AutomaticFromYourNetwork);
+        }
+
+        return DescribeConfigurations(connections.Select(RecordedAdapterDnsConfiguration.FromObservedAdapter).ToList(), recognizedProviders);
+    }
+
+    /// <summary>
+    /// What the saved previous settings were and when they were saved, for the row
+    /// <c>Your previous settings</c>, or null when none are saved.
+    /// </summary>
+    /// <remarks>
+    /// The app's own note of a kept change holds the time and the connections, and no
+    /// address (<see cref="KeptDnsChange"/>). What the settings were is taken from the
+    /// change history's entry of that same change, when the history still holds it; a
+    /// cleared history leaves only the time. The elevated helper holds the settings a
+    /// restore puts back and does not read any of this.
+    /// </remarks>
+    /// <param name="keptChange">The app's note, or null when there is none.</param>
+    /// <param name="recentChanges">The change history.</param>
+    /// <param name="recognizedProviders">The providers DNS Guardian knows by name.</param>
+    /// <param name="now">The current time, in the time zone the times are to be shown in.</param>
+    /// <param name="formatProvider">The culture whose time and date formats are used.</param>
+    public static string? DescribePreviousSettings(
+        KeptDnsChange? keptChange,
+        IReadOnlyList<DnsConfigurationChangeEvent> recentChanges,
+        IReadOnlyList<DnsProvider> recognizedProviders,
+        DateTimeOffset now,
+        IFormatProvider formatProvider)
+    {
+        ArgumentNullException.ThrowIfNull(recentChanges);
+        ArgumentNullException.ThrowIfNull(recognizedProviders);
+
+        if (keptChange is null)
+        {
+            return null;
+        }
+
+        string saved = $"Saved {Home.HomeDescriber.DescribeDayAndTime(keptChange.MadeAtUtc, now, formatProvider)}";
+        List<RecordedAdapterDnsConfiguration> settingsBeforeTheChange = recentChanges
+            .Where(change => change.Attribution == DnsChangeAttribution.DnsGuardian
+                && change.ObservedAtUtc == keptChange.MadeAtUtc
+                && change.PreviousConfiguration is not null
+                && keptChange.AdapterIds.Contains(change.NewConfiguration.AdapterId))
+            .Select(change => change.PreviousConfiguration!)
+            .ToList();
+        return settingsBeforeTheChange.Count == 0
+            ? saved
+            : $"{DescribeConfigurations(settingsBeforeTheChange, recognizedProviders).NameAsTitle}. {saved}";
+    }
+
+    private static DnsSettingInUse DescribeConfigurations(List<RecordedAdapterDnsConfiguration> configurations, IReadOnlyList<DnsProvider> recognizedProviders)
+    {
+        List<DnsSettingInUse> settings = configurations
+            .Select(configuration => DescribeConfiguration(configuration, recognizedProviders))
+            .ToList();
+        return settings.Select(setting => setting.Name).Distinct(StringComparer.Ordinal).Count() == 1
+            ? settings[0]
+            : new DnsSettingInUse(DnsSettingKind.DifferentOnDifferentConnections, DifferentSettings);
+    }
+
+    private static DnsSettingInUse DescribeConfiguration(RecordedAdapterDnsConfiguration configuration, IReadOnlyList<DnsProvider> recognizedProviders)
+    {
+        List<RecordedDnsServer> servers = [.. configuration.Ipv4Servers, .. configuration.Ipv6Servers];
+        bool isSetByHand = configuration.Ipv4DnsServerSource == DnsServerSource.ManuallyConfigured
+            || configuration.Ipv6DnsServerSource == DnsServerSource.ManuallyConfigured;
+        bool hasEncryptionSettings = servers.Any(server => server.EncryptionConfiguration != DnsServerEncryptionConfiguration.NotConfigured);
+        if (!isSetByHand && !hasEncryptionSettings)
+        {
+            return new DnsSettingInUse(DnsSettingKind.Automatic, AutomaticFromYourNetwork);
+        }
+
+        // One provider's name only when every server is that provider's. The history
+        // file can be edited by any program running as the user, so an address that
+        // does not parse is simply not recognized.
+        List<string?> providerNames = servers
+            .Select(server => IPAddress.TryParse(server.ServerAddress, out IPAddress? serverAddress)
+                ? recognizedProviders.FirstOrDefault(provider => provider.ServerAddresses.Contains(serverAddress))?.ProviderName
+                : null)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        return providerNames is [string providerName]
+            ? new DnsSettingInUse(DnsSettingKind.ProviderSetInWindows, $"{providerName}, set in Windows")
+            : new DnsSettingInUse(DnsSettingKind.ServersSetInWindows, ServersSetInWindows);
+    }
+}

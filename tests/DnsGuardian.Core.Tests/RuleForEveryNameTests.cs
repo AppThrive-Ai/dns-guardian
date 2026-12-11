@@ -65,7 +65,6 @@ public sealed class RuleForEveryNameTests
         Assert.Equal(DnsProtectionState.DnsViaRule, evaluation.StateAtTheTop);
         Assert.Equal("DNS via Rule", summary.StateTitle);
         Assert.Equal("A rule sends every lookup elsewhere first", summary.StateSentence);
-        Assert.Equal("Rule for every name", summary.CheckedCaption);
         Assert.Equal(
             $"A rule on this PC sends every lookup to {expectedWhere} first. DNS Guardian cannot see how they are handled there. Windows looks at such rules before your connections' own DNS servers, and this one is for every name.",
             summary.WhySentence);

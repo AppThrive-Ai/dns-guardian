@@ -140,9 +140,6 @@ public sealed class VpnLookupsTests
         Assert.Equal(DnsProtectionState.DnsSecured, summary.State);
         Assert.Equal(DnsProtectionState.DnsViaVpn, summary.StateAtTheTop);
         Assert.Equal("Windows asks a VPN first for your lookups", summary.StateSentence);
-        // Home names the VPN as Windows names its device (request 16); the test
-        // adapters all carry this description. The adapter's name stays elsewhere.
-        Assert.Equal("Test adapter description", summary.CheckedCaption);
         Assert.Equal("Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.", summary.WhySentence);
         Assert.Equal("DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeStateLine(evaluation));
         Assert.Equal("DNS Guardian: DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeForTooltip(evaluation));
@@ -189,9 +186,7 @@ public sealed class VpnLookupsTests
 
         Assert.Equal(DnsProtectionState.DnsSecured, summary.StateAtTheTop);
         Assert.Equal("DNS Secured", summary.StateTitle);
-        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9", summary.StateSentence.TrimEnd('.'));
-        // The sentence names the provider, so the caption is only when DNS was checked.
-        Assert.Equal(string.Empty, summary.CheckedCaption);
+        Assert.Equal("Lookups go to Quad9, encrypted", summary.StateSentence.TrimEnd('.'));
     }
 
     [Fact]
@@ -224,7 +219,7 @@ public sealed class VpnLookupsTests
         Assert.Equal(4, card.NamesAskedFor.Count);
 
         // The sentence of request 9 is for a VPN that only uses its own DNS.
-        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9", summary.StateSentence.TrimEnd('.'));
+        Assert.Equal("Lookups go to Quad9, encrypted", summary.StateSentence.TrimEnd('.'));
         Assert.Equal(["Wi-Fi and Ethernet", "VPN or virtual network"], [summary.DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet), summary.DescribeGroupHeading(HomeConnectionGroup.VpnOrVirtualNetwork)]);
     }
 

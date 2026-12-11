@@ -33,28 +33,23 @@ public static class OrganizationManagementDescriber
     /// decisions 4 and 24). The card links to the Details page, where every sign is listed.
     /// </summary>
     /// <remarks>
-    /// The stronger signs, of an organization running the PC, are shown in every state.
-    /// The weaker ones (a VPN, a work account, DNS rules) are common on personal PCs, so
-    /// they are shown only when Home offers the change they are about. This decides what
-    /// Home shows and nothing else: the Details page lists the signs either way, and the
-    /// confirmation before a change does not depend on this card.
+    /// Only the stronger signs, of an organization running the PC, have a card. The
+    /// weaker ones (a VPN, a work account, DNS rules) are common on personal PCs; their
+    /// card stood on Home before anything was asked for and was removed (request 17,
+    /// part C). The same warning is shown in the dialog after <c>Use Quad9</c> is
+    /// pressed, and the confirmation before a change does not depend on any card.
+    /// Technical details lists the signs either way.
     /// </remarks>
     /// <param name="assessment">What the signs found on this PC amount to.</param>
-    /// <param name="homeOffersUseQuad9">Whether Home offers <c>Use Quad9</c> now.</param>
-    public static OrganizationHomeCard? DescribeHomeCard(OrganizationManagementAssessment assessment, bool homeOffersUseQuad9)
+    public static OrganizationHomeCard? DescribeHomeCard(OrganizationManagementAssessment assessment)
     {
         ArgumentNullException.ThrowIfNull(assessment);
 
-        return assessment.Likelihood switch
-        {
-            OrganizationManagementLikelihood.Likely => new OrganizationHomeCard(
+        return assessment.Likelihood == OrganizationManagementLikelihood.Likely
+            ? new OrganizationHomeCard(
                 "An organization appears to run this PC",
-                "It may need this PC's DNS left as it is. Ask your IT administrator before changing it."),
-            OrganizationManagementLikelihood.Possible when homeOffersUseQuad9 => new OrganizationHomeCard(
-                "A VPN, a work account or DNS rules were found",
-                "They may depend on the current DNS settings. DNS Guardian asks you to confirm before it sets Quad9."),
-            _ => null,
-        };
+                "It may need this PC's DNS left as it is. Ask your IT administrator before changing it.")
+            : null;
     }
 
     /// <summary>Every sign found, one per line. Empty when there is none.</summary>

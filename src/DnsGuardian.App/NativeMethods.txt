@@ -49,3 +49,4 @@ TTS_ALWAYSTIP
 MonitorFromPoint
 GetMonitorInfo
 GetForegroundWindow
+AssocQueryString
