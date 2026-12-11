@@ -2836,12 +2836,12 @@ public sealed partial class MainWindow : Window
         DnsConfigurationChangeEvent? latestChange = monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null;
         CheckedRun.Text = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
 
-        // Middle dots divide the three parts. The space before each dot does not break,
-        // so no row begins with a dot; nor does the space after the last one, so the
-        // link stays with the words before it when the line wraps.
+        // The last change is a line of its own under "Checked". A middle dot divides it
+        // from the link; the spaces around the dot do not break, so the link stays with
+        // the words before it when the line wraps.
         const char spaceThatDoesNotBreak = (char)0x00A0;
         const char middleDot = (char)0x00B7;
-        LastChangeRun.Text = $"{spaceThatDoesNotBreak}{middleDot} {HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
+        LastChangeRun.Text = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 

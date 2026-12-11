@@ -2072,6 +2072,13 @@ section holds.
       enough, as in the window the app sizes for itself; it goes under the text only
       where the card is too narrow, as in the narrowest window.
 
+66. **The header's small text is two lines (owner, 2026-12-11, after build
+    0.1.1142.0).** "Checked today at {time}" with `Check again` is one line; the last
+    change with the link `History` is the line under it. Part A of decision 64 made
+    them one line divided by middle dots; the owner: "keep them separate." The middle
+    dot between "Checked" and the last change is gone; the one before `History` stays.
+    Tab order, names and Alt+C are unchanged.
+
 
 ### Wording from the mock-ups
 
