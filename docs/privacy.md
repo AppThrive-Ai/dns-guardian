@@ -148,6 +148,12 @@ stop, the same three things (adapter, its name, the number of names) are also ke
 "A VPN is now asked for some names" was removed the same day. The names themselves are
 still shown in the window only and kept only in memory.
 
+Changed on 2026-12-11: of the name a rule is stored under, DNS Guardian now reads whether
+it starts with `DNS_RESILIENCY_`, the label Windows gives rules it makes for its own use.
+Only that yes or no is kept, in memory; the stored name itself is not kept, shown or
+written anywhere. A rule under that label, for particular names, is described as such on
+Details and is not counted as a sign of a VPN or an organization.
+
 Changed on 2026-12-11: these questions are asked of Windows every time DNS Guardian reads
 the DNS settings (at start, at `Check again`, and after a network or DNS change). Until
 then they were asked only at start, at `Check again` and before a provider is set, so

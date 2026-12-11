@@ -119,7 +119,14 @@ public static class OrganizationManagementAssessor
             ambiguousSigns.Add(ManagedEnvironmentFindingKind.WorkAccountRegistered);
         }
 
-        if (signals.LocalNameResolutionRuleCount > 0)
+        // Rules stored under the name Windows gives rules it makes for its own use are
+        // not a sign of a VPN or an organization: Windows 11 was seen to hold one on a
+        // PC where nobody had set a rule (acceptance run on build 0.1.1143.0), and the
+        // card on Home then lost Recommended and every change to Quad9 asked first.
+        // Every other local rule counts as before. The two numbers are read a moment
+        // apart; if they disagree, the rule counts.
+        int rulesWindowsOwnByTheirName = observation.NameResolutionRules.Count(rule => rule.IsWindowsOwnByItsName);
+        if (signals.LocalNameResolutionRuleCount > rulesWindowsOwnByTheirName)
         {
             ambiguousSigns.Add(ManagedEnvironmentFindingKind.LocalNameResolutionRules);
         }

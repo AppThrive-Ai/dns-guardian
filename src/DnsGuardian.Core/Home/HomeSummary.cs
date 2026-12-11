@@ -806,7 +806,11 @@ public static class HomeDescriber
     /// </summary>
     private static HomeRuleCard DescribeRule(NameResolutionRule rule)
     {
-        string whereItIsSet = rule.IsSetByPolicy ? "Set by policy" : "Set on this PC";
+        // A rule under Windows' own label says so, and what that is worth: the name is
+        // what is seen, who made the rule is not (owner, 2026-12-11).
+        string whereItIsSet = rule.IsWindowsOwnByItsName
+            ? $"Set on this PC under a name Windows gives rules it makes for its own use ({NameResolutionRule.WindowsOwnRuleLabel})"
+            : rule.IsSetByPolicy ? "Set by policy" : "Set on this PC";
         string servers = JoinWithAnd(rule.DnsServers.Select(serverAddress => serverAddress.ToString()).ToList());
         List<string> names = rule.Names.Select(name => name.TrimStart('.')).Where(name => name.Length > 0).ToList();
 
@@ -836,6 +840,10 @@ public static class HomeDescriber
             new("Set", rule.IsSetByPolicy ? "By policy" : "On this PC"),
             new("Set by", "Not identified"),
         ];
+        if (rule.IsWindowsOwnByItsName)
+        {
+            facts.Add(new("Name", $"Starts with {NameResolutionRule.WindowsOwnRuleLabel}, as rules Windows makes for its own use do"));
+        }
 
         return new HomeRuleCard(
             title,

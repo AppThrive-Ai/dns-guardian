@@ -2092,6 +2092,24 @@ section holds.
       also not for the second before a reading has settled ("Set Quad9 on this PC
       too" for about a second after a rule to Quad9 was removed).
 
+68. **A rule Windows makes for itself has its own description (owner, 2026-12-11).**
+    Windows 11 was seen to hold a name-resolution rule for one of Windows Update's
+    hosts on a PC where nobody had set a rule; the app took it for a sign of a VPN.
+    A rule stored on this PC under a name that starts with `DNS_RESILIENCY_`, for
+    particular names:
+    - On Details, under "Name-resolution rules", its card reads "Rule for 1 name" /
+      "Sends lookups of {names} to {server}. Set on this PC under a name Windows gives
+      rules it makes for its own use (DNS_RESILIENCY). Not managed by DNS Guardian."
+      Its rows are those of every rule ("Set by: Not identified") and one more: "Name:
+      Starts with DNS_RESILIENCY, as rules Windows makes for its own use do".
+    - It is not counted as a sign of a VPN or an organization. With no other sign the
+      card on Home keeps `Recommended`, the accent border and the filled button, and
+      `Use Quad9` goes straight to the Windows prompt.
+    - The words say what the rule is named, never that Windows made it: the name is a
+      label, not proof. A rule for every name, a rule set by policy and every other
+      local rule are described and counted as before.
+    - Technical details says how many local rules carry the label.
+
 
 ### Wording from the mock-ups
 

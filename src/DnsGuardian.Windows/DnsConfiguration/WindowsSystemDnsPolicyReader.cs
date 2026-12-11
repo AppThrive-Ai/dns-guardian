@@ -90,7 +90,9 @@ public sealed class WindowsSystemDnsPolicyReader : ISystemDnsPolicyReader
             NameResolutionRule? rule = InterpretRule(ruleKey?.GetValue(RuleNamesValueName), ruleKey?.GetValue(RuleDnsServersValueName), BestInterfaceReader.TryFindAdapterId);
             if (rule is not null)
             {
-                rules.Add(rule with { IsSetByPolicy = isSetByPolicy });
+                // Of the name the rule is stored under, only whether it carries Windows'
+                // own label is kept (NameResolutionRule.IsStoredUnderWindowsOwnLabel).
+                rules.Add(rule with { IsSetByPolicy = isSetByPolicy, IsStoredUnderWindowsOwnLabel = NameResolutionRule.IsWindowsOwnRuleName(ruleKeyName) });
             }
         }
 

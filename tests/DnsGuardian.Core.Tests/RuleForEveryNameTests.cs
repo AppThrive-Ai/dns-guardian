@@ -162,6 +162,58 @@ public sealed class RuleForEveryNameTests
     }
 
     [Fact]
+    public void ARuleUnderWindowsOwnLabel_HasItsOwnDescription_AndIsStillNotSaidToBeMadeByWindows()
+    {
+        // Seen on a guest where nobody had set a rule (acceptance run on build 0.1.1143.0).
+        NameResolutionRule windowsOwnRule = new(["fe3cr.delivery.mp.microsoft.com"], [IPAddress.Parse("162.159.36.2")], SecuredEthernet.AdapterId)
+        {
+            IsStoredUnderWindowsOwnLabel = true,
+        };
+        DnsObservation observation = Observe([SecuredEthernet], windowsOwnRule);
+
+        HomeRuleCard card = Assert.Single(HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false).OtherNameResolutionRules);
+
+        Assert.Equal("Rule for 1 name", card.Title);
+        Assert.Equal(
+            "Sends lookups of fe3cr.delivery.mp.microsoft.com to 162.159.36.2. Set on this PC under a name Windows gives rules it makes for its own use (DNS_RESILIENCY). Not managed by DNS Guardian.",
+            card.Description);
+        Assert.Equal(
+            [
+                new("Names", "fe3cr.delivery.mp.microsoft.com"),
+                new("DNS servers", "162.159.36.2"),
+                new("Set", "On this PC"),
+                new("Set by", "Not identified"),
+                new("Name", "Starts with DNS_RESILIENCY, as rules Windows makes for its own use do"),
+            ],
+            card.Facts);
+    }
+
+    [Theory]
+    [InlineData("DNS_RESILIENCY_fe3cr.delivery.mp.microsoft.com", true)]
+    [InlineData("dns_resiliency_example.net", true)]
+    [InlineData("DNS_RESILIENCY", false)]
+    [InlineData("DNS_RESILIENCYexample", false)]
+    [InlineData("{9c0e2f6e-9d0b-4f6f-8e1a-0d7a3b1c2d3e}", false)]
+    [InlineData("My DNS_RESILIENCY_ rule", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void WindowsOwnLabel_IsTheStartOfTheStoredName(string? storedRuleName, bool isWindowsOwn)
+    {
+        Assert.Equal(isWindowsOwn, NameResolutionRule.IsWindowsOwnRuleName(storedRuleName));
+    }
+
+    [Fact]
+    public void TheLabelCountsForNothing_OnARuleForEveryName_OrOneSetByPolicy()
+    {
+        NameResolutionRule labelled = new(["example.net"], [IPAddress.Parse("10.0.0.53")], null) { IsStoredUnderWindowsOwnLabel = true };
+
+        Assert.True(labelled.IsWindowsOwnByItsName);
+        Assert.False((labelled with { IsSetByPolicy = true }).IsWindowsOwnByItsName);
+        Assert.False((labelled with { Names = ["."] }).IsWindowsOwnByItsName);
+        Assert.False((labelled with { IsStoredUnderWindowsOwnLabel = false }).IsWindowsOwnByItsName);
+    }
+
+    [Fact]
     public void ARuleForSomeNamesThatAVpnReaches_IsOnThatVpnsCard_NotInTheList()
     {
         NetworkAdapterDnsConfiguration tailscale = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Tailscale");

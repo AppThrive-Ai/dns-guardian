@@ -449,6 +449,8 @@ Do not rely on interface index as a stable identity.
 
 (Revised 2026-12-10 by the owner, request 14; belongs to section 14B.) For a configuration change DNS Guardian did not make, the history, the "Last change" line and the notification say how the change came about as far as the connection's recorded settings before and after show it: changed by the network; switched to automatic, set, or changed on this PC, outside DNS Guardian; only the encryption setting changed; first seen; or that how it changed is not known; and that it happened while DNS Guardian was not running, when it was found at the first reading after a start. This replaces "origin unknown". The attribution rule is unchanged: no program is ever named or guessed, nothing is inferred from what happened at the same time, and nothing new is read to find out more.
 
+(Added 2026-12-11 by the owner; belongs to sections 16 and 17.) A name-resolution rule that Windows stores under the label it gives rules it makes for its own use (a name that starts with `DNS_RESILIENCY_`), for particular names, has its own description on Details and is not a sign of a VPN or an organization: by itself it does not take `Recommended` from the card on Home and does not make `Use Quad9` ask first. The label is what is seen, not proof of who made the rule, and the app says so: "Set by: Not identified". Every other rule set on this PC, any rule for every name, and any rule set by policy count as before (`docs/security-model.md`, "Organization and VPN signals").
+
 ## 21. DNS-specific verification
 
 After Windows connectivity is established, evaluate DNS security separately.

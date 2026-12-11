@@ -272,6 +272,17 @@ helper reads the settings itself, and decides for itself whether anything is cha
   changes does so by not giving users administrator rights, not through DNS Guardian.
 - A signal that cannot be read is unknown and counts for nothing, so a failed read can hide
   a sign but can never invent one.
+- Risk decision (owner, 2026-12-11): a name-resolution rule stored on this PC under a name
+  that starts with `DNS_RESILIENCY_` is not counted as a sign, when it is for particular
+  names. Windows 11 was seen to store such a rule for one of Windows Update's hosts on a PC
+  where nobody had set a rule, and the question before `Use Quad9` then spoke of a VPN the
+  PC did not have. The name is a label, not proof: a program with administrator rights
+  can store its rule under such a name, and the question is then not asked for that rule
+  alone. That program could change DNS itself, and the question is advice, not
+  enforcement, so nothing is lost that was protected. The app never says Windows made the
+  rule; Details says what the rule is named and "Set by: Not identified". A rule for every
+  name and a rule set by policy count whatever they are named, and the label never
+  decides the state or who is said to have changed DNS.
 
 ## Release gates for changing DNS: status
 

@@ -141,6 +141,39 @@ public sealed class OrganizationManagementAssessorTests
         Assert.Equal([ManagedEnvironmentFindingKind.DomainJoined, ManagedEnvironmentFindingKind.LocalNameResolutionRules], assessment.Findings);
     }
 
+    [Fact]
+    public void ARuleUnderWindowsOwnLabel_IsNoSignOfAVpnOrAnOrganization()
+    {
+        // Windows 11 was seen to hold such a rule on a PC where nobody had set one
+        // (acceptance run on build 0.1.1143.0). The card on Home lost Recommended.
+        NameResolutionRule windowsOwnRule = new(["fe3cr.delivery.mp.microsoft.com"], [IPAddress.Parse("162.159.36.2")], null) { IsStoredUnderWindowsOwnLabel = true };
+        DnsObservation observation = ObserveEthernetOnly() with { NameResolutionRules = [windowsOwnRule] };
+
+        OrganizationManagementAssessment assessment = OrganizationManagementAssessor.Assess(PersonalPc with { LocalNameResolutionRuleCount = 1 }, observation);
+
+        Assert.Equal(OrganizationManagementLikelihood.NoIndication, assessment.Likelihood);
+        Assert.Empty(assessment.Findings);
+        Assert.Null(OrganizationManagementDescriber.ComposeWarningBeforeUsingProvider(assessment, "Quad9"));
+    }
+
+    [Fact]
+    public void AnyOtherLocalRule_StillCounts_AlsoBesideOneUnderWindowsOwnLabel()
+    {
+        NameResolutionRule windowsOwnRule = new(["fe3cr.delivery.mp.microsoft.com"], [IPAddress.Parse("162.159.36.2")], null) { IsStoredUnderWindowsOwnLabel = true };
+        DnsObservation observation = ObserveEthernetOnly() with { NameResolutionRules = [windowsOwnRule] };
+
+        // Two rules are stored and only one carries the label.
+        Assert.Equal(
+            [ManagedEnvironmentFindingKind.LocalNameResolutionRules],
+            OrganizationManagementAssessor.Assess(PersonalPc with { LocalNameResolutionRuleCount = 2 }, observation).Findings);
+
+        // A rule for every name under the label counts like any other.
+        DnsObservation withARuleForEveryName = ObserveEthernetOnly() with { NameResolutionRules = [windowsOwnRule with { Names = ["."] }] };
+        Assert.Equal(
+            [ManagedEnvironmentFindingKind.LocalNameResolutionRules],
+            OrganizationManagementAssessor.Assess(PersonalPc with { LocalNameResolutionRuleCount = 1 }, withARuleForEveryName).Findings);
+    }
+
     // ---- The warning -----------------------------------------------------------------
 
     [Fact]

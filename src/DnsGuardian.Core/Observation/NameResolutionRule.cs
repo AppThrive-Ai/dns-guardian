@@ -43,6 +43,44 @@ public sealed record NameResolutionRule(
     public bool IsSetByPolicy { get; init; }
 
     /// <summary>
+    /// The label at the start of the name under which Windows stores rules it makes for
+    /// its own use, as seen on Windows 11 build 26300: a rule that sends lookups for one
+    /// of Windows Update's hosts to another DNS server, stored as
+    /// <c>DNS_RESILIENCY_fe3cr.delivery.mp.microsoft.com</c> on a PC where nobody had set a rule.
+    /// </summary>
+    public const string WindowsOwnRuleLabel = "DNS_RESILIENCY";
+
+    /// <summary>
+    /// True when the rule is stored under a name that starts with <see cref="WindowsOwnRuleLabel"/>.
+    /// </summary>
+    /// <remarks>
+    /// RISK DECISION (owner, 2026-12-11): this is a label, not proof of who made the
+    /// rule. Any program with administrator rights can store a rule under such a name,
+    /// so the app never says Windows made it; it says what the rule is named. The label
+    /// decides two things only: the rule's own description on Details, and that such a
+    /// rule alone is not taken for a sign of a VPN or an organization
+    /// (<see cref="IsWindowsOwnByItsName"/>). It never decides the state, never who is
+    /// said to have changed DNS, and never leads to a change. Only this yes or no is
+    /// kept of the stored name.
+    /// </remarks>
+    public bool IsStoredUnderWindowsOwnLabel { get; init; }
+
+    /// <summary>
+    /// True for a rule that is not counted as a sign of a VPN or an organization: one
+    /// stored on this PC under Windows' own label, for particular names. A rule for
+    /// every name, and a rule set by policy, always count, whatever they are named.
+    /// </summary>
+    public bool IsWindowsOwnByItsName => IsStoredUnderWindowsOwnLabel && !IsSetByPolicy && !AppliesToEveryName;
+
+    /// <summary>Whether a rule's stored name starts with Windows' own label, followed by an underscore.</summary>
+    /// <param name="storedRuleName">The name the rule is stored under.</param>
+    public static bool IsWindowsOwnRuleName(string? storedRuleName)
+    {
+        return storedRuleName is not null
+            && storedRuleName.StartsWith(WindowsOwnRuleLabel + "_", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Where the rule sends lookups, in the words Home uses: "a program on this PC
     /// (127.0.0.1)" for a loopback address, otherwise the address, and "and 2 more"
     /// for further servers.
