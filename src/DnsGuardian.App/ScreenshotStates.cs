@@ -70,6 +70,20 @@ internal static class ScreenshotStates
             }),
             "PartlySecured" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(cloudflare, CloudflareTemplate, false, AllowsFallbackToPlaintext: true))),
             "NotSecured" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)),
+
+            // Request 17: a provider set by hand without encryption (no stop on the
+            // local network), and the second of the app's own choices in use.
+            "ProviderUnencrypted" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured)),
+            "Quad9NoBlocking" => With(observation, connection, connection.Configuration with
+            {
+                EffectiveIpv4DnsServers = DnsGuardian.Core.Profiles.DnsProfile.Quad9WithoutMalwareBlocking.Ipv4Resolvers.ToArray(),
+                EffectiveIpv6DnsServers = DnsGuardian.Core.Profiles.DnsProfile.Quad9WithoutMalwareBlocking.Ipv6Resolvers.ToArray(),
+                Ipv4DnsServerSource = DnsServerSource.ManuallyConfigured,
+                Ipv6DnsServerSource = DnsServerSource.ManuallyConfigured,
+                DnsOverHttpsServerSettings = DnsGuardian.Core.Profiles.DnsProfile.Quad9WithoutMalwareBlocking.AllResolvers
+                    .Select(serverAddress => new DnsOverHttpsServerSetting(serverAddress, DnsGuardian.Core.Profiles.DnsProfile.Quad9WithoutMalwareBlocking.DnsOverHttpsTemplate, false, AllowsFallbackToPlaintext: false))
+                    .ToArray(),
+            }),
             "NotRecognized" => With(observation, connection, Servers(connection, [IPAddress.Parse("203.0.113.5")], DnsServerSource.ManuallyConfigured)),
             "NotConfirmed" => With(observation, connection, Servers(connection, [], DnsServerSource.AutomaticFromNetwork)),
             "NoInternet" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)) with
@@ -108,7 +122,9 @@ internal static class ScreenshotStates
     /// <summary>
     /// The file's fourth word, or nothing. "ResultCard": Home shows the card of a change
     /// that set Quad9. "WaitingForApproval" or "CheckingInternet": Home shows that step
-    /// of a running change. No change is run for any of them.
+    /// of a running change. "PreviousSettings": the DNS setting page shows the row
+    /// Your previous settings as after a change that replaced Cloudflare. No change is
+    /// run for any of them.
     /// </summary>
     internal static string FindExtra(string folderPath)
     {

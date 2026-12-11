@@ -3986,6 +3986,16 @@ public sealed partial class MainWindow : Window
         {
             RestorePreviousSettingsSentenceText.Text = previousSettings;
         }
+
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        // A developer's local build only (ScreenshotStates.cs): the row as it reads
+        // after a change that replaced Cloudflare, drawn without one having been made.
+        if (ScreenshotStates.FindExtra(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path) == "PreviousSettings")
+        {
+            RestorePreviousSettingsRow.Visibility = Visibility.Visible;
+            RestorePreviousSettingsSentenceText.Text = "Cloudflare, set in Windows. Saved yesterday at 7:18 PM";
+        }
+#endif
     }
 
     private static void ShowButtonOrInUse(CommunityToolkit.WinUI.Controls.SettingsCard row, Button button, StackPanel inUseMark, bool isInUse)
