@@ -2109,6 +2109,9 @@ section holds.
       label, not proof. A rule for every name, a rule set by policy and every other
       local rule are described and counted as before.
     - Technical details says how many local rules carry the label.
+    - Where such a rule comes from, as read on the test guest: Windows Update's healing
+      client wrote it shortly after a start and it was gone after a restart
+      (`docs/product-decisions.md`, decision 117). The app shows none of this.
 
 69. **A choice is in use also on a connection with IPv6 switched off (2026-12-11,
     seen on the owner's PC with build 0.1.1145.0).** There Windows reports no IPv6 DNS

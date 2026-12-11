@@ -276,7 +276,11 @@ helper reads the settings itself, and decides for itself whether anything is cha
   that starts with `DNS_RESILIENCY_` is not counted as a sign, when it is for particular
   names. Windows 11 was seen to store such a rule for one of Windows Update's hosts on a PC
   where nobody had set a rule, and the question before `Use Quad9` then spoke of a VPN the
-  PC did not have. The name is a label, not proof: a program with administrator rights
+  PC did not have. On that PC the rule was written while Windows Update's healing client
+  (`SIHClient.exe`, the one program file of Windows that holds this name) was running,
+  before the app was installed, and it was gone after a restart. This is why the label is
+  believed to be Windows' own; the app does not read which program wrote a rule and does
+  not check it. The name is a label, not proof: a program with administrator rights
   can store its rule under such a name, and the question is then not asked for that rule
   alone. That program could change DNS itself, and the question is advice, not
   enforcement, so nothing is lost that was protected. The app never says Windows made the
