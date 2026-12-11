@@ -1066,9 +1066,15 @@ public sealed partial class MainWindow : Window
         // The filled button, the tag and the accent border mark the one action the
         // app recommends, and it does not recommend a change it will first question.
         // A style, not a brush: a style's color follows the theme (App.xaml).
-        RecommendationCard.Style = recommendation.IsRecommended
-            ? (Style)Application.Current.Resources["DnsGuardianRecommendedCardStyle"]
-            : null;
+        if (recommendation.IsRecommended)
+        {
+            RecommendationCard.Style = (Style)Application.Current.Resources["DnsGuardianRecommendedCardStyle"];
+        }
+        else
+        {
+            // Cleared, not set to nothing: the card then has its ordinary look again.
+            RecommendationCard.ClearValue(FrameworkElement.StyleProperty);
+        }
         UseQuad9HomeButton.Style = (Style)Application.Current.Resources[recommendation.IsRecommended ? "AccentButtonStyle" : "DefaultButtonStyle"];
 
         bool isUseQuad9 = recommendation.Action == HomeRecommendationAction.UseQuad9;
@@ -4004,7 +4010,15 @@ public sealed partial class MainWindow : Window
         inUseMark.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
 
         // A style, not a brush: a style's color follows the theme (App.xaml).
-        row.Style = isInUse ? (Style)Application.Current.Resources["DnsGuardianInUseCardStyle"] : null;
+        if (isInUse)
+        {
+            row.Style = (Style)Application.Current.Resources["DnsGuardianInUseCardStyle"];
+        }
+        else
+        {
+            // Cleared, not set to nothing: the card then has its ordinary look again.
+            row.ClearValue(FrameworkElement.StyleProperty);
+        }
     }
 
     /// <summary>The three kinds of DNS change the window can ask for.</summary>
