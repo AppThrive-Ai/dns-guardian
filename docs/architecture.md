@@ -343,6 +343,7 @@ In `DnsGuardian.Core` (namespace `Monitoring`, no Windows calls):
 | `ProtectionNotificationPolicy` | Decides whether a new evaluation calls for a notification, and writes its title and text. |
 | `DnsProtectionWatch` | Takes one observation and its evaluation, runs the two above, and returns what to remember, the new changes, and the notification, if any. A pure function. |
 | `DnsMonitoringState`, `DnsMonitoringStateStore` | What is remembered between observations and between runs, and the file it is kept in (`dns-change-history.json` in the app's own data folder). |
+| `RecordedNameResolutionRule`, `RememberedNameResolutionRule` | A name-resolution rule for particular names as History keeps it when it appears or goes (names, DNS servers, where Windows kept it), and as it is remembered between observations: with that content when it leads to no VPN, as a digest alone when it leads to one. |
 | `DnsConfigurationChangeDescriber` | Turns a history entry into a sentence. |
 | `ObservationTrigger.SystemResumed`, `DnsObservationMonitor.ObserveAfterSettling` | A request for a debounced observation for a reason other than the two change signals. Used when the PC wakes from sleep. |
 

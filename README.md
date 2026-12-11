@@ -56,7 +56,7 @@ DNS Guardian uses Windows network-change notifications to reevaluate protection 
 
 ## DNS change awareness
 
-DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `History` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
+DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `History` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. A name-resolution rule for particular names that appears or goes is listed with the names it is for and its DNS servers. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
 
 ## Organization and VPN awareness
 

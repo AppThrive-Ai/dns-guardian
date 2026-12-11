@@ -137,7 +137,8 @@ for every name sends every lookup to its DNS servers first, whatever your connec
 set to. No new reading was added for this. When such a rule appears, when its DNS servers
 change and when it is gone, a notification says so and the change history gets an entry.
 Both hold the rule's DNS server addresses and nothing else of it; "every name" is not a
-name of yours. Rules for particular names are still shown in the window only.
+name of yours. Rules for particular names are still shown in the window only (changed on
+2026-12-11 for rules that lead to no VPN, see below).
 
 Changed on 2026-12-10, later again (owner's decision): the change history gets an entry
 when a VPN or virtual network starts or stops being asked for some names by such rules.
@@ -153,6 +154,35 @@ it starts with `DNS_RESILIENCY_`, the label Windows gives rules it makes for its
 Only that yes or no is kept, in memory; the stored name itself is not kept, shown or
 written anywhere. A rule under that label, for particular names, is described as such on
 Details and is not counted as a sign of a VPN or an organization.
+
+Changed on 2026-12-11, later the same day (owner's decision): the change history gets an
+entry when a name-resolution rule for particular names appears or goes, if the rule's DNS
+servers are not reached through a VPN or virtual network. This replaces "shown in the
+window only" above for these rules. No new reading was added for it. The entry holds:
+
+- every name the rule is for, and its DNS server addresses;
+- whether Windows kept the rule with those set by policy or with those set on this PC, and
+  the yes or no about the label `DNS_RESILIENCY_` (not the name the rule is stored under);
+- when it was seen and why DNS Guardian looked at that moment.
+
+It does not hold who made the rule, which is not known. The names are names a rule is
+for: settings, like a DNS server address. They are not names that were looked up, and
+they say nothing about what was looked up. They can still say something about you, for
+example the name of an employer's internal network, and the history keeps them after the
+rule itself is gone. That is the purpose of the entry and the reason it is described here.
+
+To tell a rule that appears or goes from one that is still there, the rules last seen are
+also kept in `dns-change-history.json`: a rule that leads to no VPN with the same details
+as in an entry, and a rule that leads to a VPN or virtual network only as a one-way digest
+(SHA-256) of its content, never a name. The names of rules that lead to a VPN are still
+shown in the window only; the history holds how many there are, as before. `Clear this
+list` removes the entries. The rules last seen stay, as the settings last seen do, and are
+replaced at the next reading.
+
+Nothing is cut to save room: an entry keeps all names of the rules it is about, up to
+2,000 names for the rules of one reading, and then says how many were not kept. The whole
+list keeps at most 20,000 names; past that the oldest entries go first, as they do past
+100 entries. No notification is shown for these entries and no state follows from them.
 
 Changed on 2026-12-11: these questions are asked of Windows every time DNS Guardian reads
 the DNS settings (at start, at `Check again`, and after a network or DNS change). Until
@@ -208,7 +238,7 @@ not what is intended.
 | File | Where | Written by | What is in it | Leaves the PC | What removes it |
 |---|---|---|---|---|---|
 | `preferences.json` | The app's own data folder in your user profile | The app | Six values: show notifications; whether the introduction, the offer to start with Windows, and the notice that the app keeps running have been shown; and the note of a kept change that can still be undone (its time and the connections' identifiers), with whether that note has been started | Never | Uninstalling DNS Guardian |
-| `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, which VPNs rules send some names to and how many (never the names), and up to 100 changes noticed (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
+| `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, which VPNs rules send some names to and how many (never the names), the name-resolution rules for particular names last seen (with names and DNS servers when they lead to no VPN, as a digest when they lead to one), and up to 100 changes noticed, among them rules that appeared or went, with their names and DNS servers (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
 | `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
 
 Each file is written to a temporary file beside it first and then moved into place, so a

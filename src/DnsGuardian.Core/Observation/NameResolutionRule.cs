@@ -14,8 +14,10 @@ namespace DnsGuardian.Core.Observation;
 /// </para>
 /// <para>
 /// The names are settings on this PC, not lookups: they say nothing about what was looked
-/// up. They are shown in the window and nowhere else. They are never written to the
-/// history file and never put in a notification (docs/privacy.md).
+/// up. They are shown in the window and never put in a notification. The names and DNS
+/// servers of a rule for particular names that leads to no VPN are kept in History when
+/// the rule appears or goes (owner, 2026-12-11); those of a rule that leads to a VPN or
+/// virtual network are never kept (docs/privacy.md).
 /// </para>
 /// </remarks>
 /// <param name="Names">The names the rule is for, as Windows holds them: a suffix such as ".example.net", or "." for every name.</param>
@@ -61,7 +63,7 @@ public sealed record NameResolutionRule(
     /// rule alone is not taken for a sign of a VPN or an organization
     /// (<see cref="IsWindowsOwnByItsName"/>). It never decides the state, never who is
     /// said to have changed DNS, and never leads to a change. Only this yes or no is
-    /// kept of the stored name.
+    /// kept of the stored name, also in History.
     /// </remarks>
     public bool IsStoredUnderWindowsOwnLabel { get; init; }
 
@@ -85,15 +87,34 @@ public sealed record NameResolutionRule(
     /// (127.0.0.1)" for a loopback address, otherwise the address, and "and 2 more"
     /// for further servers.
     /// </summary>
-    public string DescribeWhereItSendsLookups()
+    public string DescribeWhereItSendsLookups() => DescribeWhereLookupsAreSent(DnsServers);
+
+    /// <summary>The same for a list of DNS servers, so that History says it of a rule that is gone in the same words.</summary>
+    /// <param name="dnsServers">The rule's DNS servers, in order.</param>
+    public static string DescribeWhereLookupsAreSent(IReadOnlyList<IPAddress> dnsServers)
     {
-        if (DnsServers.Count == 0)
+        ArgumentNullException.ThrowIfNull(dnsServers);
+
+        if (dnsServers.Count == 0)
         {
             return "no DNS server";
         }
 
-        IPAddress first = DnsServers[0];
+        IPAddress first = dnsServers[0];
         string where = IPAddress.IsLoopback(first) ? $"a program on this PC ({first})" : first.ToString();
-        return DnsServers.Count == 1 ? where : $"{where} and {DnsServers.Count - 1} more";
+        return dnsServers.Count == 1 ? where : $"{where} and {dnsServers.Count - 1} more";
+    }
+
+    /// <summary>
+    /// Where a rule is kept, in the words Details and History share: by policy, on this
+    /// PC, or on this PC under Windows' own label. Where it is kept, never who made it.
+    /// </summary>
+    /// <param name="isSetByPolicy">True for a rule from the place Windows keeps rules set by policy.</param>
+    /// <param name="isWindowsOwnByItsName">True for a rule on this PC, for particular names, stored under Windows' own label.</param>
+    public static string DescribeWhereItIsSet(bool isSetByPolicy, bool isWindowsOwnByItsName)
+    {
+        return isWindowsOwnByItsName
+            ? $"Set on this PC under a name Windows gives rules it makes for its own use ({WindowsOwnRuleLabel})"
+            : isSetByPolicy ? "Set by policy" : "Set on this PC";
     }
 }

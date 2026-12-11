@@ -258,7 +258,8 @@ public sealed record DnsObservation(
 
     /// <summary>
     /// The rules for particular names whose DNS servers are not reached through a VPN or
-    /// virtual network. They are listed on Details and change nothing else.
+    /// virtual network. They are listed on Details, and History gets a row when one
+    /// appears or goes (owner, 2026-12-11). They change nothing else.
     /// </summary>
     public IEnumerable<NameResolutionRule> RulesForSomeNamesNotThroughAVpn =>
         NameResolutionRules.Where(rule =>

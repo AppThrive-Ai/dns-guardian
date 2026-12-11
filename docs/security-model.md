@@ -228,9 +228,20 @@ helper reads the settings itself, and decides for itself whether anything is cha
 - `dns-change-history.json` is in the app's own data folder, so any program running as the
   user can edit it. It is only compared and shown. Nothing sets DNS from it. It is read
   strictly: unknown or missing members, an invalid address, an undefined value, overlong
-  text, or more entries than DNS Guardian keeps make the whole file unusable, and
-  monitoring starts afresh. The worst a tampered file can cause is a wrong history entry, a
-  wrong notification, or a missing one.
+  text, or more entries or more names than DNS Guardian keeps make the whole file
+  unusable, and monitoring starts afresh. The worst a tampered file can cause is a wrong
+  history entry, a wrong notification, or a missing one.
+- Risk decision (owner, 2026-12-11): the history keeps the names and DNS servers of
+  name-resolution rules for particular names that lead to no VPN, when such a rule appears
+  or goes. Any program running as the user can read the file, as it can read the rules
+  themselves in the registry while they exist; what the file adds is that the names stay
+  after the rule is gone, and that a copy of the user's profile carries them. Rules that
+  lead to a VPN or virtual network, which most often hold an organization's names, are
+  kept as a count and a one-way digest only. The entry is a record and nothing else: no
+  notification, no state and no change follows from it, nothing sets a rule or DNS from
+  it, and it never says who made a rule. The names are bounded (2,000 for one reading's
+  rules, 20,000 in the whole list, the oldest entries going first) so that rules with very
+  many names cannot make the file too large to be read again.
 - A notification carries text, the state mark as an image from the app's own package, and
   one button, `Open DNS Guardian`. Selecting the notification or the button opens the DNS
   Guardian window, exactly as the first item of the tray menu does. It offers no action

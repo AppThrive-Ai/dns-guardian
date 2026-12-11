@@ -74,6 +74,13 @@ public sealed record DnsChangeListRow(
     public string? Headline { get; init; }
 
     /// <summary>
+    /// For a row about name-resolution rules for particular names (owner, 2026-12-11):
+    /// every rule that appeared or is gone, shown in the opened row in place of "From"
+    /// and "To". Empty for every other row.
+    /// </summary>
+    public IReadOnlyList<RuleInChangeListRow> Rules { get; init; } = [];
+
+    /// <summary>
     /// True when the row's mark judges nothing: the settings after the change are those
     /// of a VPN or virtual network for which Windows holds no required encryption.
     /// Lookups to its DNS server may be encrypted by the tunnel itself, which DNS
@@ -99,6 +106,14 @@ public sealed record DnsChangeListRow(
             string summary = Headline is null
                 ? $"{AnsweredBefore} to {AnswersAfter}, {SayWithCommas(ConnectionAndOrigin)}."
                 : $"{Headline}, {SayWithCommas(ConnectionAndOrigin)}.";
+
+            // Rules can have very many names, so the row's own name does not repeat
+            // them: the opened row's lines are read one by one instead.
+            if (Rules.Count > 0)
+            {
+                return $"{summary} {SettingsAfter}";
+            }
+
             string before = AddressesBefore is null
                 ? string.Empty
                 : $" From {SayServers(ServersBefore, AddressesBefore)}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}.";
@@ -123,6 +138,23 @@ public sealed record DnsChangeListRow(
     {
         return text.Replace(" · ", ", ", StringComparison.Ordinal);
     }
+}
+
+/// <summary>
+/// One name-resolution rule in an opened History row: whether it appeared or is gone,
+/// all of its names, its DNS servers and where Windows kept it.
+/// </summary>
+/// <param name="Label">"Appeared" or "Gone".</param>
+/// <param name="Names">Every name that was kept, and how many were not.</param>
+/// <param name="DnsServers">The rule's DNS servers.</param>
+/// <param name="WhereItIsSet">Where Windows kept the rule, in Details' words. Never who made it.</param>
+public sealed record RuleInChangeListRow(string Label, string Names, string DnsServers, string WhereItIsSet)
+{
+    /// <summary>What the rule's label is in the opened row when it was not there before.</summary>
+    public const string AppearedLabel = "Appeared";
+
+    /// <summary>What the rule's label is in the opened row when it is no longer there.</summary>
+    public const string GoneLabel = "Gone";
 }
 
 /// <summary>Turns an entry of the change history into plain-language text.</summary>
@@ -169,6 +201,36 @@ public static class DnsConfigurationChangeDescriber
     {
         ArgumentNullException.ThrowIfNull(change);
         ArgumentNullException.ThrowIfNull(recognizedProviders);
+
+        // Rules for particular names that lead to no VPN appeared or are gone: the row
+        // says so, and opened it lists every rule with all of its names and its DNS
+        // servers (owner, 2026-12-11). Its mark judges nothing.
+        if (change.IsAboutRulesForSomeNames)
+        {
+            List<RuleInChangeListRow> rules =
+            [
+                .. change.RulesThatAppeared.Select(rule => DescribeRuleForList(RuleInChangeListRow.AppearedLabel, rule)),
+                .. change.RulesThatAreGone.Select(rule => DescribeRuleForList(RuleInChangeListRow.GoneLabel, rule)),
+            ];
+            return new DnsChangeListRow(
+                AnsweredBefore: string.Empty,
+                AnswersAfter: string.Empty,
+                $"{change.NewConfiguration.AdapterDisplayName} · {DescribeHowItCameAbout(change)}",
+                RecordedEncryptionLevel.NotEncrypted,
+                AddressesBefore: null,
+                SettingsBefore: null,
+                rules.Count == 1 ? "1 rule" : $"{rules.Count} rules",
+                "The opened row lists each rule's names and DNS servers.")
+            {
+                Headline = change.RuleNote,
+                IsMarkNeutral = true,
+                Rules = rules,
+
+                // A rule is never DNS Guardian's own doing, so the opened row says, as
+                // for any change made outside the app, that the program is not known.
+                WhichProgram = WhichProgramIsNotKnown,
+            };
+        }
 
         // The rule for every name appeared, changed or is gone: the row says so in the
         // notification's words. Its mark judges nothing, and its origin is never known.
@@ -262,6 +324,11 @@ public static class DnsConfigurationChangeDescriber
             ServersBefore = change.PreviousConfiguration is null ? [] : DescribeServersByKind(change.PreviousConfiguration, recognizedProviders),
             ServersAfter = DescribeServersByKind(change.NewConfiguration, recognizedProviders),
         };
+    }
+
+    private static RuleInChangeListRow DescribeRuleForList(string label, RecordedNameResolutionRule rule)
+    {
+        return new RuleInChangeListRow(label, rule.DescribeAllNames(), string.Join(", ", rule.DnsServers), rule.DescribeWhereItIsSet());
     }
 
     /// <summary>

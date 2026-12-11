@@ -3078,12 +3078,36 @@ public sealed partial class MainWindow : Window
         detailGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 40 });
         detailGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         int detailRow = 0;
-        if (row.AddressesBefore is not null)
+        if (row.Rules.Count > 0)
         {
-            AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.ServersBefore, row.SettingsBefore ?? string.Empty, row.DnsOverHttpsAddressesBefore, secondaryCaptionStyle, secondaryTextStyle);
+            // Name-resolution rules that appeared or are gone: each with all of its
+            // names and its DNS servers, in place of "From" and "To" (owner,
+            // 2026-12-11). A rule can have very many names, so the row's own name does
+            // not repeat them and these lines stay readable one by one.
+            foreach (RuleInChangeListRow rule in row.Rules)
+            {
+                AddChangeDetail(
+                    detailGrid,
+                    detailRow++,
+                    rule.Label,
+                    string.Empty,
+                    (DnsServersOfOneKind[])[new DnsServersOfOneKind("Names", rule.Names), new DnsServersOfOneKind("DNS servers", rule.DnsServers)],
+                    rule.WhereItIsSet,
+                    dnsOverHttpsAddresses: null,
+                    secondaryCaptionStyle,
+                    secondaryTextStyle,
+                    isSaidByTheRowsOwnName: false);
+            }
         }
+        else
+        {
+            if (row.AddressesBefore is not null)
+            {
+                AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.ServersBefore, row.SettingsBefore ?? string.Empty, row.DnsOverHttpsAddressesBefore, secondaryCaptionStyle, secondaryTextStyle);
+            }
 
-        AddChangeDetail(detailGrid, detailRow++, "To", row.AddressesAfter, row.ServersAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
+            AddChangeDetail(detailGrid, detailRow++, "To", row.AddressesAfter, row.ServersAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
+        }
 
         // For a change DNS Guardian did not make: that the program is not known, said
         // plainly beside what is known of how the change came about (request 14).
@@ -3119,7 +3143,7 @@ public sealed partial class MainWindow : Window
         return changeExpander;
     }
 
-    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, IReadOnlyList<DnsServersOfOneKind> serversByKind, string settings, string? dnsOverHttpsAddresses, Style secondaryCaptionStyle, Style secondaryTextStyle)
+    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, IReadOnlyList<DnsServersOfOneKind> serversByKind, string settings, string? dnsOverHttpsAddresses, Style secondaryCaptionStyle, Style secondaryTextStyle, bool isSaidByTheRowsOwnName = true)
     {
         detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -3151,11 +3175,15 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(valuePanel, rowIndex);
         Grid.SetColumn(valuePanel, 1);
 
-        // The row's own name already says all of this to a screen reader.
-        AutomationProperties.SetAccessibilityView(labelText, AccessibilityView.Raw);
-        foreach (UIElement valueText in valuePanel.Children)
+        // The row's own name already says all of this to a screen reader, except for
+        // a row about rules, whose lines are then read one by one.
+        if (isSaidByTheRowsOwnName)
         {
-            AutomationProperties.SetAccessibilityView(valueText, AccessibilityView.Raw);
+            AutomationProperties.SetAccessibilityView(labelText, AccessibilityView.Raw);
+            foreach (UIElement valueText in valuePanel.Children)
+            {
+                AutomationProperties.SetAccessibilityView(valueText, AccessibilityView.Raw);
+            }
         }
 
         detailGrid.Children.Add(labelText);

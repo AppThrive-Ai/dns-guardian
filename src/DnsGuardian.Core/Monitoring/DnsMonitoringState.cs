@@ -54,8 +54,45 @@ public sealed record DnsMonitoringState(
     /// <summary>The VPNs or virtual networks that rules sent some names to, as last seen: adapter, name and how many names. Never a name.</summary>
     public IReadOnlyList<VpnAskedForSomeNames> LastVpnsAskedForSomeNames { get; init; } = [];
 
+    /// <summary>
+    /// False until a reading has been compared for name-resolution rules for particular
+    /// names: in a file written before this was kept, and on a new PC. The first
+    /// comparison then records nothing: the rules found are where the history starts.
+    /// </summary>
+    public bool HasLookedForRulesForSomeNames { get; init; }
+
+    /// <summary>
+    /// The name-resolution rules for particular names as last seen (owner, 2026-12-11).
+    /// Those that lead to no VPN with their names and DNS servers, for the entry
+    /// written when one goes; those that lead to a VPN by a digest alone, never a name.
+    /// </summary>
+    public IReadOnlyList<RememberedNameResolutionRule> LastRulesForSomeNames { get; init; } = [];
+
+    /// <summary>
+    /// The most names kept in the whole history. When rules with very many names would
+    /// pass it, the oldest entries go first, as they do past <see cref="MaximumChangeCount"/>.
+    /// It bounds the file: one too large to be read again would lose the whole history.
+    /// </summary>
+    public const int MaximumNamesKeptInHistory = 20000;
+
     /// <summary>Nothing seen yet.</summary>
     public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, null, []);
+
+    /// <summary>Drops the oldest entries until the history is within its bounds: its number of entries and of names kept.</summary>
+    internal static void KeepWithinBounds(List<DnsConfigurationChangeEvent> recentChanges)
+    {
+        if (recentChanges.Count > MaximumChangeCount)
+        {
+            recentChanges.RemoveRange(0, recentChanges.Count - MaximumChangeCount);
+        }
+
+        int namesKept = recentChanges.Sum(change => change.NumberOfNamesKept);
+        while (namesKept > MaximumNamesKeptInHistory && recentChanges.Count > 0)
+        {
+            namesKept -= recentChanges[0].NumberOfNamesKept;
+            recentChanges.RemoveAt(0);
+        }
+    }
 
     /// <summary>
     /// Adds one entry to the history for a change DNS Guardian made and put back. It
@@ -91,10 +128,7 @@ public sealed record DnsMonitoringState(
                 observationAfterPutBack.Trigger,
                 DnsChangeAttribution.DnsGuardianPutBack),
         ];
-        if (recentChanges.Count > MaximumChangeCount)
-        {
-            recentChanges.RemoveRange(0, recentChanges.Count - MaximumChangeCount);
-        }
+        KeepWithinBounds(recentChanges);
 
         return this with { RecentChanges = recentChanges };
     }
@@ -223,13 +257,20 @@ public static class DnsProtectionWatch
             newChanges.AddRange(DnsConfigurationChangeEvent.ForVpnsAskedForSomeNames(state.LastVpnsAskedForSomeNames, observation));
         }
 
+        // Rules for particular names that lead to no VPN: a row in History when one
+        // appears or goes, with its names and DNS servers, and nothing else (owner,
+        // 2026-12-11). No notification follows from it and the state does not.
+        IReadOnlyList<RememberedNameResolutionRule> rulesForSomeNames = RememberedNameResolutionRule.From(observation);
+        if (state.HasLookedForRulesForSomeNames
+            && DnsConfigurationChangeEvent.ForRulesForSomeNames(state.LastRulesForSomeNames, rulesForSomeNames, observation) is DnsConfigurationChangeEvent rulesChange)
+        {
+            newChanges.Add(rulesChange);
+        }
+
         string? ruleServers = DnsConfigurationChangeEvent.ComposeRuleServersKey(ruleForEveryName);
 
         List<DnsConfigurationChangeEvent> recentChanges = [.. state.RecentChanges, .. newChanges];
-        if (recentChanges.Count > DnsMonitoringState.MaximumChangeCount)
-        {
-            recentChanges.RemoveRange(0, recentChanges.Count - DnsMonitoringState.MaximumChangeCount);
-        }
+        DnsMonitoringState.KeepWithinBounds(recentChanges);
 
         DnsMonitoringState newState = new(
             HasObservedBefore: true,
@@ -245,6 +286,8 @@ public static class DnsProtectionWatch
             LastRuleForEveryNameDescription = ruleForEveryName?.DescribeWhereItSendsLookups(),
             HasLookedForVpnsAskedForSomeNames = true,
             LastVpnsAskedForSomeNames = vpnsAskedForSomeNames,
+            HasLookedForRulesForSomeNames = true,
+            LastRulesForSomeNames = rulesForSomeNames,
         };
 
         bool shouldSave = !state.HasObservedBefore
@@ -252,6 +295,8 @@ public static class DnsProtectionWatch
             || ruleServers != state.LastRuleForEveryNameServers
             || !state.HasLookedForVpnsAskedForSomeNames
             || !vpnsAskedForSomeNames.SequenceEqual(state.LastVpnsAskedForSomeNames)
+            || !state.HasLookedForRulesForSomeNames
+            || !RememberedNameResolutionRule.AreTheSame(rulesForSomeNames, state.LastRulesForSomeNames)
             || newChanges.Count > 0
             || stateWithInternet != state.LastStateWithInternet
             || providerKey != state.LastProviderKey

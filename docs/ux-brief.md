@@ -2122,6 +2122,34 @@ section holds.
     taken only from Windows reporting an interface for the other family and none for
     this one. The row `Your previous settings` names such settings "Quad9" too.
 
+70. **History records rules for particular names that appear or go (owner,
+    2026-12-11).** For a rule that leads to no VPN; rules that lead to a VPN keep
+    their row with a count.
+    - One rule appears: "A rule on this PC now sends lookups of {names} to {server}.
+      DNS Guardian did not set it." One goes: "The rule that sent lookups of {names}
+      to {server} is gone." {names} is the first three, then "and N more"; {server}
+      as on Home ("a program on this PC (127.0.0.1)", "… and 1 more").
+    - Several in one reading are one row: "3 rules for particular names appeared on
+      this PC. DNS Guardian did not set them.", "2 rules for particular names are
+      gone.", "1 rule for particular names appeared on this PC and 1 is gone. DNS
+      Guardian did not set them."
+    - Second line of the row: "Name-resolution rules · how it changed is not known",
+      with ", while DNS Guardian was not running" when found at the first reading
+      after the start. The gray mark that judges nothing.
+    - Opened, in place of "From" and "To": for each rule the label "Appeared" or
+      "Gone", then "Names" with every name, "DNS servers" with every address, and
+      where it is set in Details' words ("Set on this PC", "Set by policy", "Set on
+      this PC under a name Windows gives rules it makes for its own use
+      (DNS_RESILIENCY)"). When names were not kept: "…, and 500 more names that were
+      not kept". Then "Which program" / "Not known. DNS Guardian cannot tell which
+      program changes DNS settings."
+    - For a screen reader the row's name is its two lines and "The opened row lists
+      each rule's names and DNS servers."; the opened row's lines are read one by
+      one, because a rule can have very many names.
+    - Home's second small line: "Last change today {time}, Name-resolution rules, how
+      it changed is not known".
+    - No notification, no change of state, nothing repaired.
+
 
 ### Wording from the mock-ups
 

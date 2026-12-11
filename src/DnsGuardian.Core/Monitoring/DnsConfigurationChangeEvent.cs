@@ -190,15 +190,23 @@ public sealed record DnsConfigurationChangeEvent(
     /// <summary>The identity that stands for "the rule for every name" in an entry about it. It is no adapter's.</summary>
     public static readonly Guid RuleForEveryNameId = Guid.Parse("52756c65-466f-7245-7665-72794e616d65");
 
+    /// <summary>The identity that stands for "name-resolution rules for particular names" in an entry about them. It is no adapter's.</summary>
+    public static readonly Guid RulesForSomeNamesId = Guid.Parse("52756c65-7346-6f72-536f-6d654e616d65");
+
+    /// <summary>What such an entry has in place of a connection's name: the heading these rules have on Details.</summary>
+    public const string RulesForSomeNamesTitle = "Name-resolution rules";
+
     /// <summary>The longest note kept.</summary>
     public const int MaximumRuleNoteLength = 512;
 
     /// <summary>
     /// Set for an entry that is not about an adapter but about the name-resolution rule
     /// for every name: what happened, in the words of the notification (request 12).
-    /// Null for every other entry. The rule's DNS servers stand where an adapter's
-    /// would; no rule's names are ever kept. The origin of such a change is always
-    /// unknown: which program sets a rule is not known and never guessed.
+    /// Also set, as what the row says, for an entry about a VPN asked for some names
+    /// and for one about rules for particular names. Null for every other entry. The
+    /// DNS servers of the rule for every name stand where an adapter's would. The
+    /// origin of such a change is always unknown: which program sets a rule is not
+    /// known and never guessed.
     /// </summary>
     public string? RuleNote { get; init; }
 
@@ -209,6 +217,147 @@ public sealed record DnsConfigurationChangeEvent(
     /// themselves are never kept.
     /// </summary>
     public int? NumberOfNamesAskedFor { get; init; }
+
+    /// <summary>
+    /// Set, with <see cref="RuleNote"/>, for an entry about name-resolution rules for
+    /// particular names that lead to no VPN (owner, 2026-12-11): the rules that were
+    /// not there at the reading before, each with its names and DNS servers. Empty for
+    /// every other entry.
+    /// </summary>
+    public IReadOnlyList<RecordedNameResolutionRule> RulesThatAppeared { get; init; } = [];
+
+    /// <summary>The rules that were there at the reading before and are gone, each with its names and DNS servers.</summary>
+    public IReadOnlyList<RecordedNameResolutionRule> RulesThatAreGone { get; init; } = [];
+
+    /// <summary>True for an entry about name-resolution rules for particular names.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsAboutRulesForSomeNames => RulesThatAppeared.Count > 0 || RulesThatAreGone.Count > 0;
+
+    /// <summary>Compares every member, the lists of rules item by item, so that an entry read back from the file equals the one saved.</summary>
+    public bool Equals(DnsConfigurationChangeEvent? other)
+    {
+        return other is not null
+            && ObservedAtUtc == other.ObservedAtUtc
+            && Equals(PreviousConfiguration, other.PreviousConfiguration)
+            && NewConfiguration.Equals(other.NewConfiguration)
+            && Trigger == other.Trigger
+            && Attribution == other.Attribution
+            && RuleNote == other.RuleNote
+            && NumberOfNamesAskedFor == other.NumberOfNamesAskedFor
+            && RulesThatAppeared.SequenceEqual(other.RulesThatAppeared)
+            && RulesThatAreGone.SequenceEqual(other.RulesThatAreGone);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(ObservedAtUtc, NewConfiguration, Trigger, Attribution, RuleNote, NumberOfNamesAskedFor, RulesThatAppeared.Count, RulesThatAreGone.Count);
+    }
+
+    /// <summary>How many names this entry keeps, for the bound on the whole history.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int NumberOfNamesKept => RulesThatAppeared.Sum(rule => rule.Names.Count) + RulesThatAreGone.Sum(rule => rule.Names.Count);
+
+    /// <summary>
+    /// Compares the name-resolution rules for particular names now with those last
+    /// seen and gives the history entry for those that appeared and those that are
+    /// gone, or null when there is neither (owner, 2026-12-11).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A rule is recorded with its names and DNS servers only when those servers are
+    /// not reached through a VPN or virtual network; the rest have the entry "is now
+    /// asked for some names", which holds a count. A rule that is still there and only
+    /// changed which adapter reaches its servers neither appeared nor is gone.
+    /// </para>
+    /// <para>
+    /// This only records: no notification is raised for it, the state does not follow
+    /// from it, and finding a change never causes one. Who made a rule is not known.
+    /// </para>
+    /// </remarks>
+    /// <param name="rememberedBefore">The rules at the reading before.</param>
+    /// <param name="rememberedNow">The rules now (<see cref="RememberedNameResolutionRule.From"/>).</param>
+    /// <param name="observation">What Windows reports now: the time and why it was read.</param>
+    public static DnsConfigurationChangeEvent? ForRulesForSomeNames(
+        IReadOnlyList<RememberedNameResolutionRule> rememberedBefore,
+        IReadOnlyList<RememberedNameResolutionRule> rememberedNow,
+        DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(rememberedBefore);
+        ArgumentNullException.ThrowIfNull(rememberedNow);
+        ArgumentNullException.ThrowIfNull(observation);
+
+        HashSet<string> keysBefore = rememberedBefore.Select(rule => rule.ContentKey).ToHashSet(StringComparer.Ordinal);
+        HashSet<string> keysNow = rememberedNow.Select(rule => rule.ContentKey).ToHashSet(StringComparer.Ordinal);
+        List<RecordedNameResolutionRule> appeared = rememberedNow
+            .Where(rule => rule.Content is not null && !keysBefore.Contains(rule.ContentKey))
+            .Select(rule => rule.Content!)
+            .ToList();
+        List<RecordedNameResolutionRule> gone = rememberedBefore
+            .Where(rule => rule.Content is not null && !keysNow.Contains(rule.ContentKey))
+            .Select(rule => rule.Content!)
+            .ToList();
+        if (appeared.Count == 0 && gone.Count == 0)
+        {
+            return null;
+        }
+
+        // No DNS server stands where an adapter's would: the rules carry their own.
+        // The same record before and after, so that an entry found at the first
+        // reading after the start says it came about while the app was not running.
+        RecordedAdapterDnsConfiguration rulesInPlaceOfAConnection = new(
+            RulesForSomeNamesId,
+            RulesForSomeNamesTitle,
+            [],
+            [],
+            DnsServerSource.Unknown,
+            DnsServerSource.Unknown);
+        return new DnsConfigurationChangeEvent(
+            observation.ObservedAtUtc,
+            rulesInPlaceOfAConnection,
+            rulesInPlaceOfAConnection,
+            observation.Trigger,
+            DnsChangeAttribution.Unknown)
+        {
+            RuleNote = DescribeRulesForSomeNames(appeared, gone),
+            RulesThatAppeared = appeared,
+            RulesThatAreGone = gone,
+        };
+    }
+
+    /// <summary>
+    /// What the entry says: of one rule, its names and where it sends them; of several,
+    /// how many. The opened row lists every rule.
+    /// </summary>
+    public static string DescribeRulesForSomeNames(IReadOnlyList<RecordedNameResolutionRule> appeared, IReadOnlyList<RecordedNameResolutionRule> gone)
+    {
+        ArgumentNullException.ThrowIfNull(appeared);
+        ArgumentNullException.ThrowIfNull(gone);
+
+        if (appeared.Count == 1 && gone.Count == 0)
+        {
+            return $"A rule on this PC now sends lookups of {appeared[0].DescribeNamesInASentence()} to {appeared[0].DescribeWhereItSendsLookups()}. DNS Guardian did not set it.";
+        }
+
+        if (appeared.Count == 0 && gone.Count == 1)
+        {
+            return $"The rule that sent lookups of {gone[0].DescribeNamesInASentence()} to {gone[0].DescribeWhereItSendsLookups()} is gone.";
+        }
+
+        if (gone.Count == 0)
+        {
+            return $"{appeared.Count} rules for particular names appeared on this PC. DNS Guardian did not set them.";
+        }
+
+        if (appeared.Count == 0)
+        {
+            return $"{gone.Count} rules for particular names are gone.";
+        }
+
+        string rulesThatAppeared = appeared.Count == 1 ? "1 rule for particular names appeared" : $"{appeared.Count} rules for particular names appeared";
+        string rulesThatAreGone = gone.Count == 1 ? "1 is gone" : $"{gone.Count} are gone";
+        return $"{rulesThatAppeared} on this PC and {rulesThatAreGone}. DNS Guardian did not set them.";
+    }
 
     /// <summary>
     /// Compares the rule for every name now with what was last seen and gives the
