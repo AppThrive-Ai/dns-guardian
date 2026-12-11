@@ -62,7 +62,12 @@ public sealed partial class WrappingRowPanel : Panel
         foreach (UIElement child in Children)
         {
             Size size = child.DesiredSize;
-            if (row.Count > 0 && left + size.Width > widthAvailable)
+            // A unit of tolerance: Windows rounds the width it finally gives to whole
+            // pixels, which can be a fraction less than the width the children asked
+            // for. Without it a row that fitted when measured wrapped when placed, and
+            // its second row lay over what stands below (seen in Home's card with the
+            // tag Recommended, local build of 2026-12-11).
+            if (row.Count > 0 && left + size.Width > widthAvailable + 1)
             {
                 FinishRow();
                 top += rowHeight + (Spacing / 2);

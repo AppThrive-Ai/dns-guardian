@@ -1418,6 +1418,9 @@ public sealed partial class MainWindow : Window
         {
             HideDnsChangeProgress();
         }
+
+        // A simulated test result is shown on Details' card as a real one would be.
+        ShowQuad9TestResult();
 #endif
 
         EvaluationShown?.Invoke(this, evaluation);
