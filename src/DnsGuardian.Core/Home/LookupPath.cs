@@ -74,7 +74,15 @@ public enum PathStopKind
 /// <summary>A stop of the path, after the connection the row starts with.</summary>
 /// <param name="Label">The words under it, such as "Your router" or "Quad9".</param>
 /// <param name="Kind">What it is.</param>
-public sealed record PathStop(string Label, PathStopKind Kind);
+public sealed record PathStop(string Label, PathStopKind Kind)
+{
+    /// <summary>
+    /// The text shown when the pointer rests on the stop's picture, or null for none
+    /// (owner, 2026-12-10). It repeats facts that Details shows and adds none. Lines
+    /// are divided by a line feed.
+    /// </summary>
+    public string? HoverText { get; init; }
+}
 
 /// <summary>One row of the strip: one way a lookup can go, from a connection, a stretch to each stop in turn.</summary>
 /// <param name="StartLabel">
@@ -95,6 +103,12 @@ public sealed record LookupPathLine(
     IReadOnlyList<PathStretchMark> Stretches,
     IReadOnlyList<PathStop> Stops)
 {
+    /// <summary>
+    /// The text shown when the pointer rests on the icon the row starts with, or null
+    /// for none. It repeats facts that Details shows and adds none.
+    /// </summary>
+    public string? StartHoverText { get; init; }
+
     /// <summary>The mark at the end of the row. It follows from the last stretch: how the lookup arrives.</summary>
     public PathEndMark EndMark => Stretches[^1] switch
     {
@@ -287,7 +301,12 @@ public static class LookupPathDescriber
                 vpnAskedFirst.Category,
                 hasOwnRows ? 1 : null,
                 [DescribeVpnStretch(vpnAskedFirst)],
-                [didQuad9Answer ? new PathStop("Quad9", PathStopKind.DnsService) : new PathStop("Its own DNS", PathStopKind.DnsService)]));
+                [didQuad9Answer
+                    ? new PathStop("Quad9", PathStopKind.DnsService) { HoverText = DescribeQuad9AnsweredATest(testedAt) }
+                    : new PathStop("Its own DNS", PathStopKind.DnsService) { HoverText = DescribeProviderAndItsAddresses("Its own DNS", vpnAskedFirst) }])
+            {
+                StartHoverText = DescribeVpnAtTheStart(vpnAskedFirst),
+            });
         }
         else if (isRuleAskedFirst)
         {
@@ -309,7 +328,7 @@ public static class LookupPathDescriber
             // say what Windows does when a rule's servers do not answer.
             int? orderNumber = vpnAskedFirst is not null && index == 0 ? 2 : null;
             bool isTheWayTheTestTook = isOwnConnectionAskedFirst && index == 0;
-            lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestRunning));
+            lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestRunning, testedAt));
         }
 
         foreach (HomeEvidenceRow row in otherVpnRows)
@@ -319,7 +338,10 @@ public static class LookupPathDescriber
                 row.Category,
                 OrderNumber: null,
                 [DescribeVpnStretch(row)],
-                [new PathStop("Its own DNS", PathStopKind.DnsService)]));
+                [new PathStop("Its own DNS", PathStopKind.DnsService) { HoverText = DescribeProviderAndItsAddresses("Its own DNS", row) }])
+            {
+                StartHoverText = DescribeVpnAtTheStart(row),
+            });
         }
 
         List<LookupPathLine> linesShown = lines.Take(LookupPathStrip.MostLinesShown).ToList();
@@ -368,8 +390,10 @@ public static class LookupPathDescriber
     public const string UseQuad9WhenQuad9AlreadyAnswers =
         "Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted.";
 
-    private static LookupPathLine DescribeOwnConnection(HomeEvidenceRow row, int? orderNumber, bool hasInternetAccess, Quad9TestReport? testReport, bool isTestRunning)
+    private static LookupPathLine DescribeOwnConnection(HomeEvidenceRow row, int? orderNumber, bool hasInternetAccess, Quad9TestReport? testReport, bool isTestRunning, string testedAt)
     {
+        string startHoverText = JoinLines(row.ConnectionName, row.AdapterDescription, DescribeHowTheDnsServersWereSet(row, "DNS servers: "));
+
         PathStretchMark fromThisPc = !hasInternetAccess ? PathStretchMark.NotKnown : row.LineKind switch
         {
             EvidenceLineKind.EncryptionRequired => PathStretchMark.Encrypted,
@@ -383,7 +407,15 @@ public static class LookupPathDescriber
         if (row.DestinationKind != HomeDestinationKind.LocalNetwork)
         {
             PathStopKind kind = row.DestinationKind == HomeDestinationKind.DnsProvider ? PathStopKind.DnsService : PathStopKind.NotKnown;
-            return new LookupPathLine(row.ConnectionName, row.Category, orderNumber, [fromThisPc], [new PathStop(row.ProviderLabel, kind)]);
+            return new LookupPathLine(
+                row.ConnectionName,
+                row.Category,
+                orderNumber,
+                [fromThisPc],
+                [new PathStop(row.ProviderLabel, kind) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) }])
+            {
+                StartHoverText = startHoverText,
+            };
         }
 
         PathStretchMark beyond = isTestRunning ? PathStretchMark.NotKnown : testReport?.Outcome switch
@@ -392,18 +424,94 @@ public static class LookupPathDescriber
             Quad9TestOutcome.AnsweredOverPlainDns => PathStretchMark.Readable,
             _ => PathStretchMark.NotKnown,
         };
-        PathStop dnsService = isTestRunning || testReport is null ? new PathStop("Not known", PathStopKind.NotKnown)
+        // Behind a stop on the local network Windows holds no address of the DNS
+        // service: the end is known from Quad9's test or from what the service names
+        // itself, and the hover text says so and gives no address.
+        PathStop notKnown = new("Not known", PathStopKind.NotKnown) { HoverText = NotKnownFromThisPc };
+        PathStop dnsService = isTestRunning || testReport is null ? notKnown
             : testReport.Outcome is Quad9TestOutcome.AnotherServiceAnswered or Quad9TestOutcome.NoResult
                 ? testReport.NameTheDnsServiceGivesItself is string name
-                    ? new PathStop(testReport.ProviderOfThatName ?? name, PathStopKind.DnsService)
-                    : new PathStop("Not known", PathStopKind.NotKnown)
-                : new PathStop("Quad9", PathStopKind.DnsService);
+                    ? new PathStop(testReport.ProviderOfThatName ?? name, PathStopKind.DnsService) { HoverText = DescribeNamedItself(name, testReport.ProviderOfThatName, testedAt) }
+                    : notKnown
+                : new PathStop("Quad9", PathStopKind.DnsService) { HoverText = DescribeQuad9AnsweredATest(testedAt) };
         return new LookupPathLine(
             row.ConnectionName,
             row.Category,
             orderNumber,
             [fromThisPc, beyond],
-            [new PathStop(row.ProviderLabel, PathStopKind.LocalNetwork), dnsService]);
+            [
+                new PathStop(row.ProviderLabel, PathStopKind.LocalNetwork)
+                {
+                    HoverText = JoinLines(DescribeAddressesByKind(row), DescribeHowTheDnsServersWereSet(row, string.Empty)),
+                },
+                dnsService,
+            ])
+        {
+            StartHoverText = startHoverText,
+        };
+    }
+
+    /// <summary>The hover text of an end that is not known: Windows holds only the address of the stop before it.</summary>
+    public const string NotKnownFromThisPc = "Which DNS service answers behind this stop is not known from this PC.";
+
+    /// <summary>The hover text of an end known from Quad9's test: who answered and when, and no address.</summary>
+    /// <param name="testedAt">The time of the test as shown on Home, or empty.</param>
+    public static string DescribeQuad9AnsweredATest(string testedAt)
+    {
+        string when = string.IsNullOrEmpty(testedAt) ? string.Empty : $" at {testedAt}";
+        return $"Quad9 answered a test lookup{when}. Its addresses are not known from this PC.";
+    }
+
+    /// <summary>The hover text of an end known from what the DNS service names itself, and no address.</summary>
+    private static string DescribeNamedItself(string name, string? providerOfThatName, string testedAt)
+    {
+        string when = string.IsNullOrEmpty(testedAt) ? string.Empty : $" at {testedAt}";
+        string who = providerOfThatName is null ? name : $"{name} ({providerOfThatName})";
+        return $"The DNS service named itself {who} when asked{when}. Its addresses are not known from this PC.";
+    }
+
+    /// <summary>A provider's name, or what stands for it, and the connection's DNS server addresses as Windows holds them, by kind.</summary>
+    private static string DescribeProviderAndItsAddresses(string providerLabel, HomeEvidenceRow row)
+    {
+        return JoinLines(providerLabel, DescribeAddressesByKind(row));
+    }
+
+    /// <summary>A VPN at the start of its row: the device as Windows names it, the adapter's name, and the tunnel's DNS server addresses.</summary>
+    private static string DescribeVpnAtTheStart(HomeEvidenceRow vpnRow)
+    {
+        string device = vpnRow.AdapterDescription.Length > 0 ? vpnRow.AdapterDescription : vpnRow.Source;
+        return JoinLines(device, $"Named \"{vpnRow.ConnectionName}\" in Windows", DescribeAddressesByKind(vpnRow));
+    }
+
+    /// <summary>The connection's DNS server addresses, a line for each kind that has any: "IPv4: ..." and "IPv6: ...".</summary>
+    private static string DescribeAddressesByKind(HomeEvidenceRow row)
+    {
+        return JoinLines(
+            row.Ipv4DnsServers.Count > 0 ? $"IPv4: {string.Join(", ", row.Ipv4DnsServers)}" : string.Empty,
+            row.Ipv6DnsServers.Count > 0 ? $"IPv6: {string.Join(", ", row.Ipv6DnsServers)}" : string.Empty);
+    }
+
+    /// <summary>
+    /// How the connection's DNS servers were set: one sentence when both kinds were set
+    /// the same way or only one kind has servers, a sentence for each kind otherwise.
+    /// Empty when Windows does not say.
+    /// </summary>
+    private static string DescribeHowTheDnsServersWereSet(HomeEvidenceRow row, string label)
+    {
+        string howIpv4 = row.Ipv4DnsServers.Count > 0 ? row.HowIpv4DnsServersWereSet : string.Empty;
+        string howIpv6 = row.Ipv6DnsServers.Count > 0 ? row.HowIpv6DnsServersWereSet : string.Empty;
+        if (howIpv4.Length > 0 && howIpv6.Length > 0 && !string.Equals(howIpv4, howIpv6, StringComparison.Ordinal))
+        {
+            return $"IPv4 DNS servers: {howIpv4} IPv6 DNS servers: {howIpv6}";
+        }
+
+        string how = howIpv4.Length > 0 ? howIpv4 : howIpv6;
+        return how.Length > 0 ? label + how : string.Empty;
+    }
+
+    private static string JoinLines(params string[] lines)
+    {
+        return string.Join((char)10, lines.Where(line => line.Length > 0));
     }
 
     /// <summary>

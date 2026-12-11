@@ -1938,6 +1938,28 @@ section holds.
       "Last change: today 2:06 PM, Ethernet 2, outside DNS Guardian." The kinds
       that say what was done keep their words. History's rows and the notification
       are not shortened.
+63. **Hover text on three kinds of picture in Home's strip (owner, 2026-12-10).**
+    Each repeats facts that Details shows and adds none; nothing new is read or
+    stored.
+    - **The mark at the end of a row:** the provider's name and that connection's
+      DNS server addresses as Windows holds them, a line "IPv4: …" and a line
+      "IPv6: …". Where the end comes from Quad9's test or from what the DNS service
+      names itself (behind a router, or through a VPN), that is said and no
+      address is given: "Quad9 answered a test lookup at {time}. Its addresses are
+      not known from this PC."; "The DNS service named itself {name} when asked at
+      {time}. Its addresses are not known from this PC." An end that is not known:
+      "Which DNS service answers behind this stop is not known from this PC."
+    - **"Your router" or "A server on your network":** its addresses by kind, as
+      the DNS servers Windows was given for that connection, and how they were set.
+    - **The icon at the start of a row:** the connection's name, the adapter's
+      description as Windows gives it, and "DNS servers: " with how they were set.
+      For a VPN: the device as Windows names it, "Named "{adapter}" in Windows",
+      and the tunnel's DNS server addresses by kind.
+    - A rule for every name has no hover text: its one address already stands
+      under its mark.
+    - The strip stays one card that opens Details. The pictures are not controls:
+      the keyboard order and the card's accessible text are unchanged. The hover
+      text is Windows' own tooltip, so it follows Text size and the contrast theme.
 
 
 ### Wording from the mock-ups

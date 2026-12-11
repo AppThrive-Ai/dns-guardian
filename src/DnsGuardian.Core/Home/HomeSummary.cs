@@ -150,6 +150,21 @@ public sealed record HomeEvidenceRow(
     /// <summary>The connection's facts for its card on Details, in the order they are read.</summary>
     public IReadOnlyList<HomeConnectionFact> Facts { get; init; } = [];
 
+    /// <summary>The adapter's description as Windows gives it, such as "Intel(R) Ethernet Controller I226-V". Empty when Windows gives none.</summary>
+    public string AdapterDescription { get; init; } = string.Empty;
+
+    /// <summary>The connection's IPv4 DNS server addresses as Windows holds them, in order. For the hover text on Home's strip; the same addresses as on Details.</summary>
+    public IReadOnlyList<string> Ipv4DnsServers { get; init; } = [];
+
+    /// <summary>The connection's IPv6 DNS server addresses as Windows holds them, in order, without Windows' placeholder addresses.</summary>
+    public IReadOnlyList<string> Ipv6DnsServers { get; init; } = [];
+
+    /// <summary>How the IPv4 DNS servers were set, as a sentence ("Set manually on this PC."), or empty when Windows does not say.</summary>
+    public string HowIpv4DnsServersWereSet { get; init; } = string.Empty;
+
+    /// <summary>How the IPv6 DNS servers were set, as a sentence, or empty when Windows does not say.</summary>
+    public string HowIpv6DnsServersWereSet { get; init; } = string.Empty;
+
     /// <summary>A sentence under the facts on Details, or empty.</summary>
     public string Note { get; init; } = string.Empty;
 
@@ -1470,6 +1485,11 @@ public static class HomeDescriber
         return rowWithAccess with
         {
             Facts = facts,
+            AdapterDescription = adapter.Configuration.AdapterDescription,
+            Ipv4DnsServers = adapter.GetDnsServers(AddressFamily.InterNetwork).Where(server => !server.IsWindowsPlaceholderAddress).Select(server => server.ServerAddress.ToString()).ToList(),
+            Ipv6DnsServers = adapter.GetDnsServers(AddressFamily.InterNetworkV6).Where(server => !server.IsWindowsPlaceholderAddress).Select(server => server.ServerAddress.ToString()).ToList(),
+            HowIpv4DnsServersWereSet = DescribeSourceWhenKnown(adapter.Configuration.Ipv4DnsServerSource),
+            HowIpv6DnsServersWereSet = DescribeSourceWhenKnown(adapter.Configuration.Ipv6DnsServerSource),
             Note = isVpnOrVirtualNetwork ? HomeEvidenceRow.VpnNoteOnDetails : string.Empty,
             // Not said for a VPN or virtual network, as on its card on Home.
             SpokenSentence = isVpnOrVirtualNetwork ? spokenSentence : $"{spokenSentence} {rowWithAccess.InternetAccessText}.",

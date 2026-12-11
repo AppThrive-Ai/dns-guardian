@@ -1737,7 +1737,7 @@ public sealed partial class MainWindow : Window
             // What the row starts with: the connection it belongs to. A rule for every
             // name has no icon of its own on Details; a filter stands for it here.
             string startGlyph = line.StartCategory is DnsGuardian.Core.Adapters.AdapterCategory category ? GetConnectionKindGlyph(category) : "";
-            FrameworkElement start = CreatePathStop(line.StartLabel, CreatePathGlyph(startGlyph, PathIconSize * textScale), stopWidth, textScale);
+            FrameworkElement start = CreatePathStop(line.StartLabel, CreatePathGlyph(startGlyph, PathIconSize * textScale), stopWidth, textScale, line.StartHoverText);
             Grid.SetColumn(start, 1);
             row.Children.Add(start);
 
@@ -1757,7 +1757,7 @@ public sealed partial class MainWindow : Window
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
                 FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph("\uE8CE", PathIconSize * textScale);
-                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale);
+                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale, stop.HoverText);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);
             }
@@ -1825,11 +1825,31 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>A place in a row: a sign that stands by itself, without a circle, and its name under it.</summary>
-    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width, double textScale)
+    /// <param name="label">The name under the sign.</param>
+    /// <param name="sign">The picture.</param>
+    /// <param name="width">The place's width.</param>
+    /// <param name="textScale">Windows' Text size, as a factor.</param>
+    /// <param name="hoverText">The text shown when the pointer rests on the picture, or null for none.</param>
+    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width, double textScale, string? hoverText)
     {
         Grid signPlace = new() { Height = PathRowHeight * textScale, HorizontalAlignment = HorizontalAlignment.Center };
         sign.VerticalAlignment = VerticalAlignment.Center;
         signPlace.Children.Add(sign);
+
+        // Hover text on the picture (owner, 2026-12-10): facts that Details shows, and
+        // none more. Windows' own tooltip, so it follows Text size and the contrast
+        // theme. The picture is not a control: it takes no keyboard focus, the card
+        // stays one element that opens Details, and the card's description for a
+        // screen reader is unchanged. The transparent ground makes the whole picture
+        // answer to the pointer, not only its drawn strokes.
+        if (!string.IsNullOrEmpty(hoverText))
+        {
+            signPlace.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            ToolTipService.SetToolTip(signPlace, new ToolTip
+            {
+                Content = new TextBlock { Text = hoverText, TextWrapping = TextWrapping.Wrap },
+            });
+        }
 
         StackPanel stop = new() { Spacing = 4, Width = width };
         stop.Children.Add(signPlace);

@@ -54,7 +54,7 @@ public sealed class LookupPathTests
         Assert.Equal(AdapterCategory.PhysicalEthernet, line.StartCategory);
         Assert.Null(line.OrderNumber);
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], line.Stretches);
-        Assert.Equal([new PathStop("Your router", PathStopKind.LocalNetwork), new PathStop("Not known", PathStopKind.NotKnown)], line.Stops);
+        Assert.Equal([new PathStop("Your router", PathStopKind.LocalNetwork), new PathStop("Not known", PathStopKind.NotKnown)], WithoutHoverText(line.Stops));
         Assert.Equal("Readable on your network as far as the router. Beyond it, not known.", strip.Sentence);
     }
 
@@ -76,7 +76,7 @@ public sealed class LookupPathTests
 
         LookupPathLine line = Assert.Single(strip.Lines);
         Assert.Equal([PathStretchMark.Encrypted], line.Stretches);
-        Assert.Equal([new PathStop("Quad9", PathStopKind.DnsService)], line.Stops);
+        Assert.Equal([new PathStop("Quad9", PathStopKind.DnsService)], WithoutHoverText(line.Stops));
         Assert.Equal("Encrypted from this PC all the way to Quad9.", strip.Sentence);
     }
 
@@ -111,7 +111,7 @@ public sealed class LookupPathTests
         Quad9TestReport unlisted = Test(Quad9TestOutcome.AnotherServiceAnswered) with { NameTheDnsServiceGivesItself = "resolver.example.net" };
 
         LookupPathStrip strip = Describe([EthernetOnRouter], named);
-        Assert.Equal(new PathStop("Google Public DNS", PathStopKind.DnsService), strip.Lines[0].Stops[1]);
+        Assert.Equal(new PathStop("Google Public DNS", PathStopKind.DnsService), strip.Lines[0].Stops[1] with { HoverText = null });
         Assert.Equal(PathStretchMark.NotKnown, strip.Lines[0].Stretches[1]);
         Assert.Equal("Readable on your network as far as the router. Beyond it, the DNS service names itself dns.google (Google Public DNS); how lookups reach it is not known.", strip.Sentence);
 
@@ -488,6 +488,88 @@ public sealed class LookupPathTests
             ipv4DnsServers: [Quad9Address],
             dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(Quad9Address, "https://dns.quad9.net/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: allowsFallback)],
             ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25 };
+    }
+
+    // ---- Hover text on the strip's pictures (owner, 2026-12-10) ---------------------------
+    // Each repeats facts that Details shows and adds none.
+
+    [Fact]
+    public void BehindARouter_TheStartSaysTheConnection_TheRouterItsAddress_AndTheEndThatItIsNotKnown()
+    {
+        LookupPathLine line = Assert.Single(Describe([EthernetOnRouter], testReport: null).Lines);
+
+        Assert.Equal(Lines("Ethernet 2", "Test adapter description", "DNS servers: Provided by the network."), line.StartHoverText);
+        Assert.Equal(Lines("IPv4: 192.168.10.1", "Provided by the network."), line.Stops[0].HoverText);
+        Assert.Equal("Which DNS service answers behind this stop is not known from this PC.", line.Stops[1].HoverText);
+    }
+
+    [Fact]
+    public void BehindARouter_AnEndKnownFromTheTest_SaysSo_AndGivesNoAddress()
+    {
+        PathStop quad9 = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverPlainDns)).Lines[0].Stops[1];
+        Assert.Equal("Quad9 answered a test lookup at 11:17 AM. Its addresses are not known from this PC.", quad9.HoverText);
+
+        Quad9TestReport named = Test(Quad9TestOutcome.AnotherServiceAnswered) with { NameTheDnsServiceGivesItself = "dns.google", ProviderOfThatName = "Google Public DNS" };
+        PathStop google = Describe([EthernetOnRouter], named).Lines[0].Stops[1];
+        Assert.Equal("The DNS service named itself dns.google (Google Public DNS) when asked at 11:17 AM. Its addresses are not known from this PC.", google.HoverText);
+
+        Assert.All((PathStop[])[quad9, google], stop => Assert.DoesNotContain("9.9.9.9", stop.HoverText!, StringComparison.Ordinal));
+        Assert.All((PathStop[])[quad9, google], stop => Assert.DoesNotContain("8.8.8.8", stop.HoverText!, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SetOnThisPc_TheEndSaysTheProviderAndTheAddressesWindowsHolds_ByKind()
+    {
+        LookupPathLine line = Assert.Single(Describe([EthernetWithQuad9], testReport: null).Lines);
+
+        Assert.Equal(Lines("Quad9", "IPv4: 9.9.9.9"), line.Stops[0].HoverText);
+        Assert.Equal(Lines("Ethernet 2", "Test adapter description", "DNS servers: Set manually on this PC."), line.StartHoverText);
+    }
+
+    [Fact]
+    public void AVpn_SaysItsDeviceItsNameAndTheTunnelsDnsServers_AtTheStart_AndAtTheEndWhatIsKnown()
+    {
+        LookupPathStrip withoutAnAnswer = Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.NoResult));
+        LookupPathLine vpnRow = withoutAnAnswer.Lines[0];
+
+        Assert.Equal(Lines("WireGuard Tunnel", "Named \"Quad9\" in Windows", "IPv4: 10.2.0.1"), vpnRow.StartHoverText);
+        Assert.Equal(Lines("Its own DNS", "IPv4: 10.2.0.1"), vpnRow.Stops[0].HoverText);
+
+        // When Quad9 answered the test through the tunnel, the end says that and no address.
+        LookupPathLine answered = Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.AnsweredOverPlainDns)).Lines[0];
+        Assert.Equal("Quad9 answered a test lookup at 11:17 AM. Its addresses are not known from this PC.", answered.Stops[0].HoverText);
+    }
+
+    [Fact]
+    public void ARuleForEveryName_HasNoHoverText_ItsOneAddressAlreadyStandsUnderTheMark()
+    {
+        LookupPathStrip strip = Describe(
+            [EthernetWithQuad9],
+            testReport: null,
+            rules: [new NameResolutionRule(["."], [IPAddress.Parse("9.9.9.10")], AdapterIdThatReachesItsServers: null)]);
+
+        LookupPathLine ruleRow = strip.Lines[0];
+        Assert.Null(ruleRow.StartHoverText);
+        Assert.Null(ruleRow.Stops[0].HoverText);
+    }
+
+    [Fact]
+    public void TheHoverTexts_AreNotPartOfWhatAScreenReaderHears()
+    {
+        LookupPathStrip strip = Describe([EthernetOnRouter], testReport: null);
+
+        Assert.DoesNotContain("192.168.10.1", strip.SpokenSentence, StringComparison.Ordinal);
+        Assert.DoesNotContain("Test adapter description", strip.SpokenSentence, StringComparison.Ordinal);
+    }
+
+    private static string Lines(params string[] lines)
+    {
+        return string.Join((char)10, lines);
+    }
+
+    private static List<PathStop> WithoutHoverText(IReadOnlyList<PathStop> stops)
+    {
+        return stops.Select(stop => stop with { HoverText = null }).ToList();
     }
 
     private static Quad9TestReport Test(Quad9TestOutcome outcome)
