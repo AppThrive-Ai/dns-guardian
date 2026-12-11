@@ -48,11 +48,13 @@
             <!--
                 The column is as wide as the window lets it be, up to a largest width,
                 and stays at the left, as a page of Windows Settings does. A panel that
-                is merely left-aligned is only as wide as its widest text.
+                is merely left-aligned is only as wide as its widest text. The largest
+                width is multiplied by Windows' Text size in code, as the window's width
+                is, so that the same words fit on a line (SetLargestPageWidth).
             -->
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" MaxWidth="900" />
+                    <ColumnDefinition x:Name="PageColumn" Width="*" MaxWidth="900" />
                 </Grid.ColumnDefinitions>
             <StackPanel x:Name="PagesPanel" Spacing="16">
 

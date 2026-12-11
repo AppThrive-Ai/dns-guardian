@@ -273,6 +273,8 @@ public sealed partial class MainWindow : Window
         // (issue 29). The content's scale changes after the window has arrived on a
         // screen with another scale; Text size is reported on another thread.
         SetSmallestWindowSize();
+        SetLargestPageWidth();
+        WatchForResizingByThePerson();
         AppWindow.Changed += (_, changeArguments) =>
         {
             NoteAChangeOfTheWindowByThePerson(changeArguments.DidSizeChange, changeArguments.DidPositionChange);
@@ -292,6 +294,7 @@ public sealed partial class MainWindow : Window
         textScaleSettings.TextScaleFactorChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
             SetSmallestWindowSize();
+            SetLargestPageWidth();
             TrimTitleBarText();
 
             // The strip's drawing is sized for the Text size it was made at, and so is
@@ -2197,12 +2200,6 @@ public sealed partial class MainWindow : Window
     /// <summary>True while the app itself is resizing or moving the window, so that the change is not taken for the person's.</summary>
     private bool isTheAppSizingTheWindow;
 
-    /// <summary>The sizes the app last gave the window, in pixels. A size that is none of them, at the same display scale, is the person's.</summary>
-    private readonly Queue<global::Windows.Graphics.SizeInt32> windowSizesSetByTheApp = new();
-
-    /// <summary>The display scale, as dots per inch, when the app last gave the window a size. Windows resizes a window that arrives on a screen with another scale.</summary>
-    private uint dpiWhenTheAppSetTheSize;
-
     /// <summary>Where the app last put the window.</summary>
     private global::Windows.Graphics.PointInt32 windowPositionSetByTheApp;
 
@@ -2221,17 +2218,10 @@ public sealed partial class MainWindow : Window
         return global::Windows.Win32.PInvoke.GetDpiForWindow(new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this)));
     }
 
-    /// <summary>Gives the window a size, and where asked a place, and remembers both as the app's own.</summary>
+    /// <summary>Gives the window a size, and where asked a place, and remembers the place as the app's own.</summary>
     private void SizeWindowByTheApp(int width, int height, global::Windows.Graphics.PointInt32? position = null)
     {
         global::Windows.Graphics.SizeInt32 size = new(width, height);
-        windowSizesSetByTheApp.Enqueue(size);
-        while (windowSizesSetByTheApp.Count > 4)
-        {
-            windowSizesSetByTheApp.Dequeue();
-        }
-
-        dpiWhenTheAppSetTheSize = GetDpiOfTheWindow();
         isTheAppSizingTheWindow = true;
         try
         {
@@ -2253,10 +2243,9 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Called when the window's size or place changed. A size the app did not set, at
-    /// the display scale the app last sized it for, was set by the person: it is kept
-    /// until the app exits. A place the app did not set means the window is no longer
-    /// at the tray corner.
+    /// Called when the window's size or place changed. A place the app did not set
+    /// means the window is no longer at the tray corner. A size the app did not set is
+    /// fitted again, unless the person set it (WatchForResizingByThePerson).
     /// </summary>
     private void NoteAChangeOfTheWindowByThePerson(bool didSizeChange, bool didPositionChange)
     {
@@ -2272,26 +2261,59 @@ public sealed partial class MainWindow : Window
             iconRectangleTheWindowIsPlacedAt = null;
         }
 
-        if (!didSizeChange || windowSizesSetByTheApp.Count == 0)
+        // A size the app did not set: Windows resized the window, for a screen with
+        // another display scale or for a new smallest size. Fitted again, unless the
+        // person is resizing it, which WatchForResizingByThePerson has then noted.
+        if (didSizeChange)
         {
-            return;
-        }
-
-        global::Windows.Graphics.SizeInt32 sizeNow = AppWindow.Size;
-        if (windowSizesSetByTheApp.Any(size => size.Width == sizeNow.Width && size.Height == sizeNow.Height))
-        {
-            return;
-        }
-
-        if (GetDpiOfTheWindow() != dpiWhenTheAppSetTheSize)
-        {
-            // Windows resized the window for a screen with another display scale.
             QueueFitOfWindowToHome();
-            return;
         }
-
-        hasPersonResizedTheWindow = true;
     }
+
+    /// <summary>The largest width of a page's column at Text size 100%, in the units a person sees.</summary>
+    private const double LargestPageWidth = 900;
+
+    /// <summary>
+    /// Lets the page's column grow with Windows' Text size, as the window does. At a
+    /// fixed 900 units a window 1280 wide at Text size 200% had its content in the left
+    /// two thirds, and the lines broke as in a narrower window (guest check of build
+    /// 0.1.1135.0).
+    /// </summary>
+    private void SetLargestPageWidth()
+    {
+        PageColumn.MaxWidth = LargestPageWidth * textScaleSettings.TextScaleFactor;
+    }
+
+    // Kept in a field so that it is not collected while Windows holds a pointer to it.
+    private global::Windows.Win32.UI.Shell.SUBCLASSPROC? resizingByThePersonHandler;
+
+    /// <summary>
+    /// Notes when the person resizes the window by hand. Windows sends WM_SIZING only
+    /// while a person drags an edge or resizes with the keyboard, never for a size a
+    /// program sets, so nothing has to be guessed from the sizes themselves. Guessing
+    /// went wrong: after Text size went to 200% the window stopped being fitted for
+    /// the rest of the run (guest check of build 0.1.1135.0). The handler reads the
+    /// message's number and nothing else, and passes every message on unchanged.
+    /// </summary>
+    private void WatchForResizingByThePerson()
+    {
+        resizingByThePersonHandler = (windowHandle, message, wParam, lParam, _, _) =>
+        {
+            if (message == global::Windows.Win32.PInvoke.WM_SIZING)
+            {
+                hasPersonResizedTheWindow = true;
+            }
+
+            return global::Windows.Win32.PInvoke.DefSubclassProc(windowHandle, message, wParam, lParam);
+        };
+        global::Windows.Win32.PInvoke.SetWindowSubclass(
+            new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this)),
+            resizingByThePersonHandler,
+            ResizingByThePersonSubclassIdentifier,
+            0);
+    }
+
+    private const nuint ResizingByThePersonSubclassIdentifier = 2;
 
     /// <summary>Fits the window to Home once the layout in progress is done. Several requests become one.</summary>
     private void QueueFitOfWindowToHome()

@@ -1863,6 +1863,12 @@ section holds.
     - **The person's size wins.** Once the person resizes the window by hand, their
       size is kept until the app exits and nothing re-fits it. A maximized window
       is left alone.
+      "By hand" is what Windows reports as such: dragging an edge or resizing with
+      the keyboard. A size set by a program is fitted again. (Build 0.1.1135.0
+      guessed it from the sizes and stopped fitting after Text size went to 200%.)
+    - **The page's column.** Its largest width, 900 units, is multiplied by the
+      Text size factor as the window's width is; fixed, it left the right third of
+      a 1280-wide window empty.
     - **Other pages.** Details, Change DNS, History, Settings and Technical details
       never resize the window; they scroll inside it. Coming back to Home fits
       again, unless the person has resized.
