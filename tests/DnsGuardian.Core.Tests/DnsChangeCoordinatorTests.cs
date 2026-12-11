@@ -994,6 +994,29 @@ public sealed class DnsChangeCoordinatorTests
         // The helper would still add the IPv6 servers, so the button stays.
         Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(adapterWithIpv4ServersOnly), DnsProfile.Quad9Secure));
         Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(), DnsProfile.Quad9Secure));
+
+        // Nor when Windows reports an IPv6 side for the connection: the servers are missing there.
+        NetworkAdapterDnsConfiguration withBothFamilies = adapterWithIpv4ServersOnly with { Ipv4InterfaceMetric = 25, Ipv6InterfaceMetric = 25 };
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(withBothFamilies), DnsProfile.Quad9Secure));
+    }
+
+    [Fact]
+    public void AProfileIsInUse_OnAConnectionWithIpv6SwitchedOff_WithItsIpv4ServersOnly()
+    {
+        // Seen on build 0.1.1145.0 on a PC whose Ethernet has IPv6 switched off: after
+        // Use Quad9 the page still offered Use Quad9, and Home said "Quad9, set in Windows".
+        NetworkAdapterDnsConfiguration ethernetWithoutIpv6 = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            "Ethernet 2",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false),
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25, Ipv6InterfaceMetric = null };
+        DnsObservation observation = CreateObservation(ethernetWithoutIpv6);
+
+        Assert.True(DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9WithoutMalwareBlocking));
+        Assert.Equal("In use: Quad9", DnsSettingDescriber.Describe(observation, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn).DescriptionOnHome);
     }
 
     [Fact]

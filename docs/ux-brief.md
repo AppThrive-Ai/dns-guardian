@@ -2110,6 +2110,15 @@ section holds.
       local rule are described and counted as before.
     - Technical details says how many local rules carry the label.
 
+69. **A choice is in use also on a connection with IPv6 switched off (2026-12-11,
+    seen on the owner's PC with build 0.1.1145.0).** There Windows reports no IPv6 DNS
+    server whatever is set, so after `Use Quad9` the page still offered `Use Quad9`
+    with `Recommended`, no row was marked "In use", and Home's card said "In use:
+    Quad9, set in Windows". A choice now counts as in use when the connection has all
+    of its servers of each address family it carries. That a family is not carried is
+    taken only from Windows reporting an interface for the other family and none for
+    this one. The row `Your previous settings` names such settings "Quad9" too.
+
 
 ### Wording from the mock-ups
 

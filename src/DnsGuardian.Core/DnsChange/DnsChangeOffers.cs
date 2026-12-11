@@ -35,12 +35,38 @@ public static class DnsChangeOffers
 
         // The check above accepts a connection that has some of the profile's servers.
         // The helper would still add the missing ones, so that is not "in use".
-        HashSet<IPAddress> profileServers = [.. profile.AllResolvers];
-        return observation.ManagementCandidates.All(adapter => profileServers.SetEquals(
-            adapter.GetDnsServers(AddressFamily.InterNetwork)
-                .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
-                .Where(server => !server.IsWindowsPlaceholderAddress)
-                .Select(server => server.ServerAddress)));
+        return observation.ManagementCandidates.All(adapter =>
+            HasTheProfilesServersOrDoesNotCarryTheFamily(adapter, profile.Ipv4Resolvers, AddressFamily.InterNetwork)
+            && HasTheProfilesServersOrDoesNotCarryTheFamily(adapter, profile.Ipv6Resolvers, AddressFamily.InterNetworkV6));
+    }
+
+    /// <summary>
+    /// True when the connection has exactly the profile's servers of one address family,
+    /// or has none because it does not carry that family at all.
+    /// </summary>
+    /// <remarks>
+    /// On a connection with IPv6 switched off, Windows reports no IPv6 DNS server
+    /// whatever is set. Seen on build 0.1.1145.0: after <c>Use Quad9</c> the page still
+    /// offered <c>Use Quad9</c>, with <c>Recommended</c>, and Home said "Quad9, set in
+    /// Windows". That a family is not carried is taken only from Windows reporting an
+    /// interface for the other family and none for this one; when Windows reports
+    /// neither, nothing is known and the choice stays offered.
+    /// </remarks>
+    private static bool HasTheProfilesServersOrDoesNotCarryTheFamily(ObservedNetworkAdapter adapter, IReadOnlyList<IPAddress> profileServersOfTheFamily, AddressFamily addressFamily)
+    {
+        HashSet<IPAddress> serversOfTheFamily = adapter.GetDnsServers(addressFamily)
+            .Where(server => !server.IsWindowsPlaceholderAddress)
+            .Select(server => server.ServerAddress)
+            .ToHashSet();
+        if (serversOfTheFamily.SetEquals(profileServersOfTheFamily))
+        {
+            return true;
+        }
+
+        bool isIpv6 = addressFamily == AddressFamily.InterNetworkV6;
+        uint? metricOfTheFamily = isIpv6 ? adapter.Configuration.Ipv6InterfaceMetric : adapter.Configuration.Ipv4InterfaceMetric;
+        uint? metricOfTheOtherFamily = isIpv6 ? adapter.Configuration.Ipv4InterfaceMetric : adapter.Configuration.Ipv6InterfaceMetric;
+        return serversOfTheFamily.Count == 0 && metricOfTheFamily is null && metricOfTheOtherFamily is not null;
     }
 
     /// <summary>

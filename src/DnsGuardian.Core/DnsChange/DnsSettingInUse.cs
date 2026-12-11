@@ -156,6 +156,29 @@ public static class DnsSettingDescriber
             : new DnsSettingInUse(DnsSettingKind.DifferentOnDifferentConnections, DifferentSettings);
     }
 
+    /// <summary>
+    /// True when a recorded configuration holds the choice's servers: of each address
+    /// family all of them or none, and of at least one family all. A connection with
+    /// IPv6 switched off shows the IPv4 servers only.
+    /// </summary>
+    private static bool IsWhatTheChoiceSets(RecordedAdapterDnsConfiguration configuration, DnsProfile profile)
+    {
+        static bool? HoldsAllOrNone(IReadOnlyList<RecordedDnsServer> recordedServers, IReadOnlyList<IPAddress> profileServers)
+        {
+            // An address that does not parse is in no profile.
+            HashSet<string> recorded = recordedServers
+                .Select(server => IPAddress.TryParse(server.ServerAddress, out IPAddress? serverAddress) ? serverAddress.ToString() : string.Empty)
+                .ToHashSet(StringComparer.Ordinal);
+            return recorded.Count == 0 ? false
+                : recorded.SetEquals(profileServers.Select(resolver => resolver.ToString())) ? true
+                : null;
+        }
+
+        bool? holdsIpv4 = HoldsAllOrNone(configuration.Ipv4Servers, profile.Ipv4Resolvers);
+        bool? holdsIpv6 = HoldsAllOrNone(configuration.Ipv6Servers, profile.Ipv6Resolvers);
+        return holdsIpv4 is not null && holdsIpv6 is not null && (holdsIpv4.Value || holdsIpv6.Value);
+    }
+
     private static DnsSettingInUse DescribeConfiguration(RecordedAdapterDnsConfiguration configuration, IReadOnlyList<DnsProvider> recognizedProviders)
     {
         List<RecordedDnsServer> servers = [.. configuration.Ipv4Servers, .. configuration.Ipv6Servers];
@@ -173,15 +196,12 @@ public static class DnsSettingDescriber
         // blocking".
         if (servers.Count > 0 && servers.All(server => server.EncryptionConfiguration == DnsServerEncryptionConfiguration.DnsOverHttpsRequired))
         {
-            HashSet<string> serverAddresses = servers
-                .Select(server => IPAddress.TryParse(server.ServerAddress, out IPAddress? serverAddress) ? serverAddress.ToString() : string.Empty)
-                .ToHashSet(StringComparer.Ordinal);
-            if (serverAddresses.SetEquals(DnsProfile.Quad9Secure.AllResolvers.Select(resolver => resolver.ToString())))
+            if (IsWhatTheChoiceSets(configuration, DnsProfile.Quad9Secure))
             {
                 return new DnsSettingInUse(DnsSettingKind.Quad9, DnsProfile.Quad9Secure.DisplayName);
             }
 
-            if (serverAddresses.SetEquals(DnsProfile.Quad9WithoutMalwareBlocking.AllResolvers.Select(resolver => resolver.ToString())))
+            if (IsWhatTheChoiceSets(configuration, DnsProfile.Quad9WithoutMalwareBlocking))
             {
                 return new DnsSettingInUse(DnsSettingKind.Quad9WithoutMalwareBlocking, Quad9WithoutMalwareBlocking);
             }
