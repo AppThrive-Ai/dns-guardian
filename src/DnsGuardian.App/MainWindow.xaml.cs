@@ -318,6 +318,9 @@ public sealed partial class MainWindow : Window
         CheckAgainButton.Loaded += (_, _) => FocusCheckAgainWhenHomeIsShown();
         SetToolTipForThePointerOnly(CheckAgainButton, "Check again");
         HeaderSmallLine.KeyTipTarget = CheckAgainButton;
+
+        // Beside the button: under it the tip covered words of the line below.
+        HeaderSmallLine.KeyTipPlacementMode = Microsoft.UI.Xaml.Input.KeyTipPlacementMode.Right;
         SetToolTipForThePointerOnly(CloseIntroductionButton, "Close this introduction");
         SetToolTipForThePointerOnly(CloseStartWithWindowsOfferButton, "Close this offer");
 
@@ -1365,6 +1368,12 @@ public sealed partial class MainWindow : Window
         isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication
             || evaluation.RuleForEveryName is not null;
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely);
+
+        // Before anything of this reading is shown, also of an early one: a result of
+        // Quad9's test belongs to the settings it was made for. On build 0.1.1143.0 the
+        // early reading after a rule to Quad9 was removed was shown for about a second
+        // with the test made while the rule stood ("Set Quad9 on this PC too").
+        whatIsObservedNow = DescribeWhatWasObserved(homeSummary);
         ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;

@@ -2079,6 +2079,19 @@ section holds.
     dot between "Checked" and the last change is gone; the one before `History` stays.
     Tab order, names and Alt+C are unchanged.
 
+67. **From the acceptance run on build 0.1.1143.0 (2026-12-11).** Faults of
+    decision 66 as built:
+    - The second line starts 5 units under the first (was 2) and the focus rectangle
+      of `Check again` is drawn 1 unit outside the button (was 3). Before, the second
+      line lay over the button's lowest two pixel rows: a click there gave the focus
+      and made no check, the focus rectangle lay on the second line's letters, and in
+      Night sky the button's outline lacked its two lowest rows. Home is 3 units taller.
+    - The key tip "C" stands at the right of the button, not under it, where it covered
+      words of the second line.
+    - A result of Quad9's test is no longer shown with a reading it was not made for,
+      also not for the second before a reading has settled ("Set Quad9 on this PC
+      too" for about a second after a rule to Quad9 was removed).
+
 
 ### Wording from the mock-ups
 
