@@ -265,7 +265,7 @@ public sealed partial class MainWindow : Window
         double displayScale = GetDpiOfTheWindow() / 96.0;
         Microsoft.UI.Windowing.DisplayArea? firstDisplayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Nearest);
         SizeWindowByTheApp(
-            Math.Min((int)(HomeWindowFit.WidthInUnits * displayScale), firstDisplayArea?.WorkArea.Width ?? int.MaxValue),
+            Math.Min((int)(HomeWindowFit.WidthInUnits * textScaleSettings.TextScaleFactor * displayScale), firstDisplayArea?.WorkArea.Width ?? int.MaxValue),
             Math.Min((int)(HomeWindowFit.HeightBeforeTheFirstFitInUnits * displayScale), firstDisplayArea?.WorkArea.Height ?? int.MaxValue));
 
         // The smallest size depends on the display scale, on Windows' Text size and on
@@ -303,6 +303,9 @@ public sealed partial class MainWindow : Window
             {
                 ShowHomeConnectionCards(homeSummaryShown);
             }
+
+            // The width follows Text size, and the height what the content then needs.
+            QueueFitOfWindowToHome();
         });
         if (Content is FrameworkElement contentForScaleChanges)
         {
@@ -2305,7 +2308,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Makes the window 640 units wide and as tall as Home's content, within the
+    /// Makes the window 640 units wide, multiplied by Text size, and as tall as Home's content, within the
     /// smallest height and the work area. Only while Home is shown in a window that is
     /// visible, not maximized and not resized by the person. Other pages never resize
     /// the window; they scroll inside it.
@@ -2337,7 +2340,7 @@ public sealed partial class MainWindow : Window
         // The content's own wish, measured at the width it has, against the room the
         // page gives it now.
         double heightTheContentLacks = content.DesiredSize.Height - PageScrollViewer.ViewportHeight;
-        WindowSizeInPixels fitted = HomeWindowFit.Choose(AppWindow.Size.Height, heightTheContentLacks, displayScale, smallestSize, workArea.Width, workArea.Height, margin);
+        WindowSizeInPixels fitted = HomeWindowFit.Choose(AppWindow.Size.Height, heightTheContentLacks, displayScale, textScaleSettings.TextScaleFactor, smallestSize, workArea.Width, workArea.Height, margin);
         if (fitted.Width == AppWindow.Size.Width && fitted.Height == AppWindow.Size.Height)
         {
             return;

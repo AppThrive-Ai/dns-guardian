@@ -425,9 +425,10 @@ This is why no state relies on color: each has its own shape and its own words. 
 | Control icons | Segoe Fluent Icons, 16 px |
 
 Spacing steps: 4 (label to its sentence), 8 (between buttons), 12 (inside a card),
-16 (between blocks), 24 (window padding). The window is 640 wide and as tall as Home's
-content (owner, 2026-12-10, which replaces "opens at 460 by 640"; section 6, decision
-58); smallest size 360 by 480; one scrolling column, buttons wrap.
+16 (between blocks), 24 (window padding). The window is 640 wide multiplied by
+Windows' Text size factor, and as tall as Home's content (owner, 2026-12-10, which
+replaces "opens at 460 by 640"; section 6, decision 58); smallest size 360 by 480; one
+scrolling column, buttons wrap.
 
 ## 4. Component inventory
 
@@ -503,9 +504,9 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
    outside the app project.
 6. **Quad9's partner count.** On 2026-12-07 quad9.net showed "25+", "20+", "around twenty"
    and "more than a dozen" on different pages. Decided 2026-12-07: no number in the app.
-7. **Window sizes:** 640 wide and as tall as Home's content (owner, 2026-12-10, which
-   replaces "opens at 460 by 640" of 2026-12-07; section 6, decision 58), smallest 360
-   by 480 with its Text size rule.
+7. **Window sizes:** 640 wide multiplied by Windows' Text size factor, and as tall as
+   Home's content (owner, 2026-12-10, which replaces "opens at 460 by 640" of
+   2026-12-07; section 6, decision 58), smallest 360 by 480 with its Text size rule.
 8. **Who draws the final marks and logo.** Decided 2026-12-07: Claude drafts them, and
    the owner approves them on a real taskbar. The 16 px tray icons need pixel-level
    drawing, in light and dark.
@@ -1844,15 +1845,19 @@ section holds.
       it is in the app any more.
 58. **The window is 640 wide and as tall as Home's content (owner, 2026-12-10;
     replaces "opens at 460 by 640" in section 3 and open item 7).**
-    - **Width.** 640 units, at every Text size and display scale, or the work area's
-      width where that is less.
+    - **Width.** 640 units multiplied by Windows' Text size factor (640 at 100%,
+      960 at 150%, 1280 at 200%), or the work area's width less the usual margin
+      (12 units at each side) where that is less. The aim is that Home's lines break
+      in the same places at every Text size. (Revised by the owner the same day: the
+      first rule, in build 0.1.1129.0, was 640 units at every Text size.)
     - **Height.** It fits Home's content, so that nothing scrolls and no empty space
       is left under the last card. Never less than the smallest height (480 units),
       never more than the work area less the usual margin (12 units) above and
       below; past that the page scrolls as before.
     - **When.** Fitted when the window is shown, and again whenever Home's content
       changes height while it is open: a state change, a row added or removed, a
-      card dismissed, Text size changed. Opened at the tray corner, that corner
+      card dismissed. A change of Text size fits the width again too. Opened at the
+      tray corner, that corner
       stays: the bottom edge stays where it is and the top moves. Elsewhere the top
       left corner stays, unless the window would reach past the work area.
     - **The person's size wins.** Once the person resizes the window by hand, their
