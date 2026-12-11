@@ -1919,6 +1919,19 @@ section holds.
     - The name in parentheses says whose addresses these are, by the address alone;
       who answers is said elsewhere (the state, the strip, `Ask Quad9`).
     - What a screen reader hears follows the same split.
+62. **Under `DNS Secured` the sentence names the provider; "Last change" is shorter
+    (owner, 2026-12-10).**
+    - The sentence under `DNS Secured` is "Encrypted Internet DNS lookups are sent
+      to <provider>", with "Unknown" when the far end is not a provider DNS Guardian
+      knows by name. It replaces "Lookups are set to be encrypted" (decision 52).
+      The addition "A VPN or virtual network also uses its own DNS." stays.
+    - The caption under it is then only "Checked today at <time>" and `Check
+      again`: the provider is no longer said twice. The other states keep their
+      sentences and their captions, which still begin with who answers.
+    - In the line "Last change: …" the words "changed on this PC" are left out:
+      "Last change: today 2:06 PM, Ethernet 2, outside DNS Guardian." The kinds
+      that say what was done keep their words. History's rows and the notification
+      are not shortened.
 
 
 ### Wording from the mock-ups

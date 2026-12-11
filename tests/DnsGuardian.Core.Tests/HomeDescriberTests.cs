@@ -269,7 +269,7 @@ public sealed class HomeDescriberTests
         Assert.False(summary.OffersUseQuad9);
         Assert.False(summary.LinksToDetails);
         Assert.True(summary.HasVpnOrVirtualNetwork);
-        Assert.Equal("Lookups are set to be encrypted. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
+        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9. A VPN or virtual network also uses its own DNS.", summary.StateSentence);
 
         Assert.Equal(2, summary.EvidenceRows.Count);
         Assert.Equal("Wi-Fi, encryption required", summary.EvidenceRows[0].SettingSentence);
@@ -443,7 +443,7 @@ public sealed class HomeDescriberTests
     public void EachStateWithItsOrdinaryCause_HasItsFixedSentence()
     {
         Assert.Equal(
-            "Lookups are set to be encrypted",
+            "Encrypted Internet DNS lookups are sent to Quad9",
             Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template))).StateSentence);
         Assert.Equal(
             "Encrypted, but Windows may fall back",
@@ -761,6 +761,55 @@ public sealed class HomeDescriberTests
         string lastChange = HomeDescriber.DescribeLastChange(latestChange, ObservationTime, System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
 
         Assert.Equal($"Last change: yesterday 09:31, Wi-Fi, {expectedOrigin}.", lastChange);
+    }
+
+    [Fact]
+    public void UnderDnsSecured_TheSentenceNamesTheProvider_AndTheCaptionIsOnlyWhenItWasChecked()
+    {
+        HomeSummary secured = Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)));
+
+        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9", secured.StateSentence);
+        Assert.Equal(string.Empty, secured.CheckedCaption);
+    }
+
+    [Fact]
+    public void UnderDnsSecured_AProviderThatIsNotKnownByName_IsCalledUnknown()
+    {
+        IPAddress serverNobodyKnows = IPAddress.Parse("203.0.113.53");
+
+        HomeSummary secured = Describe(CreateWifi([serverNobodyKnows], [], Encrypted(serverNobodyKnows, "https://dns.example/dns-query")));
+
+        Assert.Equal(DnsProtectionState.DnsSecured, secured.State);
+        Assert.Equal("Encrypted Internet DNS lookups are sent to Unknown", secured.StateSentence);
+        Assert.Equal(string.Empty, secured.CheckedCaption);
+    }
+
+    [Fact]
+    public void TheLastChange_DoesNotSayChangedOnThisPc_AndKeepsWhatElseIsKnown()
+    {
+        System.Globalization.CultureInfo british = System.Globalization.CultureInfo.GetCultureInfo("en-GB");
+        Guid adapterId = Guid.NewGuid();
+        RecordedAdapterDnsConfiguration Configuration(string address, DnsServerSource source) => new(
+            adapterId,
+            "Ethernet 2",
+            [new RecordedDnsServer(address, DnsServerEncryptionConfiguration.NotConfigured, null)],
+            [],
+            source,
+            source);
+
+        // One hand-set provider to another: "changed on this PC, outside DNS Guardian" in History.
+        DnsConfigurationChangeEvent changed = new(
+            ObservationTime.AddHours(-1),
+            Configuration("9.9.9.9", DnsServerSource.ManuallyConfigured),
+            Configuration("1.1.1.1", DnsServerSource.ManuallyConfigured),
+            ObservationTrigger.DnsConfigurationChangeSignal,
+            DnsChangeAttribution.Unknown);
+        Assert.Equal("changed on this PC, outside DNS Guardian", DnsConfigurationChangeDescriber.DescribeHowItCameAbout(changed));
+        Assert.EndsWith(", Ethernet 2, outside DNS Guardian.", HomeDescriber.DescribeLastChange(changed, ObservationTime, british), StringComparison.Ordinal);
+
+        // What was done is still said when it is more than "changed".
+        DnsConfigurationChangeEvent switchedToAutomatic = changed with { NewConfiguration = Configuration("192.168.1.1", DnsServerSource.AutomaticFromNetwork) };
+        Assert.EndsWith(", Ethernet 2, switched to automatic on this PC, outside DNS Guardian.", HomeDescriber.DescribeLastChange(switchedToAutomatic, ObservationTime, british), StringComparison.Ordinal);
     }
 
     [Fact]

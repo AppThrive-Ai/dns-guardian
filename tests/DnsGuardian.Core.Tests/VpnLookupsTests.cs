@@ -189,8 +189,9 @@ public sealed class VpnLookupsTests
 
         Assert.Equal(DnsProtectionState.DnsSecured, summary.StateAtTheTop);
         Assert.Equal("DNS Secured", summary.StateTitle);
-        Assert.Equal("Lookups are set to be encrypted", summary.StateSentence.TrimEnd('.'));
-        Assert.Equal("Quad9", summary.CheckedCaption);
+        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9", summary.StateSentence.TrimEnd('.'));
+        // The sentence names the provider, so the caption is only when DNS was checked.
+        Assert.Equal(string.Empty, summary.CheckedCaption);
     }
 
     [Fact]
@@ -223,7 +224,7 @@ public sealed class VpnLookupsTests
         Assert.Equal(4, card.NamesAskedFor.Count);
 
         // The sentence of request 9 is for a VPN that only uses its own DNS.
-        Assert.Equal("Lookups are set to be encrypted", summary.StateSentence.TrimEnd('.'));
+        Assert.Equal("Encrypted Internet DNS lookups are sent to Quad9", summary.StateSentence.TrimEnd('.'));
         Assert.Equal(["Wi-Fi and Ethernet", "VPN or virtual network"], [summary.DescribeGroupHeading(HomeConnectionGroup.WifiAndEthernet), summary.DescribeGroupHeading(HomeConnectionGroup.VpnOrVirtualNetwork)]);
     }
 

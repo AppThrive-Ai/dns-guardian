@@ -382,7 +382,10 @@ public sealed record HomeSummary(
                 ? ProviderLine
                 : State switch
                 {
-                    DnsProtectionState.DnsSecured => "Lookups are set to be encrypted",
+                    // The sentence names who the lookups go to, so that the caption
+                    // under it holds only when DNS was checked (owner, 2026-12-10).
+                    // "Unknown" when the far end is not a provider DNS Guardian knows.
+                    DnsProtectionState.DnsSecured => $"{SecuredSentenceBeforeTheProvider} {(Line is { DestinationKind: HomeDestinationKind.DnsProvider } ? Line.DestinationCaption : ProviderNotKnown)}",
                     DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back",
                     DnsProtectionState.DnsNotSecured => "Lookups leave this PC without encryption",
                     _ => "DNS cannot be checked without a connection",
@@ -398,6 +401,12 @@ public sealed record HomeSummary(
                 : sentence;
         }
     }
+
+    /// <summary>The sentence under the state DNS Secured, before the provider's name.</summary>
+    public const string SecuredSentenceBeforeTheProvider = "Encrypted Internet DNS lookups are sent to";
+
+    /// <summary>What stands for the provider in that sentence when DNS Guardian does not know it by name.</summary>
+    public const string ProviderNotKnown = "Unknown";
 
     /// <summary>
     /// The sentence under the state DNS via VPN. The sentences under the states are
@@ -469,6 +478,11 @@ public sealed record HomeSummary(
             ? DescribeVpnOnHome(vpnAskedFirst)
             : $"VPN \"{NameOfVpnAskedFirst}\"",
         DnsProtectionState.DnsViaRule => HomeRuleCard.RuleForEveryNameTitle,
+
+        // In DNS Secured the sentence above names who answers (owner, 2026-12-10), so
+        // the caption is only "Checked today at ..." with Check again. Not when the
+        // sentence names a cause instead: then the caption still says who answers.
+        DnsProtectionState.DnsSecured when StateSentence.StartsWith(SecuredSentenceBeforeTheProvider, StringComparison.Ordinal) => string.Empty,
         _ => Line?.DestinationCaption ?? string.Empty,
     };
 
@@ -1642,6 +1656,16 @@ public static class HomeDescriber
             // settings show, in History's words (request 14).
             _ => DnsConfigurationChangeDescriber.DescribeHowItCameAbout(latestChange),
         };
+
+        // "Changed on this PC" says nothing the words "Last change" and the connection
+        // do not (owner, 2026-12-10). The other kinds keep their words: they say what
+        // was done (switched to automatic, set, encryption setting changed). History's
+        // rows and the notification are not shortened.
+        const string changedOnThisPc = "changed on this PC, ";
+        if (origin.StartsWith(changedOnThisPc, StringComparison.Ordinal))
+        {
+            origin = origin[changedOnThisPc.Length..];
+        }
 
         return $"Last change: {DescribeDay(changedAtLocal, now, formatProvider)} {changedAtLocal.ToString("t", formatProvider)}, {latestChange.NewConfiguration.AdapterDisplayName}, {origin}.";
     }
