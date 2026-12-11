@@ -1287,12 +1287,12 @@ public static class HomeDescriber
     {
         string adapterName = adapter.Configuration.AdapterDisplayName;
         string source = AdapterSourceDescriber.Describe(adapter.Configuration);
-        List<string> ruleServers = observation.NameResolutionRules
+        List<IPAddress> ruleServerAddresses = observation.NameResolutionRules
             .Where(rule => rule.AdapterIdThatReachesItsServers == adapter.Configuration.AdapterId)
             .SelectMany(rule => rule.DnsServers)
-            .Select(serverAddress => serverAddress.ToString())
-            .Distinct(StringComparer.Ordinal)
+            .Distinct()
             .ToList();
+        List<string> ruleServers = ruleServerAddresses.Select(serverAddress => serverAddress.ToString()).ToList();
         string addressLine = JoinWithAnd(ruleServers);
 
         // Windows holds no encryption setting DNS Guardian reads for a rule's servers,
@@ -1316,7 +1316,11 @@ public static class HomeDescriber
             // Its DNS servers are the rules', and there is no encryption setting to report.
             Facts = rowWithFacts.Facts
                 .Where(fact => fact.Label != "Encryption")
-                .Select(fact => fact.Label == "DNS servers" ? new HomeConnectionFact("DNS servers", $"{addressLine}. Named by the rules; the connection has none of its own.") : fact)
+                .SelectMany(fact => fact.Label == DnsServersLabel ? DescribeDnsServersByKind(
+                    ruleServerAddresses.Where(server => server.AddressFamily == AddressFamily.InterNetwork),
+                    ruleServerAddresses.Where(server => server.AddressFamily == AddressFamily.InterNetworkV6),
+                    NamedByTheRules,
+                    NamedByTheRules) : [fact])
                 .ToList(),
         };
     }
@@ -1426,39 +1430,100 @@ public static class HomeDescriber
         }
 
         facts.Add(new HomeConnectionFact("Internet", rowWithAccess.InternetAccessText));
-        facts.Add(new HomeConnectionFact("DNS servers", DescribeDnsServersAndTheirSource(row.AddressLine, adapter)));
+        List<HomeConnectionFact> serverFacts = DescribeDnsServersByKind(
+            adapter.GetDnsServers(AddressFamily.InterNetwork).Where(server => !server.IsWindowsPlaceholderAddress).Select(server => server.ServerAddress),
+            adapter.GetDnsServers(AddressFamily.InterNetworkV6).Where(server => !server.IsWindowsPlaceholderAddress).Select(server => server.ServerAddress),
+            DescribeSourceWhenKnown(adapter.Configuration.Ipv4DnsServerSource),
+            DescribeSourceWhenKnown(adapter.Configuration.Ipv6DnsServerSource));
+        if (serverFacts.Count == 0)
+        {
+            // No server of either kind: said once, in the row's own words.
+            serverFacts.Add(new HomeConnectionFact(DnsServersLabel, row.AddressLine));
+        }
+
+        facts.AddRange(serverFacts);
         facts.Add(new HomeConnectionFact("Encryption", row.SettingWithoutConnectionName.TrimEnd('.')));
+
+        // A screen reader hears the servers split the same way: the sentence's last
+        // part, every address in one list, gives way to the rows' own words.
+        string spokenSentence = row.SpokenSentence;
+        string addressesAtTheEnd = $" {row.AddressLine}.";
+        if (serverFacts.Count > 0 && serverFacts[0].Label != DnsServersLabel && spokenSentence.EndsWith(addressesAtTheEnd, StringComparison.Ordinal))
+        {
+            spokenSentence = spokenSentence[..^addressesAtTheEnd.Length] + " " + string.Join(" ", serverFacts.Select(fact => $"{fact.Label}: {fact.Value}"));
+        }
 
         return rowWithAccess with
         {
             Facts = facts,
             Note = isVpnOrVirtualNetwork ? HomeEvidenceRow.VpnNoteOnDetails : string.Empty,
             // Not said for a VPN or virtual network, as on its card on Home.
-            SpokenSentence = isVpnOrVirtualNetwork ? row.SpokenSentence : $"{row.SpokenSentence} {rowWithAccess.InternetAccessText}.",
+            SpokenSentence = isVpnOrVirtualNetwork ? spokenSentence : $"{spokenSentence} {rowWithAccess.InternetAccessText}.",
         };
     }
 
-    /// <summary>The addresses, and whether they were set by hand or provided by the network, when Windows says.</summary>
-    private static string DescribeDnsServersAndTheirSource(string addressLine, ObservedNetworkAdapter adapter)
+    /// <summary>Said of DNS servers a connection is given by name-resolution rules, not by its own settings.</summary>
+    public const string NamedByTheRules = "Named by the rules; the connection has none of its own.";
+
+    /// <summary>The label of the one row that stands when a connection has no DNS server of either kind.</summary>
+    public const string DnsServersLabel = "DNS servers";
+
+    /// <summary>The label of the row with a connection's IPv4 DNS servers, as Windows Settings names it.</summary>
+    public const string Ipv4DnsServersLabel = "IPv4 DNS servers";
+
+    /// <summary>The label of the row with a connection's IPv6 DNS servers, as Windows Settings names it.</summary>
+    public const string Ipv6DnsServersLabel = "IPv6 DNS servers";
+
+    /// <summary>
+    /// A connection's DNS servers as data, by kind, as Windows Settings lists them
+    /// (owner, 2026-12-10): a row for IPv4 and a row for IPv6, each with its own
+    /// addresses, the provider's name in parentheses when the addresses are a
+    /// provider's DNS Guardian knows, and how they were set. A row is there only when
+    /// that kind has servers. The name says whose addresses these are, by the address
+    /// alone; it does not say that the provider answers.
+    /// </summary>
+    /// <param name="ipv4Servers">The IPv4 addresses, in the order Windows holds them.</param>
+    /// <param name="ipv6Servers">The IPv6 addresses, in order, without Windows' placeholder addresses.</param>
+    /// <param name="howIpv4WasSet">A sentence on how the IPv4 servers were set, or empty when it is not known or does not apply.</param>
+    /// <param name="howIpv6WasSet">The same for the IPv6 servers.</param>
+    public static List<HomeConnectionFact> DescribeDnsServersByKind(
+        IEnumerable<IPAddress> ipv4Servers,
+        IEnumerable<IPAddress> ipv6Servers,
+        string howIpv4WasSet,
+        string howIpv6WasSet)
     {
-        List<DnsServerSource> sources = [];
-        if (adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress))
+        ArgumentNullException.ThrowIfNull(ipv4Servers);
+        ArgumentNullException.ThrowIfNull(ipv6Servers);
+
+        List<HomeConnectionFact> facts = [];
+        foreach ((string label, List<IPAddress> servers, string howSet) in new[]
         {
-            sources.Add(adapter.Configuration.Ipv4DnsServerSource);
+            (Ipv4DnsServersLabel, ipv4Servers.ToList(), howIpv4WasSet),
+            (Ipv6DnsServersLabel, ipv6Servers.ToList(), howIpv6WasSet),
+        })
+        {
+            if (servers.Count == 0)
+            {
+                continue;
+            }
+
+            string addresses = JoinWithAnd(servers.Select(server => server.ToString()).ToList());
+            List<string> providerNames = servers
+                .Select(server => DnsProvider.BuiltIn.FirstOrDefault(provider => provider.ServerAddresses.Contains(server))?.ProviderName)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            string provider = providerNames.Count > 0 ? $" ({JoinWithAnd(providerNames)})" : string.Empty;
+            string value = $"{addresses}{provider}.";
+            facts.Add(new HomeConnectionFact(label, string.IsNullOrEmpty(howSet) ? value : $"{value} {howSet}"));
         }
 
-        if (adapter.GetDnsServers(AddressFamily.InterNetworkV6).Any(server => !server.IsWindowsPlaceholderAddress))
-        {
-            sources.Add(adapter.Configuration.Ipv6DnsServerSource);
-        }
+        return facts;
+    }
 
-        List<DnsServerSource> knownSources = sources.Where(source => source != DnsServerSource.Unknown).Distinct().ToList();
-        return knownSources.Count switch
-        {
-            0 => addressLine,
-            1 => $"{addressLine}. {DnsObservationDescriber.DescribeSource(knownSources[0])}",
-            _ => $"{addressLine}. IPv4: {DnsObservationDescriber.DescribeSource(adapter.Configuration.Ipv4DnsServerSource)} IPv6: {DnsObservationDescriber.DescribeSource(adapter.Configuration.Ipv6DnsServerSource)}",
-        };
+    private static string DescribeSourceWhenKnown(DnsServerSource source)
+    {
+        return source == DnsServerSource.Unknown ? string.Empty : DnsObservationDescriber.DescribeSource(source);
     }
 
     private static bool IsPreferredByWindows(HomeEvidenceRow row, DnsObservation observation)

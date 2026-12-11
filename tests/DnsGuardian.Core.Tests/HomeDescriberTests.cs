@@ -62,7 +62,7 @@ public sealed class HomeDescriberTests
         Assert.Equal("Wi-Fi, encryption required", row.SettingSentence);
         Assert.Equal("9.9.9.9, 149.112.112.112 and 2620:fe::fe", row.AddressLine);
         Assert.Equal(EvidenceLineKind.EncryptionRequired, row.LineKind);
-        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9, 149.112.112.112 and 2620:fe::fe. Internet access not reported.", row.SpokenSentence);
+        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. IPv4 DNS servers: 9.9.9.9 and 149.112.112.112 (Quad9). Provided by the network. IPv6 DNS servers: 2620:fe::fe (Quad9). Provided by the network. Internet access not reported.", row.SpokenSentence);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class HomeDescriberTests
             ["Test adapter description", "Its own DNS · no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian."],
             vpnCard.HomeCardDescription.Split((char)10));
         Assert.Equal(
-            "The VPN or virtual network \"Work VPN\", from Test adapter description, uses its own DNS, no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian. 10.8.0.1.",
+            "The VPN or virtual network \"Work VPN\", from Test adapter description, uses its own DNS, no encryption set in Windows. A VPN usually uses its own DNS. Not managed by DNS Guardian. IPv4 DNS servers: 10.8.0.1. Provided by the network.",
             vpnCard.SpokenSentence);
     }
 
@@ -321,7 +321,7 @@ public sealed class HomeDescriberTests
         Assert.Equal(
             [
                 new HomeConnectionFact("Internet", "Internet access not reported"),
-                new HomeConnectionFact("DNS servers", "9.9.9.9. Provided by the network."),
+                new HomeConnectionFact("IPv4 DNS servers", "9.9.9.9 (Quad9). Provided by the network."),
                 new HomeConnectionFact("Encryption", "Encryption required (DNS over HTTPS)"),
             ],
             summary.EvidenceRows[0].Facts);
@@ -333,7 +333,7 @@ public sealed class HomeDescriberTests
                 new HomeConnectionFact("From", "Test adapter description"),
                 new HomeConnectionFact("Kind", "software or virtual"),
                 new HomeConnectionFact("Internet", "Internet access not reported"),
-                new HomeConnectionFact("DNS servers", "10.8.0.1. Provided by the network."),
+                new HomeConnectionFact("IPv4 DNS servers", "10.8.0.1. Provided by the network."),
                 new HomeConnectionFact("Encryption", "No encryption set in Windows"),
             ],
             summary.EvidenceRows[1].Facts);
@@ -464,7 +464,7 @@ public sealed class HomeDescriberTests
         Assert.Equal(EvidenceLineKind.EncryptionRequired, secured.LineKind);
         Assert.Equal("Quad9", secured.DestinationCaption);
         Assert.Equal("Quad9: 9.9.9.9 and 149.112.112.112", secured.DestinationTooltip);
-        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. 9.9.9.9 and 149.112.112.112. Internet access not reported.", secured.SpokenSentence);
+        Assert.Equal("This PC to Quad9, Wi-Fi, encryption required. IPv4 DNS servers: 9.9.9.9 and 149.112.112.112 (Quad9). Provided by the network. Internet access not reported.", secured.SpokenSentence);
 
         HomeLine router = Describe(CreateWifi([RouterAddress], [])).Line!;
         Assert.Equal(HomeDestinationKind.LocalNetwork, router.DestinationKind);

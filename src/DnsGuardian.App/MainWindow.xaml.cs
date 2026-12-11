@@ -3017,10 +3017,10 @@ public sealed partial class MainWindow : Window
         int detailRow = 0;
         if (row.AddressesBefore is not null)
         {
-            AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.SettingsBefore ?? string.Empty, row.DnsOverHttpsAddressesBefore, secondaryCaptionStyle, secondaryTextStyle);
+            AddChangeDetail(detailGrid, detailRow++, "From", row.AddressesBefore, row.ServersBefore, row.SettingsBefore ?? string.Empty, row.DnsOverHttpsAddressesBefore, secondaryCaptionStyle, secondaryTextStyle);
         }
 
-        AddChangeDetail(detailGrid, detailRow++, "To", row.AddressesAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
+        AddChangeDetail(detailGrid, detailRow++, "To", row.AddressesAfter, row.ServersAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
 
         // For a change DNS Guardian did not make: that the program is not known, said
         // plainly beside what is known of how the change came about (request 14).
@@ -3056,7 +3056,7 @@ public sealed partial class MainWindow : Window
         return changeExpander;
     }
 
-    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, string settings, string? dnsOverHttpsAddresses, Style secondaryCaptionStyle, Style secondaryTextStyle)
+    private static void AddChangeDetail(Grid detailGrid, int rowIndex, string label, string addresses, IReadOnlyList<DnsServersOfOneKind> serversByKind, string settings, string? dnsOverHttpsAddresses, Style secondaryCaptionStyle, Style secondaryTextStyle)
     {
         detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
@@ -3064,7 +3064,19 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(labelText, rowIndex);
 
         StackPanel valuePanel = new() { Spacing = 2 };
-        valuePanel.Children.Add(new TextBlock { Text = addresses, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        if (serversByKind.Count == 0)
+        {
+            valuePanel.Children.Add(new TextBlock { Text = addresses, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        }
+
+        // A connection's servers by kind, as Windows Settings lists them: the kind as
+        // a small label, its addresses under it.
+        foreach (DnsServersOfOneKind servers in serversByKind)
+        {
+            valuePanel.Children.Add(new TextBlock { Text = servers.Label, Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap });
+            valuePanel.Children.Add(new TextBlock { Text = servers.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        }
+
         valuePanel.Children.Add(new TextBlock { Text = settings, Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap });
 
         // The DNS over HTTPS address of this entry: the evidence when something set an

@@ -112,13 +112,23 @@ public sealed class DnsConfigurationChangeDescriberTests
         Assert.Equal("Ethernet · by DNS Guardian, at your request", row.ConnectionAndOrigin);
         Assert.Equal(RecordedEncryptionLevel.EncryptionRequired, row.LevelAfter);
         Assert.Equal("192.168.1.1", row.AddressesBefore);
-        Assert.Equal("No encryption · provided by the network", row.SettingsBefore);
+        Assert.Equal("No encryption", row.SettingsBefore);
+
+        // The servers by kind, as Windows Settings lists them, each with the provider
+        // when its addresses are known and with how that kind was set.
+        Assert.Equal([new DnsServersOfOneKind("IPv4 DNS servers", "192.168.1.1 · provided by the network")], row.ServersBefore);
+        Assert.Equal(
+            [
+                new DnsServersOfOneKind("IPv4 DNS servers", "9.9.9.9 (Quad9) · set on this PC"),
+                new DnsServersOfOneKind("IPv6 DNS servers", "2620:fe::fe (Quad9) · set on this PC"),
+            ],
+            row.ServersAfter);
         Assert.Equal("9.9.9.9 and 2620:fe::fe", row.AddressesAfter);
-        Assert.Equal("DNS over HTTPS required · set on this PC", row.SettingsAfter);
+        Assert.Equal("DNS over HTTPS required", row.SettingsAfter);
         Assert.Null(row.DnsOverHttpsAddressesBefore);
         Assert.Equal("https://dns.quad9.net/dns-query", row.DnsOverHttpsAddressesAfter);
         Assert.Equal(
-            "Your router to Quad9, Ethernet, by DNS Guardian, at your request. From 192.168.1.1, No encryption, provided by the network. To 9.9.9.9 and 2620:fe::fe, DNS over HTTPS required, set on this PC, https://dns.quad9.net/dns-query.",
+            "Your router to Quad9, Ethernet, by DNS Guardian, at your request. From IPv4 DNS servers: 192.168.1.1, provided by the network, No encryption. To IPv4 DNS servers: 9.9.9.9 (Quad9), set on this PC; IPv6 DNS servers: 2620:fe::fe (Quad9), set on this PC, DNS over HTTPS required, https://dns.quad9.net/dns-query.",
             row.SpokenSentence);
     }
 
@@ -133,7 +143,7 @@ public sealed class DnsConfigurationChangeDescriberTests
         Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
         Assert.Null(row.AddressesBefore);
         Assert.Null(row.SettingsBefore);
-        Assert.Equal("First seen to Your router, Ethernet, first seen. To 192.168.1.1, No encryption, provided by the network.", row.SpokenSentence);
+        Assert.Equal("First seen to Your router, Ethernet, first seen. To IPv4 DNS servers: 192.168.1.1, provided by the network, No encryption.", row.SpokenSentence);
     }
 
     [Fact]
@@ -165,7 +175,7 @@ public sealed class DnsConfigurationChangeDescriberTests
 
         Assert.Equal("Quad9 and a server that is not recognized", row.AnswersAfter);
         Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
-        Assert.Equal("Servers differ: no encryption, DNS over HTTPS, unencrypted fallback allowed · set on this PC", row.SettingsAfter);
+        Assert.Equal("Servers differ: no encryption, DNS over HTTPS, unencrypted fallback allowed", row.SettingsAfter);
     }
 
     [Fact]

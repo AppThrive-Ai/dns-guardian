@@ -20,6 +20,18 @@ public enum RecordedEncryptionLevel
 }
 
 /// <summary>
+/// A connection's DNS servers of one kind in an opened History row: "IPv4 DNS servers"
+/// or "IPv6 DNS servers", as Windows Settings names them.
+/// </summary>
+/// <param name="Label">The kind: "IPv4 DNS servers" or "IPv6 DNS servers".</param>
+/// <param name="Text">
+/// The addresses of that kind, the provider's name in parentheses when the addresses
+/// are a provider's DNS Guardian knows, and how they were set when Windows said, such
+/// as "9.9.9.9 and 149.112.112.112 (Quad9) · set on this PC".
+/// </param>
+public sealed record DnsServersOfOneKind(string Label, string Text);
+
+/// <summary>
 /// One row of the History page (owner decision 90): who answered before and after in a
 /// few words, and behind it the addresses and settings.
 /// </summary>
@@ -45,6 +57,16 @@ public sealed record DnsChangeListRow(
     string? DnsOverHttpsAddressesBefore = null,
     string? DnsOverHttpsAddressesAfter = null)
 {
+    /// <summary>
+    /// The servers before the change by kind (owner, 2026-12-10), shown in place of
+    /// <see cref="AddressesBefore"/> when it is not empty. Only a kind that had servers
+    /// has an entry. Empty for a row that is not about a connection's server list.
+    /// </summary>
+    public IReadOnlyList<DnsServersOfOneKind> ServersBefore { get; init; } = [];
+
+    /// <summary>The servers after the change by kind, shown in place of <see cref="AddressesAfter"/> when it is not empty.</summary>
+    public IReadOnlyList<DnsServersOfOneKind> ServersAfter { get; init; } = [];
+
     /// <summary>
     /// What the row says in place of "<c>before</c> → <c>after</c>", or null for an
     /// ordinary change. Set for a change DNS Guardian made and put back.
@@ -79,9 +101,17 @@ public sealed record DnsChangeListRow(
                 : $"{Headline}, {SayWithCommas(ConnectionAndOrigin)}.";
             string before = AddressesBefore is null
                 ? string.Empty
-                : $" From {AddressesBefore}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}.";
-            return $"{summary}{before} To {AddressesAfter}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}.";
+                : $" From {SayServers(ServersBefore, AddressesBefore)}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}.";
+            return $"{summary}{before} To {SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}.";
         }
+    }
+
+    /// <summary>The servers by kind when the row has them, as the opened row shows them; otherwise the one text.</summary>
+    private static string SayServers(IReadOnlyList<DnsServersOfOneKind> serversByKind, string addresses)
+    {
+        return serversByKind.Count == 0
+            ? addresses
+            : string.Join("; ", serversByKind.Select(servers => $"{servers.Label}: {SayWithCommas(servers.Text)}"));
     }
 
     private static string SayDnsOverHttpsAddresses(string? addresses)
@@ -203,11 +233,12 @@ public static class DnsConfigurationChangeDescriber
                 AddressesBefore: null,
                 SettingsBefore: null,
                 DescribeAddresses(change.NewConfiguration),
-                DescribeSettings(change.NewConfiguration),
+                DescribeEncryption(change.NewConfiguration),
                 DnsOverHttpsAddressesBefore: null,
                 DescribeDnsOverHttpsAddresses(change.NewConfiguration))
             {
                 Headline = DnsGuardian.Core.DnsChange.DnsChangeCoordinator.ChangeWasUndoneTitle,
+                ServersAfter = DescribeServersByKind(change.NewConfiguration, recognizedProviders),
             };
         }
 
@@ -219,15 +250,17 @@ public static class DnsConfigurationChangeDescriber
             $"{change.NewConfiguration.AdapterDisplayName} · {origin}",
             DescribeLevel(change.NewConfiguration),
             change.PreviousConfiguration is null ? null : DescribeAddresses(change.PreviousConfiguration),
-            change.PreviousConfiguration is null ? null : DescribeSettings(change.PreviousConfiguration),
+            change.PreviousConfiguration is null ? null : DescribeEncryption(change.PreviousConfiguration),
             DescribeAddresses(change.NewConfiguration),
-            DescribeSettings(change.NewConfiguration),
+            DescribeEncryption(change.NewConfiguration),
             change.PreviousConfiguration is null ? null : DescribeDnsOverHttpsAddresses(change.PreviousConfiguration),
             DescribeDnsOverHttpsAddresses(change.NewConfiguration))
         {
             IsMarkNeutral = change.NewConfiguration.IsVpnOrVirtualNetwork
                 && DescribeLevel(change.NewConfiguration) != RecordedEncryptionLevel.EncryptionRequired,
             WhichProgram = change.Attribution == DnsChangeAttribution.DnsGuardian ? null : WhichProgramIsNotKnown,
+            ServersBefore = change.PreviousConfiguration is null ? [] : DescribeServersByKind(change.PreviousConfiguration, recognizedProviders),
+            ServersAfter = DescribeServersByKind(change.NewConfiguration, recognizedProviders),
         };
     }
 
@@ -488,7 +521,12 @@ public static class DnsConfigurationChangeDescriber
     /// The encryption setting and where the servers come from. When the servers differ,
     /// each setting is named, weakest first, so that the weakest is not hidden.
     /// </summary>
-    private static string DescribeSettings(RecordedAdapterDnsConfiguration configuration)
+    /// <summary>
+    /// The encryption settings of a configuration's servers. How the servers were set
+    /// is said with each kind's addresses (<see cref="DescribeServersByKind"/>), since
+    /// IPv4 and IPv6 can be set differently.
+    /// </summary>
+    private static string DescribeEncryption(RecordedAdapterDnsConfiguration configuration)
     {
         List<RecordedDnsServer> servers = GetServers(configuration);
         if (servers.Count == 0)
@@ -515,30 +553,55 @@ public static class DnsConfigurationChangeDescriber
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        string encryptionText = encryptionSettings.Count == 1
+        return encryptionSettings.Count == 1
             ? encryptionSettings[0]
             : "Servers differ: " + string.Join(", ", encryptionSettings).ToLowerInvariant().Replace("dns over https", "DNS over HTTPS", StringComparison.Ordinal);
+    }
 
-        List<DnsServerSource> sources = [];
-        if (configuration.Ipv4Servers.Count > 0)
+    /// <summary>
+    /// A configuration's servers by kind, as Windows Settings lists them: each kind's
+    /// addresses, the provider's name in parentheses when the addresses are a
+    /// provider's DNS Guardian knows, and how they were set when Windows said. A kind
+    /// without servers has no entry.
+    /// </summary>
+    private static List<DnsServersOfOneKind> DescribeServersByKind(RecordedAdapterDnsConfiguration configuration, IReadOnlyList<DnsProvider> recognizedProviders)
+    {
+        List<DnsServersOfOneKind> serversByKind = [];
+        foreach ((string label, IReadOnlyList<RecordedDnsServer> servers, DnsServerSource source) in new[]
         {
-            sources.Add(configuration.Ipv4DnsServerSource);
+            ("IPv4 DNS servers", configuration.Ipv4Servers, configuration.Ipv4DnsServerSource),
+            ("IPv6 DNS servers", configuration.Ipv6Servers, configuration.Ipv6DnsServerSource),
+        })
+        {
+            if (servers.Count == 0)
+            {
+                continue;
+            }
+
+            List<string> addresses = servers.Select(server => server.ServerAddress).ToList();
+            string addressList = addresses.Count <= 2
+                ? string.Join(" and ", addresses)
+                : string.Join(", ", addresses.Take(addresses.Count - 1)) + " and " + addresses[^1];
+
+            // An address that does not parse belongs to no provider.
+            List<string> providerNames = addresses
+                .Select(address => IPAddress.TryParse(address, out IPAddress? parsedAddress)
+                    ? recognizedProviders.FirstOrDefault(provider => provider.ServerAddresses.Contains(parsedAddress))?.ProviderName
+                    : null)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            string provider = providerNames.Count > 0 ? $" ({string.Join(" and ", providerNames)})" : string.Empty;
+            string howSet = source switch
+            {
+                DnsServerSource.ManuallyConfigured => " · set on this PC",
+                DnsServerSource.AutomaticFromNetwork => " · provided by the network",
+                _ => string.Empty,
+            };
+            serversByKind.Add(new DnsServersOfOneKind(label, $"{addressList}{provider}{howSet}"));
         }
 
-        if (configuration.Ipv6Servers.Count > 0)
-        {
-            sources.Add(configuration.Ipv6DnsServerSource);
-        }
-
-        // The source is given only when it is the same for every server listed.
-        string source = sources.Distinct().ToList() switch
-        {
-            [DnsServerSource.ManuallyConfigured] => " · set on this PC",
-            [DnsServerSource.AutomaticFromNetwork] => " · provided by the network",
-            _ => string.Empty,
-        };
-
-        return encryptionText + source;
+        return serversByKind;
     }
 
     private static string DescribeConfiguration(RecordedAdapterDnsConfiguration configuration)

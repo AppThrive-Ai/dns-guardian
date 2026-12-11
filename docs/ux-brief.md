@@ -1899,6 +1899,26 @@ section holds.
     - Home's cards are then the strip, `Change DNS` and `Settings`, and the window's
       fitted height follows. Details keeps its `History` card. The History page,
       its rows and what is recorded do not change.
+61. **A connection's DNS servers are listed by kind, as Windows Settings does (owner,
+    2026-12-10).**
+    - Where a connection's DNS servers are shown as data there is a row `IPv4 DNS
+      servers` and a row `IPv6 DNS servers`, each with its own addresses, the
+      provider's name in parentheses when the addresses are a provider's DNS
+      Guardian knows, and how they were set. A row is shown only when that kind has
+      servers.
+    - **Details, connection cards:** in place of the one row `DNS servers`, and of
+      the sentence "IPv4: … IPv6: …" when the two kinds were set differently. Also
+      on the card of a VPN that only name-resolution rules point to, with "Named by
+      the rules; the connection has none of its own."
+    - **History, opened rows:** under `From` and `To`, each kind as a small label
+      with its addresses, the provider, and "· set on this PC" or "· provided by
+      the network"; the line under them is the encryption setting alone.
+    - **Not** in sentences, not for a single address that stands alone (a rule's
+      DNS server), not on Home. Technical details already lists `IPv4 DNS` and
+      `IPv6 DNS` and stays as it is.
+    - The name in parentheses says whose addresses these are, by the address alone;
+      who answers is said elsewhere (the state, the strip, `Ask Quad9`).
+    - What a screen reader hears follows the same split.
 
 
 ### Wording from the mock-ups
