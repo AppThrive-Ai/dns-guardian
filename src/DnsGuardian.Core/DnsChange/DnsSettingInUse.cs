@@ -167,6 +167,26 @@ public static class DnsSettingDescriber
             return new DnsSettingInUse(DnsSettingKind.Automatic, AutomaticFromYourNetwork);
         }
 
+        // What DNS Guardian's own two choices set is named as the page names those
+        // choices, also as previous settings: on build 0.1.1141.0 that row read "Quad9
+        // (no malware blocking), set in Windows" beside the row "Quad9 without malware
+        // blocking".
+        if (servers.Count > 0 && servers.All(server => server.EncryptionConfiguration == DnsServerEncryptionConfiguration.DnsOverHttpsRequired))
+        {
+            HashSet<string> serverAddresses = servers
+                .Select(server => IPAddress.TryParse(server.ServerAddress, out IPAddress? serverAddress) ? serverAddress.ToString() : string.Empty)
+                .ToHashSet(StringComparer.Ordinal);
+            if (serverAddresses.SetEquals(DnsProfile.Quad9Secure.AllResolvers.Select(resolver => resolver.ToString())))
+            {
+                return new DnsSettingInUse(DnsSettingKind.Quad9, DnsProfile.Quad9Secure.DisplayName);
+            }
+
+            if (serverAddresses.SetEquals(DnsProfile.Quad9WithoutMalwareBlocking.AllResolvers.Select(resolver => resolver.ToString())))
+            {
+                return new DnsSettingInUse(DnsSettingKind.Quad9WithoutMalwareBlocking, Quad9WithoutMalwareBlocking);
+            }
+        }
+
         // One provider's name only when every server is that provider's. The history
         // file can be edited by any program running as the user, so an address that
         // does not parse is simply not recognized.

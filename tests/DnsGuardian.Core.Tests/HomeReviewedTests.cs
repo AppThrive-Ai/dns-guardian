@@ -348,6 +348,41 @@ public sealed class HomeReviewedTests
             DnsSettingDescriber.DescribePreviousSettings(keptChange, [ownChange], DnsProvider.BuiltIn, ObservationTime, UnitedStates));
     }
 
+    [Theory]
+    [InlineData(false, "Quad9. Saved today at 2:00 AM")]
+    [InlineData(true, "Quad9 without malware blocking. Saved today at 2:00 AM")]
+    public void PreviousSettingsThatDnsGuardianMade_AreNamedAsThePageNamesTheChoice(bool isWithoutMalwareBlocking, string expected)
+    {
+        // Seen on build 0.1.1141.0: "Quad9 (no malware blocking), set in Windows".
+        DnsProfile profile = isWithoutMalwareBlocking ? DnsProfile.Quad9WithoutMalwareBlocking : DnsProfile.Quad9Secure;
+        List<RecordedDnsServer> ServersOf(System.Net.Sockets.AddressFamily family) => profile.AllResolvers
+            .Where(resolver => resolver.AddressFamily == family)
+            .Select(resolver => new RecordedDnsServer(resolver.ToString(), DnsServerEncryptionConfiguration.DnsOverHttpsRequired, null))
+            .ToList();
+        RecordedAdapterDnsConfiguration before = new(
+            Guid.NewGuid(),
+            "Ethernet",
+            ServersOf(System.Net.Sockets.AddressFamily.InterNetwork),
+            ServersOf(System.Net.Sockets.AddressFamily.InterNetworkV6),
+            DnsServerSource.ManuallyConfigured,
+            DnsServerSource.ManuallyConfigured);
+        RecordedAdapterDnsConfiguration after = Record("Ethernet", [Router], DnsServerSource.AutomaticFromNetwork) with { AdapterId = before.AdapterId };
+        KeptDnsChange keptChange = new(ObservationTime.AddHours(-1), [before.AdapterId]);
+        DnsConfigurationChangeEvent ownChange = new(keptChange.MadeAtUtc, before, after, ObservationTrigger.UserRequested, DnsChangeAttribution.DnsGuardian);
+
+        Assert.Equal(expected, DnsSettingDescriber.DescribePreviousSettings(keptChange, [ownChange], DnsProvider.BuiltIn, ObservationTime, UnitedStates));
+
+        // The same servers without encryption required are not what the choice sets.
+        RecordedAdapterDnsConfiguration withoutEncryption = before with
+        {
+            Ipv4Servers = before.Ipv4Servers.Select(server => server with { EncryptionConfiguration = DnsServerEncryptionConfiguration.NotConfigured }).ToList(),
+        };
+        Assert.EndsWith(
+            ", set in Windows. Saved today at 2:00 AM",
+            DnsSettingDescriber.DescribePreviousSettings(keptChange, [ownChange with { PreviousConfiguration = withoutEncryption }], DnsProvider.BuiltIn, ObservationTime, UnitedStates),
+            StringComparison.Ordinal);
+    }
+
     // ---- Parts F and H: the link to Quad9's own check page ---------------------------------
 
     [Theory]

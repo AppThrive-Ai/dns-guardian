@@ -67,6 +67,7 @@
                     <!-- DNS via VPN judges nothing: the color of ordinary text, none of the four state colors. -->
                     <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
+                    <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <!--
@@ -97,6 +98,7 @@
                     <!-- DNS via VPN judges nothing: the color of ordinary text, none of the four state colors. -->
                     <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
+                    <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <StaticResource x:Key="DnsGuardianStateSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
@@ -106,6 +108,13 @@
                     <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                     <!-- In a contrast theme a button without an outline cannot be told from text. -->
                     <StaticResource x:Key="DnsGuardianQuietButtonBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                    <!--
+                        In a contrast theme the accent border was not drawn at all (build
+                        0.1.1141.0, Night sky), which left these the only cards without a
+                        frame. Here they take the frame every other card has; the tag
+                        Recommended and the words In use still mark them.
+                    -->
+                    <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -195,10 +204,10 @@
                 that the color follows the theme.
             -->
             <Style x:Key="DnsGuardianRecommendedCardStyle" TargetType="toolkit:SettingsCard">
-                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
             </Style>
             <Style x:Key="DnsGuardianInUseCardStyle" TargetType="toolkit:SettingsCard">
-                <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
             </Style>
 
             <!-- The check mark and the words "In use", where a choice's button would stand. -->

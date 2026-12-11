@@ -148,6 +148,12 @@ stop, the same three things (adapter, its name, the number of names) are also ke
 "A VPN is now asked for some names" was removed the same day. The names themselves are
 still shown in the window only and kept only in memory.
 
+Changed on 2026-12-11: these questions are asked of Windows every time DNS Guardian reads
+the DNS settings (at start, at `Check again`, and after a network or DNS change). Until
+then they were asked only at start, at `Check again` and before a provider is set, so
+the window could show an answer that was no longer true. What is asked, what is kept and
+where it goes are unchanged; nothing is asked on the network.
+
 For everything else here, only yes, no, a count, or "unknown" is kept, and only in memory while the app runs. The
 name of the domain, of the organization, and of the account are not kept or shown. Nothing
 about this is written to disk, added to the change history, or sent anywhere. The result is

@@ -2053,6 +2053,25 @@ section holds.
       encrypted." (in place of "Unknown" of decision 62, which does not read in
       this sentence).
 
+65. **From the acceptance run on build 0.1.1141.0 (2026-12-11).** Faults of
+    decision 64 as built, put right without a change to the design:
+    - Alt+C chooses `Check again` again. The access key stands on the header's small
+      line and its key tip on the button: Windows does not find the access key of a
+      control set inside a line of text.
+    - The recommendation card gets its tag, accent border and filled button back as
+      soon as a name-resolution rule or another sign that made the change one that is
+      confirmed first is gone, not only at the next `Check again`. For this the signs
+      of an organization are asked of Windows with every reading of the DNS settings.
+    - In a contrast theme the recommended card and the choice in use have the frame
+      every other card has; before, they had none.
+    - No row of the header's small line begins with a middle dot.
+    - The row `Your previous settings` names what DNS Guardian's own choices set as
+      the page names those choices: "Quad9", "Quad9 without malware blocking", not
+      "Quad9 (no malware blocking), set in Windows".
+    - At Text size 200% the card's button stays at the right while the card is wide
+      enough, as in the window the app sizes for itself; it goes under the text only
+      where the card is too narrow, as in the narrowest window.
+
 
 ### Wording from the mock-ups
 

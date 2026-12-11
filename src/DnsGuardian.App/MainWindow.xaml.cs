@@ -317,6 +317,7 @@ public sealed partial class MainWindow : Window
 
         CheckAgainButton.Loaded += (_, _) => FocusCheckAgainWhenHomeIsShown();
         SetToolTipForThePointerOnly(CheckAgainButton, "Check again");
+        HeaderSmallLine.KeyTipTarget = CheckAgainButton;
         SetToolTipForThePointerOnly(CloseIntroductionButton, "Close this introduction");
         SetToolTipForThePointerOnly(CloseStartWithWindowsOfferButton, "Close this offer");
 
@@ -1160,6 +1161,20 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Alt+C. The access key stands on the header's small line, because Windows does not
+    /// find the access key of a button set inside a line of text; this does what the
+    /// button does, and only while the button is available.
+    /// </summary>
+    private void OnCheckAgainAccessKeyInvoked(UIElement sender, Microsoft.UI.Xaml.Input.AccessKeyInvokedEventArgs accessKeyInvokedEventArguments)
+    {
+        accessKeyInvokedEventArguments.Handled = true;
+        if (CheckAgainButton.IsEnabled)
+        {
+            CheckAgain();
+        }
+    }
+
+    /// <summary>
     /// Reads Windows again at once, as "Check again" in the window asks for, and as
     /// happens when the window comes back from the tray. It changes nothing.
     /// </summary>
@@ -1326,12 +1341,11 @@ public sealed partial class MainWindow : Window
         Ipv6DnsText.Text = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6);
         VpnIndicationText.Text = DnsObservationDescriber.DescribeVpnIndication(observation);
 
-        // Whether an organization runs the PC rarely changes, so it is read again only at
-        // start and when the user asks for a check. The VPN part comes from every observation.
-        if (observation.Trigger is ObservationTrigger.Startup or ObservationTrigger.UserRequested)
-        {
-            managedEnvironmentSignals = managedEnvironmentReader.ReadSignals();
-        }
+        // Read again with every observation. Until build 0.1.1141.0 this was read only at
+        // start and at Check again, so after a name-resolution rule was removed the card on
+        // Home kept the look of a change that is confirmed first until the next Check again.
+        // It is a few local questions to Windows and three registry keys; nothing on the network.
+        managedEnvironmentSignals = managedEnvironmentReader.ReadSignals();
 
 #if DNSGUARDIAN_SCREENSHOT_STATES
         managedEnvironmentSignals = ScreenshotStates.ReplaceSignals(managedEnvironmentSignals, global::Windows.Storage.ApplicationData.Current.LocalFolder.Path);
@@ -2822,11 +2836,12 @@ public sealed partial class MainWindow : Window
         DnsConfigurationChangeEvent? latestChange = monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null;
         CheckedRun.Text = HomeDescriber.DescribeChecked(lastObservationShownAtUtc.Value, now, CultureInfo.CurrentCulture);
 
-        // Middle dots divide the three parts. The spaces around the last dot do not
-        // break, so the link stays with the words before it when the line wraps.
+        // Middle dots divide the three parts. The space before each dot does not break,
+        // so no row begins with a dot; nor does the space after the last one, so the
+        // link stays with the words before it when the line wraps.
         const char spaceThatDoesNotBreak = (char)0x00A0;
         const char middleDot = (char)0x00B7;
-        LastChangeRun.Text = $" {middleDot} {HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
+        LastChangeRun.Text = $"{spaceThatDoesNotBreak}{middleDot} {HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 
