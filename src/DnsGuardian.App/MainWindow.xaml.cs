@@ -293,6 +293,16 @@ public sealed partial class MainWindow : Window
         {
             SetSmallestWindowSize();
             TrimTitleBarText();
+
+            // The strip's drawing is sized for the Text size it was made at, and so is
+            // the width below which it gives way. Made again, or at Text size 200% a
+            // drawing made at 100% kept its narrow places ("D…" on the plate, names
+            // broken inside a word), and one hidden at 200% stayed hidden at 100%
+            // (acceptance run on 0.1.1127.0).
+            if (homeSummaryShown is not null)
+            {
+                ShowHomeConnectionCards(homeSummaryShown);
+            }
         });
         if (Content is FrameworkElement contentForScaleChanges)
         {
@@ -323,7 +333,14 @@ public sealed partial class MainWindow : Window
         DrawAllAdapterRowsOnceTheListExists();
         HomeStatusRow.SizeChanged += (_, _) => PlaceHomeAction();
         AppTitleBar.SizeChanged += (_, _) => TrimTitleBarText();
-        AppTitleBar.Loaded += (_, _) => TrimTitleBarText();
+        AppTitleBar.Loaded += (_, _) =>
+        {
+            TrimTitleBarText();
+
+            // After whatever the title bar does to the window's title as it loads.
+            ApplyWindowTitle();
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ApplyWindowTitle);
+        };
 
         // Back appears and goes without the title bar changing size, and it moves the text.
         AppTitleBar.LayoutUpdated += (_, _) => TrimTitleBarText();
@@ -394,6 +411,8 @@ public sealed partial class MainWindow : Window
         {
             ShowPage(AppPage.Home);
         }
+
+        ApplyWindowTitle();
 
         // The introduction waits for its turn in Home's card slot from the first time
         // the window is shown, until it is closed or the app ends. It is recorded as
@@ -1366,6 +1385,27 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>The window's title with the state in it, once a state has been shown.</summary>
+    private string? windowTitleWithTheState;
+
+    /// <summary>
+    /// Gives the window its title with the state. Called again when the title bar has
+    /// loaded and when the window is shown or activated: after a start the title set
+    /// with the first state was replaced by the title bar's own text, and the taskbar
+    /// and Alt+Tab showed "DNS Guardian" until the next change of state (acceptance
+    /// run on 0.1.1127.0, every start).
+    /// </summary>
+    private void ApplyWindowTitle()
+    {
+        if (windowTitleWithTheState is null)
+        {
+            return;
+        }
+
+        Title = windowTitleWithTheState;
+        AppWindow.Title = windowTitleWithTheState;
+    }
+
     /// <summary>
     /// Shows Home's words and marks for one observation. Reads nothing and changes nothing
     /// in Windows.
@@ -1392,9 +1432,8 @@ public sealed partial class MainWindow : Window
         // had to be given the same text: in build 0.1.1033.0, with only the window's
         // title set, the state showed for a tenth of a second and then gave way to the
         // title bar's text. That was the visible text; the window's own title holds.
-        string windowTitle = $"DNS Guardian - {homeSummary.StateTitle}";
-        Title = windowTitle;
-        AppWindow.Title = windowTitle;
+        windowTitleWithTheState = $"DNS Guardian - {homeSummary.StateTitle}";
+        ApplyWindowTitle();
 
         // Nothing tells a screen reader when the words on Home change. Said once per
         // change, never on a repeat of the same state.
@@ -1649,14 +1688,19 @@ public sealed partial class MainWindow : Window
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
         const double ShortestStretch = 36;
+        // Everything that holds text grows with Windows' Text size, or the text in it
+        // is cut: the stops, the order marks, the shortest stretch (it holds a pill)
+        // and the plate.
         double textScale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
         double stopWidth = StopWidth * textScale;
+        double orderMarkWidth = OrderMarkWidth * textScale;
+        double shortestStretch = ShortestStretch * textScale;
 
         // The place for the order mark is kept in every row when any row has one, so
         // that the rows line up. A single path has no mark and needs no place.
         bool hasOrderMarks = strip.HasOrderNumbers;
         int mostStopsInARow = strip.Lines.Count == 0 ? 0 : strip.Lines.Max(line => line.Stops.Count);
-        widthTheDrawingNeeds = (hasOrderMarks ? OrderMarkWidth : 0) + (stopWidth * (mostStopsInARow + 1)) + (ShortestStretch * mostStopsInARow);
+        widthTheDrawingNeeds = (hasOrderMarks ? orderMarkWidth : 0) + (stopWidth * (mostStopsInARow + 1)) + (shortestStretch * mostStopsInARow);
 
         StackPanel rows = new() { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetAccessibilityView(rows, AccessibilityView.Raw);
@@ -1669,11 +1713,11 @@ public sealed partial class MainWindow : Window
             }
 
             Grid row = new();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(hasOrderMarks ? OrderMarkWidth : 0) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(hasOrderMarks ? orderMarkWidth : 0) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (line.OrderNumber is int orderNumber)
             {
-                row.Children.Add(CreatePathOrderMark(orderNumber));
+                row.Children.Add(CreatePathOrderMark(orderNumber, textScale));
             }
 
             // What the row starts with: the connection it belongs to. A rule for every
@@ -1685,7 +1729,7 @@ public sealed partial class MainWindow : Window
 
             for (int index = 0; index < line.Stops.Count; index++)
             {
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = ShortestStretch });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = shortestStretch });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 FrameworkElement stretch = CreatePathStretch(line.Stretches[index]);
@@ -1698,7 +1742,7 @@ public sealed partial class MainWindow : Window
                 // drawings: the Ethernet glyph would repeat the row's own start.
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
-                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark) : new FontIcon { Glyph = "", FontSize = PathIconSize };
+                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : new FontIcon { Glyph = "", FontSize = PathIconSize };
                 FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);
@@ -1727,17 +1771,22 @@ public sealed partial class MainWindow : Window
     /// The order mark of a row: its number in a filled circle. Text in a shape, so it
     /// does not depend on color.
     /// </summary>
-    private static Border CreatePathOrderMark(int orderNumber)
+    /// <param name="orderNumber">The row's number.</param>
+    /// <param name="textScale">Windows' Text size, as a factor: the circle grows with its digit.</param>
+    private static Border CreatePathOrderMark(int orderNumber, double textScale)
     {
+        double diameter = 20 * textScale;
         return new Border
         {
             Style = (Style)Application.Current.Resources["DnsGuardianPathFilledShapeStyle"],
-            Width = 20,
-            Height = 20,
-            CornerRadius = new CornerRadius(10),
+            Width = diameter,
+            Height = diameter,
+            CornerRadius = new CornerRadius(diameter / 2),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, (PathRowHeight - 20) / 2, 0, 0),
+
+            // Its middle at the middle of the row's icons, also when it is the taller.
+            Margin = new Thickness(0, (PathRowHeight - diameter) / 2, 0, 0),
             Child = new TextBlock
             {
                 Text = orderNumber.ToString(CultureInfo.CurrentCulture),
@@ -1776,7 +1825,9 @@ public sealed partial class MainWindow : Window
     /// behind a rule the DNS square, and when not known a plate with the letters DNS
     /// as a dashed outline.
     /// </summary>
-    private static FrameworkElement CreatePathEndMark(PathEndMark endMark)
+    /// <param name="endMark">The mark the row's last stretch earns.</param>
+    /// <param name="textScale">Windows' Text size, as a factor: the plate grows with its letters.</param>
+    private static FrameworkElement CreatePathEndMark(PathEndMark endMark, double textScale)
     {
         string? stateName = endMark switch
         {
@@ -1803,8 +1854,9 @@ public sealed partial class MainWindow : Window
         }
 
         // Not known: a plate with the letters DNS as a dashed outline.
-        const double PlateWidth = 46;
-        const double PlateHeight = 26;
+        double plateWidth = 46 * textScale;
+        // No taller than the row's icons, whose middle the row's line meets.
+        double plateHeight = Math.Min(26 * textScale, PathRowHeight);
         TextBlock letters = new()
         {
             Text = "DNS",
@@ -1814,7 +1866,7 @@ public sealed partial class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
 
-        Grid plate = new() { Width = PlateWidth, Height = PlateHeight };
+        Grid plate = new() { Width = plateWidth, Height = plateHeight };
         Microsoft.UI.Xaml.Shapes.Rectangle outline = new()
         {
             Style = (Style)Application.Current.Resources["DnsGuardianPathUnknownPlateOutlineStyle"],
@@ -3959,6 +4011,7 @@ public sealed partial class MainWindow : Window
     {
         if (windowActivatedEventArguments.WindowActivationState != WindowActivationState.Deactivated)
         {
+            ApplyWindowTitle();
             await RefreshStartupTaskStateAsync();
         }
     }

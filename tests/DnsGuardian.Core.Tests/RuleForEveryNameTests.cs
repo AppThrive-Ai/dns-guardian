@@ -240,6 +240,10 @@ public sealed class RuleForEveryNameTests
         DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(appeared, DnsProvider.BuiltIn, isOrganizationLikely: false);
         Assert.Equal(appeared.RuleNote, row.Headline);
         Assert.Equal("Rule for every name · how it changed is not known", row.ConnectionAndOrigin);
+
+        // Opened, the row says that the program is not known, as for any change made
+        // outside the app (missing in build 0.1.1127.0).
+        Assert.Equal(DnsConfigurationChangeDescriber.WhichProgramIsNotKnown, row.WhichProgram);
         Assert.Equal("127.0.0.1", row.AddressesAfter);
         Assert.True(row.IsMarkNeutral);
     }

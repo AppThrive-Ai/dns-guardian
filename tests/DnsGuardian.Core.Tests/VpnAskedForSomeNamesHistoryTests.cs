@@ -54,6 +54,7 @@ public sealed class VpnAskedForSomeNamesHistoryTests
         Assert.Equal("\"Tailscale\" is now asked for 3 names by name-resolution rules.", row.Headline);
         Assert.Equal("Tailscale · how it changed is not known", row.ConnectionAndOrigin);
         Assert.Equal("3 names", row.AddressesAfter);
+        Assert.Equal(DnsConfigurationChangeDescriber.WhichProgramIsNotKnown, row.WhichProgram);
         Assert.True(row.IsMarkNeutral);
 
         // Never a name, in what is kept or in what is shown or spoken.

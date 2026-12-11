@@ -163,6 +163,10 @@ public static class DnsConfigurationChangeDescriber
             {
                 Headline = change.RuleNote,
                 IsMarkNeutral = true,
+
+                // A rule is never DNS Guardian's own doing, so the opened row says, as
+                // for any change made outside the app, that the program is not known.
+                WhichProgram = WhichProgramIsNotKnown,
             };
         }
 
@@ -180,6 +184,10 @@ public static class DnsConfigurationChangeDescriber
             {
                 Headline = change.RuleNote,
                 IsMarkNeutral = true,
+
+                // A rule is never DNS Guardian's own doing, so the opened row says, as
+                // for any change made outside the app, that the program is not known.
+                WhichProgram = WhichProgramIsNotKnown,
             };
         }
 
