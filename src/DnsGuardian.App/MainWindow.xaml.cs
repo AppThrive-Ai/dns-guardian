@@ -1753,7 +1753,7 @@ public sealed partial class MainWindow : Window
                 // drawings: the Ethernet glyph would repeat the row's own start.
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
-                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph("", PathIconSize * textScale);
+                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph("\uE8CE", PathIconSize * textScale);
                 FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);
@@ -2019,8 +2019,8 @@ public sealed partial class MainWindow : Window
     {
         IconElement icon = stateName switch
         {
-            "NotSecured" => CreatePathGlyph("", 14 * textScale),
-            "NoInternet" => CreatePathGlyph("", 14 * textScale),
+            "NotSecured" => CreatePathGlyph("\uE890", 14 * textScale),
+            "NoInternet" => CreatePathGlyph("\uE897", 14 * textScale),
             _ => new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true },
         };
 
