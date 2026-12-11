@@ -517,9 +517,10 @@ The design is in `docs/ux-brief.md`; its section 6 holds every decision and word
 while it was built. It changed presentation and flow only: when and how DNS is changed is
 as the sections above describe.
 
-One window, `MainWindow`, with Home and five pages. Each is reached through a card:
-`Details` through a connection's card on Home, `Change DNS`, `History` and `Settings`
-through their cards on Home, `Technical details` through its card on Details. There is no
+One window, `MainWindow`, with Home and five pages. Each is reached through a card,
+but for History from Home: `Details` through the strip's card on Home, `Change DNS`
+and `Settings` through their cards on Home, `History` through the link in Home's
+header and through its card on Details, `Technical details` through its card on Details. There is no
 navigation pane and no footer: a page is left with Back in the title bar or Alt+Left,
 which returns to the page it was opened from. Only one is visible
 at a time. The tray icon and a notification always open Home. A DNS change is followed on

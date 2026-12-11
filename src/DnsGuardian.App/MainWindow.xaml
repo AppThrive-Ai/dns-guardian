@@ -116,6 +116,15 @@
                                     <FontIcon Glyph="&#xE72C;" FontSize="12" />
                                 </Button>
                             </Grid>
+                            <!--
+                                The latest change DNS Guardian saw, or that none was seen, and the way
+                                to the History page (owner, 2026-12-10: in place of the History card).
+                                Plain text in the caption's style, then a real link, reached by the
+                                keyboard after Check again. The text is set in code, ending in a space
+                                that does not break, so the link stays with the last word when the
+                                line wraps. No tooltip.
+                            -->
+                            <TextBlock x:Name="LastChangeText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"><Run x:Name="LastChangeSentence" Text="No changes seen yet.&#160;" /><Hyperlink x:Name="HistoryLink" Click="OnHistoryLinkClicked" AutomationProperties.Name="History">History</Hyperlink></TextBlock>
                         </StackPanel>
 
                         <!--
@@ -280,11 +289,6 @@
                     <controls:PageLinkCard Header="Change DNS" Description="Quad9, previous settings, automatic DNS"  Tag="ChangeDns" Chosen="OnPageLinkClicked">
                         <controls:PageLinkCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8AB;" />
-                        </controls:PageLinkCard.HeaderIcon>
-                    </controls:PageLinkCard>
-                    <controls:PageLinkCard x:Name="HistoryHomeCard" Header="History" Description="No changes seen yet."  Tag="History" Chosen="OnPageLinkClicked">
-                        <controls:PageLinkCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE81C;" />
                         </controls:PageLinkCard.HeaderIcon>
                     </controls:PageLinkCard>
                     <controls:PageLinkCard Header="Settings" Description="Notifications, Start with Windows, About"  Tag="Settings" Chosen="OnPageLinkClicked">

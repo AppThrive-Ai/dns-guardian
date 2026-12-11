@@ -904,6 +904,12 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Opens the History page from the link in Home's header.</summary>
+    private void OnHistoryLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
+    {
+        ShowPage(AppPage.History);
+    }
+
     private void OnTitleBarBackRequested(TitleBar sender, object eventArguments)
     {
         if (currentPage != AppPage.Home)
@@ -2778,8 +2784,10 @@ public sealed partial class MainWindow : Window
             monitoringState.RecentChanges.Count > 0 ? monitoringState.RecentChanges[^1] : null,
             now,
             CultureInfo.CurrentCulture);
-        // The sentence describes the History card, on Home and on Details.
-        HistoryHomeCard.Description = lastChangeText;
+        // On Home the sentence stands in the header, before the link to History; on
+        // Details it describes the History card. The space that does not break keeps
+        // the link with the sentence's last word.
+        LastChangeSentence.Text = lastChangeText + (char)0x00A0;
         HistoryDetailsCard.Description = lastChangeText;
     }
 

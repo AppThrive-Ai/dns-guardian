@@ -1881,6 +1881,24 @@ section holds.
     top of Home and the icons on cards stay as they are. The drawing is made again
     when Text size changes, and gives way to the sentences when the card is narrower
     than it needs.
+60. **History is a line in Home's header, not a card (owner, 2026-12-10; drawing
+    `d-history-link.png`, the frames marked B).**
+    - Home's `History` card is gone. Its sentence stands under the caption, in the
+      caption's style and color, followed by a link with the text `History` that
+      opens the History page. Before any change has been seen: "No changes seen
+      yet." and the link.
+    - The link is a real link in the link color, reached by the keyboard after
+      `Check again`, with the accessible name "History". The sentence is plain text
+      of the header. No tooltip.
+    - The line wraps as the caption does. A space that does not break joins the
+      link to the sentence's last word, so the link is never cut off and never
+      alone on a line.
+    - The line is in the text column of the status row, so it never covers or
+      pushes aside `Use Quad9`; in the narrow window it is above the button, as the
+      caption is.
+    - Home's cards are then the strip, `Change DNS` and `Settings`, and the window's
+      fitted height follows. Details keeps its `History` card. The History page,
+      its rows and what is recorded do not change.
 
 
 ### Wording from the mock-ups
