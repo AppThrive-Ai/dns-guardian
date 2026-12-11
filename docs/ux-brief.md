@@ -1871,6 +1871,16 @@ section holds.
       `DNS via VPN` 737; `DNS via VPN` over a router with the organization card
       790. The smallest size and its Text size rule are unchanged.
     - Nothing a page says or does changes.
+59. **The strip's pictures follow Windows' Text size (owner, 2026-12-10, on build
+    0.1.1130.0).** The icon at the start of each row, the lock, eye or question mark
+    on a line, the router's icon and the mark at the end of a row (lock, DNS square,
+    dashed plate) are multiplied by the Text size factor, as the numbered circles,
+    the pills and the stops' widths are. At Text size 200% they were smaller than
+    the capital letters of the labels under them. The row's height grows by the
+    same factor, so each line still meets the middle of its icons. The mark at the
+    top of Home and the icons on cards stay as they are. The drawing is made again
+    when Text size changes, and gives way to the sentences when the card is narrower
+    than it needs.
 
 
 ### Wording from the mock-ups

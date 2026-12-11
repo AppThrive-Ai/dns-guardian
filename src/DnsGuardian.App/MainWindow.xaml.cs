@@ -1691,9 +1691,11 @@ public sealed partial class MainWindow : Window
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
         const double ShortestStretch = 36;
-        // Everything that holds text grows with Windows' Text size, or the text in it
+        // Everything grows with Windows' Text size. What holds text, or the text in it
         // is cut: the stops, the order marks, the shortest stretch (it holds a pill)
-        // and the plate.
+        // and the plate. And the pictures: at Text size 200% they were smaller than
+        // the capital letters of the labels under them (owner, 2026-12-10, on build
+        // 0.1.1130.0). The mark at the top of Home and the icons on cards do not.
         double textScale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
         double stopWidth = StopWidth * textScale;
         double orderMarkWidth = OrderMarkWidth * textScale;
@@ -1726,7 +1728,7 @@ public sealed partial class MainWindow : Window
             // What the row starts with: the connection it belongs to. A rule for every
             // name has no icon of its own on Details; a filter stands for it here.
             string startGlyph = line.StartCategory is DnsGuardian.Core.Adapters.AdapterCategory category ? GetConnectionKindGlyph(category) : "";
-            FrameworkElement start = CreatePathStop(line.StartLabel, new FontIcon { Glyph = startGlyph, FontSize = PathIconSize }, stopWidth);
+            FrameworkElement start = CreatePathStop(line.StartLabel, CreatePathGlyph(startGlyph, PathIconSize * textScale), stopWidth, textScale);
             Grid.SetColumn(start, 1);
             row.Children.Add(start);
 
@@ -1735,7 +1737,7 @@ public sealed partial class MainWindow : Window
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = shortestStretch });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                FrameworkElement stretch = CreatePathStretch(line.Stretches[index]);
+                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale);
                 Grid.SetColumn(stretch, (index * 2) + 2);
                 row.Children.Add(stretch);
 
@@ -1745,8 +1747,8 @@ public sealed partial class MainWindow : Window
                 // drawings: the Ethernet glyph would repeat the row's own start.
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
-                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : new FontIcon { Glyph = "", FontSize = PathIconSize };
-                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth);
+                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph("", PathIconSize * textScale);
+                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);
             }
@@ -1757,11 +1759,24 @@ public sealed partial class MainWindow : Window
         return rows;
     }
 
-    /// <summary>The height of the line of icons in a row, which a stretch shares so that its line meets their middle.</summary>
+    /// <summary>
+    /// The height of the line of icons in a row at Text size 100%, which a stretch shares
+    /// so that its line meets their middle. Both are multiplied by Text size alike.
+    /// </summary>
     private const double PathRowHeight = 36;
 
-    /// <summary>The size of an icon that stands by itself in a row: half as large again as when it stood in a circle.</summary>
+    /// <summary>The size of an icon that stands by itself in a row, at Text size 100%: half as large again as when it stood in a circle.</summary>
     private const double PathIconSize = 24;
+
+    /// <summary>
+    /// A glyph of the strip at a size the caller has already multiplied by Text size.
+    /// Windows' own scaling of the glyph is switched off, so the size is the same
+    /// whether or not Windows would have scaled it.
+    /// </summary>
+    private static FontIcon CreatePathGlyph(string glyph, double size)
+    {
+        return new FontIcon { Glyph = glyph, FontSize = size, IsTextScaleFactorEnabled = false };
+    }
 
     /// <summary>A hairline between two rows of the strip, and above its explainer.</summary>
     private static Border CreatePathHairline()
@@ -1789,7 +1804,7 @@ public sealed partial class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Top,
 
             // Its middle at the middle of the row's icons, also when it is the taller.
-            Margin = new Thickness(0, (PathRowHeight - diameter) / 2, 0, 0),
+            Margin = new Thickness(0, ((PathRowHeight * textScale) - diameter) / 2, 0, 0),
             Child = new TextBlock
             {
                 Text = orderNumber.ToString(CultureInfo.CurrentCulture),
@@ -1801,9 +1816,9 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>A place in a row: a sign that stands by itself, without a circle, and its name under it.</summary>
-    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width)
+    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width, double textScale)
     {
-        Grid signPlace = new() { Height = PathRowHeight, HorizontalAlignment = HorizontalAlignment.Center };
+        Grid signPlace = new() { Height = PathRowHeight * textScale, HorizontalAlignment = HorizontalAlignment.Center };
         sign.VerticalAlignment = VerticalAlignment.Center;
         signPlace.Children.Add(sign);
 
@@ -1850,16 +1865,15 @@ public sealed partial class MainWindow : Window
             {
                 UriSource = new Uri($"ms-appx:///Assets/State{stateName}Mark.png"),
                 ShowAsMonochrome = true,
-                Width = PathRowHeight,
-                Height = PathRowHeight,
+                Width = PathRowHeight * textScale,
+                Height = PathRowHeight * textScale,
                 Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"],
             };
         }
 
         // Not known: a plate with the letters DNS as a dashed outline.
         double plateWidth = 46 * textScale;
-        // No taller than the row's icons, whose middle the row's line meets.
-        double plateHeight = Math.Min(26 * textScale, PathRowHeight);
+        double plateHeight = 26 * textScale;
         TextBlock letters = new()
         {
             Text = "DNS",
@@ -1925,7 +1939,9 @@ public sealed partial class MainWindow : Window
     /// on a solid line, the Partly Secured lock, an eye on a dotted line, a question
     /// mark on a dashed line, and the letters VPN, or the word Rule, in a pill.
     /// </summary>
-    private static Grid CreatePathStretch(PathStretchMark mark)
+    /// <param name="mark">What the stretch is.</param>
+    /// <param name="textScale">Windows' Text size, as a factor: the mark and the row's height grow with it.</param>
+    private static Grid CreatePathStretch(PathStretchMark mark, double textScale)
     {
         string lineStyleName = mark switch
         {
@@ -1937,16 +1953,16 @@ public sealed partial class MainWindow : Window
         };
         FrameworkElement markElement = mark switch
         {
-            PathStretchMark.Encrypted => CreatePathMarkIcon("Secured"),
-            PathStretchMark.EncryptedWithFallback => CreatePathMarkIcon("PartlySecured"),
-            PathStretchMark.Readable => CreatePathMarkIcon("NotSecured"),
+            PathStretchMark.Encrypted => CreatePathMarkIcon("Secured", textScale),
+            PathStretchMark.EncryptedWithFallback => CreatePathMarkIcon("PartlySecured", textScale),
+            PathStretchMark.Readable => CreatePathMarkIcon("NotSecured", textScale),
             PathStretchMark.InsideVpn => CreatePathPill("VPN"),
             PathStretchMark.InsideEncryptingVpn => CreatePathPill("VPN", isEncrypted: true),
             PathStretchMark.ByRule => CreatePathPill("Rule"),
-            _ => CreatePathMarkIcon("NoInternet"),
+            _ => CreatePathMarkIcon("NoInternet", textScale),
         };
 
-        Grid stretch = new() { Height = PathRowHeight, VerticalAlignment = VerticalAlignment.Top, ColumnSpacing = 4 };
+        Grid stretch = new() { Height = PathRowHeight * textScale, VerticalAlignment = VerticalAlignment.Top, ColumnSpacing = 4 };
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1993,19 +2009,19 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>The lock, the Partly Secured lock, the eye or the question mark, in the color of its state.</summary>
-    private static IconElement CreatePathMarkIcon(string stateName)
+    private static IconElement CreatePathMarkIcon(string stateName, double textScale)
     {
         IconElement icon = stateName switch
         {
-            "NotSecured" => new FontIcon { Glyph = "", FontSize = 14 },
-            "NoInternet" => new FontIcon { Glyph = "", FontSize = 14 },
+            "NotSecured" => CreatePathGlyph("", 14 * textScale),
+            "NoInternet" => CreatePathGlyph("", 14 * textScale),
             _ => new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true },
         };
 
         // A style, not a brush: a style's color follows the theme (App.xaml).
         icon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
-        icon.Width = 16;
-        icon.Height = 16;
+        icon.Width = 16 * textScale;
+        icon.Height = 16 * textScale;
         return icon;
     }
 
