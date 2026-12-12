@@ -3119,8 +3119,16 @@ public sealed partial class MainWindow : Window
             Grid.SetRow(whichProgramLabel, detailRow);
             Grid.SetRow(whichProgramValue, detailRow);
             Grid.SetColumn(whichProgramValue, 1);
-            AutomationProperties.SetAccessibilityView(whichProgramLabel, AccessibilityView.Raw);
-            AutomationProperties.SetAccessibilityView(whichProgramValue, AccessibilityView.Raw);
+
+            // In a row about rules a screen reader reads the lines one by one, so it
+            // reads these two as well. Build 0.1.1147.0 hid them there too, and
+            // Narrator went from "Set on this PC" straight to the next row.
+            if (row.Rules.Count == 0)
+            {
+                AutomationProperties.SetAccessibilityView(whichProgramLabel, AccessibilityView.Raw);
+                AutomationProperties.SetAccessibilityView(whichProgramValue, AccessibilityView.Raw);
+            }
+
             detailGrid.Children.Add(whichProgramLabel);
             detailGrid.Children.Add(whichProgramValue);
         }

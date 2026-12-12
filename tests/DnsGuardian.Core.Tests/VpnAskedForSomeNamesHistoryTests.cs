@@ -57,6 +57,11 @@ public sealed class VpnAskedForSomeNamesHistoryTests
         Assert.Equal(DnsConfigurationChangeDescriber.WhichProgramIsNotKnown, row.WhichProgram);
         Assert.True(row.IsMarkNeutral);
 
+        // Each sentence ends once: build 0.1.1147.0 said "rules., Tailscale" and ended with two full stops.
+        Assert.Equal(
+            "\"Tailscale\" is now asked for 3 names by name-resolution rules. Tailscale, how it changed is not known. To 3 names, Sent to it by name-resolution rules. Which names is shown on Details, not kept here.",
+            row.SpokenSentence);
+
         // Never a name, in what is kept or in what is shown or spoken.
         foreach (string text in (string[])[entry.RuleNote!, row.Headline!, row.AddressesAfter, row.SettingsAfter, row.SpokenSentence])
         {

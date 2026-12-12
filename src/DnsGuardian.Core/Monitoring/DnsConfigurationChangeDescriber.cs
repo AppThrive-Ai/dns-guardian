@@ -103,9 +103,12 @@ public sealed record DnsChangeListRow(
     {
         get
         {
-            string summary = Headline is null
-                ? $"{AnsweredBefore} to {AnswersAfter}, {SayWithCommas(ConnectionAndOrigin)}."
-                : $"{Headline}, {SayWithCommas(ConnectionAndOrigin)}.";
+            // A headline that is a sentence of its own ends with its full stop, and
+            // no comma follows it (build 0.1.1147.0 said "… did not set it., Name-…").
+            string origin = SayWithCommas(ConnectionAndOrigin);
+            string summary = Headline is null ? $"{AnsweredBefore} to {AnswersAfter}, {origin}."
+                : Headline.EndsWith('.') ? $"{Headline} {origin}."
+                : $"{Headline}, {origin}.";
 
             // Rules can have very many names, so the row's own name does not repeat
             // them: the opened row's lines are read one by one instead.
@@ -116,9 +119,15 @@ public sealed record DnsChangeListRow(
 
             string before = AddressesBefore is null
                 ? string.Empty
-                : $" From {SayServers(ServersBefore, AddressesBefore)}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}.";
-            return $"{summary}{before} To {SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}.";
+                : EndWithOneFullStop($" From {SayServers(ServersBefore, AddressesBefore)}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}");
+            return summary + before + EndWithOneFullStop($" To {SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}");
         }
+    }
+
+    /// <summary>Some settings are sentences that end with their own full stop; no second one is added.</summary>
+    private static string EndWithOneFullStop(string text)
+    {
+        return text.EndsWith('.') ? text : $"{text}.";
     }
 
     /// <summary>The servers by kind when the row has them, as the opened row shows them; otherwise the one text.</summary>

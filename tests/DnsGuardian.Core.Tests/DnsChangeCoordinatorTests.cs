@@ -998,6 +998,16 @@ public sealed class DnsChangeCoordinatorTests
         // Nor when Windows reports an IPv6 side for the connection: the servers are missing there.
         NetworkAdapterDnsConfiguration withBothFamilies = adapterWithIpv4ServersOnly with { Ipv4InterfaceMetric = 25, Ipv6InterfaceMetric = 25 };
         Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(withBothFamilies), DnsProfile.Quad9Secure));
+
+        // And Home's card and the page say the same as the button. Seen on build
+        // 0.1.1147.0 with only Quad9's IPv4 servers typed in Windows Settings, on a
+        // network that gives no IPv6 DNS server: the row read "In use" with no button.
+        foreach (NetworkAdapterDnsConfiguration connection in (NetworkAdapterDnsConfiguration[])[withBothFamilies, adapterWithIpv4ServersOnly])
+        {
+            Assert.Equal(
+                new DnsSettingInUse(DnsSettingKind.ProviderSetInWindows, "Quad9, set in Windows"),
+                DnsSettingDescriber.Describe(CreateObservation(connection), DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn));
+        }
     }
 
     [Fact]

@@ -99,7 +99,18 @@ public static class DnsSettingDescriber
             return new DnsSettingInUse(DnsSettingKind.Automatic, AutomaticFromYourNetwork);
         }
 
-        return DescribeConfigurations(connections.Select(RecordedAdapterDnsConfiguration.FromObservedAdapter).ToList(), recognizedProviders);
+        // Neither choice is in use by the checks above, which know which address
+        // families a connection carries. The naming below does not: it also names
+        // saved settings, of which only the servers are kept, and so it takes one
+        // family's servers alone for a choice. Seen on build 0.1.1147.0 with only
+        // Quad9's IPv4 servers typed in Windows Settings on a connection that carries
+        // IPv6: the row read "In use" and had no button, although Use Quad9 would
+        // still have set the IPv6 servers. Such a setting is named as servers set in
+        // Windows, and the choice stays offered.
+        DnsSettingInUse namedByItsServers = DescribeConfigurations(connections.Select(RecordedAdapterDnsConfiguration.FromObservedAdapter).ToList(), recognizedProviders);
+        return namedByItsServers.Kind is DnsSettingKind.Quad9 or DnsSettingKind.Quad9WithoutMalwareBlocking
+            ? new DnsSettingInUse(DnsSettingKind.ProviderSetInWindows, $"{namedByItsServers.Name}, set in Windows")
+            : namedByItsServers;
     }
 
     /// <summary>

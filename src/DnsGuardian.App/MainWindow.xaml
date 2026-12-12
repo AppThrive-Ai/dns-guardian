@@ -112,7 +112,7 @@
                                 The button's lower margin lowers it to the middle of the text:
                                 Windows sets an element in a line of text on the line's baseline.
                                 The button reaches below its own line of text, so the line
-                                under it starts 5 units lower and the focus rectangle is drawn
+                                under it starts 5 units below it (3 lower than before) and the focus rectangle is drawn
                                 close to the button: on build 0.1.1143.0 the second line lay
                                 over the button's lowest two pixel rows, which took a click
                                 without checking, and the focus rectangle lay on its letters.

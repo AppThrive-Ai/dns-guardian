@@ -76,7 +76,7 @@ public sealed class RulesForSomeNamesHistoryTests
         // The label is no proof: the row says what the rule is named, never who made it.
         Assert.DoesNotContain("Windows made", row.SpokenSentence + row.Headline, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(
-            "A rule on this PC now sends lookups of fe3cr.delivery.mp.microsoft.com to 162.159.36.2. DNS Guardian did not set it., Name-resolution rules, how it changed is not known. The opened row lists each rule's names and DNS servers.",
+            "A rule on this PC now sends lookups of fe3cr.delivery.mp.microsoft.com to 162.159.36.2. DNS Guardian did not set it. Name-resolution rules, how it changed is not known. The opened row lists each rule's names and DNS servers.",
             row.SpokenSentence);
     }
 

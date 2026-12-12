@@ -2121,6 +2121,10 @@ section holds.
     of its servers of each address family it carries. That a family is not carried is
     taken only from Windows reporting an interface for the other family and none for
     this one. The row `Your previous settings` names such settings "Quad9" too.
+    Corrected after the run on build 0.1.1147.0: that naming, which knows only the
+    servers, had also marked `Quad9` "In use" where only its IPv4 servers were typed
+    in Windows Settings on a connection that carries IPv6. There Home's card reads
+    "In use: Quad9, set in Windows" and the row keeps its button `Use Quad9`.
 
 70. **History records rules for particular names that appear or go (owner,
     2026-12-11).** For a rule that leads to no VPN; rules that lead to a VPN keep
