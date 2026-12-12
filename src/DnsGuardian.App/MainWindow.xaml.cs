@@ -458,7 +458,7 @@ public sealed partial class MainWindow : Window
             // way, and not during a change, which reads for itself.
             if (lastObservationShown is not null && !isDnsChangeRunning)
             {
-                CheckAgain();
+                ReadWindowsNow(ObservationTrigger.WindowShownAgain);
             }
         }
     }
@@ -1197,14 +1197,23 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Reads Windows again at once, as "Check again" in the window asks for, and as
-    /// happens when the window comes back from the tray. It changes nothing.
+    /// Reads Windows again at once, as "Check again" in the window asks for. It changes
+    /// nothing.
     /// </summary>
     public void CheckAgain()
     {
+        ReadWindowsNow(ObservationTrigger.UserRequested);
+    }
+
+    /// <summary>
+    /// Reads Windows at once and names why, so that Technical details says "requested
+    /// with Check again" only when Check again was chosen. It changes nothing.
+    /// </summary>
+    private void ReadWindowsNow(ObservationTrigger trigger)
+    {
         if (!isExiting)
         {
-            observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+            observationMonitor.ObserveNow(trigger);
         }
     }
 
@@ -3583,7 +3592,7 @@ public sealed partial class MainWindow : Window
 
         // Read now, not from the last check: a VPN may have connected since.
         managedEnvironmentSignals = managedEnvironmentReader.ReadSignals();
-        DnsObservation currentObservation = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        DnsObservation currentObservation = observationMonitor.ObserveNow(ObservationTrigger.OwnDnsChange);
         string? warning = OrganizationManagementDescriber.ComposeWarningBeforeUsingProvider(
             OrganizationManagementAssessor.Assess(managedEnvironmentSignals, currentObservation),
             profile.DisplayName);
@@ -3710,7 +3719,7 @@ public sealed partial class MainWindow : Window
         {
             if (isDnsChangeRunning && !isExiting)
             {
-                ShowObservation(observationMonitor.ObserveNow(ObservationTrigger.UserRequested));
+                ShowObservation(observationMonitor.ObserveNow(ObservationTrigger.OwnDnsChange));
                 ShowDnsChangeProgress(DnsChangeResultDescriber.CheckingInternetStillWorks);
             }
         });
@@ -3778,7 +3787,7 @@ public sealed partial class MainWindow : Window
         // Shown and recorded at once rather than when the UI thread gets to it: if the
         // app were exited first, the change would be found at the next start and
         // reported as someone else's.
-        DnsObservation observationAfterChange = observationMonitor.ObserveNow(ObservationTrigger.UserRequested);
+        DnsObservation observationAfterChange = observationMonitor.ObserveNow(ObservationTrigger.OwnDnsChange);
         ShowObservation(observationAfterChange);
 
         if (profileBeingApplied is not null)
@@ -3885,7 +3894,7 @@ public sealed partial class MainWindow : Window
             observation.WindowsConnectivityState.HasNormalInternetAccess,
             whatIsObservedNow,
             whatWasObservedAtQuad9Test,
-            isFirstReadingOrCheckAgain: observation.Trigger is ObservationTrigger.Startup or ObservationTrigger.UserRequested,
+            isDueWhateverWasObserved: DnsGuardian.Core.Quad9Test.Quad9TestSchedule.IsDueWhateverWasObserved(observation.Trigger),
             isQuad9TestWaitingForTheMinuteToEnd,
             lastQuad9TestMadeByItselfAtUtc,
             TimeProvider.System.GetUtcNow());

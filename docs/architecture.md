@@ -69,7 +69,9 @@ Milestone 1 is the read-only build. It shows what Windows reports and gives no "
 
 An *observation* is one read-only snapshot (`DnsObservation`). It holds:
 
-- the time and the reason for the read (startup, `Check again`, or a change signal);
+- the time and the reason for the read (`ObservationTrigger`: startup, `Check again`, a
+  change signal, the PC waking, a DNS change chosen in DNS Guardian, the window opened
+  again, or a notification that was held back);
 - the connectivity state as Windows reports it;
 - every adapter Windows reports, each with an assessment: its category, whether it is a
   management candidate, and a plain-language reason (see "Adapter classification" in
@@ -261,7 +263,8 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
   Windows look up Quad9's test name (`IDnsTestLookup`, `Quad9ProtocolTest`; added
   2026-12-10). That lookup takes no part in keeping a change or putting it back. Since request 13
   it is also made by itself, when `Quad9TestSchedule` says one is due: at the first
-  reading, on `Check again` and after a change, at most once a minute, never on a timer.
+  reading, on `Check again`, for a DNS change chosen in DNS Guardian, when the window is
+  opened again, and after a change, at most once a minute, never on a timer.
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show

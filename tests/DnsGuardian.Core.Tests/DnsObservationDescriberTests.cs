@@ -36,6 +36,36 @@ public sealed class DnsObservationDescriberTests
     }
 
     [Fact]
+    public void OnlyCheckAgain_IsDescribedAsCheckAgain()
+    {
+        // Draft 21 of the run on 0.1.1153.0: the readings the app makes for a DNS
+        // change, and the one made when the window is opened again, said "requested
+        // with Check again" although Check again had not been chosen.
+        foreach (ObservationTrigger trigger in Enum.GetValues<ObservationTrigger>())
+        {
+            bool saysCheckAgain = DnsObservationDescriber.DescribeTrigger(trigger).Contains("Check again", StringComparison.Ordinal);
+
+            Assert.Equal(trigger == ObservationTrigger.UserRequested, saysCheckAgain);
+        }
+    }
+
+    [Fact]
+    public void EveryTrigger_HasADescriptionOfItsOwn()
+    {
+        string[] descriptions = [.. Enum.GetValues<ObservationTrigger>().Select(DnsObservationDescriber.DescribeTrigger)];
+
+        Assert.Equal(descriptions.Length, descriptions.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Theory]
+    [InlineData(ObservationTrigger.OwnDnsChange, "made for a DNS change you chose in DNS Guardian")]
+    [InlineData(ObservationTrigger.WindowShownAgain, "made when the window was opened again")]
+    public void ReadingsTheAppMakesAfterSomethingThePersonDid_AreNamedForWhatWasDone(ObservationTrigger trigger, string expectedDescription)
+    {
+        Assert.Equal(expectedDescription, DnsObservationDescriber.DescribeTrigger(trigger));
+    }
+
+    [Fact]
     public void ConstrainedNetwork_IsNotCalledACaptivePortal()
     {
         // Windows only says access is constrained. Claiming a portal would overstate it.

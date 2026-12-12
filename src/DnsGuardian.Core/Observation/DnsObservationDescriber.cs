@@ -43,6 +43,8 @@ public static class DnsObservationDescriber
             ObservationTrigger.DnsConfigurationChangeSignal => "made because DNS settings may have changed",
             ObservationTrigger.SystemResumed => "made because the PC woke from sleep",
             ObservationTrigger.HeldNotificationDue => "made after a notification was held back",
+            ObservationTrigger.OwnDnsChange => "made for a DNS change you chose in DNS Guardian",
+            ObservationTrigger.WindowShownAgain => "made when the window was opened again",
             _ => "made for an unknown reason",
         };
     }

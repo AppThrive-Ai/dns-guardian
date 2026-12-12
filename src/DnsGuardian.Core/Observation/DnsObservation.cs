@@ -12,7 +12,7 @@ public enum ObservationTrigger
     /// <summary>The first observation after the app started.</summary>
     Startup = 0,
 
-    /// <summary>The user asked to verify now.</summary>
+    /// <summary>The person chose Check again.</summary>
     UserRequested = 1,
 
     /// <summary>Windows reported that network status changed.</summary>
@@ -30,6 +30,21 @@ public enum ObservationTrigger
     /// what is true by then can be said.
     /// </summary>
     HeldNotificationDue = 5,
+
+    /// <summary>
+    /// A DNS change the person chose in DNS Guardian: Windows is read just before it,
+    /// when it has been applied, and when it has ended, whether or not anything was
+    /// changed. Until build 0.1.1154.0 these readings were named as
+    /// <see cref="UserRequested"/>, so Technical details said "requested with Check
+    /// again" when Check again had not been chosen.
+    /// </summary>
+    OwnDnsChange = 6,
+
+    /// <summary>
+    /// The window was out of sight and was opened again. It comes back with a reading
+    /// of its own, so that it shows what Windows holds now.
+    /// </summary>
+    WindowShownAgain = 7,
 }
 
 /// <summary>

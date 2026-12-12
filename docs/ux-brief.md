@@ -2161,6 +2161,13 @@ section holds.
     Settings, the notification, the lines on History and the card on Technical details
     that this entry described are not in the release. The texts are kept with the work
     on the branch `parked/block-notifications`; `docs/product-decisions.md`, 122.
+72. **Why the last check was made: two reasons more (2026-12-12; from the acceptance
+    run on 0.1.1153.0, not yet read by the owner).** On Technical details, after "Last
+    check:", and in the copied details after "Checked at <time> UTC,": "made for a DNS
+    change you chose in DNS Guardian" for the readings the app makes before, during
+    and after such a change, and "made when the window was opened again" for the
+    reading made when the window comes back from the notification area. Both said
+    "requested with Check again" before, which now stands only for `Check again`.
 
 ### Wording from the mock-ups
 

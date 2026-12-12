@@ -1,3 +1,5 @@
+using DnsGuardian.Core.Observation;
+
 namespace DnsGuardian.Core.Quad9Test;
 
 /// <summary>What to do about Quad9's test after one reading of Windows.</summary>
@@ -22,8 +24,8 @@ public enum Quad9TestDecision
 /// <remarks>
 /// <para>
 /// By itself the test is made after a reading of Windows that follows a network or DNS
-/// change and found something changed, when Check again is chosen, and at the first
-/// reading after the app starts. Never on a timer: without one of those events nothing
+/// change and found something changed, and after the readings named in
+/// <see cref="IsDueWhateverWasObserved"/>. Never on a timer: without one of those events nothing
 /// is looked up, however long the app runs. The one wait there is, for the rest of a
 /// minute, ends in a single test and is not repeated.
 /// </para>
@@ -43,11 +45,24 @@ public static class Quad9TestSchedule
     /// <summary>The shortest time between two tests made by themselves.</summary>
     public static readonly TimeSpan ShortestTimeBetweenTests = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// True for the readings after which a test is due whether or not anything changed:
+    /// the first reading after the app starts, Check again, the readings made for a DNS
+    /// change the person chose in DNS Guardian, and the reading made when the window is
+    /// opened again. Each follows something the person did. Readings that follow a
+    /// signal from Windows lead to a test only when they found something changed.
+    /// </summary>
+    public static bool IsDueWhateverWasObserved(ObservationTrigger trigger) =>
+        trigger is ObservationTrigger.Startup
+            or ObservationTrigger.UserRequested
+            or ObservationTrigger.OwnDnsChange
+            or ObservationTrigger.WindowShownAgain;
+
     /// <summary>Decides for one reading of Windows.</summary>
     /// <param name="hasNormalInternetAccess">True when Windows reports normal Internet access.</param>
     /// <param name="whatWasObserved">A text that is the same exactly when what the app observed is the same.</param>
     /// <param name="whatWasObservedAtTheLastTest">That text for the observation the last test was made for, or null when none was made.</param>
-    /// <param name="isFirstReadingOrCheckAgain">True for the first reading after the app starts and when Check again was chosen: a test is then due whether or not anything changed.</param>
+    /// <param name="isDueWhateverWasObserved">What <see cref="IsDueWhateverWasObserved"/> says of the reading: a test is then due whether or not anything changed.</param>
     /// <param name="isTestWaitingForTheMinuteToEnd">True when a test was put off earlier and has not been made yet.</param>
     /// <param name="lastTestMadeByItselfAtUtc">When the last test was made by itself, or null.</param>
     /// <param name="nowUtc">The time now.</param>
@@ -55,7 +70,7 @@ public static class Quad9TestSchedule
         bool hasNormalInternetAccess,
         string whatWasObserved,
         string? whatWasObservedAtTheLastTest,
-        bool isFirstReadingOrCheckAgain,
+        bool isDueWhateverWasObserved,
         bool isTestWaitingForTheMinuteToEnd,
         DateTimeOffset? lastTestMadeByItselfAtUtc,
         DateTimeOffset nowUtc)
@@ -67,7 +82,7 @@ public static class Quad9TestSchedule
             return Quad9TestDecision.None;
         }
 
-        bool isTestDue = isFirstReadingOrCheckAgain
+        bool isTestDue = isDueWhateverWasObserved
             || isTestWaitingForTheMinuteToEnd
             || !string.Equals(whatWasObserved, whatWasObservedAtTheLastTest, StringComparison.Ordinal);
         if (!isTestDue)
