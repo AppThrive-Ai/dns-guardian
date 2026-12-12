@@ -221,3 +221,22 @@ Description:
 - Behaviour with Windows Administrator Protection and for standard users.
 - Whether the Store package needs changes for ARM64. Only x64 is built and tested.
 - The license, the publisher identity, and the final name in the Store.
+
+## Windows App Certification Kit, run of 2026-12-11
+
+Kit 10.0.26100.9457, from the command line, against the installed, test-signed package
+0.1.1150.0 (the first build with notifications when Quad9 blocks a name) on Windows 11
+build 26320. Overall result: **WARNING**. 24 tests: 22 passed, 1 optional test failed, 1 warned.
+
+Passed, among others: App manifest, Special use capabilities, User account control run
+level, Banned file analyzer, Private code signing, Branding, Registry checks, Debug
+configuration, Windows Runtime metadata.
+
+| Test | Result | What it says | Assessment |
+|---|---|---|---|
+| Blocked executables (optional; the check for Windows in S mode) | FAIL | `DnsGuardian.App.exe` refers to `ShellExecuteW`; `DnsGuardian.Windows.dll` to `Process.Start`; the .NET runtime and Windows App SDK files to `CreateProcessW` and `ShellExecuteExW`. It also lists letter sequences such as "cmd", "reg", "cdb" and "powershell" found inside .NET, WinUI, DirectML and ONNX Runtime files and inside one icon file. | The first part is true and by design: the app starts its own helper from the package with the `runas` verb and opens three fixed addresses through the Windows launcher. It starts no command interpreter and no script. The letter sequences are matches in files of Microsoft's runtimes and in image data, not references of ours. The finding was not introduced by the new feature, which starts no other program than the same helper. It is the technical side of open item 1 and of S mode; a self-contained .NET app carries these runtime files whatever it does. |
+| DPIAwarenessValidation | WARNING | "Failed to process the binary … DnsGuardian.App.exe." and "The app … is not DPI Aware." | The app's manifest declares `PerMonitorV2` (`src/DnsGuardian.App/app.manifest`), and the app was accepted at display scales of 100% to 150%. The kit could not read the program file, and its second sentence follows from that. Why it could not read it is not known. |
+
+Not done by this run: a Store-signed package; Windows in S mode itself; the kit's tests on a
+clean install of Windows, which it recommends. The report file was not kept in the
+repository.
