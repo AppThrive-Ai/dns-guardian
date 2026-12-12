@@ -7,7 +7,7 @@ public static class ElevatedHelperProtocolConstants
     /// Incremented whenever the message shape changes. The app and helper ship in the same
     /// package, so a mismatch indicates a broken or tampered installation and is rejected.
     /// </summary>
-    public const int CurrentProtocolVersion = 4;
+    public const int CurrentProtocolVersion = 5;
 
     /// <summary>
     /// Upper bound for one serialized message. Messages are small; the limit stops a

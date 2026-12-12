@@ -65,11 +65,12 @@ public sealed class ElevatedHelperRequestValidatorTests
     }
 
     [Fact]
-    public void ProtocolVersion_IsFour()
+    public void ProtocolVersion_IsFive()
     {
         // A change of message shape must come with a new version number. This test makes
-        // changing the number a deliberate act.
-        Assert.Equal(4, ElevatedHelperProtocolConstants.CurrentProtocolVersion);
+        // changing the number a deliberate act. Five: the two operations about the
+        // permission to read DNS lookup events were added (2026-12-11).
+        Assert.Equal(5, ElevatedHelperProtocolConstants.CurrentProtocolVersion);
     }
 
     [Fact]
@@ -111,6 +112,8 @@ public sealed class ElevatedHelperRequestValidatorTests
     [InlineData(ElevatedHelperOperation.RestorePreviousDnsSettings)]
     [InlineData(ElevatedHelperOperation.KeepAppliedChange)]
     [InlineData(ElevatedHelperOperation.RollBackAppliedChange)]
+    [InlineData(ElevatedHelperOperation.AllowReadingDnsLookupEvents)]
+    [InlineData(ElevatedHelperOperation.StopAllowingReadingDnsLookupEvents)]
     public void OperationThatTakesNoProfile_IsAcceptedWithoutOne_AndRejectedWithOne(ElevatedHelperOperation operation)
     {
         ElevatedHelperRequest requestWithoutProfile = CreateValidRequest() with { Operation = operation };
@@ -135,9 +138,30 @@ public sealed class ElevatedHelperRequestValidatorTests
             ElevatedHelperOperation.RestorePreviousDnsSettings,
             ElevatedHelperOperation.KeepAppliedChange,
             ElevatedHelperOperation.RollBackAppliedChange,
+            ElevatedHelperOperation.AllowReadingDnsLookupEvents,
+            ElevatedHelperOperation.StopAllowingReadingDnsLookupEvents,
         ];
 
         Assert.Equal(expectedOperations, Enum.GetValues<ElevatedHelperOperation>());
+    }
+
+    // SECURITY: the two operations about DNS lookup events take nothing from the caller.
+    // A request is its version, its identifier, the operation and, for one other
+    // operation only, a profile: there is no member that could name an account, a
+    // session, a provider or a right, and an unknown member is refused by the serializer.
+    [Fact]
+    public void TheOperationsAboutDnsLookupEvents_CarryNothing_AndAreToldApartFromDnsChanges()
+    {
+        Assert.Equal(
+            ["ProtocolVersion", "RequestId", "Operation", "ProfileId"],
+            typeof(ElevatedHelperRequest).GetProperties().Select(property => property.Name));
+
+        foreach (ElevatedHelperOperation operation in Enum.GetValues<ElevatedHelperOperation>())
+        {
+            bool isAboutLookupEvents = operation is ElevatedHelperOperation.AllowReadingDnsLookupEvents or ElevatedHelperOperation.StopAllowingReadingDnsLookupEvents;
+            Assert.Equal(isAboutLookupEvents, ElevatedHelperRequestValidator.IsAboutDnsLookupEvents(operation));
+            Assert.False(isAboutLookupEvents && ElevatedHelperRequestValidator.IsDecision(operation));
+        }
     }
 
     // ---- FindApprovedProfile ---------------------------------------------------------

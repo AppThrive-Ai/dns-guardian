@@ -71,6 +71,15 @@ public static class ElevatedHelperRequestValidator
         return DnsProfile.BuiltIn.FirstOrDefault(profile => string.Equals(profile.ProfileId, profileId, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// True for the two operations about the permission to read DNS lookup events. They
+    /// change no DNS setting and take nothing from the request.
+    /// </summary>
+    public static bool IsAboutDnsLookupEvents(ElevatedHelperOperation operation)
+    {
+        return operation is ElevatedHelperOperation.AllowReadingDnsLookupEvents or ElevatedHelperOperation.StopAllowingReadingDnsLookupEvents;
+    }
+
     /// <summary>True for the two operations that answer the helper's "awaiting decision" response.</summary>
     public static bool IsDecision(ElevatedHelperOperation operation)
     {
