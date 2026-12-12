@@ -3,6 +3,7 @@ using System.Security.Principal;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Profiles;
+using DnsGuardian.Windows.BlockedLookups;
 using DnsGuardian.Windows.ElevatedHelper;
 
 namespace DnsGuardian.ElevatedHelper;
@@ -179,14 +180,22 @@ internal static class ElevatedHelperSession
         catch (Exception unexpectedException)
 #pragma warning restore CA1031
         {
+            // The operations about DNS lookup events write to Windows in two steps, so
+            // "nothing was changed" cannot be promised for them.
             return new PrivilegedDnsChangeResult(
                 ElevatedHelperOutcome.Failed,
-                $"The helper stopped on an unexpected error while reading the current settings ({unexpectedException.GetType().Name}). Nothing was changed.");
+                ElevatedHelperRequestValidator.IsAboutDnsLookupEvents(request.Operation)
+                    ? $"The helper stopped on an unexpected error ({unexpectedException.GetType().Name}). Switch the feature off to make sure nothing of the permission is left."
+                    : $"The helper stopped on an unexpected error while reading the current settings ({unexpectedException.GetType().Name}). Nothing was changed.");
         }
     }
 
     /// <summary>Validates the first request of a run and performs it.</summary>
-    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger)
+    /// <param name="request">The request, untrusted.</param>
+    /// <param name="safetyFacts">What this copy of the helper found out about itself.</param>
+    /// <param name="dnsChanger">Performs the operations that change DNS settings.</param>
+    /// <param name="lookupEventAccess">Test seam for the two operations about DNS lookup events; null uses Windows.</param>
+    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger, DnsLookupEventAccess? lookupEventAccess = null)
     {
         string? rejectionReason = ElevatedHelperRequestValidator.FindRejectionReason(request);
         if (rejectionReason is not null)
@@ -212,6 +221,27 @@ internal static class ElevatedHelperSession
                 + (safetyFacts.MayChangeDns
                     ? "This build of the helper is able to change DNS settings."
                     : $"This build of the helper will refuse to change DNS settings (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)})."));
+        }
+
+        // SECURITY: the two operations about DNS lookup events change no DNS setting, but
+        // they change who may do what on this PC, so they pass the same checks as a DNS
+        // change: only a copy of the helper that is compiled ahead of time and runs from
+        // a folder only administrators can change may perform them. They take nothing
+        // from the request: whom the permission is for is asked of Windows.
+        if (ElevatedHelperRequestValidator.IsAboutDnsLookupEvents(request.Operation))
+        {
+            if (!safetyFacts.MayChangeDns)
+            {
+                return new PrivilegedDnsChangeResult(
+                    ElevatedHelperOutcome.RejectedUnsafeHelper,
+                    $"This copy of the helper is not allowed to change who may see lookups (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)}). Nothing was changed.");
+            }
+
+            DnsLookupEventAccess access = lookupEventAccess ?? new DnsLookupEventAccess();
+            DnsLookupEventAccessResult accessResult = request.Operation == ElevatedHelperOperation.AllowReadingDnsLookupEvents
+                ? access.Allow()
+                : access.StopAllowing();
+            return new PrivilegedDnsChangeResult(accessResult.Outcome, accessResult.Detail);
         }
 
         // SECURITY: every operation below changes DNS settings.

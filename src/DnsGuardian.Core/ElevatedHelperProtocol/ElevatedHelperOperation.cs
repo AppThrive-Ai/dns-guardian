@@ -69,7 +69,7 @@ public enum ElevatedHelperOperation
     /// out by itself, from Windows, who is signed in to the session it runs in; the two
     /// identifiers and the rights are compiled in. What it grants, to whom, and what any
     /// program that triggers it could gain is written at
-    /// <c>DnsLookupEventPermission</c> and in docs/store/permissions.md.
+    /// <c>DnsLookupEventAccess</c> and in docs/store/permissions.md.
     /// </remarks>
     AllowReadingDnsLookupEvents = 7,
 
