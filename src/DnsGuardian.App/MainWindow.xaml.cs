@@ -213,8 +213,8 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         if (Content is FrameworkElement windowContent)
         {
-            windowContent.ActualThemeChanged += (_, _) => MatchWindowButtonsToTheme();
-            MatchWindowButtonsToTheme();
+            windowContent.ActualThemeChanged += (_, _) => MatchWindowButtonsToThemeSoon(MaximumTriesToMatchWindowButtons);
+            MatchWindowButtonsToThemeSoon(MaximumTriesToMatchWindowButtons);
         }
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
@@ -2685,6 +2685,72 @@ public sealed partial class MainWindow : Window
         titleBar.ButtonInactiveForegroundColor = isDark
             ? global::Windows.UI.Color.FromArgb(0xFF, 0x71, 0x71, 0x71)
             : global::Windows.UI.Color.FromArgb(0xFF, 0x9B, 0x9B, 0x9B);
+    }
+
+    /// <summary>How often the window buttons' colors are tried before the attempt is given up.</summary>
+    private const int MaximumTriesToMatchWindowButtons = 4;
+
+    /// <summary>
+    /// Matches the window buttons to the theme a moment later, and never lets a failure
+    /// end the app.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Why not at once, in the theme-change event: at that moment Windows is redrawing
+    /// the title bar itself, on another thread. Setting a button color then was answered
+    /// with the error "surface being rendered" (0x88980801), the exception left the
+    /// event handler, and Windows ended the app without a message. Read from a crash
+    /// dump of build 0.1.1148.0 (issue 33): the failing call was
+    /// <c>AppWindowTitleBar.ButtonForegroundColor</c>, made from here inside
+    /// <c>ActualThemeChanged</c>.
+    /// </para>
+    /// <para>
+    /// So the colors are set from the window's message queue, after the event has
+    /// returned, and tried again a few times when Windows still refuses. If it refuses
+    /// every time, the buttons keep the colors they had: a wrong color until the next
+    /// theme change, which is far better than an app that is gone.
+    /// </para>
+    /// <para>
+    /// This does not cover the second way the app was seen to end at a theme change
+    /// (issue 27): there the same dump analysis shows Windows App SDK's own title-bar
+    /// code failing on a thread of its own, with none of DNS Guardian's code involved.
+    /// </para>
+    /// </remarks>
+    private void MatchWindowButtonsToThemeSoon(int triesLeft)
+    {
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (isExiting || TryMatchWindowButtonsToTheme() || triesLeft <= 1)
+            {
+                return;
+            }
+
+            DispatcherQueueTimer retryTimer = DispatcherQueue.CreateTimer();
+            retryTimer.Interval = TimeSpan.FromMilliseconds(300);
+            retryTimer.IsRepeating = false;
+            retryTimer.Tick += (timer, _) =>
+            {
+                timer.Stop();
+                MatchWindowButtonsToThemeSoon(triesLeft - 1);
+            };
+            retryTimer.Start();
+        });
+    }
+
+    private bool TryMatchWindowButtonsToTheme()
+    {
+        // Whatever Windows answers, a color of three symbols is not worth the app.
+#pragma warning disable CA1031
+        try
+        {
+            MatchWindowButtonsToTheme();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+#pragma warning restore CA1031
     }
 
     private static void CollectTextBlocks(DependencyObject parent, List<TextBlock> textBlocks)
