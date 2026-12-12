@@ -3,7 +3,6 @@ using System.Security.Principal;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Profiles;
-using DnsGuardian.Windows.BlockedLookups;
 using DnsGuardian.Windows.ElevatedHelper;
 
 namespace DnsGuardian.ElevatedHelper;
@@ -84,18 +83,12 @@ internal static class ElevatedHelperSession
     /// <param name="trustedAppExecutablePath">The only executable the helper accepts requests from.</param>
     /// <param name="safetyFacts">What the helper established about itself.</param>
     /// <param name="dnsChanger">The code that changes DNS settings.</param>
-    /// <param name="lookupEventAccess">
-    /// The code that gives and takes away the permission to read DNS lookup events.
-    /// Always handed in, never made here: a test that forgot it would otherwise change
-    /// the PC it runs on.
-    /// </param>
     /// <param name="cancellationToken">Cancels waiting for the first request only.</param>
     internal static async Task<ElevatedHelperExitCode> RunAsync(
         string pipeName,
         string trustedAppExecutablePath,
         HelperSafetyFacts safetyFacts,
         PrivilegedDnsChanger dnsChanger,
-        DnsLookupEventAccess lookupEventAccess,
         CancellationToken cancellationToken)
     {
         if (!IsValidPipeName(pipeName))
@@ -138,7 +131,7 @@ internal static class ElevatedHelperSession
             // From here until the response is ready nothing is cancelled: a change that has
             // started is finished or put back, never abandoned part-way.
             firstRequestId = request.RequestId;
-            firstResult = HandleFirstRequestWithoutThrowing(request, safetyFacts, dnsChanger, lookupEventAccess);
+            firstResult = HandleFirstRequestWithoutThrowing(request, safetyFacts, dnsChanger);
 
         }
         catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException or OperationCanceledException or TimeoutException or UnauthorizedAccessException)
@@ -176,32 +169,24 @@ internal static class ElevatedHelperSession
     /// <see cref="PrivilegedDnsChanger"/> does not throw once it has written to an adapter,
     /// so an error that arrives here happened before any change, while reading.
     /// </remarks>
-    private static PrivilegedDnsChangeResult HandleFirstRequestWithoutThrowing(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger, DnsLookupEventAccess lookupEventAccess)
+    private static PrivilegedDnsChangeResult HandleFirstRequestWithoutThrowing(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger)
     {
         try
         {
-            return HandleFirstRequest(request, safetyFacts, dnsChanger, lookupEventAccess);
+            return HandleFirstRequest(request, safetyFacts, dnsChanger);
         }
 #pragma warning disable CA1031 // The helper must answer whatever went wrong.
         catch (Exception unexpectedException)
 #pragma warning restore CA1031
         {
-            // The operations about DNS lookup events write to Windows in two steps, so
-            // "nothing was changed" cannot be promised for them.
             return new PrivilegedDnsChangeResult(
                 ElevatedHelperOutcome.Failed,
-                ElevatedHelperRequestValidator.IsAboutDnsLookupEvents(request.Operation)
-                    ? $"The helper stopped on an unexpected error ({unexpectedException.GetType().Name}). Switch the feature off to make sure nothing of the permission is left."
-                    : $"The helper stopped on an unexpected error while reading the current settings ({unexpectedException.GetType().Name}). Nothing was changed.");
+                $"The helper stopped on an unexpected error while reading the current settings ({unexpectedException.GetType().Name}). Nothing was changed.");
         }
     }
 
     /// <summary>Validates the first request of a run and performs it.</summary>
-    /// <param name="request">The request, untrusted.</param>
-    /// <param name="safetyFacts">What this copy of the helper found out about itself.</param>
-    /// <param name="dnsChanger">Performs the operations that change DNS settings.</param>
-    /// <param name="lookupEventAccess">Performs the two operations about DNS lookup events. Always handed in, so that no test reaches Windows by forgetting it.</param>
-    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger, DnsLookupEventAccess lookupEventAccess)
+    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger)
     {
         string? rejectionReason = ElevatedHelperRequestValidator.FindRejectionReason(request);
         if (rejectionReason is not null)
@@ -227,26 +212,6 @@ internal static class ElevatedHelperSession
                 + (safetyFacts.MayChangeDns
                     ? "This build of the helper is able to change DNS settings."
                     : $"This build of the helper will refuse to change DNS settings (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)})."));
-        }
-
-        // SECURITY: the two operations about DNS lookup events change no DNS setting, but
-        // they change who may do what on this PC, so they pass the same checks as a DNS
-        // change: only a copy of the helper that is compiled ahead of time and runs from
-        // a folder only administrators can change may perform them. They take nothing
-        // from the request: whom the permission is for is asked of Windows.
-        if (ElevatedHelperRequestValidator.IsAboutDnsLookupEvents(request.Operation))
-        {
-            if (!safetyFacts.MayChangeDns)
-            {
-                return new PrivilegedDnsChangeResult(
-                    ElevatedHelperOutcome.RejectedUnsafeHelper,
-                    $"This copy of the helper is not allowed to change who may see lookups (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)}). Nothing was changed.");
-            }
-
-            DnsLookupEventAccessResult accessResult = request.Operation == ElevatedHelperOperation.AllowReadingDnsLookupEvents
-                ? lookupEventAccess.Allow()
-                : lookupEventAccess.StopAllowing();
-            return new PrivilegedDnsChangeResult(accessResult.Outcome, accessResult.Detail);
         }
 
         // SECURITY: every operation below changes DNS settings.

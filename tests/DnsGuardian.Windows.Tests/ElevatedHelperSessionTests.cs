@@ -20,7 +20,7 @@ public sealed class ElevatedHelperSessionTests
 
     private Task<ElevatedHelperExitCode> RunHelperAsync(string pipeName, string trustedAppExecutablePath, HelperSafetyFacts safetyFacts)
     {
-        return ElevatedHelperSession.RunAsync(pipeName, trustedAppExecutablePath, safetyFacts, new PrivilegedDnsChanger(environment), DnsLookupEventAccessTests.CreateAccessThatMustNotBeUsed(), TestCancellationToken);
+        return ElevatedHelperSession.RunAsync(pipeName, trustedAppExecutablePath, safetyFacts, new PrivilegedDnsChanger(environment), TestCancellationToken);
     }
 
     private static string CreatePipeName()
@@ -113,7 +113,7 @@ public sealed class ElevatedHelperSessionTests
     {
         ElevatedHelperRequest invalidRequest = CreateStatusRequest() with { Operation = (ElevatedHelperOperation)9999 };
 
-        PrivilegedDnsChangeResult result = ElevatedHelperSession.HandleFirstRequest(invalidRequest, SafeElevatedHelper, new PrivilegedDnsChanger(environment), DnsLookupEventAccessTests.CreateAccessThatMustNotBeUsed());
+        PrivilegedDnsChangeResult result = ElevatedHelperSession.HandleFirstRequest(invalidRequest, SafeElevatedHelper, new PrivilegedDnsChanger(environment));
 
         Assert.Equal(ElevatedHelperOutcome.RejectedInvalidRequest, result.Outcome);
         Assert.Null(result.AppliedChange);

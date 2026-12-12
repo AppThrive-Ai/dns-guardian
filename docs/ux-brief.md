@@ -2157,39 +2157,10 @@ section holds.
       it changed is not known".
     - No notification, no change of state, nothing repaired.
 
-71. **Notifications when Quad9 blocks a name (owner, 2026-12-11).** A card on Settings,
-    under `Notifications`, with a switch that is off in a new installation.
-    - Title and the switch's name: "Get protection notifications when Quad9 blocks a
-      malware site".
-    - Under it, always: "Windows asks for your approval when you switch this on, and
-      again when you switch it off. While it is on, DNS Guardian sees the names this PC
-      looks up, to find those Quad9 blocks. The names stay on this PC; only blocked ones
-      are kept, in History."
-    - A second line says what is so: "On. You get a notification when Quad9 blocks a
-      name looked up on this PC."; "Waiting: this works while this PC uses Quad9 with
-      malware blocking. In use: {setting}."; "Waiting: lookups do not go straight to
-      Quad9 just now."; "Waiting: there is no active Wi-Fi or Ethernet connection.";
-      "Waiting for Windows approval..." while the prompt is up.
-    - When a turn of the switch did not do what was asked, the switch goes back and
-      the line says why, once, with no second prompt: "Not switched on: the Windows
-      approval was declined."; "Still on: the Windows approval was declined."; "Not
-      switched on: {the helper's sentence}"; "Switched off: Windows no longer lets DNS
-      Guardian see lookups. Switch it on to approve it again."
-    - The notification: title "Quad9 blocked a name"; text "{name} was looked up on
-      this PC. Quad9 blocked it as harmful.", or "{name} was looked up on this PC {n}
-      times since {time}. Quad9 blocked it as harmful.", followed by "Quad9 says:
-      {text}" when Quad9 sent any. The name is plain text. The button is `Open DNS
-      Guardian`, as on every notification.
-    - History: its first line becomes "Changes to DNS settings seen on this PC, and
-      the names Quad9 blocked while protection notifications are on. No other lookup
-      and no website you visit is kept." while the switch is on or a blocked name is
-      kept. Under it the heading "Blocked by Quad9" and one line per name: "Today at
-      {time} · {name}", with "· blocked {n} times" and "· Quad9 says: {text}" when
-      they apply. `Clear this list` removes these too.
-    - Technical details has a card "Notifications when Quad9 blocks a name" with what
-      runs and what was dropped.
-    - Not drawn by the design session; the layout follows the other Settings cards.
-
+71. **Notifications when Quad9 blocks a name: tabled (owner, 2026-12-12).** The card on
+    Settings, the notification, the lines on History and the card on Technical details
+    that this entry described are not in the release. The texts are kept with the work
+    on the branch `parked/block-notifications`; `docs/product-decisions.md`, 122.
 
 ### Wording from the mock-ups
 

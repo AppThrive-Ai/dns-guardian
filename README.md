@@ -58,10 +58,6 @@ DNS Guardian uses Windows network-change notifications to reevaluate protection 
 
 DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `History` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. A name-resolution rule for particular names that appears or goes is listed with the names it is for and its DNS servers. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
 
-## Notifications when Quad9 blocks a name
-
-Off unless you switch it on in Settings and approve a Windows prompt: "Get protection notifications when Quad9 blocks a malware site". While it is on and this PC uses Quad9 with malware blocking, DNS Guardian is told by Windows when a lookup ends in "no such name", asks Quad9 once more whether it blocked that name, and shows a notification when it did. The blocked names are kept in `History`, on this PC only; no other lookup is kept. Switching it off asks for approval again and leaves nothing of it in Windows. While it is on, other programs running as you can read the same lookup events: `docs/privacy.md` says exactly what that means, and `docs/store/permissions.md` lists the permission.
-
 ## Organization and VPN awareness
 
 Before it sets a DNS provider, DNS Guardian looks for signs that an organization or a VPN may need this PC's DNS left as it is: a domain or Microsoft Entra ID join, device management, DNS settings made by policy, a work account, name-resolution rules, or an active VPN with its own DNS. When it finds any, it explains the risk and asks you to confirm, with `Cancel` as the default. It never changes DNS by itself and never calls a VPN or its DNS servers unsafe. Going back to previous or automatic settings is never questioned.

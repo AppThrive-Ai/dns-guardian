@@ -78,25 +78,6 @@ public partial class App : Application
             }
         };
 
-        // A name Quad9 blocked. A repeat within a few minutes replaces the first
-        // notification quietly; one that Windows does not take falls back to the tray
-        // icon's notification, but only when it is new.
-        mainWindow.BlockedNameNotificationRequested += (_, notification) =>
-        {
-            if (!appNotifier.TryShowBlockedName(notification.Title, notification.Message, notification.Tag, notification.IsQuietUpdate, notification.StateIconName)
-                && !notification.IsQuietUpdate)
-            {
-                notificationAreaIcon.ShowNotification(notification.Title, notification.Message, isWarning: true);
-            }
-        };
-
-        // A tracing session belongs to Windows and would keep running after the app.
-        // Exit stops it (MainWindow.CloseForExit); these two cover the ways out that do
-        // not pass there. An app that is killed leaves the session, and the next start
-        // stops it before starting its own.
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => mainWindow.StopBlockNotificationsForExit();
-        UnhandledException += (_, _) => mainWindow.StopBlockNotificationsForExit();
-
         mainWindow.StartObserving();
 
         // A second launch (for example from the Start menu) is redirected here by Program.Main.

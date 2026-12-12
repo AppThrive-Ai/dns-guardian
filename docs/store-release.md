@@ -32,12 +32,8 @@ Open items for Store submission:
 1. **Elevation.** Microsoft guidance says Store apps that require elevation for any part of
    their functionality are not accepted, while Windows Terminal uses the same on-demand
    pattern from the Store. This must be clarified with Microsoft before submission. Options
-   and a recommendation are in `docs/feasibility-report.md`.
-   Since 2026-12-11 there is a second feature behind the same prompt: "Get protection
-   notifications when Quad9 blocks a malware site", off by default, which starts the same
-   helper when it is switched on and when it is switched off. It adds no capability and
-   nothing to the manifest. The question for Microsoft is drafted in
-   `docs/store/partner-center-question.md`, and what a tester needs is in
+   and a recommendation are in `docs/feasibility-report.md`. The question for Microsoft is
+   drafted in `docs/store/partner-center-question.md`, and what a tester needs is in
    `docs/store/certification-notes.md`.
 2. **Uninstall.** MSIX cannot run code at uninstall, so applied DNS settings persist. The app
    must say so when a profile is applied and keep restoration prominent (Store policy 10.2.7).
@@ -177,8 +173,9 @@ Owner actions unless marked otherwise.
 - [ ] Run the Windows App Certification Kit on the Store package. Not yet done.
 - [ ] Test install, upgrade over an older version, and uninstall of the Store-signed
       package on a clean PC.
-- [ ] Test with Windows Administrator Protection turned on, and as a standard user. Not yet
-      tested on any machine (`docs/threat-model.md`).
+- [ ] Test with Windows Administrator Protection turned on, and as a standard user. On test
+      PCs `Use Quad9` was seen to work once in each case (acceptance run on build 0.1.1150.0,
+      2026-12-12); nothing else was looked at (`docs/threat-model.md`).
 
 ### Draft listing text
 
@@ -225,8 +222,12 @@ Description:
 ## Windows App Certification Kit, run of 2026-12-11
 
 Kit 10.0.26100.9457, from the command line, against the installed, test-signed package
-0.1.1150.0 (the first build with notifications when Quad9 blocks a name) on Windows 11
+0.1.1150.0 on Windows 11
 build 26320. Overall result: **WARNING**. 24 tests: 22 passed, 1 optional test failed, 1 warned.
+
+That build still had an opt-in feature, notifications when Quad9 blocks a name, which was
+taken out of the release on 2026-12-12 (`docs/product-decisions.md`, decision 122). The
+findings below do not come from it: it started no other program than the same helper.
 
 Passed, among others: App manifest, Special use capabilities, User account control run
 level, Banned file analyzer, Private code signing, Branding, Registry checks, Debug
@@ -234,7 +235,7 @@ configuration, Windows Runtime metadata.
 
 | Test | Result | What it says | Assessment |
 |---|---|---|---|
-| Blocked executables (optional; the check for Windows in S mode) | FAIL | `DnsGuardian.App.exe` refers to `ShellExecuteW`; `DnsGuardian.Windows.dll` to `Process.Start`; the .NET runtime and Windows App SDK files to `CreateProcessW` and `ShellExecuteExW`. It also lists letter sequences such as "cmd", "reg", "cdb" and "powershell" found inside .NET, WinUI, DirectML and ONNX Runtime files and inside one icon file. | The first part is true and by design: the app starts its own helper from the package with the `runas` verb and opens three fixed addresses through the Windows launcher. It starts no command interpreter and no script. The letter sequences are matches in files of Microsoft's runtimes and in image data, not references of ours. The finding was not introduced by the new feature, which starts no other program than the same helper. It is the technical side of open item 1 and of S mode; a self-contained .NET app carries these runtime files whatever it does. |
+| Blocked executables (optional; the check for Windows in S mode) | FAIL | `DnsGuardian.App.exe` refers to `ShellExecuteW`; `DnsGuardian.Windows.dll` to `Process.Start`; the .NET runtime and Windows App SDK files to `CreateProcessW` and `ShellExecuteExW`. It also lists letter sequences such as "cmd", "reg", "cdb" and "powershell" found inside .NET, WinUI, DirectML and ONNX Runtime files and inside one icon file. | The first part is true and by design: the app starts its own helper from the package with the `runas` verb and opens three fixed addresses through the Windows launcher. It starts no command interpreter and no script. The letter sequences are matches in files of Microsoft's runtimes and in image data, not references of ours.  It is the technical side of open item 1 and of S mode; a self-contained .NET app carries these runtime files whatever it does. |
 | DPIAwarenessValidation | WARNING | "Failed to process the binary … DnsGuardian.App.exe." and "The app … is not DPI Aware." | The app's manifest declares `PerMonitorV2` (`src/DnsGuardian.App/app.manifest`), and the app was accepted at display scales of 100% to 150%. The kit could not read the program file, and its second sentence follows from that. Why it could not read it is not known. |
 
 Not done by this run: a Store-signed package; Windows in S mode itself; the kit's tests on a
@@ -248,7 +249,7 @@ under S mode. Microsoft's page on these tests says that optional tests "are info
 only and will not be used to evaluate your app during Microsoft Store onboarding", and
 for this one: "If the flagged file(s) is part of your application, you may ignore the
 warning." The helper is part of the application. Whether the app works on a PC in S mode
-is acceptance step ab16 and has not been tried.
+has not been tried.
 
 **The kit's UAC test passed, and that does not settle open item 1.** The same page says
 of it: "Ensures that the app is not requesting user account control at runtime" and "An
