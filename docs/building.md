@@ -81,7 +81,8 @@ package.
 jobs at the same time: `build` restores, builds and tests; `package` runs the same
 packaging script. The installable package is uploaded as a workflow artifact named with
 its version, also when a test fails, so use a package only from a run in which both jobs
-succeeded. The workflow has no secrets. CI always builds
+succeeded. Packages and test results are kept for three days; an older package is made
+again by re-running its run, with the same version. The workflow has no secrets. CI always builds
 the native helper, so the CI package is the one to install for testing DNS changes.
 
 ## Versioning
