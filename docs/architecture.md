@@ -317,6 +317,15 @@ back to automatic DNS on exit, `BetweenRunsDnsOffer` and the offer card). Exit i
 only while a change is running (`MainWindow.MayExitNow`): the change is watched from the
 app's process and ends within about half a minute.
 
+When Windows ends the app, the app ends by itself (2026-12-12). Windows says so with the
+window message WM_ENDSESSION: at sign-out, at shutdown, and when it updates or removes the
+package. The window watches for that message (`MainWindow.WatchWindowMessages`,
+`EndOfSessionMessage`) and takes the same way out as `Exit` in the notification area's
+menu, from its own message loop a moment later. It does so also while a change is running:
+Windows would end the app by force anyway, and the helper, hearing nothing, puts the
+settings from before the change back. A close request alone is not taken as that: the
+window's Close button sends one too, and the app then goes to the notification area.
+
 The helper that ships is compiled to native code by the package script. An ordinary
 `dotnet build` produces a managed helper that answers the status check and refuses to
 change DNS.

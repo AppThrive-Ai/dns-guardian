@@ -58,6 +58,11 @@ public partial class App : Application
 
         notificationAreaIcon.ExitRequested += ExitUnlessAChangeIsRunning;
 
+        // Windows is ending the app (sign-out, shutdown, an update or removal of the
+        // package). It ends by itself, at once: nothing can be asked of the person now,
+        // and an app that stays is ended by force and recorded as hung.
+        mainWindow.WindowsIsEndingTheApp += (_, _) => ExitApplication();
+
         // The tray shows the state by icon (color and symbol) and always as tooltip text.
         mainWindow.EvaluationShown += (_, evaluation) =>
         {

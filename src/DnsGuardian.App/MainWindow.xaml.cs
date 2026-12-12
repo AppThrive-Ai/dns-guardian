@@ -144,6 +144,10 @@ public sealed partial class MainWindow : Window
     private bool isAwaitingStateAfterOwnChange;
     private DateTimeOffset lastWatchedObservationAtUtc = DateTimeOffset.MinValue;
     private bool isExiting;
+
+    // Windows said that it is ending the app, and the app's own way out is queued
+    // (WatchWindowMessages). Until it runs, a close request does not hide the window.
+    private bool isBeingEndedByWindows;
 #if DNSGUARDIAN_SCREENSHOT_STATES
     private bool isScreenshotDialogShown;
 #endif
@@ -271,7 +275,7 @@ public sealed partial class MainWindow : Window
         // screen with another scale; Text size is reported on another thread.
         SetSmallestWindowSize();
         SetLargestPageWidth();
-        WatchForResizingByThePerson();
+        WatchWindowMessages();
         AppWindow.Changed += (_, changeArguments) =>
         {
             NoteAChangeOfTheWindowByThePerson(changeArguments.DidSizeChange, changeArguments.DidPositionChange);
@@ -393,6 +397,13 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Raised on the UI thread with the new evaluation whenever one is shown.</summary>
     public event EventHandler<DnsProtectionEvaluation>? EvaluationShown;
+
+    /// <summary>
+    /// Windows is ending the app: sign-out, shutdown, or an update or removal of the
+    /// package. The app must end now, also while a DNS change is waiting, because
+    /// Windows ends it by force otherwise.
+    /// </summary>
+    public event EventHandler? WindowsIsEndingTheApp;
 
     /// <summary>Raised on the UI thread when a notification should be shown to the user.</summary>
     public event EventHandler<UserNotification>? NotificationRequested;
@@ -960,6 +971,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (isBeingEndedByWindows)
+        {
+            // Windows' close request, which follows its "the app is being ended". The
+            // window stays as it is for the moment until the app closes it on its way out.
+            closingArguments.Cancel = true;
+            return;
+        }
+
         // The close button sends DNS Guardian to the tray instead of ending it.
         closingArguments.Cancel = true;
         TellWindowButtonsThePointerLeft();
@@ -1474,7 +1493,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ApplyWindowTitle()
     {
-        if (windowTitleWithTheState is null)
+        // Not once the window is closing: a closed window refuses a title with an error.
+        if (isExiting || windowTitleWithTheState is null)
         {
             return;
         }
@@ -2326,35 +2346,57 @@ public sealed partial class MainWindow : Window
     }
 
     // Kept in a field so that it is not collected while Windows holds a pointer to it.
-    private global::Windows.Win32.UI.Shell.SUBCLASSPROC? resizingByThePersonHandler;
+    private global::Windows.Win32.UI.Shell.SUBCLASSPROC? windowMessageWatcher;
 
     /// <summary>
-    /// Notes when the person resizes the window by hand. Windows sends WM_SIZING only
+    /// Watches two window messages that WinUI does not report.
+    /// <para>
+    /// WM_SIZING notes when the person resizes the window by hand. Windows sends it only
     /// while a person drags an edge or resizes with the keyboard, never for a size a
     /// program sets, so nothing has to be guessed from the sizes themselves. Guessing
     /// went wrong: after Text size went to 200% the window stopped being fitted for
-    /// the rest of the run (guest check of build 0.1.1135.0). The handler reads the
-    /// message's number and nothing else, and passes every message on unchanged.
+    /// the rest of the run (guest check of build 0.1.1135.0).
+    /// </para>
+    /// <para>
+    /// WM_ENDSESSION says that Windows is ending the app: at sign-out, at shutdown, and
+    /// when it updates or removes the package. The app then ends by itself, a moment
+    /// later (<see cref="WindowsIsEndingTheApp"/>). Without this the close request that follows
+    /// sent the window to the notification area like a click on Close, the app kept
+    /// running, and Windows ended it by force after half a minute and recorded an
+    /// "Application Hang" (<see cref="EndOfSessionMessage"/>).
+    /// </para>
+    /// Every other message is passed on unchanged, and so is WM_SIZING.
     /// </summary>
-    private void WatchForResizingByThePerson()
+    private void WatchWindowMessages()
     {
-        resizingByThePersonHandler = (windowHandle, message, wParam, lParam, _, _) =>
+        windowMessageWatcher = (windowHandle, message, wParam, lParam, _, _) =>
         {
             if (message == global::Windows.Win32.PInvoke.WM_SIZING)
             {
                 hasPersonResizedTheWindow = true;
             }
 
+            if (!isExiting && !isBeingEndedByWindows && EndOfSessionMessage.MeansWindowsIsEndingTheApp(message, wParam.Value))
+            {
+                // Windows sends this message from another process and waits for the
+                // answer. While it waits, the calls that close a window are refused:
+                // ending the app right here was seen to crash it (0x800710DD in combase,
+                // 2026-12-12). So the way out is taken a moment later, from the app's
+                // own message loop, and this message is answered first.
+                isBeingEndedByWindows = true;
+                DispatcherQueue.TryEnqueue(() => WindowsIsEndingTheApp?.Invoke(this, EventArgs.Empty));
+            }
+
             return global::Windows.Win32.PInvoke.DefSubclassProc(windowHandle, message, wParam, lParam);
         };
         global::Windows.Win32.PInvoke.SetWindowSubclass(
             new global::Windows.Win32.Foundation.HWND(global::WinRT.Interop.WindowNative.GetWindowHandle(this)),
-            resizingByThePersonHandler,
-            ResizingByThePersonSubclassIdentifier,
+            windowMessageWatcher,
+            WindowMessageWatcherSubclassIdentifier,
             0);
     }
 
-    private const nuint ResizingByThePersonSubclassIdentifier = 2;
+    private const nuint WindowMessageWatcherSubclassIdentifier = 2;
 
     /// <summary>Fits the window to Home once the layout in progress is done. Several requests become one.</summary>
     private void QueueFitOfWindowToHome()
@@ -4327,6 +4369,15 @@ public sealed partial class MainWindow : Window
 
     private async void OnWindowActivated(object sender, WindowActivatedEventArgs windowActivatedEventArguments)
     {
+        // A window that closes while it is the active one is told once more that it was
+        // activated, after it has closed. Setting its title then fails ("The WinUI Desktop
+        // Window object has already been closed"), and from this handler that error ended
+        // the app as a crash (seen on 2026-12-12, when Windows ended the app for an update).
+        if (isExiting)
+        {
+            return;
+        }
+
         if (windowActivatedEventArguments.WindowActivationState != WindowActivationState.Deactivated)
         {
             ApplyWindowTitle();
