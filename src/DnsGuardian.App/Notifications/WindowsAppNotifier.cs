@@ -18,6 +18,9 @@ namespace DnsGuardian.App.Notifications;
 /// </remarks>
 internal sealed class WindowsAppNotifier
 {
+    /// <summary>The group all notifications about blocked names share in the notification center.</summary>
+    private const string BlockedNamesGroup = "blocked-by-quad9";
+
     private readonly bool isRegistered;
 
     /// <summary>
@@ -84,6 +87,57 @@ internal sealed class WindowsAppNotifier
             }
 
             AppNotificationManager.Default.Show(notificationBuilder.BuildNotification());
+            return true;
+        }
+        catch (Exception showException) when (showException is COMException or InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Shows, or quietly brings up to date, the notification that Quad9 blocked a name.
+    /// Returns false when Windows did not take it.
+    /// </summary>
+    /// <remarks>
+    /// The text is plain text. Windows draws a notification's text as it is given and
+    /// makes no link of a name in it; the only thing that can be selected is the
+    /// notification itself and its button, which open DNS Guardian.
+    /// </remarks>
+    /// <param name="title">A few words that state what happened.</param>
+    /// <param name="message">The name, how often, and Quad9's own words when it sent any.</param>
+    /// <param name="tag">Names this notification: one with the same tag is replaced, not added to.</param>
+    /// <param name="isQuietUpdate">True to replace the earlier one in the notification center without a pop-up or a sound.</param>
+    /// <param name="stateIconName">The state mark to show beside the text, or null.</param>
+    internal bool TryShowBlockedName(string title, string message, string tag, bool isQuietUpdate, string? stateIconName)
+    {
+        if (!isRegistered)
+        {
+            return false;
+        }
+
+        try
+        {
+            AppNotificationBuilder notificationBuilder = new AppNotificationBuilder()
+                .AddText(title)
+                .AddText(message)
+                .SetTag(tag)
+                .SetGroup(BlockedNamesGroup)
+                .AddButton(new AppNotificationButton("Open DNS Guardian").AddArgument("action", "open"));
+            if (isQuietUpdate)
+            {
+                notificationBuilder.MuteAudio();
+            }
+
+            if (stateIconName is not null)
+            {
+                string themeSuffix = Tray.TaskbarTheme.IsLight() ? Tray.TaskbarTheme.LightTaskbarFileNameSuffix : string.Empty;
+                notificationBuilder.SetAppLogoOverride(new Uri($"ms-appx:///Assets/{stateIconName}{themeSuffix}Notification.png"));
+            }
+
+            AppNotification notification = notificationBuilder.BuildNotification();
+            notification.SuppressDisplay = isQuietUpdate;
+            AppNotificationManager.Default.Show(notification);
             return true;
         }
         catch (Exception showException) when (showException is COMException or InvalidOperationException or ArgumentException)

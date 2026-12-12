@@ -553,11 +553,15 @@
                 </StackPanel>
 
                 <!--
-                    The history lists changes of DNS settings only: connection, servers,
-                    encryption settings and time. It never holds lookups or websites.
+                    The history lists changes of DNS settings: connection, servers,
+                    encryption settings and time. It holds no lookups and no websites, with
+                    one exception the person switches on themselves: the names Quad9
+                    blocked (owner, 2026-12-11). The first line says which is so.
                 -->
                 <StackPanel x:Name="HistoryPage" Spacing="12" Visibility="Collapsed">
-                        <TextBlock TextWrapping="Wrap" Text="Changes to DNS settings seen on this PC. Settings only, never your lookups or the websites you visit." />
+                        <TextBlock x:Name="HistoryIntroductionText" TextWrapping="Wrap" Text="Changes to DNS settings seen on this PC. Settings only, never your lookups or the websites you visit." />
+                        <!-- Names Quad9 blocked, newest first; shown only when there are any. Filled in code. -->
+                        <StackPanel x:Name="BlockedLookupsPanel" Spacing="4" Visibility="Collapsed" />
                         <!-- A heading per day and one row per change, filled in code. A row opens to show the addresses and settings before and after. -->
                         <StackPanel x:Name="RecentChangesPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
                         <Button x:Name="ClearChangeHistoryButton" Content="Clear this list" Click="OnClearChangeHistoryClicked" />
@@ -595,6 +599,30 @@
                                 </toolkit:SettingsCard>
                             </toolkit:SettingsExpander.Items>
                         </toolkit:SettingsExpander>
+
+                        <!--
+                            Off unless the person switches it on and approves the Windows
+                            prompt (owner, 2026-12-11). The first line says, before the
+                            switch is touched, that Windows asks both ways and what the app
+                            then sees; the second says what is so now, or why a turn of the
+                            switch did not do what was asked. Both filled in code.
+                        -->
+                        <toolkit:SettingsCard x:Name="Quad9BlockNotificationsCard">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xEA18;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <toolkit:SettingsCard.Description>
+                                <StackPanel Spacing="4">
+                                    <TextBlock x:Name="Quad9BlockNotificationsExplanationText" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="Quad9BlockNotificationsStatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                                </StackPanel>
+                            </toolkit:SettingsCard.Description>
+                            <ToggleSwitch
+                                x:Name="Quad9BlockNotificationsSwitch"
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="OnQuad9BlockNotificationsToggled" />
+                        </toolkit:SettingsCard>
 
                         <!--
                             The description is the ordinary sentence, or, when Windows or an
@@ -781,6 +809,11 @@
                             </StackPanel>
                         </toolkit:SettingsCard.Description>
                         <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Notifications when Quad9 blocks a name">
+                        <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="BlockNotificationsDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
                     <toolkit:SettingsCard Header="Build">
                         <toolkit:SettingsCard.Description>

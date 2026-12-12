@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net.Sockets;
+using DnsGuardian.App.BlockedLookups;
+using DnsGuardian.Core.BlockedLookups;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.ElevatedHelperProtocol;
 using DnsGuardian.Core.Evaluation;
@@ -134,6 +136,21 @@ public sealed partial class MainWindow : Window
         Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "dns-change-history.json"));
     private DnsMonitoringState monitoringState = DnsMonitoringState.Empty;
 
+    // Notifications when Quad9 blocks a name (owner, 2026-12-11): off unless switched on
+    // and approved. The names Quad9 blocked are the only lookups ever kept.
+    private readonly BlockNotificationsController blockNotificationsController;
+    private readonly BlockedLookupHistoryStore blockedLookupHistoryStore = new(
+        Path.Combine(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, "blocked-lookups.json"));
+    private BlockedLookupHistory blockedLookupHistory = BlockedLookupHistory.Empty;
+
+    // Why the feature has nothing to do just now. Until the first settled reading says
+    // which DNS setting is in use, nothing is listened for.
+    private string? blockNotificationsInactiveReason = "Waiting for the first check of this PC's DNS settings.";
+
+    // What the last turn of the switch led to when it did not do what was asked.
+    private string blockNotificationsSwitchReason = string.Empty;
+    private bool isChangingBlockNotifications;
+
     // An observation made before DNS Guardian's own change finished may show settings that
     // were only passing through, so it is not compared.
     private DateTimeOffset ownChangeFinishedAtUtc = DateTimeOffset.MinValue;
@@ -234,6 +251,15 @@ public sealed partial class MainWindow : Window
         isShowingPreferences = true;
         ShowNotificationsSwitch.IsOn = appPreferences.ShowNotifications;
         isShowingPreferences = false;
+
+        // A confirmed block arrives on another thread and is handled on the window's.
+        blockNotificationsController = new BlockNotificationsController(block => DispatcherQueue.TryEnqueue(() => OnBlockConfirmed(block)));
+        blockedLookupHistory = blockedLookupHistoryStore.Load(DateTimeOffset.UtcNow);
+        Quad9BlockNotificationsCard.Header = BlockNotificationsSwitch.Label;
+        AutomationProperties.SetName(Quad9BlockNotificationsSwitch, BlockNotificationsSwitch.Label);
+        AutomationProperties.SetFullDescription(Quad9BlockNotificationsSwitch, BlockNotificationsSwitch.Explanation);
+        Quad9BlockNotificationsExplanationText.Text = BlockNotificationsSwitch.Explanation;
+        ApplyBlockNotificationsChoice();
 
         monitoringState = monitoringStateStore.Load();
 
@@ -396,6 +422,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Raised on the UI thread when a notification should be shown to the user.</summary>
     public event EventHandler<UserNotification>? NotificationRequested;
+
+    /// <summary>Raised when Quad9 blocked a name and the person is to be told.</summary>
+    public event EventHandler<BlockedNameNotification>? BlockedNameNotificationRequested;
 
     /// <summary>Makes the first observation. Called once, after the caller has subscribed to events.</summary>
     public void StartObserving()
@@ -950,7 +979,19 @@ public sealed partial class MainWindow : Window
         observationMonitor.Dispose();
         windowsConnectivityMonitor.Dispose();
         dnsConfigurationChangeNotifier.Dispose();
+        StopBlockNotificationsForExit();
         Close();
+    }
+
+    /// <summary>
+    /// Stops the tracing session of "notifications when Quad9 blocks a name", if one
+    /// runs. A session belongs to Windows and would outlive the app, so this is called
+    /// on every way out the app has a say in. The person's choice and Windows' approval
+    /// stay as they are.
+    /// </summary>
+    public void StopBlockNotificationsForExit()
+    {
+        blockNotificationsController.Dispose();
     }
 
     private void OnWindowClosing(AppWindow sender, AppWindowClosingEventArgs closingArguments)
@@ -1379,6 +1420,16 @@ public sealed partial class MainWindow : Window
         lastObservationShown = observation;
         ShowCheckedAndLastChange();
         ShowWhichChangesAreOffered();
+
+        // An early reading may show settings Windows is still writing; the tracing
+        // session is started and stopped by settled readings only.
+        if (!isEarlyObservation)
+        {
+            blockNotificationsInactiveReason = BlockNotificationsSwitch.FindInactiveReason(
+                DnsSettingDescriber.Describe(observation, DnsProvider.BuiltIn),
+                evaluation.StateAtTheTop);
+            ApplyBlockNotificationsChoice();
+        }
 
         adaptersTextShown = DnsObservationDescriber.DescribeAllAdapters(observation);
         ShowAdapters(DnsObservationDescriber.DescribeAdapterFacts(observation));
@@ -2969,6 +3020,7 @@ public sealed partial class MainWindow : Window
     {
         DateTimeOffset now = DateTimeOffset.Now;
         string? dayOfRowsAbove = null;
+        ShowBlockedNames(now);
 
         RecentChangesPanel.Children.Clear();
         foreach (DnsConfigurationChangeEvent change in monitoringState.RecentChanges.Reverse().Take(MaximumChangesShown))
@@ -3204,6 +3256,11 @@ public sealed partial class MainWindow : Window
         // next change is still noticed.
         monitoringState = monitoringState with { RecentChanges = [] };
         monitoringStateStore.TrySave(monitoringState);
+
+        // The names Quad9 blocked are part of this list and go with it; with none left
+        // their file is removed.
+        blockedLookupHistory = BlockedLookupHistory.Empty;
+        blockedLookupHistoryStore.TrySave(blockedLookupHistory);
         ShowRecentChanges();
         ShowWhichChangesAreOffered();
     }
@@ -3224,6 +3281,183 @@ public sealed partial class MainWindow : Window
         }
 
         SavePreferences(appPreferences with { ShowNotifications = ShowNotificationsSwitch.IsOn });
+    }
+
+    /// <summary>
+    /// Makes what runs match the person's choice and the DNS setting in use, and shows
+    /// the switch as things really are. Listening runs only while the choice is on and
+    /// this PC uses Quad9 with malware blocking; otherwise no tracing session exists.
+    /// </summary>
+    private void ApplyBlockNotificationsChoice()
+    {
+        if (isChangingBlockNotifications)
+        {
+            return;
+        }
+
+        bool isChosen = appPreferences.NotifyWhenQuad9Blocks;
+        LookupEventListening listening = LookupEventListening.NotStarted;
+        if (isChosen && blockNotificationsInactiveReason is null)
+        {
+            listening = blockNotificationsController.EnsureListening();
+        }
+        else
+        {
+            blockNotificationsController.StopListening();
+        }
+
+        BlockNotificationsView view = BlockNotificationsSwitch.Describe(isChosen, listening, blockNotificationsInactiveReason);
+        if (isChosen && !view.IsOn)
+        {
+            // Windows refuses: its approval is gone. The stored choice follows what is
+            // so, and the sentence that says why stays until the switch is next turned.
+            blockNotificationsController.StopListening();
+            blockNotificationsSwitchReason = view.StatusText;
+            SavePreferences(appPreferences with { NotifyWhenQuad9Blocks = false });
+        }
+
+        isShowingPreferences = true;
+        Quad9BlockNotificationsSwitch.IsOn = view.IsOn;
+        isShowingPreferences = false;
+
+        string statusText = blockNotificationsSwitchReason.Length > 0 ? blockNotificationsSwitchReason : view.StatusText;
+        Quad9BlockNotificationsStatusText.Text = statusText;
+        Quad9BlockNotificationsStatusText.Visibility = statusText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BlockNotificationsDiagnosticsText.Text = isChosen
+            ? blockNotificationsController.DescribeForDiagnostics()
+            : "Off. No tracing session of DNS Guardian is running.";
+    }
+
+    /// <summary>
+    /// The person turned the switch. Either way Windows asks for approval, because only
+    /// the helper can give or take away what lets the app see lookups. Declining leaves
+    /// everything as it was, with one line that says so, and nothing is asked again.
+    /// </summary>
+    private async void OnQuad9BlockNotificationsToggled(object sender, RoutedEventArgs routedEventArguments)
+    {
+        bool wantsOn = Quad9BlockNotificationsSwitch.IsOn;
+        if (isShowingPreferences || isChangingBlockNotifications || wantsOn == appPreferences.NotifyWhenQuad9Blocks)
+        {
+            return;
+        }
+
+        if (isDnsChangeRunning)
+        {
+            // One helper at a time: the switch goes back and says why.
+            blockNotificationsSwitchReason = "Not changed: wait until the DNS change has finished, then turn the switch again.";
+            ApplyBlockNotificationsChoice();
+            return;
+        }
+
+        isChangingBlockNotifications = true;
+        Quad9BlockNotificationsSwitch.IsEnabled = false;
+        Quad9BlockNotificationsStatusText.Text = "Waiting for Windows approval...";
+        Quad9BlockNotificationsStatusText.Visibility = Visibility.Visible;
+        try
+        {
+            if (!wantsOn)
+            {
+                // Listening stops before the permission goes, so that the session is
+                // stopped by the app that started it.
+                blockNotificationsController.StopListening();
+            }
+
+            // The request names the operation and nothing else: whom the permission is
+            // for is found out by the helper itself, from Windows.
+            ElevatedHelperRequest request = new(
+                ElevatedHelperProtocolConstants.CurrentProtocolVersion,
+                Guid.NewGuid(),
+                wantsOn ? ElevatedHelperOperation.AllowReadingDnsLookupEvents : ElevatedHelperOperation.StopAllowingReadingDnsLookupEvents);
+            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunAsync(request, decideWhetherToKeepAsync: null);
+            BlockNotificationsSwitchResult result = wantsOn
+                ? BlockNotificationsSwitch.DescribeSwitchOn(launchResult)
+                : BlockNotificationsSwitch.DescribeSwitchOff(launchResult);
+            blockNotificationsSwitchReason = result.Reason;
+            SavePreferences(appPreferences with { NotifyWhenQuad9Blocks = result.IsOnAfterwards });
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            blockNotificationsSwitchReason = $"Not changed: the helper could not be run ({unexpectedException.GetType().Name}).";
+        }
+        finally
+        {
+            isChangingBlockNotifications = false;
+            Quad9BlockNotificationsSwitch.IsEnabled = true;
+            ApplyBlockNotificationsChoice();
+            Quad9BlockNotificationsSwitch.Focus(FocusState.Programmatic);
+        }
+    }
+
+    /// <summary>
+    /// Quad9 confirmed that it blocked a name. The name is kept in History and, within
+    /// the limits on how often, announced. Nothing else follows: no state changes and no
+    /// setting is touched.
+    /// </summary>
+    private void OnBlockConfirmed(ConfirmedBlock block)
+    {
+        if (!appPreferences.NotifyWhenQuad9Blocks)
+        {
+            // Switched off while this one was on its way.
+            return;
+        }
+
+        blockedLookupHistory = blockedLookupHistory.With(block);
+        blockedLookupHistoryStore.TrySave(blockedLookupHistory);
+        if (HistoryPage.Visibility == Visibility.Visible)
+        {
+            ShowBlockedNames(DateTimeOffset.Now);
+        }
+
+        if (block.Decision.Announcement != BlockAnnouncement.Suppressed)
+        {
+            BlockedNameNotificationRequested?.Invoke(this, new BlockedNameNotification(
+                BlockedLookupDescriber.NotificationTitle,
+                BlockedLookupDescriber.DescribeNotification(block, DateTimeOffset.Now, CultureInfo.CurrentCulture),
+
+                // One notification per name and run of blocks: a repeat replaces it in place.
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{block.Name}|{block.Decision.FirstBlockedAt.UtcTicks}")))[..32],
+                IsQuietUpdate: block.Decision.Announcement == BlockAnnouncement.UpdateCountQuietly,
+                currentStateIconName));
+        }
+    }
+
+    /// <summary>
+    /// History's first line and the names Quad9 blocked, newest first. The line stops
+    /// saying "never your lookups" as soon as the feature is on or a blocked name is kept.
+    /// </summary>
+    private void ShowBlockedNames(DateTimeOffset now)
+    {
+        HistoryIntroductionText.Text = appPreferences.NotifyWhenQuad9Blocks || blockedLookupHistory.Entries.Count > 0
+            ? BlockedLookupDescriber.HistoryIntroductionWithBlockedNames
+            : BlockedLookupDescriber.HistoryIntroduction;
+
+        BlockedLookupsPanel.Children.Clear();
+        BlockedLookupsPanel.Visibility = blockedLookupHistory.Entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (blockedLookupHistory.Entries.Count == 0)
+        {
+            return;
+        }
+
+        TextBlock heading = new()
+        {
+            Text = BlockedLookupDescriber.HistoryHeading,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            Margin = new Thickness(2, 0, 0, 0),
+        };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        BlockedLookupsPanel.Children.Add(heading);
+        foreach (BlockedLookupEntry entry in blockedLookupHistory.Entries.Take(MaximumChangesShown))
+        {
+            // Plain text that can be selected and copied; a name is never a link.
+            BlockedLookupsPanel.Children.Add(new TextBlock
+            {
+                Text = BlockedLookupDescriber.DescribeHistoryRow(entry, now, CultureInfo.CurrentCulture),
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Margin = new Thickness(2, 0, 0, 0),
+            });
+        }
     }
 
     private void OnShowTestNotificationClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -4365,3 +4599,11 @@ public sealed partial class MainWindow : Window
 /// <param name="IsWarning">True when the notification reports reduced protection or a change the user did not make.</param>
 /// <param name="StateIconName">The state the notification is about, as the name of its mark, such as "StateSecured".</param>
 public sealed record UserNotification(string Title, string Message, bool IsWarning, string StateIconName);
+
+/// <summary>A notification that Quad9 blocked a name.</summary>
+/// <param name="Title">A few words that state what happened.</param>
+/// <param name="Message">The name as plain text, how often, and Quad9's own words when it sent any.</param>
+/// <param name="Tag">Names the notification, so that a repeat replaces it instead of adding another.</param>
+/// <param name="IsQuietUpdate">True when an earlier notification of the same tag is only brought up to date: no pop-up and no sound.</param>
+/// <param name="StateIconName">The state mark shown beside the text.</param>
+public sealed record BlockedNameNotification(string Title, string Message, string Tag, bool IsQuietUpdate, string StateIconName);

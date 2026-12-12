@@ -21,6 +21,19 @@ public sealed record AppPreferences
     public bool ShowNotifications { get; init; } = true;
 
     /// <summary>
+    /// True when the person switched on "Get protection notifications when Quad9 blocks a
+    /// malware site" and Windows approved it. False (the default): nothing of that
+    /// feature runs.
+    /// </summary>
+    /// <remarks>
+    /// This is the person's choice, not the permission: the permission is held by
+    /// Windows, and only the elevated helper can give it. A program that sets this to
+    /// true by editing the file gains nothing, because Windows then refuses to let the
+    /// app listen, and the app shows the switch as off again.
+    /// </remarks>
+    public bool NotifyWhenQuad9Blocks { get; init; }
+
+    /// <summary>
     /// True once the introduction card on Home has been shown. It is shown once, also to
     /// someone who upgrades from a build that had no such card.
     /// </summary>
