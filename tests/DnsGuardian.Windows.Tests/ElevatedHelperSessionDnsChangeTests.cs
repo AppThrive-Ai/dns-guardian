@@ -65,6 +65,7 @@ public sealed class ElevatedHelperSessionDnsChangeTests : IDisposable
             Environment.ProcessPath!,
             safetyFacts,
             new PrivilegedDnsChanger(environment),
+            DnsLookupEventAccessTests.CreateAccessThatMustNotBeUsed(),
             TestCancellationToken);
 
         await appSidePipe.WaitForConnectionAsync(TestCancellationToken);

@@ -277,6 +277,27 @@ public sealed class DnsLookupEventAccessTests
         Assert.Equal(0, windows.WriteCount);
     }
 
+    /// <summary>
+    /// For tests of the helper that are not about DNS lookup events: an access that
+    /// names no one and so changes nothing, built on a stand-in for Windows that fails
+    /// the test when it is reached. No test ever holds the real one.
+    /// </summary>
+    internal static DnsLookupEventAccess CreateAccessThatMustNotBeUsed()
+    {
+        return new DnsLookupEventAccess(new UnreachableEventTracingPermissions(), () => null, () => null, _ => false);
+    }
+
+    private sealed class UnreachableEventTracingPermissions : IEventTracingPermissions
+    {
+        public bool HasExplicitEntry(Guid identifier) => throw new InvalidOperationException("A test reached Windows' tracing permissions.");
+
+        public uint Allow(Guid identifier, SecurityIdentifier account, uint rights) => throw new InvalidOperationException("A test reached Windows' tracing permissions.");
+
+        public uint RemoveEntry(Guid identifier) => throw new InvalidOperationException("A test reached Windows' tracing permissions.");
+
+        public void StopTracingSession() => throw new InvalidOperationException("A test reached Windows' tracing permissions.");
+    }
+
     /// <summary>Windows' permissions of tracing identifiers, in memory.</summary>
     private sealed class FakeEventTracingPermissions : IEventTracingPermissions
     {

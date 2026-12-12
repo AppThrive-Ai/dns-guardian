@@ -23,6 +23,11 @@ namespace DnsGuardian.Windows.Tests;
 /// </remarks>
 public sealed class BlockedLookupIntegrationTests
 {
+    // A session of the tests' own, so that running them never stops the session of a
+    // DNS Guardian that is installed and listening on the same PC.
+    private static readonly Guid TestSessionIdentifier = new("0c6f3c1e-5a0b-4a6e-9a52-6d1c0b7e4f21");
+    private const string TestSessionName = "AppThrive DNS Guardian blocked-lookup notifications (automated test)";
+
     private static CancellationToken TestCancellationToken => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -58,7 +63,7 @@ public sealed class BlockedLookupIntegrationTests
             Assert.Skip("This account may read tracing events by default (an administrator, or a member of Performance Log Users).");
         }
 
-        using DnsLookupEventListener? listener = DnsLookupEventListener.TryStart(_ => { }, out LookupEventListening result);
+        using DnsLookupEventListener? listener = DnsLookupEventListener.TryStart(_ => { }, TestSessionIdentifier, TestSessionName, out LookupEventListening result);
         if (result == LookupEventListening.Listening)
         {
             Assert.Skip("DNS Guardian's permission is in place for this account.");
@@ -72,7 +77,7 @@ public sealed class BlockedLookupIntegrationTests
     public async Task ALookupThatEndsInNoSuchName_IsSeen_AndIsNotTakenForABlock()
     {
         ConcurrentQueue<FailedLookup> seen = new();
-        using DnsLookupEventListener? listener = DnsLookupEventListener.TryStart(seen.Enqueue, out LookupEventListening result);
+        using DnsLookupEventListener? listener = DnsLookupEventListener.TryStart(seen.Enqueue, TestSessionIdentifier, TestSessionName, out LookupEventListening result);
         if (listener is null)
         {
             Assert.Skip($"Listening is not possible here ({result}).");
@@ -81,13 +86,15 @@ public sealed class BlockedLookupIntegrationTests
         // ".invalid" is reserved for names that never exist (RFC 2606). Windows is asked
         // directly: .NET itself answers "not found" for such a name without a lookup
         // (seen with .NET 11 on 2026-12-11), and then there is no event to see.
-        string name = $"dnsguardian-test-{Guid.NewGuid():N}.invalid";
-        Assert.Equal(NameDoesNotExist, DnsQuery_W(name, queryType: 1, options: 0, IntPtr.Zero, out _, IntPtr.Zero));
-        FailedLookup? failedLookup = await WaitForAsync(seen, name);
+        FailedLookup? failedLookup = await LookUpUntilSeenAsync(
+            seen,
+            () => $"dnsguardian-test-{Guid.NewGuid():N}.invalid",
+            name => Assert.Equal(NameDoesNotExist, DnsQuery_W(name, queryType: 1, options: 0, IntPtr.Zero, out _, IntPtr.Zero)));
 
         Assert.NotNull(failedLookup);
         Assert.Equal((uint)Environment.ProcessId, failedLookup.ProcessId);
         Assert.NotNull(listener.ReadLostEventCount());
+        Assert.True(listener.IsRunning);
 
         if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 26100) || !WindowsBlockFollowUpQuery.IsSupported)
         {
@@ -120,25 +127,25 @@ public sealed class BlockedLookupIntegrationTests
         }
 
         ConcurrentQueue<FailedLookup> seen = new();
-        using DnsLookupEventListener? listener = DnsLookupEventListener.TryStart(seen.Enqueue, out LookupEventListening result);
+        using DnsLookupEventListener? listener = DnsLookupEventListener.TryStart(seen.Enqueue, TestSessionIdentifier, TestSessionName, out LookupEventListening result);
         if (listener is null)
         {
             Assert.Skip($"Listening is not possible here ({result}).");
         }
 
-        // Quad9's own test name: blocked by its blocking service, harmless.
+        // Quad9's own test name: blocked by its blocking service, harmless. Windows'
+        // cache is passed by (option 8), so that every try is a lookup of its own.
         const string TestName = "isitblocked.org";
-        try
-        {
-            await Dns.GetHostEntryAsync(TestName, TestCancellationToken);
-            Assert.Skip("The test name resolved: lookups do not reach Quad9's blocking service from here.");
-        }
-        catch (SocketException)
-        {
-            // Expected: Windows says the name does not exist.
-        }
-
-        FailedLookup? failedLookup = await WaitForAsync(seen, TestName);
+        FailedLookup? failedLookup = await LookUpUntilSeenAsync(
+            seen,
+            () => TestName,
+            name =>
+            {
+                if (DnsQuery_W(name, queryType: 1, options: BypassCache, IntPtr.Zero, out _, IntPtr.Zero) == 0)
+                {
+                    Assert.Skip("The test name resolved: lookups do not reach Quad9's blocking service from here.");
+                }
+            });
         Assert.NotNull(failedLookup);
 
         WindowsBlockFollowUpQuery followUpQuery = new();
@@ -159,10 +166,35 @@ public sealed class BlockedLookupIntegrationTests
     [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
     private static extern int DnsQuery_W(string name, ushort queryType, uint options, IntPtr extra, out IntPtr results, IntPtr reserved);
 
+    /// <summary>DNS_QUERY_BYPASS_CACHE.</summary>
+    private const uint BypassCache = 8;
+
+    /// <summary>
+    /// Looks a name up and waits for its event, several times if need be. Switching a
+    /// provider on reaches the programs that write its events a moment after the call
+    /// returns, so the very first lookup after a start can go unseen. That moment does
+    /// not matter to the app; it would make a test fail now and then.
+    /// </summary>
+    private static async Task<FailedLookup?> LookUpUntilSeenAsync(ConcurrentQueue<FailedLookup> seen, Func<string> chooseName, Action<string> lookUp)
+    {
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            string name = chooseName();
+            lookUp(name);
+            FailedLookup? found = await WaitForAsync(seen, name);
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     private static async Task<FailedLookup?> WaitForAsync(ConcurrentQueue<FailedLookup> seen, string name)
     {
         // The session hands events over when a buffer fills or once a second.
-        for (int attempt = 0; attempt < 60; attempt++)
+        for (int attempt = 0; attempt < 25; attempt++)
         {
             FailedLookup? found = seen.FirstOrDefault(lookup => lookup.QueryName.TrimEnd('.').Equals(name, StringComparison.OrdinalIgnoreCase));
             if (found is not null)

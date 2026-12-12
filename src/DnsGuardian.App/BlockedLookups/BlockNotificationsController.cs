@@ -57,9 +57,16 @@ internal sealed class BlockNotificationsController : IDisposable
     {
         lock (stateLock)
         {
-            if (listener is not null)
+            if (listener is { IsRunning: true })
             {
                 return Listening;
+            }
+
+            if (listener is not null)
+            {
+                // The session was stopped from outside. What is left of it is put away,
+                // and listening starts again below, if Windows still lets it.
+                StopListening();
             }
 
             Channel<FailedLookup> lookupsWaiting = Channel.CreateBounded<FailedLookup>(

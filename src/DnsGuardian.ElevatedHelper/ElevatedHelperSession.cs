@@ -84,12 +84,18 @@ internal static class ElevatedHelperSession
     /// <param name="trustedAppExecutablePath">The only executable the helper accepts requests from.</param>
     /// <param name="safetyFacts">What the helper established about itself.</param>
     /// <param name="dnsChanger">The code that changes DNS settings.</param>
+    /// <param name="lookupEventAccess">
+    /// The code that gives and takes away the permission to read DNS lookup events.
+    /// Always handed in, never made here: a test that forgot it would otherwise change
+    /// the PC it runs on.
+    /// </param>
     /// <param name="cancellationToken">Cancels waiting for the first request only.</param>
     internal static async Task<ElevatedHelperExitCode> RunAsync(
         string pipeName,
         string trustedAppExecutablePath,
         HelperSafetyFacts safetyFacts,
         PrivilegedDnsChanger dnsChanger,
+        DnsLookupEventAccess lookupEventAccess,
         CancellationToken cancellationToken)
     {
         if (!IsValidPipeName(pipeName))
@@ -132,7 +138,7 @@ internal static class ElevatedHelperSession
             // From here until the response is ready nothing is cancelled: a change that has
             // started is finished or put back, never abandoned part-way.
             firstRequestId = request.RequestId;
-            firstResult = HandleFirstRequestWithoutThrowing(request, safetyFacts, dnsChanger);
+            firstResult = HandleFirstRequestWithoutThrowing(request, safetyFacts, dnsChanger, lookupEventAccess);
 
         }
         catch (Exception exchangeException) when (exchangeException is IOException or InvalidDataException or OperationCanceledException or TimeoutException or UnauthorizedAccessException)
@@ -170,11 +176,11 @@ internal static class ElevatedHelperSession
     /// <see cref="PrivilegedDnsChanger"/> does not throw once it has written to an adapter,
     /// so an error that arrives here happened before any change, while reading.
     /// </remarks>
-    private static PrivilegedDnsChangeResult HandleFirstRequestWithoutThrowing(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger)
+    private static PrivilegedDnsChangeResult HandleFirstRequestWithoutThrowing(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger, DnsLookupEventAccess lookupEventAccess)
     {
         try
         {
-            return HandleFirstRequest(request, safetyFacts, dnsChanger);
+            return HandleFirstRequest(request, safetyFacts, dnsChanger, lookupEventAccess);
         }
 #pragma warning disable CA1031 // The helper must answer whatever went wrong.
         catch (Exception unexpectedException)
@@ -194,8 +200,8 @@ internal static class ElevatedHelperSession
     /// <param name="request">The request, untrusted.</param>
     /// <param name="safetyFacts">What this copy of the helper found out about itself.</param>
     /// <param name="dnsChanger">Performs the operations that change DNS settings.</param>
-    /// <param name="lookupEventAccess">Test seam for the two operations about DNS lookup events; null uses Windows.</param>
-    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger, DnsLookupEventAccess? lookupEventAccess = null)
+    /// <param name="lookupEventAccess">Performs the two operations about DNS lookup events. Always handed in, so that no test reaches Windows by forgetting it.</param>
+    internal static PrivilegedDnsChangeResult HandleFirstRequest(ElevatedHelperRequest request, HelperSafetyFacts safetyFacts, PrivilegedDnsChanger dnsChanger, DnsLookupEventAccess lookupEventAccess)
     {
         string? rejectionReason = ElevatedHelperRequestValidator.FindRejectionReason(request);
         if (rejectionReason is not null)
@@ -237,10 +243,9 @@ internal static class ElevatedHelperSession
                     $"This copy of the helper is not allowed to change who may see lookups (compiled ahead of time: {DescribeYesNo(safetyFacts.IsCompiledAheadOfTime)}; running from a protected folder: {DescribeYesNo(safetyFacts.IsRunningFromProtectedFolder)}). Nothing was changed.");
             }
 
-            DnsLookupEventAccess access = lookupEventAccess ?? new DnsLookupEventAccess();
             DnsLookupEventAccessResult accessResult = request.Operation == ElevatedHelperOperation.AllowReadingDnsLookupEvents
-                ? access.Allow()
-                : access.StopAllowing();
+                ? lookupEventAccess.Allow()
+                : lookupEventAccess.StopAllowing();
             return new PrivilegedDnsChangeResult(accessResult.Outcome, accessResult.Detail);
         }
 

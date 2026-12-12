@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using DnsGuardian.ElevatedHelper;
+using DnsGuardian.Windows.BlockedLookups;
 using DnsGuardian.Windows.Security;
 
 // Entry point of the elevated helper. The only accepted input is one pipe name.
@@ -27,6 +28,9 @@ ElevatedHelperExitCode exitCode = await ElevatedHelperSession.RunAsync(
     trustedAppExecutablePath,
     safetyFacts,
     new PrivilegedDnsChanger(new WindowsPrivilegedDnsEnvironment()),
+
+    // Making this touches nothing; it acts only when one of its two operations is asked for.
+    new DnsLookupEventAccess(),
     CancellationToken.None);
 
 return (int)exitCode;

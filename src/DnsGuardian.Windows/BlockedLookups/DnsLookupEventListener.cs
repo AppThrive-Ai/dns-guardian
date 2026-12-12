@@ -11,7 +11,7 @@ namespace DnsGuardian.Windows.BlockedLookups;
 /// Listens, in the unelevated app, for lookups that ended in "no such name", through
 /// one Event Tracing for Windows session that delivers events as they happen. Needs the
 /// permission the helper gives (<see cref="DnsLookupEventAccess"/>); without it Windows
-/// refuses, and <see cref="TryStart"/> says so.
+/// refuses, and <c>TryStart</c> says so.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -56,6 +56,8 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
     private const ulong InvalidProcessTraceHandle = ulong.MaxValue;
 
     private readonly Action<FailedLookup> reportFailedLookup;
+    private readonly Guid sessionIdentifier;
+    private readonly string sessionName;
     private readonly object stateLock = new();
     private GCHandle handleToThis;
     private ulong sessionHandle;
@@ -64,9 +66,28 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
     private Thread? readerThread;
     private bool isDisposed;
 
-    private DnsLookupEventListener(Action<FailedLookup> reportFailedLookup)
+    private DnsLookupEventListener(Action<FailedLookup> reportFailedLookup, Guid sessionIdentifier, string sessionName)
     {
         this.reportFailedLookup = reportFailedLookup;
+        this.sessionIdentifier = sessionIdentifier;
+        this.sessionName = sessionName;
+    }
+
+    /// <summary>
+    /// False once reading has ended: after <see cref="Dispose"/>, or because the session
+    /// was stopped from outside (a second copy of the app cleaning up, an administrator's
+    /// <c>logman stop</c>, the permission being taken away). The owner then disposes this
+    /// listener and starts a new one.
+    /// </summary>
+    public bool IsRunning
+    {
+        get
+        {
+            lock (stateLock)
+            {
+                return !isDisposed && readerThread is { IsAlive: true };
+            }
+        }
     }
 
     /// <summary>
@@ -81,8 +102,19 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
     /// <returns>The listener, to be disposed when the feature is switched off or the app ends; null when listening did not start.</returns>
     public static DnsLookupEventListener? TryStart(Action<FailedLookup> reportFailedLookup, out LookupEventListening result)
     {
+        return TryStart(reportFailedLookup, DnsLookupEventTracing.SessionIdentifier, DnsLookupEventTracing.SessionName, out result);
+    }
+
+    /// <summary>
+    /// Test seam: the same under another session identifier and name, so that a test
+    /// never stops the session of a DNS Guardian that runs on the same PC. The helper's
+    /// permission is for the product's identifier only; a test's session starts only for
+    /// an account that may read tracing events anyway.
+    /// </summary>
+    internal static DnsLookupEventListener? TryStart(Action<FailedLookup> reportFailedLookup, Guid sessionIdentifier, string sessionName, out LookupEventListening result)
+    {
         ArgumentNullException.ThrowIfNull(reportFailedLookup);
-        DnsLookupEventListener listener = new(reportFailedLookup);
+        DnsLookupEventListener listener = new(reportFailedLookup, sessionIdentifier, sessionName);
         WIN32_ERROR error = listener.Start();
         if (error == WIN32_ERROR.NO_ERROR)
         {
@@ -193,7 +225,7 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
         {
             // Windows checks the right to start the session against the permissions of
             // this identifier. That is what ties the helper's grant to this one session.
-            properties->Wnode.Guid = DnsLookupEventTracing.SessionIdentifier;
+            properties->Wnode.Guid = sessionIdentifier;
             properties->Wnode.ClientContext = ClientContextQueryPerformanceCounter;
             properties->BufferSize = BufferSizeInKilobytes;
             properties->MinimumBuffers = MinimumBufferCount;
@@ -203,9 +235,9 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
             // Real time only: no log file name is given, so nothing is written to disk.
             properties->LogFileMode = EventTraceRealTimeMode;
             ulong startedSessionHandle = 0;
-            fixed (char* sessionName = DnsLookupEventTracing.SessionName)
+            fixed (char* sessionNamePointer = sessionName)
             {
-                WIN32_ERROR error = PInvoke.StartTrace(&startedSessionHandle, new PCWSTR(sessionName), properties);
+                WIN32_ERROR error = PInvoke.StartTrace(&startedSessionHandle, new PCWSTR(sessionNamePointer), properties);
                 if (error == WIN32_ERROR.NO_ERROR)
                 {
                     sessionHandle = startedSessionHandle;
@@ -248,9 +280,9 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
         // Windows hands this back with every event, so that the static callback finds
         // this object. The handle keeps the object alive while Windows holds the value.
         handleToThis = GCHandle.Alloc(this);
-        sessionNameForWindows = (char*)NativeMemory.Alloc((nuint)(DnsLookupEventTracing.SessionName.Length + 1), sizeof(char));
-        DnsLookupEventTracing.SessionName.CopyTo(new Span<char>(sessionNameForWindows, DnsLookupEventTracing.SessionName.Length));
-        sessionNameForWindows[DnsLookupEventTracing.SessionName.Length] = '\0';
+        sessionNameForWindows = (char*)NativeMemory.Alloc((nuint)(sessionName.Length + 1), sizeof(char));
+        sessionName.CopyTo(new Span<char>(sessionNameForWindows, sessionName.Length));
+        sessionNameForWindows[sessionName.Length] = '\0';
 
         EVENT_TRACE_LOGFILEW reader = default;
         reader.LoggerName = new PWSTR(sessionNameForWindows);
@@ -309,15 +341,15 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
 #pragma warning restore CA1031
     }
 
-    private static void StopSessionByName()
+    private void StopSessionByName()
     {
         EVENT_TRACE_PROPERTIES* properties = AllocateSessionProperties();
         try
         {
-            fixed (char* sessionName = DnsLookupEventTracing.SessionName)
+            fixed (char* sessionNamePointer = sessionName)
             {
                 // "Not found" is fine: there was nothing to stop.
-                PInvoke.ControlTrace(0, new PCWSTR(sessionName), properties, EVENT_TRACE_CONTROL.EVENT_TRACE_CONTROL_STOP);
+                PInvoke.ControlTrace(0, new PCWSTR(sessionNamePointer), properties, EVENT_TRACE_CONTROL.EVENT_TRACE_CONTROL_STOP);
             }
         }
         finally
@@ -331,9 +363,9 @@ public sealed unsafe class DnsLookupEventListener : IDisposable
     /// session's name is stored behind it, at the offset the structure names, so the
     /// block is larger than the structure.
     /// </summary>
-    private static EVENT_TRACE_PROPERTIES* AllocateSessionProperties()
+    private EVENT_TRACE_PROPERTIES* AllocateSessionProperties()
     {
-        int bufferSize = sizeof(EVENT_TRACE_PROPERTIES) + ((DnsLookupEventTracing.SessionName.Length + 1) * sizeof(char));
+        int bufferSize = sizeof(EVENT_TRACE_PROPERTIES) + ((sessionName.Length + 1) * sizeof(char));
         EVENT_TRACE_PROPERTIES* properties = (EVENT_TRACE_PROPERTIES*)NativeMemory.AllocZeroed((nuint)bufferSize);
         properties->Wnode.BufferSize = (uint)bufferSize;
         properties->Wnode.Flags = WnodeFlagTracedGuid;
