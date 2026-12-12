@@ -240,3 +240,20 @@ configuration, Windows Runtime metadata.
 Not done by this run: a Store-signed package; Windows in S mode itself; the kit's tests on a
 clean install of Windows, which it recommends. The report file was not kept in the
 repository.
+
+**The kit does not test S mode.** It ran on Windows 11 Pro. Two of its tests are file
+scans that Microsoft describes as helping an app "run on Windows 10 S machines": "Archive
+files usage", which passed, and "Blocked executables", which failed. Neither starts the app
+under S mode. Microsoft's page on these tests says that optional tests "are informational
+only and will not be used to evaluate your app during Microsoft Store onboarding", and
+for this one: "If the flagged file(s) is part of your application, you may ignore the
+warning." The helper is part of the application. Whether the app works on a PC in S mode
+is acceptance step ab16 and has not been tried.
+
+**The kit's UAC test passed, and that does not settle open item 1.** The same page says
+of it: "Ensures that the app is not requesting user account control at runtime" and "An
+app cannot request admin elevation or UIAccess per Microsoft Store policy. Elevated
+security permissions are not supported." The test reads the run level in the programs'
+manifests, which ask for none. It does not see that the app starts its helper with the
+`runas` verb when the person chooses an action. The sentence is the policy the question in
+`docs/store/partner-center-question.md` is about.
