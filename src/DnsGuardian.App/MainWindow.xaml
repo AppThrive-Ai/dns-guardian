@@ -525,7 +525,7 @@
                         </toolkit:SettingsCard>
                         <!-- What is in use when it is none of the choices above, such as another provider set in Windows. No button. -->
                         <toolkit:SettingsCard x:Name="OtherSettingInUseRow" Style="{StaticResource DnsGuardianInUseCardStyle}" Visibility="Collapsed">
-                            <StackPanel Style="{StaticResource DnsGuardianInUseMarkStyle}">
+                            <StackPanel x:Name="OtherSettingInUseMark" Style="{StaticResource DnsGuardianInUseMarkStyle}">
                                 <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock Text="In use" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                             </StackPanel>

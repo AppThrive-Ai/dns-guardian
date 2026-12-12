@@ -68,8 +68,20 @@ public sealed record KeptDnsChange(DateTimeOffset MadeAtUtc, IReadOnlyList<Guid>
     /// settings are from before DNS Guardian's change, not from before that one.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A change on another connection, or a connection that is new, does not touch the
     /// note. Neither does a network supplying different servers, which nobody set.
+    /// </para>
+    /// <para>
+    /// Nor does a change that leaves the connection holding the same choice of DNS
+    /// Guardian's as before. Seen on build 0.1.1148.0 (issue 34): Use Quad9 was chosen
+    /// with IPv6 switched off for the connection, then IPv6 was switched on again in
+    /// Windows. Windows then listed Quad9's IPv6 servers, which the helper had stored
+    /// with the change, and the note was dropped as if somebody had set other servers:
+    /// "Your previous settings" was gone after a change DNS Guardian itself had made.
+    /// What the helper saved is still what was there before that change, so it is still
+    /// right to offer it.
+    /// </para>
     /// </remarks>
     public static KeptDnsChange? AfterChangesWereNoticed(KeptDnsChange? current, IEnumerable<DnsConfigurationChangeEvent> newChanges)
     {
@@ -83,8 +95,15 @@ public sealed record KeptDnsChange(DateTimeOffset MadeAtUtc, IReadOnlyList<Guid>
         bool wasANamedConnectionChangedByOthers = newChanges.Any(change =>
             change.Attribution == DnsChangeAttribution.Unknown
             && change.PreviousConfiguration is not null
-            && current.AdapterIds.Contains(change.NewConfiguration.AdapterId));
+            && current.AdapterIds.Contains(change.NewConfiguration.AdapterId)
+            && !HoldsTheSameChoiceAsBefore(change));
         return wasANamedConnectionChangedByOthers ? null : current;
+    }
+
+    private static bool HoldsTheSameChoiceAsBefore(DnsConfigurationChangeEvent change)
+    {
+        Profiles.DnsProfile? choiceBefore = DnsSettingDescriber.FindChoiceItHolds(change.PreviousConfiguration!);
+        return choiceBefore is not null && choiceBefore == DnsSettingDescriber.FindChoiceItHolds(change.NewConfiguration);
     }
 
     /// <summary>

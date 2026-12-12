@@ -1091,9 +1091,42 @@ public sealed class DnsChangeCoordinatorTests
             return new DnsConfigurationChangeEvent(ObservationTime, before, after, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
         }
 
-        // Someone changed Wi-Fi in Windows Settings: the saved settings are from before
-        // DNS Guardian's change, not from before theirs.
-        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifi, DnsChangeAttribution.Unknown)]));
+        // Someone set other servers on Wi-Fi in Windows Settings: the saved settings are
+        // from before DNS Guardian's change, not from before theirs.
+        RecordedAdapterDnsConfiguration wifiSetToSomethingElse = wifi with
+        {
+            Ipv4Servers = [new RecordedDnsServer("1.1.1.1", DnsServerEncryptionConfiguration.NotConfigured, null)],
+            Ipv6Servers = [],
+        };
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiSetToSomethingElse, DnsChangeAttribution.Unknown)]));
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifiSetToSomethingElse, wifi, DnsChangeAttribution.Unknown)]));
+
+        // The same servers with the encryption no longer required is not the choice any more.
+        RecordedAdapterDnsConfiguration wifiWithFallback = wifi with
+        {
+            Ipv4Servers = wifi.Ipv4Servers.Select(server => server with { EncryptionConfiguration = DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback }).ToList(),
+        };
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiWithFallback, DnsChangeAttribution.Unknown)]));
+
+        // Issue 34: Use Quad9 with IPv6 switched off for the connection, then IPv6
+        // switched on in Windows. Windows now lists Quad9's IPv6 servers, which the helper
+        // had stored. The connection holds the same choice as before, so the way back stays.
+        RecordedAdapterDnsConfiguration wifiWithoutIpv6 = wifi with { Ipv6Servers = [] };
+        Assert.Same(DnsProfile.Quad9Secure, DnsSettingDescriber.FindChoiceItHolds(wifiWithoutIpv6));
+        Assert.Same(DnsProfile.Quad9Secure, DnsSettingDescriber.FindChoiceItHolds(wifi));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifiWithoutIpv6, wifi, DnsChangeAttribution.Unknown)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiWithoutIpv6, DnsChangeAttribution.Unknown)]));
+
+        // Not the same choice: Quad9's servers reached through another DNS over HTTPS
+        // address, some of a family's servers only, or the other choice's servers.
+        RecordedAdapterDnsConfiguration wifiThroughAnotherAddress = wifi with
+        {
+            Ipv4Servers = wifi.Ipv4Servers.Select(server => server with { DnsOverHttpsTemplate = "https://dns.example/dns-query" }).ToList(),
+        };
+        Assert.Null(DnsSettingDescriber.FindChoiceItHolds(wifiThroughAnotherAddress));
+        Assert.Null(DnsSettingDescriber.FindChoiceItHolds(wifi with { Ipv6Servers = wifi.Ipv6Servers.Take(1).ToList() }));
+        Assert.Null(DnsSettingDescriber.FindChoiceItHolds(wifi with { Ipv4Servers = [], Ipv6Servers = [] }));
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiThroughAnotherAddress, DnsChangeAttribution.Unknown)]));
 
         // A change on another adapter, a new adapter (a VPN, a tethered phone), a network
         // supplying other servers, and DNS Guardian's own changes do not hide the row.

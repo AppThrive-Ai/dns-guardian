@@ -157,6 +157,32 @@ public static class DnsSettingDescriber
             : $"{DescribeConfigurations(settingsBeforeTheChange, recognizedProviders).NameAsTitle}. {saved}";
     }
 
+    /// <summary>
+    /// The one of DNS Guardian's own choices a recorded configuration holds, or null:
+    /// every server set to require DNS over HTTPS through the choice's own address, and
+    /// of each address family all of the choice's servers or none.
+    /// </summary>
+    /// <remarks>
+    /// "Or none" matters when IPv6 is switched off or on for a connection in Windows.
+    /// The helper stores the choice's servers of both families; Windows lists those of a
+    /// family only while the connection carries it. So a connection that is switched
+    /// from IPv4 only to both shows new servers, and they are the ones DNS Guardian set
+    /// (issue 34).
+    /// </remarks>
+    public static DnsProfile? FindChoiceItHolds(RecordedAdapterDnsConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        List<RecordedDnsServer> servers = [.. configuration.Ipv4Servers, .. configuration.Ipv6Servers];
+        if (servers.Count == 0 || servers.Any(server => server.EncryptionConfiguration != DnsServerEncryptionConfiguration.DnsOverHttpsRequired))
+        {
+            return null;
+        }
+
+        return DnsProfile.BuiltIn.FirstOrDefault(profile =>
+            IsWhatTheChoiceSets(configuration, profile)
+            && servers.All(server => string.Equals(server.DnsOverHttpsTemplate, profile.DnsOverHttpsTemplate, StringComparison.OrdinalIgnoreCase)));
+    }
+
     private static DnsSettingInUse DescribeConfigurations(List<RecordedAdapterDnsConfiguration> configurations, IReadOnlyList<DnsProvider> recognizedProviders)
     {
         List<DnsSettingInUse> settings = configurations

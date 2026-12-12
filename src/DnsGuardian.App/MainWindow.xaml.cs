@@ -4274,6 +4274,13 @@ public sealed partial class MainWindow : Window
             or DnsSettingKind.ServersSetInWindows
             or DnsSettingKind.DifferentOnDifferentConnections;
         OtherSettingInUseRow.Header = isSomethingElseInUse ? settingInUse.NameAsTitle : string.Empty;
+
+        // The part that says "In use" is a group for a screen reader, and the card names
+        // it after its title once. When the setting changed while the app ran, the group
+        // kept the earlier title: "Quad9, set in Windows" beside a row that read "Quad9
+        // without malware blocking, set in Windows" (issue 35, build 0.1.1148.0). So the
+        // name is set here, each time, to the title the row has now.
+        AutomationProperties.SetName(OtherSettingInUseMark, isSomethingElseInUse ? settingInUse.NameAsTitle : string.Empty);
         OtherSettingInUseRow.Visibility = isSomethingElseInUse ? Visibility.Visible : Visibility.Collapsed;
 
         string? previousSettings = DnsSettingDescriber.DescribePreviousSettings(

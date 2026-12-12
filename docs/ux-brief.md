@@ -2121,6 +2121,9 @@ section holds.
     of its servers of each address family it carries. That a family is not carried is
     taken only from Windows reporting an interface for the other family and none for
     this one. The row `Your previous settings` names such settings "Quad9" too.
+    After the run on build 0.1.1148.0 (decision 120): `Your previous settings` stays
+    when IPv6 is switched on again after `Use Quad9`; the wording of History's row for
+    that moment is kept for now.
     Corrected after the run on build 0.1.1147.0: that naming, which knows only the
     servers, had also marked `Quad9` "In use" where only its IPv4 servers were typed
     in Windows Settings on a connection that carries IPv6. There Home's card reads
