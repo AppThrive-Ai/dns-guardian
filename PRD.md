@@ -24,6 +24,8 @@ It observes Windows DNS state, explains it, verifies it, and when requested safe
 
 DNS Guardian is not a resolver, VPN, DNS proxy, DNS query logger, packet filter, ad blocker, or network traffic inspection product.
 
+(Revised 2026-12-11 by the owner.) One feature comes close to that line and is therefore off until the person switches it on and approves a Windows prompt: "Get protection notifications when Quad9 blocks a malware site". While it is on and this PC uses Quad9 with malware blocking, Windows tells DNS Guardian of each lookup that ended in "no such name"; DNS Guardian asks Quad9 once more for that name, to learn whether Quad9 blocked it, and shows a notification when it did. The names Quad9 blocked are kept in `History`; no other lookup is kept anywhere. It reads an event Windows already produces: there is no driver, no packet capture, no service and no resolver of its own, and nothing leaves the PC except that one follow-up question to the resolver already in use. The rules for it are in `docs/privacy.md`, `docs/security-model.md` and `docs/store/permissions.md`.
+
 ## 3. Core platform principle
 
 Do not recreate Windows functionality that Windows already provides adequately.

@@ -228,6 +228,59 @@ adapters" put that group's text, as shown there, on the Windows clipboard. Each 
 only when you choose it, and DNS Guardian sends the text nowhere; what you
 paste it into is up to you.
 
+## Notifications when Quad9 blocks a name (added 2026-12-11)
+
+Settings has a switch, **off unless you switch it on**: "Get protection notifications when
+Quad9 blocks a malware site". Nothing in this section happens while it is off.
+
+**What is observed.** While the switch is on and this PC uses Quad9 with malware blocking
+(what `Use Quad9` sets), Windows hands DNS Guardian an event for each DNS lookup that
+completes on this PC: the name, the record type, the result, and the process that asked.
+These are the lookups of every program and of every person signed in to the PC, not only
+your own. DNS Guardian looks at the result first. A lookup that did not end in "no such
+name" is dropped at once, before its name is read. Of the others it keeps the name, the
+record type and the process number in memory for the moment it takes to check them; the
+process number is used only to leave out DNS Guardian's own lookups and is never kept or
+shown.
+
+**The follow-up question.** For a name that ended in "no such name", DNS Guardian asks
+once more for the same name, with a marker (EDNS0) that lets the resolver say why. It asks
+through Windows, so the question goes where the first lookup went, encrypted as Windows is
+set to send lookups. On Windows builds older than 26100 it asks Quad9's own address
+(`https://dns.quad9.net/dns-query`) directly over HTTPS instead. Either way only Quad9 is
+asked, and Quad9 had been asked the same name a moment before. At most one question is
+sent per name in five minutes. On any other DNS setting (automatic, another provider,
+Quad9 without malware blocking, a VPN or rule that is asked first) nothing is listened for
+and no question is sent; the switch then says what it waits for.
+
+**What is kept.** Only names Quad9 confirmed that it blocked, in `blocked-lookups.json`
+in the app's own data folder: the name, when, how often, and Quad9's own words when it
+sent any. At most 100 entries, each for at most 30 days. `Clear this list` on History
+removes them and the file. Names that were not blocked are in memory for at most five
+minutes, bounded to 512 names, and are never written anywhere. Nothing is sent to
+AppThrive or anyone else.
+
+**Who else can read the lookups while it is on.** Switching on asks Windows, with your
+approval, to let *your account* read the DNS client's events through one tracing session
+of DNS Guardian's own. Windows gives such a right to an account, not to one program. So
+while the switch is on, every ordinary desktop program running as you can read the same
+events: which names are looked up on this PC, when, and by which process. Without the
+switch, a program running as you can already list the names in Windows' DNS cache; the
+events add the moment and the asking process. If you are an administrator who approves
+elevation prompts, or a member of the group Performance Log Users, your programs have
+this right without the switch.
+
+**Switching off.** Windows asks for approval again, because taking the right away needs
+administrator rights. After it, nothing of the feature is left in Windows: no tracing
+session, no permission, and none of the helper's notes. If you decline, it stays on.
+
+**Uninstalling.** Windows runs no code of the app at uninstall. If you uninstall while the
+switch is **on**, the right stays with your account (two values under
+`HKLM\SYSTEM\CurrentControlSet\Control\WMI\Security` and the file
+`dns-lookup-event-permission.json` in `C:\ProgramData\AppThrive DNS Guardian`). Switch it
+off before uninstalling. Afterwards, install the app again and switch it off, or have an
+administrator remove them; `docs/store/permissions.md` names them exactly.
+
 ## Privacy review (Milestone 9)
 
 Done by reading the source in `src` at the end of Milestone 8. It records what was found,
@@ -237,15 +290,23 @@ not what is intended.
 
 | File | Where | Written by | What is in it | Leaves the PC | What removes it |
 |---|---|---|---|---|---|
-| `preferences.json` | The app's own data folder in your user profile | The app | Six values: show notifications; whether the introduction, the offer to start with Windows, and the notice that the app keeps running have been shown; and the note of a kept change that can still be undone (its time and the connections' identifiers), with whether that note has been started | Never | Uninstalling DNS Guardian |
+| `preferences.json` | The app's own data folder in your user profile | The app | Seven values: show notifications; whether notifications when Quad9 blocks a name are switched on; whether the introduction, the offer to start with Windows, and the notice that the app keeps running have been shown; and the note of a kept change that can still be undone (its time and the connections' identifiers), with whether that note has been started | Never | Uninstalling DNS Guardian |
 | `dns-change-history.json` | Same folder | The app | The DNS settings last seen per adapter, the last state and provider, which VPNs rules send some names to and how many (never the names), the name-resolution rules for particular names last seen (with names and DNS servers when they lead to no VPN, as a digest when they lead to one), and up to 100 changes noticed, among them rules that appeared or went, with their names and DNS servers (see "DNS change history" above) | Never | `Clear this list` removes the list of changes; uninstalling removes the file |
 | `previous-dns-settings.json` | `AppThrive DNS Guardian` under the computer-wide program data folder (usually `C:\ProgramData`) | The elevated helper | The settings your connections had before the most recent change (see "Saved previous DNS settings" above) | Never | Nothing automatic. It stays after uninstall; an administrator can delete the folder |
+
+| `blocked-lookups.json` | The app's own data folder in your user profile | The app, only while notifications when Quad9 blocks a name are on | The names Quad9 blocked: name, first and last time, how often, Quad9's own words. At most 100 entries of at most 30 days. No other lookup, no process, no program | Never | `Clear this list`; uninstalling. The file does not exist while there is no entry |
+| `dns-lookup-event-permission.json` | `AppThrive DNS Guardian` under the computer-wide program data folder | The elevated helper, only while that feature is on | The security identifiers of the accounts the helper let read DNS lookup events. No name of a person, no lookup | Never | Switching the feature off. It stays when the app is uninstalled while the feature is on |
 
 Each file is written to a temporary file beside it first and then moved into place, so a
 temporary file with the same content can exist for a moment in the same folder.
 
 Nothing else is written. There is no log file, no crash dump of the app's own making, no
-entry in the Windows event log, and no registry value written by DNS Guardian's code.
+entry in the Windows event log, and no registry value written by DNS Guardian's code, with
+one exception since 2026-12-11: while notifications when Quad9 blocks a name are switched
+on, Windows holds two values under `HKLM\SYSTEM\CurrentControlSet\Control\WMI\Security`
+that the helper asked it to write through `EventAccessControl` (see "Notifications when
+Quad9 blocks a name" above). No tracing session writes a file: events are read as they
+arrive and never stored.
 
 What is read from the registry, all of it without administrator rights and none of it
 written:
@@ -282,9 +343,10 @@ documented Windows API.
 ### Every network contact DNS Guardian makes
 
 The source was searched for HTTP clients, web requests, sockets, TCP and UDP clients, name
-lookups (`Dns.GetHostEntry` and similar) and pings. The app and the helper open no network
-connection of their own. Windows makes a lookup for the app in the cases below, and in no
-other. The first was added on the owner's decision of 2026-12-06 (decision 72); the others
+lookups (`Dns.GetHostEntry` and similar) and pings. The helper opens no network connection.
+The app opens none either, with one exception since 2026-12-11 that applies only on Windows
+builds older than 26100 and only while notifications when Quad9 blocks a name are on (last
+item below). Windows makes a lookup for the app in the cases below, and in no other. The first was added on the owner's decision of 2026-12-06 (decision 72); the others
 on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this section said
 "one exception".
 
@@ -334,12 +396,25 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
   answer that arrived over an unencrypted stretch could be forged by someone on that
   stretch. The name is shown in the window and is not written to disk, to the history or
   to a notification.
+- **One follow-up question per name that ended in "no such name" (added 2026-12-11; only
+  while "Get protection notifications when Quad9 blocks a malware site" is switched on and
+  this PC uses Quad9 with malware blocking).** The question repeats a lookup some program
+  on this PC made a moment before, with a marker that lets Quad9 say whether it blocked the
+  name. It is made through Windows (`DnsQueryRaw`), so it goes where the first lookup went,
+  as Windows is set to send lookups. On Windows builds older than 26100, which lack that
+  function, the app itself opens an HTTPS connection to `dns.quad9.net`, the address
+  `Use Quad9` sets, and to no other; this is the one connection the app ever opens itself.
+  At most one question per name in five minutes; none on any other DNS setting. Quad9
+  learns a name it was asked a moment before. Nothing is sent to AppThrive. Code:
+  `WindowsBlockFollowUpQuery`, `DnsOverHttpsBlockFollowUpQuery`, called only from
+  `BlockedLookupWatcher`.
 
 What was found that could look like one, and is not:
 
 - The DNS-over-HTTPS addresses of Quad9, Cloudflare, Google Public DNS and AdGuard appear
   as text. They are compared with what Windows reports and, for a provider being set,
-  handed to Windows as a setting. DNS Guardian does not connect to them.
+  handed to Windows as a setting. DNS Guardian does not connect to them, except to Quad9's
+  in the one case named in the last item above.
 - Quad9's documentation address is stored with the built-in profiles as text.
 - The About block on the Settings page names four documents: the privacy policy, the terms
   of use, the license agreement and the source code. Their addresses are fixed values

@@ -640,3 +640,28 @@ Three guards (owner decision 90):
 - Outside CI, `build/New-TestPackage.ps1` refuses a package that contains it unless the
   build number is below 1000. CI builds start at 1001, so a CI package always installs
   over a screenshot build.
+
+## Notifications when Quad9 blocks a name (added 2026-12-11)
+
+Opt-in, off by default. The pieces, from Windows to the notification:
+
+| Piece | Project | What it does |
+|---|---|---|
+| `DnsLookupEventAccess` | Windows, called by the helper | Gives and takes away the permission to read the DNS client's events: two entries for one account, through `EventAccessControl` and `EventAccessRemove`. |
+| `SignedInUserOfThisSession` | Windows, called by the helper | Asks Windows who is signed in to the helper's session. The caller names no account. |
+| `DnsLookupEventListener` | Windows, in the app | One real-time tracing session with a fixed name and identifier; the provider `Microsoft-Windows-DNS-Client`, filtered to event 3008. |
+| `QueryCompletedEvent` | Windows | Reads the event's data; keeps a lookup only when its status is "no such name" (9003). |
+| `BlockNotificationsController` | App | A bounded line between the listener's thread and the checking; starts and stops everything. |
+| `BlockedLookupWatcher` | Core | Normalizes the name, removes a search suffix, asks once per name per five minutes, applies the limits. |
+| `WindowsBlockFollowUpQuery`, `DnsOverHttpsBlockFollowUpQuery` | Windows | The follow-up question: `DnsQueryRaw` from Windows build 26100 on, DNS over HTTPS to Quad9's address before. |
+| `DnsWireMessage`, `Quad9BlockClassifier` | Core | Write the question, read the answer, decide "blocked": "no such name" with Extended DNS Error 15, 16 or 17. |
+| `BlockNotificationLimiter`, `BlockVerdictCache` | Core | One notification per name per ten minutes with a count; three new ones a minute; bounded memory. |
+| `BlockedLookupHistory` and its store | Core | The blocked names for History: 100 entries, 30 days. |
+| `BlockNotificationsSwitch` | Core | The switch's words and decisions, and the rule that the feature works only on Quad9 with malware blocking. |
+
+Rules: listening runs only while the person's choice is on and the DNS setting in use is
+exactly what `Use Quad9` sets, with lookups going straight to it; settled readings alone
+start and stop the session. Nothing of the feature reads or changes a DNS setting, and a
+block leads to a notification and a History entry and to nothing else. The interop for
+tracing is generated from Microsoft's metadata; `DnsQueryRaw` is declared by hand because
+the generator offers its structures for one processor architecture at a time.

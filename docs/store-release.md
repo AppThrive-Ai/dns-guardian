@@ -23,7 +23,9 @@ Validated: WinUI 3 + .NET 11 build, MSIX packaging, tray-oriented lifecycle, opt
 task, unelevated connectivity and DNS reads, install and uninstall.
 
 Capabilities declared: `runFullTrust` only. `allowElevation` is not declared because nothing
-auto-elevates; the helper is started on demand with the `runas` verb.
+auto-elevates; the helper is started on demand with the `runas` verb. Every declaration and
+every privileged operation is listed with its reason in `docs/store/permissions.md`, and a
+test fails the build when the manifest and that list disagree (added 2026-12-11).
 
 Open items for Store submission:
 
@@ -31,6 +33,12 @@ Open items for Store submission:
    their functionality are not accepted, while Windows Terminal uses the same on-demand
    pattern from the Store. This must be clarified with Microsoft before submission. Options
    and a recommendation are in `docs/feasibility-report.md`.
+   Since 2026-12-11 there is a second feature behind the same prompt: "Get protection
+   notifications when Quad9 blocks a malware site", off by default, which starts the same
+   helper when it is switched on and when it is switched off. It adds no capability and
+   nothing to the manifest. The question for Microsoft is drafted in
+   `docs/store/partner-center-question.md`, and what a tester needs is in
+   `docs/store/certification-notes.md`.
 2. **Uninstall.** MSIX cannot run code at uninstall, so applied DNS settings persist. The app
    must say so when a profile is applied and keep restoration prominent (Store policy 10.2.7).
 3. **Supported methods.** Store policy 10.2.8 requires documented APIs and user consent for
