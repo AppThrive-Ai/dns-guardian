@@ -337,6 +337,12 @@ Windows would end the app by force anyway, and the helper, hearing nothing, puts
 settings from before the change back. A close request alone is not taken as that: the
 window's Close button sends one too, and the app then goes to the notification area.
 
+The helper is started from another thread than the window's (decision 129): Windows shows
+its elevation prompt inside that call, which does not return until the prompt is answered.
+Started from the window's thread, as it was until build 0.1.1159.0, it left the app unable
+to answer Windows while the prompt was open, and an update that began then ended the app by
+force as hung.
+
 One wait (owner decision 125): when Windows ends only this app, as for an update of its
 package (the message carries the flag "close the app" and none for a sign-out), and a
 change has been applied and waits for its check, the app first lets the change end, for

@@ -81,14 +81,21 @@ public sealed class ElevatedHelperLauncher : IElevatedHelperClient
         Process? helperProcess;
         try
         {
-            helperProcess = Process.Start(new ProcessStartInfo(helperExecutablePath)
+            // Started from another thread than the caller's. Windows shows its elevation
+            // prompt inside this call, which does not return until the prompt is answered.
+            // Made on the window's own thread, as it was until build 0.1.1159.0, the call
+            // left the app unable to answer Windows for as long as the prompt was open: an
+            // update that began meanwhile waited half a minute and then ended the app by
+            // force, recorded as an "Application Hang" (acceptance run on 0.1.1159.0, step
+            // af6). What is started, and how, is unchanged.
+            helperProcess = await Task.Run(() => Process.Start(new ProcessStartInfo(helperExecutablePath)
             {
                 // "runas" asks Windows to show the elevation prompt. It requires shell execution.
                 UseShellExecute = true,
                 Verb = "runas",
                 Arguments = pipeName,
                 WindowStyle = ProcessWindowStyle.Hidden,
-            });
+            })).ConfigureAwait(false);
         }
         catch (Win32Exception startException) when (startException.NativeErrorCode == WindowsErrorCancelledByUser)
         {
