@@ -753,9 +753,22 @@ public sealed partial class MainWindow : Window
         // moment the focus was on a control of the page. Back is there to hold the
         // focus whenever the page left is not Home; from Home it is not shown yet, the
         // page opens at its top, and the focus is moved once Back is there (below).
-        isFocusHeldOnBackWhileThePageChanges = false;
-        if (page != AppPage.Home && currentPage != AppPage.Home && titleBarBackButton is not null)
+        AppPage pageLeft = currentPage;
+        bool isHome = page == AppPage.Home;
+        if (isHome)
         {
+            pagesBehindCurrentPage.Clear();
+        }
+
+        // Back is the title bar's own button. It says where it leads.
+        backButtonName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
+
+        isFocusHeldOnBackWhileThePageChanges = false;
+        if (!isHome && pageLeft != AppPage.Home && titleBarBackButton is not null)
+        {
+            // Named for the new page before it takes the focus, or a screen reader
+            // would read where Back led from the page being left.
+            AutomationProperties.SetName(titleBarBackButton, backButtonName);
             MoveFocusTo(titleBarBackButton);
             isFocusHeldOnBackWhileThePageChanges = Content.XamlRoot is XamlRoot xamlRoot
                 && ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), titleBarBackButton);
@@ -768,13 +781,6 @@ public sealed partial class MainWindow : Window
         DetailsPage.Visibility = page == AppPage.Details ? Visibility.Visible : Visibility.Collapsed;
         TechnicalDetailsPage.Visibility = page == AppPage.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
 
-        bool isHome = page == AppPage.Home;
-        if (isHome)
-        {
-            pagesBehindCurrentPage.Clear();
-        }
-
-
         CloseSectionsOfEveryPage();
 
         // The breadcrumb: Home, the pages behind, this page. Its last step is the page's
@@ -785,9 +791,7 @@ public sealed partial class MainWindow : Window
             : PageTrail.ListSteps(AppPage.Home, pagesBehindCurrentPage, page).Select(DescribePageTitle).ToList();
         AutomationProperties.SetName(PageBreadcrumb, isHome ? string.Empty : DescribePageTitle(page));
 
-        // Back is the title bar's own button. It says where it leads.
         AppTitleBar.IsBackButtonVisible = !isHome;
-        backButtonName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
 
         // "Today" and "Yesterday" are counted from the moment they are drawn.
         if (page == AppPage.History)
@@ -827,6 +831,11 @@ public sealed partial class MainWindow : Window
 
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
 
+        if (page != pageLeft)
+        {
+            AnnouncePageToScreenReader(page);
+        }
+
         if (isHome)
         {
             MoveFocusTo(CheckAgainButton);
@@ -837,6 +846,28 @@ public sealed partial class MainWindow : Window
             // focus is moved once that has happened.
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, NameAndFocusTitleBarBackButton);
         }
+    }
+
+    /// <summary>
+    /// Has a screen reader say the name of the page that has just been shown: "DNS
+    /// setting", "Details", "Home" (owner, 2026-12-13). Changes nothing for a person
+    /// without a screen reader.
+    /// </summary>
+    /// <remarks>
+    /// The focus goes to Back when a page opens, so that it never starts on a button
+    /// that changes DNS. Back is outside the page and says where it leads back to, so
+    /// without this a screen reader said where the person had come from and never
+    /// where they now were (acceptance run on build 0.1.1161.0: only "Back to Home,
+    /// button"). Said through the page's scrolling area, which is on screen on every
+    /// page; a later page's name replaces one not yet spoken.
+    /// </remarks>
+    private void AnnouncePageToScreenReader(AppPage page)
+    {
+        FrameworkElementAutomationPeer.CreatePeerForElement(PageScrollViewer)?.RaiseNotificationEvent(
+            AutomationNotificationKind.ActionCompleted,
+            AutomationNotificationProcessing.ImportantMostRecent,
+            DescribePageTitle(page),
+            "DnsGuardianPageShown");
     }
 
     /// <summary>

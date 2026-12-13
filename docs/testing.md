@@ -172,7 +172,7 @@ Not covered by automated tests: the DNS providers section of the window.
   nothing starts without Internet access; a Quad9 profile is sent by its identifier only;
   a profile DNS Guardian does not set never reaches the helper and causes no prompt; a
   change is not kept
-  before 8 seconds, or before 3 seconds and an answered test lookup where a provider is set; it is rolled back at 30 seconds without Internet access; `Use automatic
+  before 8 seconds, or before 1 second and an answered test lookup where a provider is set; it is rolled back at 30 seconds without Internet access; `Use automatic
   DNS` works without Internet access; and no outcome other than success is ever worded as
   success.
 

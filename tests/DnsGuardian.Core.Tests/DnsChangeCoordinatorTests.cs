@@ -1420,23 +1420,23 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(DnsChangeCoordinator.MaximumAnswerCheckTime, timeLimit);
     }
 
-    // ---- The shorter watch before the test lookup (owner decision 127) ---------------------
-    // Where the lookup follows, the watch before it is three seconds, not eight: the
+    // ---- The shorter watch before the test lookup (owner decisions 127 and 132) ------------
+    // Where the lookup follows, the watch before it is one second, not eight: the
     // lookup is what shows that the provider answers. Where no lookup follows (Use
     // automatic DNS, or no way to look up), the watch stays at eight seconds, because
     // then it is all there is.
 
-    private const int SecondsWatchedBeforeTheTestLookup = 3;
+    private const int SecondsWatchedBeforeTheTestLookup = 1;
 
     [Fact]
-    public void TheWatchBeforeTheTestLookup_IsThreeSeconds_AndShorterThanTheWatchWithoutOne()
+    public void TheWatchBeforeTheTestLookup_IsOneSecond_AndShorterThanTheWatchWithoutOne()
     {
         Assert.Equal(TimeSpan.FromSeconds(SecondsWatchedBeforeTheTestLookup), DnsChangeCoordinator.MinimumObservationTimeBeforeALookup);
         Assert.True(DnsChangeCoordinator.MinimumObservationTimeBeforeALookup < DnsChangeCoordinator.MinimumObservationTime);
     }
 
     [Fact]
-    public async Task WithATestLookup_TheProviderIsKeptAfterThreeSecondsOfWatching_AndTheLookup()
+    public async Task WithATestLookup_TheProviderIsKeptAfterOneSecondOfWatching_AndTheLookup()
     {
         ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
         ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
@@ -1452,10 +1452,11 @@ public sealed class DnsChangeCoordinatorTests
     }
 
     [Fact]
-    public async Task WithATestLookup_TheFirstSecondsAreStillNeverEnough()
+    public async Task WithATestLookup_InternetAccessOnlyBeforeTheWatchHasEnded_IsNeverEnough()
     {
-        // Internet access reported in the first two seconds and gone from the third:
-        // nothing is kept and nothing is looked up on the strength of those seconds.
+        // Internet access reported only until the watch has lasted its one second, and
+        // gone from then on: nothing is kept and nothing is looked up on the strength of
+        // what was reported before.
         ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
         ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
             secondsWaited < SecondsWatchedBeforeTheTestLookup ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);

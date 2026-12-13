@@ -2255,6 +2255,10 @@ section holds.
       page's name; its steps are named by their words. When a page opens the keyboard
       focus is on Back, as before, and never on a button that changes DNS. Tab goes
       from Back to the breadcrumb's links and then into the page.
+    - When a page is shown, a screen reader is told its name: "DNS setting",
+      "Details", "Technical details", "History", "Settings", and "Home" on coming
+      back to Home (owner, 2026-12-13). Back alone says where the person came from,
+      not where they are.
     - Home's strip card, which opens Details, is named "Details: the path a lookup
       takes" for a screen reader (it was "The path a lookup takes").
     - A page the person comes back to is where it was scrolled to. A page that is

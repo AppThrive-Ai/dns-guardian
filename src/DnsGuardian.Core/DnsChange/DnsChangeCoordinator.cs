@@ -137,17 +137,21 @@ public sealed class DnsChangeCoordinator
 
     /// <summary>
     /// How long Windows is watched after a provider was set before the test lookup is
-    /// made (owner decision 127, 2026-12-12; it was <see cref="MinimumObservationTime"/>).
+    /// made (owner decision 132, 2026-12-13: one second; decision 127 had made it three,
+    /// and before that it was <see cref="MinimumObservationTime"/>).
     /// </summary>
     /// <remarks>
     /// The watch alone cannot show that DNS works: Windows can go on reporting Internet
     /// access for minutes while no DNS server answers (issue 12). The lookup that follows
     /// is what shows it, so the watch before it only has to give Windows a moment to put
-    /// the new settings to use and to notice a connection that is gone. Three seconds is
-    /// the owner's choice, not a measured time. A connection that drops later than this
-    /// and before the old eight seconds is no longer a reason to put the change back.
+    /// the new settings to use and to notice a connection that is gone. One second
+    /// rests on a measurement (acceptance run on build 0.1.1161.0, five tries on one
+    /// guest): Windows sent the next lookup to Quad9 at most 0.09 seconds after the
+    /// helper had written the settings, and no lookup started after that went to the
+    /// old server. A connection that drops later than this watch and the lookup, and
+    /// before the old eight seconds, is no longer a reason to put the change back.
     /// </remarks>
-    public static readonly TimeSpan MinimumObservationTimeBeforeALookup = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan MinimumObservationTimeBeforeALookup = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// How long Windows is given to report Internet access again before the change is rolled
