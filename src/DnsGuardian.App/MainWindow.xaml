@@ -751,8 +751,9 @@
                         </toolkit:SettingsCard>
 
                         <!--
-                            Who publishes the app, and its documents. The publisher's name
-                            is the package's own. A document is a link once it has an
+                            Which version is installed, who publishes the app, and its
+                            documents. The version and the publisher's name are the
+                            package's own. A document is a link once it has an
                             address (PublishedAddresses); until then it is named, with
                             "(not published yet)". Filled in code.
                         -->
@@ -763,6 +764,7 @@
                             </toolkit:SettingsCard.HeaderIcon>
                             <toolkit:SettingsCard.Description>
                                 <StackPanel>
+                                    <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                     <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                     <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
                                 </StackPanel>

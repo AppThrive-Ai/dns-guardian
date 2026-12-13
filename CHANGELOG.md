@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- The About card on Settings shows the installed version, for example "Version 0.1.1169.0" (owner's request, decision 140). Before, it could be read only on Technical details or in Windows' list of installed apps.
 - From the pre-check on build 0.1.1168.0 (decision 139): with Narrator, a click on a card that opens a page from Details now says where Back leads ("Technical details. Back to Details."), and a click on Back no longer has "Back to Home" said twice. A click on such a card no longer moves the keyboard focus onto the card. What a screen reader hears of the path on Home says each thing once: the sentence under the drawing is not read where the row already says it, a VPN asked first is "Asked first, …" and your own connection "Asked next, …", and a stop that answers "answers these lookups and passes them on".
 - What a screen reader says for the path on Home and for a connection first seen in History reads as plain sentences (owner decision 138): for example "Ethernet: readable by others to your router, which answers these lookups and passes them on, then on to a DNS service that is not known."
 - From the pre-check on build 0.1.1166.0 (decision 137): the card with the result of a DNS change is closed when the connection's DNS settings are then changed elsewhere, as in Windows Settings; it had gone on saying "Quad9 is set". And where the focus is already on Back as a page changes, a screen reader now hears where Back leads as well as the page's name.

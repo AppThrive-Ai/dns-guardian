@@ -3844,20 +3844,29 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Fills the About block on Settings: the publisher, in the package's own words, and
-    /// the four documents. A document with an address is a link, which Windows opens in
-    /// the default browser when the user selects it; nothing is contacted otherwise.
+    /// Fills the About block on Settings: the installed version and the publisher, both
+    /// in the package's own words, and the four documents. A document with an address
+    /// is a link, which Windows opens in the default browser when the user selects it;
+    /// nothing is contacted otherwise.
     /// </summary>
     private void ShowAbout()
     {
         try
         {
+            // The version first: it is what a person is asked for when they report a
+            // problem, and it could only be read on Technical details or in Windows'
+            // list of installed apps before (owner's request, 2026-12-13).
+            PackageVersion packageVersion = Package.Current.Id.Version;
+            InstalledVersionText.Text = DnsGuardian.Core.About.InstalledVersion.Describe(packageVersion.Major, packageVersion.Minor, packageVersion.Build, packageVersion.Revision);
+
             string publisherName = global::Windows.ApplicationModel.Package.Current.PublisherDisplayName;
             PublisherText.Text = $"Published by {publisherName}.";
         }
         catch (InvalidOperationException)
         {
-            // Not running from an installed package: there is no publisher to name.
+            // Not running from an installed package: there is no version and no
+            // publisher to name.
+            InstalledVersionText.Visibility = Visibility.Collapsed;
             PublisherText.Visibility = Visibility.Collapsed;
         }
 
@@ -3905,7 +3914,8 @@ public sealed partial class MainWindow : Window
         try
         {
             PackageVersion packageVersion = Package.Current.Id.Version;
-            return $"Version {packageVersion.Major}.{packageVersion.Minor}.{packageVersion.Build}.{packageVersion.Revision}, installed package {Package.Current.Id.FullName}, {processDescription}.";
+            string installedVersion = DnsGuardian.Core.About.InstalledVersion.Describe(packageVersion.Major, packageVersion.Minor, packageVersion.Build, packageVersion.Revision);
+            return $"{installedVersion}, installed package {Package.Current.Id.FullName}, {processDescription}.";
         }
         catch (InvalidOperationException)
         {

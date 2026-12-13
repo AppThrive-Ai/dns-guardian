@@ -2361,6 +2361,15 @@ section holds.
       sentences of Quad9's test. History and notifications cannot know the gateway,
       which is not stored.
 
+77. **The version in the About card (owner, 2026-12-13: "i'd like to see the version
+    number in the about card").** The card `DNS Guardian` under `About` on Settings
+    begins with a line "Version <number>", for example "Version 0.1.1169.0": the four
+    parts of the installed package's own version, as Windows shows it under Installed
+    apps. It stands before "Published by <publisher>." and the line of documents, so
+    the card now has three lines where decision 34 says two. Like the publisher's
+    line it can be selected and copied, and it is read from the package, not typed.
+    The same words begin the build line on Technical details, which is unchanged.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
