@@ -2226,8 +2226,8 @@ section holds.
       Home say what they say after any change of DNS Guardian's, with the time the
       change was made ("… → Quad9", "{connection} · by DNS Guardian, at your request";
       "Last change today {time}, by DNS Guardian"), there is no notification, and `Your
-      previous settings` is offered. Nothing says that the change was never checked;
-      whether it should is the owner's to decide (decision 126).
+      previous settings` is offered. The change stays in place (owner, 2026-12-12,
+      decision 126). Nothing says that it was never checked.
 
 ### Wording from the mock-ups
 

@@ -318,8 +318,8 @@ means rollback" holds only while the helper runs. When the session ends during t
 the app, and the change stays in place without having been checked. The settings from
 before it are saved, and the app offers them at its next start as `Your previous settings`;
 it does not put them back by itself, because that needs the Windows prompt. Putting the
-change back at a sign-out would mean holding the sign-out up for some seconds; that is an
-open decision of the owner's (`docs/product-decisions.md`, 126).
+change back at a sign-out would mean holding the sign-out up for some seconds; the owner
+decided against it on 2026-12-12 (`docs/product-decisions.md`, 126).
 
 One more limit that is not a gate: the code that writes DNS settings through Windows is
 exercised only on the CI virtual machine, where two tests set and restore a real adapter's
