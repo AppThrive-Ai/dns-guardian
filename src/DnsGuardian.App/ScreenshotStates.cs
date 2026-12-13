@@ -84,6 +84,8 @@ internal static class ScreenshotStates
                     .Select(serverAddress => new DnsOverHttpsServerSetting(serverAddress, DnsGuardian.Core.Profiles.DnsProfile.Quad9WithoutMalwareBlocking.DnsOverHttpsTemplate, false, AllowsFallbackToPlaintext: false))
                     .ToArray(),
             }),
+            // A DNS server on the network that is not the router (owner, 2026-12-13).
+            "LocalDnsServer" => With(observation, connection, Servers(connection, [IPAddress.Parse("192.168.1.53")], DnsServerSource.AutomaticFromNetwork)),
             "NotRecognized" => With(observation, connection, Servers(connection, [IPAddress.Parse("203.0.113.5")], DnsServerSource.ManuallyConfigured)),
             "NotConfirmed" => With(observation, connection, Servers(connection, [], DnsServerSource.AutomaticFromNetwork)),
             "NoInternet" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)) with
@@ -262,6 +264,11 @@ internal static class ScreenshotStates
             Ipv4InterfaceMetric = 25,
             Ipv6InterfaceMetric = 25,
             AdapterDisplayName = isWifi ? "Wi-Fi" : "Ethernet",
+
+            // The router of the pictures, never this PC's own gateway. "NoGateway" in
+            // the word shows a connection Windows holds no gateway for.
+            Ipv4DefaultGateways = connectionsShown.Contains("NoGateway", StringComparison.Ordinal) ? Array.Empty<IPAddress>() : new[] { IPAddress.Parse("192.168.1.1") },
+            Ipv6DefaultGateways = Array.Empty<IPAddress>(),
             HardwareFacts = new NetworkAdapterHardwareFacts(
                 isWifi ? AdapterInterfaceKind.Wifi : AdapterInterfaceKind.Ethernet,
                 IsHardwareInterface: true,

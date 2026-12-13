@@ -36,6 +36,8 @@ Failure must be visible. Never convert uncertainty into `DNS Secured`. A rollbac
 
 No DNS queries, browsing history, or domain activity are collected by DNS Guardian. Connectivity determination must not depend on AppThrive infrastructure.
 
+The app reads the address of each connection's default gateway from Windows, with the connection's DNS servers and without administrator rights, to tell whether a DNS server is the router (owner, 2026-12-13). It is read by the unelevated app for display only: it decides no state, authorizes no change, and is never sent anywhere or used to contact the gateway. It is not stored; the elevated helper neither receives nor uses it. Nothing is sent on the network to find out what the first stop is.
+
 ### Links that open something outside the app (added 2026-12-11, request 17)
 
 The app opens three things outside itself, each only when its link or button is pressed,

@@ -54,4 +54,21 @@ public sealed record NetworkAdapterDnsConfiguration(
     /// nothing. It lets Home draw the tunnel's stretch as encrypted, and decides nothing.
     /// </summary>
     public bool IsMadeByWireGuardDriver { get; init; }
+
+    /// <summary>
+    /// The addresses of the adapter's IPv4 default gateway as Windows holds them:
+    /// usually one, the router. Empty when the adapter has none. The gateway only,
+    /// never an address of this PC.
+    /// </summary>
+    /// <remarks>
+    /// Read to tell whether a DNS server is the router, and to name the first stop on
+    /// the network where no DNS server is on it (owner, 2026-12-13). Shown on Details
+    /// and in Home's strip. Not stored: no file the app writes holds it, and it is in
+    /// History or a notification only where the same address is there already as a
+    /// DNS server.
+    /// </remarks>
+    public IReadOnlyList<IPAddress> Ipv4DefaultGateways { get; init; } = [];
+
+    /// <summary>The same for the adapter's IPv6 side: usually the router's link-local address.</summary>
+    public IReadOnlyList<IPAddress> Ipv6DefaultGateways { get; init; } = [];
 }

@@ -61,7 +61,7 @@ public enum PathEndMark
 /// <summary>What stands at a stop of the path.</summary>
 public enum PathStopKind
 {
-    /// <summary>The router, or another DNS server on the local network: lookups are handed over there.</summary>
+    /// <summary>The router, or another DNS server on the local network, that answers lookups: they are handed over there.</summary>
     LocalNetwork = 0,
 
     /// <summary>A DNS service, named.</summary>
@@ -69,6 +69,26 @@ public enum PathStopKind
 
     /// <summary>The DNS service is not known.</summary>
     NotKnown = 2,
+
+    /// <summary>
+    /// The first stop on the network where no DNS server is on it: the router, or the
+    /// network the connection leads to. It answers no lookup and passes them on to the
+    /// DNS service Windows holds (owner, 2026-12-13).
+    /// </summary>
+    OnTheWay = 3,
+}
+
+/// <summary>Which picture and words the first stop on the network has.</summary>
+public enum PathStopPlace
+{
+    /// <summary>"Your router": the connection's default gateway.</summary>
+    Router = 0,
+
+    /// <summary>"A DNS server on your network": a DNS server at a local address that is not the default gateway.</summary>
+    DnsServerOnTheNetwork = 1,
+
+    /// <summary>"This network": no gateway at a private or link-local address to call the router.</summary>
+    ThisNetwork = 2,
 }
 
 /// <summary>A stop of the path, after the connection the row starts with.</summary>
@@ -82,6 +102,16 @@ public sealed record PathStop(string Label, PathStopKind Kind)
     /// are divided by a line feed.
     /// </summary>
     public string? HoverText { get; init; }
+
+    /// <summary>For the first stop on the network, which it is; null for the DNS service at the end.</summary>
+    public PathStopPlace? Place { get; init; }
+
+    /// <summary>
+    /// What the first stop on the network does with these lookups, as the rest of a
+    /// sentence ("passes these lookups on and cannot read them"), for the hover text
+    /// and the spoken description; null where nothing is known or for the DNS service.
+    /// </summary>
+    public string? WhatItDoes { get; init; }
 }
 
 /// <summary>One row of the strip: one way a lookup can go, from a connection, a stretch to each stop in turn.</summary>
@@ -142,7 +172,8 @@ public sealed record LookupPathLine(
                     PathStretchMark.ByRule => "by the rule",
                     _ => "not known how",
                 };
-                parts.Add($"{how} to {Stops[index].Label}");
+                string whatTheStopDoes = Stops[index].WhatItDoes is string whatItDoes ? $", which {whatItDoes}" : string.Empty;
+                parts.Add($"{how} to {Stops[index].Label}{whatTheStopDoes}");
             }
 
             string orderWord = OrderNumber switch
@@ -336,7 +367,7 @@ public static class LookupPathDescriber
             // say what Windows does when a rule's servers do not answer.
             int? orderNumber = vpnAskedFirst is not null && index == 0 ? 2 : null;
             bool isTheWayTheTestTook = isOwnConnectionAskedFirst && index == 0;
-            lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestRunning, testedAt));
+            lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, homeSummary.IsOrganizationLikely, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestRunning, testedAt));
         }
 
         foreach (HomeEvidenceRow row in otherVpnRows)
@@ -367,7 +398,7 @@ public static class LookupPathDescriber
             spokenExplainer = string.Join(" ", explainer);
         }
 
-        // One row, the person's own connection, encrypted all the way with no stop:
+        // One row, the person's own connection, encrypted all the way to a provider:
         // the sentence would only repeat the header ("Lookups go to Quad9,
         // encrypted."), so it is not shown, and not read: the row's own words say it.
         IReadOnlyList<string> explainerInPlaceOfTheDrawing = [];
@@ -375,7 +406,8 @@ public static class LookupPathDescriber
             && isOwnConnectionAskedFirst
             && lines.Count == 1
             && ownRows.Count == 1
-            && lines[0] is { Stops.Count: 1 } onlyLine
+            && lines[0] is { } onlyLine
+            && onlyLine.Stops[0].Kind == PathStopKind.OnTheWay
             && onlyLine.Stretches[0] == PathStretchMark.Encrypted;
         if (doesTheSentenceOnlyRepeatTheHeader)
         {
@@ -412,14 +444,69 @@ public static class LookupPathDescriber
             && homeSummary.StateAtTheTop == DnsProtectionState.DnsNotSecured
             && didQuad9Answer
             && ownConnectionAskedFirst is { DestinationKind: HomeDestinationKind.LocalNetwork, LineKind: EvidenceLineKind.NotEncrypted };
-        return isApplicable ? UseQuad9WhenQuad9AlreadyAnswers : null;
+        if (!isApplicable)
+        {
+            return null;
+        }
+
+        // "Your router" only where the DNS server is the connection's default gateway.
+        return ownConnectionAskedFirst!.FirstStop == HomeFirstStopKind.RouterAnswers && !homeSummary.IsOrganizationLikely
+            ? UseQuad9WhenQuad9AlreadyAnswers
+            : UseQuad9WhenQuad9AlreadyAnswersThroughADnsServer;
     }
 
     /// <summary>The reason on the card with <c>Use Quad9</c> when Quad9 already answers through the router.</summary>
     public const string UseQuad9WhenQuad9AlreadyAnswers =
         "Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted.";
 
-    private static LookupPathLine DescribeOwnConnection(HomeEvidenceRow row, int? orderNumber, bool hasInternetAccess, Quad9TestReport? testReport, bool isTestRunning, string testedAt)
+    /// <summary>The same reason where the DNS server on the network is not the router.</summary>
+    public const string UseQuad9WhenQuad9AlreadyAnswersThroughADnsServer =
+        "Quad9 already answers through a DNS server on your network. Set here too, it stays if that server changes, and lookups leave this PC encrypted.";
+
+    /// <summary>The first stop's label where it is the connection's default gateway.</summary>
+    public const string YourRouter = "Your router";
+
+    /// <summary>The first stop's label where a DNS server at a local address is not the default gateway.</summary>
+    public const string ADnsServerOnYourNetwork = "A DNS server on your network";
+
+    /// <summary>The first stop's label where lookups go straight to a provider and nothing on the way can be called the router.</summary>
+    public const string ThisNetwork = "This network";
+
+    /// <summary>What a stop does that only passes encrypted lookups on.</summary>
+    public const string PassesOnAndCannotRead = "passes these lookups on and cannot read them";
+
+    /// <summary>The same where Windows may fall back to unencrypted DNS: then the stop could read them.</summary>
+    public const string PassesOnAndCannotReadUnlessWindowsFallsBack = "passes these lookups on and cannot read them, unless Windows falls back to unencrypted DNS";
+
+    /// <summary>What a stop does that passes unencrypted lookups on.</summary>
+    public const string PassesOnAndCanRead = "passes these lookups on and can read them";
+
+    /// <summary>What a DNS server on the network does: it answers, and asks a DNS service in its turn.</summary>
+    public const string AnswersAndPassesOn = "answers them and passes them on";
+
+    /// <summary>
+    /// The row of one of the person's own connections: always the connection, the
+    /// first stop on the network, and the DNS service, with a mark on each of the two
+    /// stretches (owner, 2026-12-13). The shape no longer changes with the state.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Where a DNS server is on the local network, it is the stop: it answers, and
+    /// what lies beyond it Windows does not know, so that stretch comes from Quad9's
+    /// test or is "not known", as before.
+    /// </para>
+    /// <para>
+    /// Where none is, lookups go straight to the servers Windows holds, and the stop
+    /// is what they pass on the way: the router, or the network. Windows' setting then
+    /// covers the whole way, so both stretches carry the same mark, and the stop is
+    /// said to pass the lookups on and to be able to read them or not.
+    /// </para>
+    /// <para>
+    /// Where an organization likely runs the PC nothing is called "your router", as
+    /// on the rest of Home: the stop is then a DNS server on the network, or the network.
+    /// </para>
+    /// </remarks>
+    private static LookupPathLine DescribeOwnConnection(HomeEvidenceRow row, int? orderNumber, bool hasInternetAccess, bool isOrganizationLikely, Quad9TestReport? testReport, bool isTestRunning, string testedAt)
     {
         string startHoverText = JoinLines(row.ConnectionName, row.AdapterDescription, DescribeHowTheDnsServersWereSet(row, "DNS servers: "));
 
@@ -431,23 +518,58 @@ public static class LookupPathDescriber
             _ => PathStretchMark.NotKnown,
         };
 
-        // A stop is drawn only where lookups are handed over: a DNS server on the local
-        // network passes them on to a DNS service that Windows knows nothing about.
-        if (row.DestinationKind != HomeDestinationKind.LocalNetwork)
+        // A row that was not given its first stop (none is, outside tests) is read from
+        // what stands at its end alone.
+        HomeFirstStopKind firstStop = row.FirstStop != HomeFirstStopKind.None
+            ? row.FirstStop
+            : row.DestinationKind == HomeDestinationKind.LocalNetwork ? HomeFirstStopKind.DnsServerOnTheNetworkAnswers : HomeFirstStopKind.ThisNetworkPassesOn;
+        bool doesTheStopAnswer = firstStop is HomeFirstStopKind.RouterAnswers or HomeFirstStopKind.DnsServerOnTheNetworkAnswers;
+        bool isTheStopTheRouter = !isOrganizationLikely && firstStop is HomeFirstStopKind.RouterAnswers or HomeFirstStopKind.RouterPassesOn;
+        PathStopPlace place = isTheStopTheRouter ? PathStopPlace.Router
+            : doesTheStopAnswer ? PathStopPlace.DnsServerOnTheNetwork : PathStopPlace.ThisNetwork;
+        string label = place switch
         {
+            PathStopPlace.Router => YourRouter,
+            PathStopPlace.DnsServerOnTheNetwork => ADnsServerOnYourNetwork,
+            _ => ThisNetwork,
+        };
+
+        if (!doesTheStopAnswer)
+        {
+            // Straight to the servers Windows holds: its setting covers the whole way,
+            // so the second stretch is marked as the first.
+            string? whatThePassingStopDoes = fromThisPc switch
+            {
+                PathStretchMark.Encrypted => PassesOnAndCannotRead,
+                PathStretchMark.EncryptedWithFallback => PassesOnAndCannotReadUnlessWindowsFallsBack,
+                PathStretchMark.Readable => PassesOnAndCanRead,
+                _ => null,
+            };
             PathStopKind kind = row.DestinationKind == HomeDestinationKind.DnsProvider ? PathStopKind.DnsService : PathStopKind.NotKnown;
             return new LookupPathLine(
                 row.ConnectionName,
                 row.Category,
                 orderNumber,
-                [fromThisPc],
-                [new PathStop(row.ProviderLabel, kind) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) }])
+                [fromThisPc, fromThisPc],
+                [
+                    new PathStop(label, PathStopKind.OnTheWay)
+                    {
+                        Place = place,
+                        WhatItDoes = whatThePassingStopDoes,
+                        HoverText = JoinLines(DescribeDefaultGatewaysByKind(row), DescribeAsASentence(whatThePassingStopDoes)),
+                    },
+                    new PathStop(row.ProviderLabel, kind) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) },
+                ])
             {
                 StartHoverText = startHoverText,
             };
         }
 
-        PathStretchMark beyond = isTestRunning ? PathStretchMark.NotKnown : testReport?.Outcome switch
+        // A DNS server on the network answers. Quad9's test says something about what
+        // lies beyond it only where that server is what Windows asks: with Internet
+        // access, and on a connection whose servers are not all a provider's.
+        bool doesTheTestTellWhatLiesBeyond = hasInternetAccess && !isTestRunning && row.DestinationKind == HomeDestinationKind.LocalNetwork;
+        PathStretchMark beyond = !doesTheTestTellWhatLiesBeyond ? PathStretchMark.NotKnown : testReport?.Outcome switch
         {
             Quad9TestOutcome.AnsweredOverDnsOverHttps or Quad9TestOutcome.AnsweredOverDnsOverTls or Quad9TestOutcome.AnsweredOverDnsCrypt => PathStretchMark.Encrypted,
             Quad9TestOutcome.AnsweredOverPlainDns => PathStretchMark.Readable,
@@ -457,27 +579,49 @@ public static class LookupPathDescriber
         // service: the end is known from Quad9's test or from what the service names
         // itself, and the hover text says so and gives no address.
         PathStop notKnown = new("Not known", PathStopKind.NotKnown) { HoverText = NotKnownFromThisPc };
-        PathStop dnsService = isTestRunning || testReport is null ? notKnown
+        PathStop dnsService = !hasInternetAccess
+            ? new PathStop(row.ProviderLabel, PathStopKind.NotKnown) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) }
+            : !doesTheTestTellWhatLiesBeyond || testReport is null ? notKnown
             : testReport.Outcome is Quad9TestOutcome.AnotherServiceAnswered or Quad9TestOutcome.NoResult
                 ? testReport.NameTheDnsServiceGivesItself is string name
                     ? new PathStop(testReport.ProviderOfThatName ?? name, PathStopKind.DnsService) { HoverText = DescribeNamedItself(name, testReport.ProviderOfThatName, testedAt) }
                     : notKnown
                 : new PathStop("Quad9", PathStopKind.DnsService) { HoverText = DescribeQuad9AnsweredATest(testedAt) };
+        string? whatTheAnsweringStopDoes = hasInternetAccess ? AnswersAndPassesOn : null;
         return new LookupPathLine(
             row.ConnectionName,
             row.Category,
             orderNumber,
             [fromThisPc, beyond],
             [
-                new PathStop(row.ProviderLabel, PathStopKind.LocalNetwork)
+                new PathStop(label, PathStopKind.LocalNetwork)
                 {
-                    HoverText = JoinLines(DescribeAddressesByKind(row), DescribeHowTheDnsServersWereSet(row, string.Empty)),
+                    Place = place,
+                    WhatItDoes = whatTheAnsweringStopDoes,
+                    HoverText = JoinLines(
+                        DescribeAddressesByKind(row),
+                        DescribeHowTheDnsServersWereSet(row, string.Empty),
+                        whatTheAnsweringStopDoes is null ? string.Empty : "Answers these lookups and passes them on."),
                 },
                 dnsService,
             ])
         {
             StartHoverText = startHoverText,
         };
+    }
+
+    /// <summary>What a stop does, as a sentence of its own for a hover text; empty for nothing known.</summary>
+    private static string DescribeAsASentence(string? whatTheStopDoes)
+    {
+        return whatTheStopDoes is null ? string.Empty : $"{Capitalize(whatTheStopDoes)}.";
+    }
+
+    /// <summary>The connection's default gateway addresses, a line for each kind that has one.</summary>
+    private static string DescribeDefaultGatewaysByKind(HomeEvidenceRow row)
+    {
+        return JoinLines(
+            row.Ipv4DefaultGateways.Count > 0 ? $"{HomeDescriber.Ipv4DefaultGatewayLabel}: {string.Join(", ", row.Ipv4DefaultGateways)}" : string.Empty,
+            row.Ipv6DefaultGateways.Count > 0 ? $"{HomeDescriber.Ipv6DefaultGatewayLabel}: {string.Join(", ", row.Ipv6DefaultGateways)}" : string.Empty);
     }
 
     /// <summary>The hover text of an end that is not known: Windows holds only the address of the stop before it.</summary>
@@ -625,17 +769,21 @@ public static class LookupPathDescriber
         }
 
         // Without a VPN or a rule asked first, the first row is the person's own.
+        // Where the first stop only passes lookups on, Windows' setting covers the
+        // whole way and the sentence speaks of the whole way, as it did before the
+        // stop was drawn: "all the way" is still true with a router in between.
         LookupPathLine ownLine = lines[0];
-        if (ownLine.Stops.Count == 1)
+        if (ownLine.Stops[0].Kind == PathStopKind.OnTheWay)
         {
-            string provider = ownLine.Stops[0].Label;
+            PathStop end = ownLine.Stops[^1];
+            string provider = end.Label;
             return
             [
                 ownLine.Stretches[0] switch
                 {
                     PathStretchMark.Encrypted => $"Encrypted from this PC all the way to {provider}.",
                     PathStretchMark.EncryptedWithFallback => $"Encrypted from this PC to {provider}, unless Windows falls back to unencrypted DNS.",
-                    PathStretchMark.Readable => ownLine.Stops[0].Kind == PathStopKind.DnsService
+                    PathStretchMark.Readable => end.Kind == PathStopKind.DnsService
                         ? $"Readable from this PC all the way to {provider}."
                         : "Readable from this PC to a DNS server that is not recognized.",
                     _ => "How lookups leave this PC could not be confirmed.",
@@ -646,7 +794,7 @@ public static class LookupPathDescriber
         // A first stop on the local network. What lies beyond it comes from the test.
         // One short line (request 17, part D): the time of the test and the name the
         // DNS service gives itself are in the hover text and on Details, not here.
-        string stop = ownRow.ProviderLabel.StartsWith("Your router", StringComparison.Ordinal) ? "your router" : "the server on your network";
+        string stop = ownLine.Stops[0].Place == PathStopPlace.Router ? "your router" : "the DNS server on your network";
         string asFarAsTheStop = ownLine.Stretches[0] switch
         {
             PathStretchMark.Encrypted => $"Encrypted from this PC as far as {stop}.",

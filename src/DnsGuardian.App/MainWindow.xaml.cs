@@ -763,13 +763,34 @@ public sealed partial class MainWindow : Window
         // Back is the title bar's own button. It says where it leads.
         backButtonName = $"Back to {DescribePageTitle(pagesBehindCurrentPage.Count > 0 ? pagesBehindCurrentPage[^1] : AppPage.Home)}";
 
+        // The page's name is said first and Back after it, on every way to a page: a
+        // screen reader speaks what it is told in the order it is told. In build
+        // 0.1.1164.0 the name was said last, and it cut off the reading of Back
+        // whenever the focus had been put on Back just before (draft 26 of the
+        // acceptance run: only "Details" was heard on going back).
+        if (page != pageLeft)
+        {
+            AnnouncePageToScreenReader(page);
+        }
+
         isFocusHeldOnBackWhileThePageChanges = false;
         if (!isHome && pageLeft != AppPage.Home && titleBarBackButton is not null)
         {
             // Named for the new page before it takes the focus, or a screen reader
             // would read where Back led from the page being left.
+            bool wasFocusOnBackAlready = Content.XamlRoot is XamlRoot rootBeforeTheChange
+                && ReferenceEquals(FocusManager.GetFocusedElement(rootBeforeTheChange), titleBarBackButton);
             AutomationProperties.SetName(titleBarBackButton, backButtonName);
             MoveFocusTo(titleBarBackButton);
+
+            // Where Back had the focus already (Enter on Back, Backspace, Alt+Left),
+            // nothing moves, and a screen reader would not read Back with its new
+            // name: it is told that the focus is there.
+            if (wasFocusOnBackAlready)
+            {
+                FrameworkElementAutomationPeer.FromElement(titleBarBackButton)?.RaiseAutomationEvent(AutomationEvents.AutomationFocusChanged);
+            }
+
             isFocusHeldOnBackWhileThePageChanges = Content.XamlRoot is XamlRoot xamlRoot
                 && ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), titleBarBackButton);
         }
@@ -830,11 +851,6 @@ public sealed partial class MainWindow : Window
         }
 
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
-
-        if (page != pageLeft)
-        {
-            AnnouncePageToScreenReader(page);
-        }
 
         if (isHome)
         {
@@ -2023,13 +2039,12 @@ public sealed partial class MainWindow : Window
                 Grid.SetColumn(stretch, (index * 2) + 2);
                 row.Children.Add(stretch);
 
-                // The last stop is the DNS service, with the mark its lookups earn; a
-                // stop before it is the router or a server on the local network.
-                // That stop has the glyph of a box on the network (E8CE), as in the
-                // drawings: the Ethernet glyph would repeat the row's own start.
+                // The last stop is the DNS service, with the mark its lookups earn; the
+                // stop before it is the first stop on the network, with a picture for
+                // what it is (FindFirstStopGlyph).
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
-                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph("\uE8CE", PathIconSize * textScale);
+                FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph(FindFirstStopGlyph(stop.Place), PathIconSize * textScale);
                 FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale, stop.HoverText);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);
@@ -2039,6 +2054,23 @@ public sealed partial class MainWindow : Window
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// The picture of the first stop on the network, from Windows' own icon font. The
+    /// router keeps the box on the network it had (E8CE): the Ethernet glyph would
+    /// repeat the row's own start. A DNS server that is not the router is a computer
+    /// beside its screen (E977), as in the owner's drawing of 2026-12-13. "This
+    /// network", which no drawing shows, is several points joined (F0B9): no one device.
+    /// </summary>
+    private static string FindFirstStopGlyph(PathStopPlace? place)
+    {
+        return place switch
+        {
+            PathStopPlace.DnsServerOnTheNetwork => "\uE977",
+            PathStopPlace.ThisNetwork => "\uF0B9",
+            _ => "\uE8CE",
+        };
     }
 
     /// <summary>

@@ -88,6 +88,30 @@ public static class DnsExplainer
             || (firstByte == 100 && secondByte >= 64 && secondByte <= 127);
     }
 
+    /// <summary>
+    /// True for an address a home or office network gives its own devices: the private
+    /// ranges and link-local addresses. Unlike <see cref="IsLocalNetworkAddress"/> it
+    /// leaves out 100.64.0.0/10, which is a provider's network and not the person's.
+    /// A default gateway at such an address is taken for the router.
+    /// </summary>
+    public static bool IsPrivateOrLinkLocalAddress(IPAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return address.IsIPv6LinkLocal || address.IsIPv6UniqueLocal || address.IsIPv6SiteLocal;
+        }
+
+        byte[] addressBytes = address.GetAddressBytes();
+        byte firstByte = addressBytes[0];
+        byte secondByte = addressBytes[1];
+        return firstByte == 10
+            || (firstByte == 172 && secondByte >= 16 && secondByte <= 31)
+            || (firstByte == 192 && secondByte == 168)
+            || (firstByte == 169 && secondByte == 254);
+    }
+
     /// <summary>Between the short paragraphs of "What this means": an empty line.</summary>
     private const string ParagraphBreak = "\n\n";
 

@@ -2270,6 +2270,56 @@ section holds.
       there; nothing moves it into the new page until the person does.
     - No right-click menu for going back.
 
+76. **The path in Home's strip: always three parts on the person's own connections
+    (owner, 2026-12-13; drawing `artifacts/concepts/d-path-three-parts.png`, column
+    "Proposed").**
+    - Every row of a Wi-Fi, Ethernet or cellular connection is drawn as the
+      connection, the first stop on the network, and the DNS service, with a mark on
+      each of the two stretches. The shape no longer changes with the state. A VPN's
+      row and a rule's row are as before, without a middle stop.
+    - The first stop, from the connection's DNS servers and its default gateway:
+      "Your router" (a DNS server is the gateway); "A DNS server on your network" (a
+      DNS server at a local-network address that is not the gateway; it was called
+      "Your router", which was wrong); and with no DNS server on the local network,
+      "Your router" when the gateway is at a private or link-local address, "This
+      network" when there is no gateway or it is not at such an address (100.64.0.0/10
+      included). The IPv4 gateway decides when there is one, because an IPv6 gateway
+      is at a link-local address on every network. Where an organization likely runs
+      the PC nothing is called "your router", as elsewhere in the app.
+    - Pictures: the router keeps its picture; a DNS server that is not the router is a
+      computer beside its screen, as in the drawing; "This network" is several points
+      joined.
+    - The first stretch is marked as before (lock, lock with fallback, eye, not
+      known). The second: the same mark where lookups go straight to a provider,
+      because Windows' setting covers the whole way; from Quad9's test or what the
+      service names itself where the stop is a DNS server, otherwise not known. The
+      end mark and the top mark keep their rules.
+    - Hover text and the spoken description say what the stop does: "passes these
+      lookups on and cannot read them" (with ", unless Windows falls back to
+      unencrypted DNS" where fallback is allowed), "passes these lookups on and can
+      read them", or "answers them and passes them on". Nothing is said of the stop
+      while Windows reports no Internet access. The hover text of a stop that passes
+      lookups on gives the gateway's address; of one that answers, the DNS servers'
+      addresses, as before.
+    - Sentences under the strip: unchanged where they were true with the stop drawn
+      ("Encrypted from this PC all the way to Quad9.", "Readable from this PC all the
+      way to Cloudflare.", "Readable as far as your router. …"). Changed: "the server
+      on your network" is "the DNS server on your network"; and the reason on the card
+      with `Use Quad9` says "Quad9 already answers through a DNS server on your
+      network. Set here too, it stays if that server changes, and lookups leave this
+      PC encrypted." where the DNS server is not the router.
+    - A connection with both a DNS server on the network and a provider's: the stop
+      is the local server alone ("Your router", not "Quad9 and your router" as
+      before), the first stretch carries the weaker setting, and the end is not taken
+      from the settings.
+    - Details: each connection card has a row "IPv4 default gateway" and "IPv6 default
+      gateway", after the DNS servers, each only when Windows holds one.
+    - Not changed here, and still saying "your router" for any DNS server at a
+      local-network address: the label on Details' connection cards, Home's and
+      Details' sentences about where lookups go, History, notifications, and the
+      sentences of Quad9's test. History and notifications cannot know the gateway,
+      which is not stored.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

@@ -219,7 +219,17 @@ rights. Nothing else is read: no list
 of running programs or services, no installed apps, no driver files, and nothing that
 needs administrator rights. The adapter's name is never used to guess a product.
 
-Both are shown on this PC only, kept in memory while the app runs, and written nowhere:
+A third thing is read with a connection's DNS servers (owner, 2026-12-13): the address of
+its default gateway, by IPv4 and IPv6, as Windows holds it. It tells the app whether a
+DNS server is the router or another device on the network, and what to call the first
+stop on the network where lookups go straight to a provider. The gateway only: no
+address of this PC is read for it. It is shown on Details, in the row "IPv4 default
+gateway" or "IPv6 default gateway" of the connection's card, and in the hover text of
+Home's strip. It is not stored: no file the app writes has a place for it, which a test
+checks. It is in History or a notification only where the same address is there already
+as a DNS server, as a router's is on most home networks.
+
+All of these are shown on this PC only, kept in memory while the app runs, and written nowhere:
 not to the change history and not to the preferences. The one exception is the
 notification above, which Windows keeps in its notification center. The change history
 gained one yes-or-no value per adapter, whether it was a VPN or virtual network when it

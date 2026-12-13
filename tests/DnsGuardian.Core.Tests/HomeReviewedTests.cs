@@ -34,7 +34,7 @@ public sealed class HomeReviewedTests
         isOperational: true,
         TestAdapters.HardwareEthernet,
         displayName: "Ethernet",
-        ipv4DnsServers: [Router]) with { Ipv4InterfaceMetric = 25 };
+        ipv4DnsServers: [Router]) with { Ipv4InterfaceMetric = 25, Ipv4DefaultGateways = [Router] };
 
     private static readonly NetworkAdapterDnsConfiguration EthernetWithCloudflareUnencrypted = TestAdapters.Create(
         isOperational: true,

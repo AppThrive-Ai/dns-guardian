@@ -35,6 +35,40 @@ public enum EvidenceLineKind
 }
 
 /// <summary>
+/// The first stop on the network for the lookups of one of the person's own
+/// connections, as far as Windows' settings say: what the middle of the connection's
+/// row in Home's strip stands for (owner, 2026-12-13).
+/// </summary>
+public enum HomeFirstStopKind
+{
+    /// <summary>Not worked out: a VPN or virtual network, whose row has no middle stop.</summary>
+    None = 0,
+
+    /// <summary>A DNS server of the connection is its default gateway: the router answers lookups.</summary>
+    RouterAnswers = 1,
+
+    /// <summary>
+    /// A DNS server of the connection is at an address of the local network and is not
+    /// its default gateway: another device on the network answers lookups.
+    /// </summary>
+    DnsServerOnTheNetworkAnswers = 2,
+
+    /// <summary>
+    /// No DNS server is on the local network, and the default gateway is at a private
+    /// or link-local address: lookups go to a provider through the router, which
+    /// passes them on.
+    /// </summary>
+    RouterPassesOn = 3,
+
+    /// <summary>
+    /// No DNS server is on the local network, and there is no default gateway or it is
+    /// not at a private or link-local address (a provider's own network, such as
+    /// 100.64.0.0/10): lookups are passed on by the network the connection leads to.
+    /// </summary>
+    ThisNetworkPassesOn = 4,
+}
+
+/// <summary>
 /// What stands at the far end of the line from "This PC": it chooses the icon drawn there.
 /// </summary>
 public enum HomeDestinationKind
@@ -165,6 +199,15 @@ public sealed record HomeEvidenceRow(
 
     /// <summary>How the IPv6 DNS servers were set, as a sentence, or empty when Windows does not say.</summary>
     public string HowIpv6DnsServersWereSet { get; init; } = string.Empty;
+
+    /// <summary>The first stop on the network for this connection's lookups; <see cref="HomeFirstStopKind.None"/> for a VPN or virtual network.</summary>
+    public HomeFirstStopKind FirstStop { get; init; }
+
+    /// <summary>The addresses of the connection's IPv4 default gateway as Windows holds them. For Details and the hover text on Home's strip; never stored.</summary>
+    public IReadOnlyList<string> Ipv4DefaultGateways { get; init; } = [];
+
+    /// <summary>The addresses of the connection's IPv6 default gateway as Windows holds them.</summary>
+    public IReadOnlyList<string> Ipv6DefaultGateways { get; init; } = [];
 
     /// <summary>A sentence under the facts on Details, or empty.</summary>
     public string Note { get; init; } = string.Empty;
@@ -1526,6 +1569,11 @@ public static class HomeDescriber
         }
 
         facts.AddRange(serverFacts);
+
+        // The default gateway, by kind as the DNS servers are, so that the address
+        // Home's strip judges by is not only in a hover text (owner, 2026-12-13).
+        List<HomeConnectionFact> gatewayFacts = DescribeDefaultGatewaysByKind(adapter.Configuration);
+        facts.AddRange(gatewayFacts);
         facts.Add(new HomeConnectionFact("Encryption", row.SettingWithoutConnectionName.TrimEnd('.')));
 
         // A screen reader hears the servers split the same way: the sentence's last
@@ -1537,9 +1585,17 @@ public static class HomeDescriber
             spokenSentence = spokenSentence[..^addressesAtTheEnd.Length] + " " + string.Join(" ", serverFacts.Select(fact => $"{fact.Label}: {fact.Value}"));
         }
 
+        if (gatewayFacts.Count > 0)
+        {
+            spokenSentence = $"{spokenSentence.TrimEnd()} {string.Join(" ", gatewayFacts.Select(fact => $"{fact.Label}: {fact.Value}"))}";
+        }
+
         return rowWithAccess with
         {
             Facts = facts,
+            FirstStop = isVpnOrVirtualNetwork ? HomeFirstStopKind.None : DescribeFirstStop(adapter),
+            Ipv4DefaultGateways = adapter.Configuration.Ipv4DefaultGateways.Select(gateway => gateway.ToString()).ToList(),
+            Ipv6DefaultGateways = adapter.Configuration.Ipv6DefaultGateways.Select(gateway => gateway.ToString()).ToList(),
             AdapterDescription = adapter.Configuration.AdapterDescription,
             Ipv4DnsServers = adapter.GetDnsServers(AddressFamily.InterNetwork).Where(server => !server.IsWindowsPlaceholderAddress).Select(server => server.ServerAddress.ToString()).ToList(),
             Ipv6DnsServers = adapter.GetDnsServers(AddressFamily.InterNetworkV6).Where(server => !server.IsWindowsPlaceholderAddress).Select(server => server.ServerAddress.ToString()).ToList(),
@@ -1549,6 +1605,77 @@ public static class HomeDescriber
             // Not said for a VPN or virtual network, as on its card on Home.
             SpokenSentence = isVpnOrVirtualNetwork ? spokenSentence : $"{spokenSentence} {rowWithAccess.InternetAccessText}.",
         };
+    }
+
+    /// <summary>The label of the row with a connection's IPv4 default gateway, as Windows Settings names it.</summary>
+    public const string Ipv4DefaultGatewayLabel = "IPv4 default gateway";
+
+    /// <summary>The label of the row with a connection's IPv6 default gateway.</summary>
+    public const string Ipv6DefaultGatewayLabel = "IPv6 default gateway";
+
+    /// <summary>
+    /// A connection's default gateway as data, a row for each kind that has one. No
+    /// row when Windows holds none of that kind.
+    /// </summary>
+    private static List<HomeConnectionFact> DescribeDefaultGatewaysByKind(NetworkAdapterDnsConfiguration configuration)
+    {
+        List<HomeConnectionFact> facts = [];
+        foreach ((string label, IReadOnlyList<IPAddress> gateways) in new[]
+        {
+            (Ipv4DefaultGatewayLabel, configuration.Ipv4DefaultGateways),
+            (Ipv6DefaultGatewayLabel, configuration.Ipv6DefaultGateways),
+        })
+        {
+            if (gateways.Count > 0)
+            {
+                facts.Add(new HomeConnectionFact(label, $"{JoinWithAnd(gateways.Select(gateway => gateway.ToString()).ToList())}."));
+            }
+        }
+
+        return facts;
+    }
+
+    /// <summary>
+    /// The first stop on the network for a connection's lookups, from its DNS servers
+    /// and its default gateway alone (owner, 2026-12-13). Nothing is sent to find out.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A DNS server at an address of the local network answers lookups there. It is
+    /// the router only when it is the connection's default gateway; before this it was
+    /// called "your router" whatever it was, which is wrong for a DNS server the person
+    /// or the network runs on another device.
+    /// </para>
+    /// <para>
+    /// With no DNS server on the local network, lookups go straight to the servers
+    /// Windows holds, through whatever the connection leads to first. That is called
+    /// the router only when the default gateway is at a private or link-local address.
+    /// The IPv4 gateway decides when there is one: an IPv6 gateway is at a link-local
+    /// address on every network, a provider's own included, and so tells nothing.
+    /// </para>
+    /// </remarks>
+    internal static HomeFirstStopKind DescribeFirstStop(ObservedNetworkAdapter adapter)
+    {
+        NetworkAdapterDnsConfiguration configuration = adapter.Configuration;
+        List<IPAddress> dnsServersOnTheNetwork = adapter.GetDnsServers(AddressFamily.InterNetwork)
+            .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
+            .Where(server => !server.IsWindowsPlaceholderAddress && DnsExplainer.IsLocalNetworkAddress(server.ServerAddress))
+            .Select(server => server.ServerAddress)
+            .ToList();
+        List<IPAddress> gateways = [.. configuration.Ipv4DefaultGateways, .. configuration.Ipv6DefaultGateways];
+        if (dnsServersOnTheNetwork.Count > 0)
+        {
+            return dnsServersOnTheNetwork.Any(gateways.Contains)
+                ? HomeFirstStopKind.RouterAnswers
+                : HomeFirstStopKind.DnsServerOnTheNetworkAnswers;
+        }
+
+        IReadOnlyList<IPAddress> gatewaysThatDecide = configuration.Ipv4DefaultGateways.Count > 0
+            ? configuration.Ipv4DefaultGateways
+            : configuration.Ipv6DefaultGateways;
+        return gatewaysThatDecide.Any(DnsExplainer.IsPrivateOrLinkLocalAddress)
+            ? HomeFirstStopKind.RouterPassesOn
+            : HomeFirstStopKind.ThisNetworkPassesOn;
     }
 
     /// <summary>Said of DNS servers a connection is given by name-resolution rules, not by its own settings.</summary>

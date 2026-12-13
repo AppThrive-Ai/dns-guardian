@@ -22,6 +22,10 @@ public sealed class LookupPathTests
 {
     private static readonly DateTimeOffset ObservationTime = new(2026, 12, 10, 11, 17, 0, TimeSpan.Zero);
     private static readonly IPAddress Quad9Address = IPAddress.Parse("9.9.9.9");
+
+    // The router of the home network in these tests: the default gateway of Ethernet 2,
+    // and its DNS server where the network's own DNS is used.
+    private static readonly IPAddress RouterAddress = IPAddress.Parse("192.168.10.1");
     private static readonly string[] LabelsOfDifferentProviders = ["Quad9", "Cloudflare", "Not known", "Its own DNS"];
     private static readonly string[] TheTwoCaptions = [Quad9ProtocolTest.CaptionUnderEveryResult, Quad9ProtocolTest.CaptionAboutForgedAnswers];
 
@@ -29,7 +33,7 @@ public sealed class LookupPathTests
         isOperational: true,
         TestAdapters.HardwareEthernet,
         displayName: "Ethernet 2",
-        ipv4DnsServers: [IPAddress.Parse("192.168.10.1")]) with { Ipv4InterfaceMetric = 25 };
+        ipv4DnsServers: [IPAddress.Parse("192.168.10.1")]) with { Ipv4InterfaceMetric = 25, Ipv4DefaultGateways = [RouterAddress] };
 
     private static readonly NetworkAdapterDnsConfiguration EthernetWithQuad9 = CreateEthernetWithQuad9(allowsFallback: false);
 
@@ -70,18 +74,24 @@ public sealed class LookupPathTests
     }
 
     [Fact]
-    public void WithQuad9SetOnThisPc_ThereIsNoStopBetween_AndNothingNeedsTheTest()
+    public void WithQuad9SetOnThisPc_TheRouterIsDrawnPassingLookupsOn_AndNothingNeedsTheTest()
     {
         LookupPathStrip strip = Describe([EthernetWithQuad9], testReport: null);
 
+        // The same shape as every row of a connection of the person's own: the
+        // connection, the first stop on the network, the DNS service (owner,
+        // 2026-12-13). Windows' setting covers the whole way, so both stretches carry
+        // its mark.
         LookupPathLine line = Assert.Single(strip.Lines);
-        Assert.Equal([PathStretchMark.Encrypted], line.Stretches);
-        Assert.Equal([new PathStop("Quad9", PathStopKind.DnsService)], WithoutHoverText(line.Stops));
+        Assert.Equal([PathStretchMark.Encrypted, PathStretchMark.Encrypted], line.Stretches);
+        Assert.Equal([new PathStop("Your router", PathStopKind.OnTheWay), new PathStop("Quad9", PathStopKind.DnsService)], WithoutHoverText(line.Stops));
+        Assert.Equal(PathStopPlace.Router, line.Stops[0].Place);
+        Assert.Equal(PathEndMark.Encrypted, line.EndMark);
         // The sentence would only repeat the header, "Lookups go to Quad9, encrypted."
         // (request 17, part D). It is kept for a window too narrow for the drawing.
         Assert.Empty(strip.Explainer);
         Assert.Equal(["Encrypted from this PC all the way to Quad9."], strip.ExplainerInPlaceOfTheDrawing);
-        Assert.Equal("Ethernet 2: encrypted to Quad9.", strip.SpokenSentence);
+        Assert.Equal("Ethernet 2: encrypted to Your router, which passes these lookups on and cannot read them, then encrypted to Quad9.", strip.SpokenSentence);
     }
 
     [Fact]
@@ -89,7 +99,9 @@ public sealed class LookupPathTests
     {
         LookupPathStrip strip = Describe([CreateEthernetWithQuad9(allowsFallback: true)], testReport: null);
 
-        Assert.Equal([PathStretchMark.EncryptedWithFallback], strip.Lines[0].Stretches);
+        Assert.Equal([PathStretchMark.EncryptedWithFallback, PathStretchMark.EncryptedWithFallback], strip.Lines[0].Stretches);
+        Assert.Equal("passes these lookups on and cannot read them, unless Windows falls back to unencrypted DNS", strip.Lines[0].Stops[0].WhatItDoes);
+        Assert.Equal(PathEndMark.EncryptedWithFallback, strip.Lines[0].EndMark);
         Assert.Equal("Encrypted from this PC to Quad9, unless Windows falls back to unencrypted DNS.", strip.Sentence);
     }
 
@@ -164,7 +176,11 @@ public sealed class LookupPathTests
         Assert.Equal("Ethernet 2", strip.Lines[1].StartLabel);
         Assert.Equal(AdapterCategory.PhysicalEthernet, strip.Lines[1].StartCategory);
         Assert.Equal(2, strip.Lines[1].OrderNumber);
-        Assert.Equal([PathStretchMark.Encrypted], strip.Lines[1].Stretches);
+        // The person's own connection keeps its three parts beside a VPN; the VPN's
+        // row has no middle stop.
+        Assert.Equal([PathStretchMark.Encrypted, PathStretchMark.Encrypted], strip.Lines[1].Stretches);
+        Assert.Equal(["Your router", "Quad9"], strip.Lines[1].Stops.Select(stop => stop.Label));
+        Assert.Single(strip.Lines[0].Stops);
         Assert.Equal(PathEndMark.Encrypted, strip.Lines[1].EndMark);
 
         Assert.Equal(
@@ -180,7 +196,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetWithQuad9, Tunnel], testReport: null);
 
         Assert.Equal(
-            "First, WireGuard Tunnel: inside the VPN to Its own DNS. Next, Ethernet 2: encrypted to Quad9. "
+            "First, WireGuard Tunnel: inside the VPN to Its own DNS. Next, Ethernet 2: encrypted to Your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
             + "Windows asks WireGuard Tunnel first, then Ethernet 2. DNS Guardian cannot see inside this VPN.",
             strip.SpokenSentence);
     }
@@ -457,7 +473,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps));
 
         Assert.Equal(
-            "Ethernet 2: readable by others to Your router, then encrypted to Quad9. Readable as far as your router. Encrypted from there to Quad9.",
+            "Ethernet 2: readable by others to Your router, which answers them and passes them on, then encrypted to Quad9. Readable as far as your router. Encrypted from there to Quad9.",
             strip.SpokenSentence);
     }
 
@@ -488,7 +504,7 @@ public sealed class LookupPathTests
             displayName: "Ethernet 2",
             ipv4DnsServers: [Quad9Address],
             dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(Quad9Address, "https://dns.quad9.net/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: allowsFallback)],
-            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25 };
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25, Ipv4DefaultGateways = [RouterAddress] };
     }
 
     // ---- Hover text on the strip's pictures (owner, 2026-12-10) ---------------------------
@@ -500,7 +516,7 @@ public sealed class LookupPathTests
         LookupPathLine line = Assert.Single(Describe([EthernetOnRouter], testReport: null).Lines);
 
         Assert.Equal(Lines("Ethernet 2", "Test adapter description", "DNS servers: Provided by the network."), line.StartHoverText);
-        Assert.Equal(Lines("IPv4: 192.168.10.1", "Provided by the network."), line.Stops[0].HoverText);
+        Assert.Equal(Lines("IPv4: 192.168.10.1", "Provided by the network.", "Answers these lookups and passes them on."), line.Stops[0].HoverText);
         Assert.Equal("Which DNS service answers behind this stop is not known from this PC.", line.Stops[1].HoverText);
     }
 
@@ -523,7 +539,8 @@ public sealed class LookupPathTests
     {
         LookupPathLine line = Assert.Single(Describe([EthernetWithQuad9], testReport: null).Lines);
 
-        Assert.Equal(Lines("Quad9", "IPv4: 9.9.9.9"), line.Stops[0].HoverText);
+        Assert.Equal(Lines("IPv4 default gateway: 192.168.10.1", "Passes these lookups on and cannot read them."), line.Stops[0].HoverText);
+        Assert.Equal(Lines("Quad9", "IPv4: 9.9.9.9"), line.Stops[1].HoverText);
         Assert.Equal(Lines("Ethernet 2", "Test adapter description", "DNS servers: Set manually on this PC."), line.StartHoverText);
     }
 
@@ -570,7 +587,7 @@ public sealed class LookupPathTests
 
     private static List<PathStop> WithoutHoverText(IReadOnlyList<PathStop> stops)
     {
-        return stops.Select(stop => stop with { HoverText = null }).ToList();
+        return stops.Select(stop => stop with { HoverText = null, Place = null, WhatItDoes = null }).ToList();
     }
 
     private static Quad9TestReport Test(Quad9TestOutcome outcome)

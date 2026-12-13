@@ -39,7 +39,8 @@ public static class NetworkAdapterDnsReader
 
     private static NetworkAdapterDnsConfiguration ReadAdapter(NetworkInterface networkInterface, Guid adapterId)
     {
-        IPAddressCollection effectiveDnsServers = networkInterface.GetIPProperties().DnsAddresses;
+        IPInterfaceProperties interfaceProperties = networkInterface.GetIPProperties();
+        IPAddressCollection effectiveDnsServers = interfaceProperties.DnsAddresses;
 
         InterfaceDnsSettings? ipv4Settings = InterfaceDnsSettingsReader.TryRead(adapterId, AddressFamily.InterNetwork);
         InterfaceDnsSettings? ipv6Settings = InterfaceDnsSettingsReader.TryRead(adapterId, AddressFamily.InterNetworkV6);
@@ -64,7 +65,23 @@ public static class NetworkAdapterDnsReader
             Ipv4InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetwork),
             Ipv6InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetworkV6),
             IsMadeByWireGuardDriver = WireGuardDriverReader.IsMadeByWireGuardDriver(adapterId),
+            Ipv4DefaultGateways = SelectDefaultGateways(interfaceProperties.GatewayAddresses, AddressFamily.InterNetwork),
+            Ipv6DefaultGateways = SelectDefaultGateways(interfaceProperties.GatewayAddresses, AddressFamily.InterNetworkV6),
         };
+    }
+
+    /// <summary>
+    /// The adapter's default gateways of one address family, as Windows lists them with
+    /// the adapter's other addresses. The gateway only: no address of this PC is read
+    /// here. The unspecified address (0.0.0.0, ::), which Windows lists for a route
+    /// that has no gateway, is left out.
+    /// </summary>
+    private static List<IPAddress> SelectDefaultGateways(GatewayIPAddressInformationCollection gateways, AddressFamily addressFamily)
+    {
+        return gateways
+            .Select(gateway => gateway.Address)
+            .Where(address => address.AddressFamily == addressFamily && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any))
+            .ToList();
     }
 
     /// <summary>
