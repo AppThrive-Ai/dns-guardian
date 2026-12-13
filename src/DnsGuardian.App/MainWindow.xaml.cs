@@ -768,29 +768,29 @@ public sealed partial class MainWindow : Window
         // 0.1.1164.0 the name was said last, and it cut off the reading of Back
         // whenever the focus had been put on Back just before (draft 26 of the
         // acceptance run: only "Details" was heard on going back).
+        //
+        // Where Back has the focus already and stays shown (Enter on Back, Backspace,
+        // Alt+Left, a click on a card or on the breadcrumb), the focus does not move,
+        // and a screen reader reads nothing of Back, though Back now leads elsewhere.
+        // Telling it that the focus is there did not make Narrator read it (draft 27,
+        // build 0.1.1166.0), so in that case the app says where Back leads, after the
+        // page's name.
+        bool isBackShownOnBothPages = !isHome && pageLeft != AppPage.Home && titleBarBackButton is not null;
+        bool wasFocusOnBackAlready = isBackShownOnBothPages
+            && Content.XamlRoot is XamlRoot rootBeforeTheChange
+            && ReferenceEquals(FocusManager.GetFocusedElement(rootBeforeTheChange), titleBarBackButton);
         if (page != pageLeft)
         {
-            AnnouncePageToScreenReader(page);
+            AnnouncePageToScreenReader(page, whereBackLeadsWhenItIsNotRead: wasFocusOnBackAlready ? backButtonName : null);
         }
 
         isFocusHeldOnBackWhileThePageChanges = false;
-        if (!isHome && pageLeft != AppPage.Home && titleBarBackButton is not null)
+        if (isBackShownOnBothPages && titleBarBackButton is not null)
         {
             // Named for the new page before it takes the focus, or a screen reader
             // would read where Back led from the page being left.
-            bool wasFocusOnBackAlready = Content.XamlRoot is XamlRoot rootBeforeTheChange
-                && ReferenceEquals(FocusManager.GetFocusedElement(rootBeforeTheChange), titleBarBackButton);
             AutomationProperties.SetName(titleBarBackButton, backButtonName);
             MoveFocusTo(titleBarBackButton);
-
-            // Where Back had the focus already (Enter on Back, Backspace, Alt+Left),
-            // nothing moves, and a screen reader would not read Back with its new
-            // name: it is told that the focus is there.
-            if (wasFocusOnBackAlready)
-            {
-                FrameworkElementAutomationPeer.FromElement(titleBarBackButton)?.RaiseAutomationEvent(AutomationEvents.AutomationFocusChanged);
-            }
-
             isFocusHeldOnBackWhileThePageChanges = Content.XamlRoot is XamlRoot xamlRoot
                 && ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), titleBarBackButton);
         }
@@ -877,12 +877,19 @@ public sealed partial class MainWindow : Window
     /// button"). Said through the page's scrolling area, which is on screen on every
     /// page; a later page's name replaces one not yet spoken.
     /// </remarks>
-    private void AnnouncePageToScreenReader(AppPage page)
+    /// <param name="page">The page shown.</param>
+    /// <param name="whereBackLeadsWhenItIsNotRead">
+    /// Back's new name ("Back to Home") where a screen reader will not read Back by
+    /// itself, because the focus was on it already; null where it will. It is then
+    /// said after the page's name: "Details. Back to Home."
+    /// </param>
+    private void AnnouncePageToScreenReader(AppPage page, string? whereBackLeadsWhenItIsNotRead)
     {
+        string pageName = DescribePageTitle(page);
         FrameworkElementAutomationPeer.CreatePeerForElement(PageScrollViewer)?.RaiseNotificationEvent(
             AutomationNotificationKind.ActionCompleted,
             AutomationNotificationProcessing.ImportantMostRecent,
-            DescribePageTitle(page),
+            whereBackLeadsWhenItIsNotRead is null ? pageName : $"{pageName}. {whereBackLeadsWhenItIsNotRead}.",
             "DnsGuardianPageShown");
     }
 
@@ -3373,6 +3380,17 @@ public sealed partial class MainWindow : Window
         if (monitoringStep.NewChanges.Count > 0)
         {
             ShowRecentChanges();
+        }
+
+        // A result card that speaks of settings something else has since changed is
+        // closed: it would go on saying "Quad9 is set on Ethernet" (DnsChangeResultCard).
+        if (ChangeResultInfoBar.IsOpen
+            && DnsChangeResultCard.IsOutdatedBy(
+                monitoringStep.NewChanges,
+                observation.ManagementCandidates.Select(connection => connection.Configuration.AdapterId).ToHashSet()))
+        {
+            ChangeResultInfoBar.IsOpen = false;
+            ShowOneHomeCard();
         }
 
         if (monitoringStep.Notification is not null && appPreferences.ShowNotifications)

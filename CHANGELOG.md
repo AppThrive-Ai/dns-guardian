@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- From the pre-check on build 0.1.1166.0 (decision 137): the card with the result of a DNS change is closed when the connection's DNS settings are then changed elsewhere, as in Windows Settings; it had gone on saying "Quad9 is set". And where the focus is already on Back as a page changes, a screen reader now hears where Back leads as well as the page's name.
 - The card after a kept `Use Quad9` says "Windows reported Internet access after the change." It said "Windows still reports Internet access", which was no longer true when the connection dropped later while the card was still shown (owner decision 135).
 - From the pre-check on build 0.1.1164.0 (decision 134): a screen reader now hears the page's name and then the Back button on every way to a page. On going back it had heard only the page's name.
 - **The path on Home always has three parts (owner decision 133).** Each of your own connections is drawn as the connection, the first stop on your network, and the DNS service, also when Quad9 is set on this PC: the router no longer drops out of the picture. A DNS server on your network that is not your router is no longer called "Your router". Hover text and the screen-reader description say what the stop does with your lookups: passes them on and cannot read them, passes them on and can read them, or answers them and passes them on. Details shows each connection's default gateway. The app reads the gateway's address from Windows for this and does not store it.

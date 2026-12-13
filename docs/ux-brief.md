@@ -2260,7 +2260,9 @@ section holds.
     - When a page is shown, a screen reader is told its name: "DNS setting",
       "Details", "Technical details", "History", "Settings", and "Home" on coming
       back to Home (owner, 2026-12-13). Back alone says where the person came from,
-      not where they are.
+      not where they are. Where the focus is on Back already as the page changes,
+      a screen reader reads nothing of Back, so the app says it too: "Details. Back
+      to Home."
     - Home's strip card, which opens Details, is named "Details: the path a lookup
       takes" for a screen reader (it was "The path a lookup takes").
     - A page the person comes back to is where it was scrolled to. A page that is
@@ -2316,6 +2318,10 @@ section holds.
       from the settings.
     - Details: each connection card has a row "IPv4 default gateway" and "IPv6 default
       gateway", after the DNS servers, each only when Windows holds one.
+    - The gateway is read whenever the app reads the connections (a network or DNS
+      change, `Check again`, the window opened). A default route that changes with
+      nothing else happening is shown at the next reading (acceptance run on build
+      0.1.1166.0; accepted).
     - Not changed here, and still saying "your router" for any DNS server at a
       local-network address: the label on Details' connection cards, Home's and
       Details' sentences about where lookups go, History, notifications, and the
