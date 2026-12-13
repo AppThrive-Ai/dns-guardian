@@ -58,7 +58,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="PageColumn" Width="*" MaxWidth="900" />
                 </Grid.ColumnDefinitions>
-            <StackPanel x:Name="PagesPanel" Spacing="16">
+            <StackPanel x:Name="PagesPanel" Spacing="16" GettingFocus="OnPagesGettingFocus">
 
                 <!--
                     A page's title is a breadcrumb, as in Windows Settings (owner,

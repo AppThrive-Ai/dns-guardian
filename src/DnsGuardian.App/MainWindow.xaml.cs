@@ -203,6 +203,13 @@ public sealed partial class MainWindow : Window
     // True while one of the app's own questions is on screen.
     private bool isQuestionShown;
 
+    /// <summary>
+    /// True while one page gives way to another and the keyboard focus has been put on
+    /// Back for that time: nothing may then move the focus into the page
+    /// (<see cref="OnPagesGettingFocus"/>).
+    /// </summary>
+    private bool isFocusHeldOnBackWhileThePageChanges;
+
     // Space between the window and the edges of the work area when it opens at the
     // tray corner, in the units a person sees.
     private const int NotificationAreaCornerMargin = 12;
@@ -729,11 +736,31 @@ public sealed partial class MainWindow : Window
     /// <param name="page">The page to show.</param>
     /// <param name="isGoingBack">
     /// True when the page is one the person comes back to, by Back or by the breadcrumb.
-    /// It is then shown as it was left: scrolled to where it was, with the sections that
-    /// were open still open. A page that is opened starts at its top with its sections closed.
+    /// It is then scrolled to where it was. A page that is opened starts at its top.
+    /// Either way its sections are closed (owner, 2026-12-13).
     /// </param>
     private void ShowPage(AppPage page, bool isGoingBack = false)
     {
+        // The keyboard focus leaves the page before the page changes, and is kept out
+        // of it until the new page is laid out. Focus left on a control that is about
+        // to be hidden (the card that was chosen, anything Tab had reached) falls onto
+        // the first control of the page shown next; and the breadcrumb's list of steps
+        // (a WinUI ItemsRepeater) puts the focus on a neighboring step whenever the step
+        // that last had the focus is taken away, even when the focus has since gone
+        // elsewhere, and that step is replaced in turn. Either way the focus ended on a
+        // control of the new page and Windows scrolled that control into view: the page
+        // was not where it had just been put (seen in build 0.1.1162.0), and for a
+        // moment the focus was on a control of the page. Back is there to hold the
+        // focus whenever the page left is not Home; from Home it is not shown yet, the
+        // page opens at its top, and the focus is moved once Back is there (below).
+        isFocusHeldOnBackWhileThePageChanges = false;
+        if (page != AppPage.Home && currentPage != AppPage.Home && titleBarBackButton is not null)
+        {
+            MoveFocusTo(titleBarBackButton);
+            isFocusHeldOnBackWhileThePageChanges = Content.XamlRoot is XamlRoot xamlRoot
+                && ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), titleBarBackButton);
+        }
+
         HomePage.Visibility = page == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
         ChangeDnsPage.Visibility = page == AppPage.ChangeDns ? Visibility.Visible : Visibility.Collapsed;
         HistoryPage.Visibility = page == AppPage.History ? Visibility.Visible : Visibility.Collapsed;
@@ -748,13 +775,7 @@ public sealed partial class MainWindow : Window
         }
 
 
-        // A page opens with its sections closed, each time it is opened. A page the
-        // person comes back to is left as it was, or it would not be where it was
-        // scrolled to.
-        if (!isGoingBack)
-        {
-            CloseSectionsOf(page);
-        }
+        CloseSectionsOfEveryPage();
 
         // The breadcrumb: Home, the pages behind, this page. Its last step is the page's
         // name, and for a screen reader the control is the page's heading with that name.
@@ -819,6 +840,19 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Refuses a move of the keyboard focus into the page while one page gives way to
+    /// another and Back holds the focus (see <see cref="ShowPage"/>). Changes nothing
+    /// at any other time: Tab, a click and a screen reader move the focus as always.
+    /// </summary>
+    private void OnPagesGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
+    {
+        if (isFocusHeldOnBackWhileThePageChanges)
+        {
+            gettingFocusEventArguments.TryCancel();
+        }
+    }
+
+    /// <summary>
     /// Gives the title bar's Back button its name and tooltip, and the keyboard focus
     /// when a page has just been opened.
     /// </summary>
@@ -830,6 +864,9 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void NameAndFocusTitleBarBackButton()
     {
+        // The new page is laid out by now: the focus may go into it again.
+        isFocusHeldOnBackWhileThePageChanges = false;
+
         if (currentPage == AppPage.Home)
         {
             return;
@@ -974,42 +1011,30 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts the sections of one page as they are when the page is opened: closed, but
-    /// for the one group its page is for.
+    /// Closes the sections of every page, but for the one group its page is for. Called
+    /// whenever a page is shown, so a page never shows a section left open earlier,
+    /// whether it is opened or come back to (owner, 2026-12-13: "I don't see the point
+    /// of keeping them open").
     /// </summary>
     /// <remarks>
-    /// Only the page being opened. The sections of every page were closed here until
-    /// build 0.1.1161.0, and that closed the open section of the very page being left:
-    /// coming back to Details from Technical details found it closed, and the page,
-    /// now shorter, could not be put where it had been scrolled to.
+    /// Every page and not only the one shown: the sections of the page being left are
+    /// closed here while it is hidden, so nothing is seen folding when it is shown
+    /// again. A page that had a section open is shorter when the person comes back,
+    /// so it is then about where it was scrolled to, not exactly.
     /// </remarks>
-    private void CloseSectionsOf(AppPage page)
+    private void CloseSectionsOfEveryPage()
     {
-        switch (page)
+        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
         {
-            case AppPage.Details:
-                WhatThisMeansExpander.IsExpanded = false;
-                WhatYouCanDoExpander.IsExpanded = false;
-                WhenSettingsChangeExpander.IsExpanded = false;
-                break;
-            case AppPage.ChangeDns:
-                WhyOnlyQuad9Expander.IsExpanded = false;
-                break;
-            case AppPage.Settings:
-                NotificationsExpander.IsExpanded = false;
-                break;
-            case AppPage.TechnicalDetails:
-                // The one group that is open when its page opens: it is what the page is for.
-                DnsServersExpander.IsExpanded = true;
-                AdaptersExpander.IsExpanded = false;
-                break;
-            case AppPage.History:
-                foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
-                {
-                    changeRow.IsExpanded = false;
-                }
+            section.IsExpanded = false;
+        }
 
-                break;
+        // The one group that is open when its page is shown: it is what the page is for.
+        DnsServersExpander.IsExpanded = true;
+
+        foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
+        {
+            changeRow.IsExpanded = false;
         }
     }
 

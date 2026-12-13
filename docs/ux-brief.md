@@ -2257,9 +2257,13 @@ section holds.
       from Back to the breadcrumb's links and then into the page.
     - Home's strip card, which opens Details, is named "Details: the path a lookup
       takes" for a screen reader (it was "The path a lookup takes").
-    - A page the person comes back to is where it was scrolled to, with the sections
-      that were open still open. A page that is opened starts at its top with its
-      sections closed, as before.
+    - A page the person comes back to is where it was scrolled to. A page that is
+      opened starts at its top. Either way its sections are closed (owner,
+      2026-12-13: "I don't see the point of keeping them open"), so a page that had
+      a section open is shorter when the person comes back and is then about where
+      it was, not exactly.
+    - While one page gives way to another the keyboard focus is on Back and stays
+      there; nothing moves it into the new page until the person does.
     - No right-click menu for going back.
 
 ### Wording from the mock-ups
