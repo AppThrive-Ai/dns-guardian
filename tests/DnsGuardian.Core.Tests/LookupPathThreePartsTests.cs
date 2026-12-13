@@ -58,7 +58,7 @@ public sealed class LookupPathThreePartsTests
         Assert.Equal("Not known", line.Stops[1].Label);
         Assert.Equal("Readable as far as the DNS server on your network. How lookups travel after that is not known.", strip.Sentence);
         Assert.Equal(
-            "Ethernet: readable by others to A DNS server on your network, which answers them and passes them on, then not known how to Not known. "
+            "Ethernet: readable by others to a DNS server on your network, which answers them and passes them on, then on to a DNS service that is not known. "
             + "Readable as far as the DNS server on your network. How lookups travel after that is not known.",
             strip.SpokenSentence);
     }
@@ -135,7 +135,7 @@ public sealed class LookupPathThreePartsTests
         // The sentence under the strip still reads true with the stop drawn.
         Assert.Equal("Readable from this PC all the way to Cloudflare.", unencrypted.Sentence);
         Assert.Equal(
-            "Ethernet: readable by others to Your router, which passes these lookups on and can read them, then readable by others to Cloudflare. "
+            "Ethernet: readable by others to your router, which passes these lookups on and can read them, then readable by others to Cloudflare. "
             + "Readable from this PC all the way to Cloudflare.",
             unencrypted.SpokenSentence);
     }
@@ -178,6 +178,62 @@ public sealed class LookupPathThreePartsTests
         Assert.Equal("Your router", line.Stops[0].Label);
         Assert.All(line.Stretches, mark => Assert.Equal(PathStretchMark.NotKnown, mark));
         Assert.Null(line.Stops[0].WhatItDoes);
+    }
+
+    // ---- The row in words, for a screen reader (owner, 2026-12-13: "the ideal wording
+    // that makes things clear to the average user") ------------------------------------------
+
+    [Fact]
+    public void WithFallbackAllowed_TheSpokenRowSaysTheFallbackOnce_AtTheEnd()
+    {
+        NetworkAdapterDnsConfiguration withFallback = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [Cloudflare],
+            dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(Cloudflare, "https://cloudflare-dns.com/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: true)],
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4DefaultGateways = [Router] };
+
+        LookupPathLine line = DescribeOneRow(withFallback);
+
+        // It was "encrypted, with fallback allowed to Your router, …", which read as
+        // if the fallback were to the router.
+        Assert.Equal(
+            "Ethernet: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Cloudflare, unless Windows falls back to unencrypted DNS.",
+            line.SpokenSentence);
+    }
+
+    [Fact]
+    public void WhereNothingIsKnownOfAnyStretch_TheSpokenRowSaysSoOnce()
+    {
+        LookupPathLine line = Assert.Single(Describe([Ethernet([Router], gateways: [Router])], testReport: null, connectivityLevel: WindowsConnectivityLevel.None).Lines);
+
+        // It was "not known how to Your router, then not known how to Not reached."
+        Assert.Equal("Ethernet: how lookups travel is not known.", line.SpokenSentence);
+    }
+
+    [Fact]
+    public void BeyondAStopThatAnswers_TheSpokenRowNamesTheServiceWhenItIsKnown_AndSaysWhatIsNot()
+    {
+        NetworkAdapterDnsConfiguration onRouter = Ethernet([Router], gateways: [Router]);
+        Quad9TestReport quad9NotRecognized = new(Quad9TestOutcome.AnsweredNotRecognized, "A test sentence.", []);
+
+        Assert.Equal(
+            "Ethernet: readable by others to your router, which answers them and passes them on, then on to a DNS service that is not known.",
+            DescribeOneRow(onRouter).SpokenSentence);
+        Assert.Equal(
+            "Ethernet: readable by others to your router, which answers them and passes them on, then on to Quad9, though how is not known.",
+            Assert.Single(Describe([onRouter], quad9NotRecognized).Lines).SpokenSentence);
+    }
+
+    [Fact]
+    public void AServerThatIsNotRecognized_IsSaidInWords()
+    {
+        NetworkAdapterDnsConfiguration unrecognized = Ethernet([IPAddress.Parse("203.0.113.5")], gateways: [Router], source: DnsServerSource.ManuallyConfigured);
+
+        Assert.Equal(
+            "Ethernet: readable by others to your router, which passes these lookups on and can read them, then readable by others to a DNS server that is not recognized.",
+            DescribeOneRow(unrecognized).SpokenSentence);
     }
 
     [Fact]

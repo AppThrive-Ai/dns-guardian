@@ -113,7 +113,11 @@ public sealed record DnsChangeListRow(
             // A headline that is a sentence of its own ends with its full stop, and
             // no comma follows it (build 0.1.1147.0 said "… did not set it., Name-…").
             string origin = SayWithCommas(ConnectionAndOrigin);
-            string summary = Headline is null ? $"{AnsweredBefore} to {AnswersAfter}, {origin}."
+            // A connection seen for the first time has no "before": "Ethernet, first
+            // seen: Your router." It was "First seen to Your router, Ethernet, first
+            // seen.", which said "first seen" twice and "to" of nothing.
+            string summary = Headline is null
+                ? AddressesBefore is null ? $"{origin}: {AnswersAfter}." : $"{AnsweredBefore} to {AnswersAfter}, {origin}."
                 : Headline.EndsWith('.') ? $"{Headline} {origin}."
                 : $"{Headline}, {origin}.";
 

@@ -112,6 +112,13 @@ public sealed record PathStop(string Label, PathStopKind Kind)
     /// and the spoken description; null where nothing is known or for the DNS service.
     /// </summary>
     public string? WhatItDoes { get; init; }
+
+    /// <summary>
+    /// The stop as it is said inside a sentence, where <see cref="Label"/> would read
+    /// badly there: "your router" for "Your router", "a DNS service that is not known"
+    /// for "Not known". Null where the label is a name and is said as it stands.
+    /// </summary>
+    public string? SpokenLabel { get; init; }
 }
 
 /// <summary>One row of the strip: one way a lookup can go, from a connection, a stretch to each stop in turn.</summary>
@@ -159,23 +166,6 @@ public sealed record LookupPathLine(
     {
         get
         {
-            List<string> parts = [];
-            for (int index = 0; index < Stops.Count; index++)
-            {
-                string how = Stretches[index] switch
-                {
-                    PathStretchMark.Encrypted => "encrypted",
-                    PathStretchMark.EncryptedWithFallback => "encrypted, with fallback allowed",
-                    PathStretchMark.Readable => "readable by others",
-                    PathStretchMark.InsideVpn => "inside the VPN",
-                    PathStretchMark.InsideEncryptingVpn => "encrypted inside the VPN",
-                    PathStretchMark.ByRule => "by the rule",
-                    _ => "not known how",
-                };
-                string whatTheStopDoes = Stops[index].WhatItDoes is string whatItDoes ? $", which {whatItDoes}" : string.Empty;
-                parts.Add($"{how} to {Stops[index].Label}{whatTheStopDoes}");
-            }
-
             string orderWord = OrderNumber switch
             {
                 null => string.Empty,
@@ -183,6 +173,51 @@ public sealed record LookupPathLine(
                 2 => "Next, ",
                 _ => "Then, ",
             };
+
+            // Nothing known of any stretch, as without Internet access: said once and
+            // plainly, in place of "not known how to …, then not known how to …".
+            if (Stretches.All(mark => mark == PathStretchMark.NotKnown))
+            {
+                return $"{orderWord}{StartLabel}: how lookups travel is not known.";
+            }
+
+            List<string> parts = [];
+            int lastStretchWithFallback = -1;
+            for (int index = 0; index < Stops.Count; index++)
+            {
+                PathStop stop = Stops[index];
+                string where = stop.SpokenLabel ?? stop.Label;
+
+                // The possible fallback is said once, after the last stretch it applies
+                // to, and not inside each part of the sentence.
+                string? whatItDoes = stop.WhatItDoes == LookupPathDescriber.PassesOnAndCannotReadUnlessWindowsFallsBack
+                    ? LookupPathDescriber.PassesOnAndCannotRead
+                    : stop.WhatItDoes;
+                string whatTheStopDoes = whatItDoes is null ? string.Empty : $", which {whatItDoes}";
+                string part = Stretches[index] switch
+                {
+                    PathStretchMark.Encrypted or PathStretchMark.EncryptedWithFallback => $"encrypted to {where}{whatTheStopDoes}",
+                    PathStretchMark.Readable => $"readable by others to {where}{whatTheStopDoes}",
+                    PathStretchMark.InsideVpn => $"inside the VPN to {where}",
+                    PathStretchMark.InsideEncryptingVpn => $"encrypted inside the VPN to {where}",
+                    PathStretchMark.ByRule => $"by the rule to {where}",
+
+                    // Beyond a stop that answers, with nothing to tell how lookups go on.
+                    _ => stop.Kind == PathStopKind.NotKnown ? $"on to {where}" : $"on to {where}, though how is not known",
+                };
+                if (Stretches[index] == PathStretchMark.EncryptedWithFallback)
+                {
+                    lastStretchWithFallback = index;
+                }
+
+                parts.Add(part);
+            }
+
+            if (lastStretchWithFallback >= 0)
+            {
+                parts[lastStretchWithFallback] += ", unless Windows falls back to unencrypted DNS";
+            }
+
             return $"{orderWord}{StartLabel}: {string.Join(", then ", parts)}.";
         }
     }
@@ -342,7 +377,7 @@ public static class LookupPathDescriber
                 [DescribeVpnStretch(vpnAskedFirst)],
                 [didQuad9Answer
                     ? new PathStop("Quad9", PathStopKind.DnsService) { HoverText = DescribeQuad9AnsweredATest(testedAt) }
-                    : new PathStop("Its own DNS", PathStopKind.DnsService) { HoverText = DescribeProviderAndItsAddresses("Its own DNS", vpnAskedFirst) }])
+                    : new PathStop("Its own DNS", PathStopKind.DnsService) { SpokenLabel = "its own DNS", HoverText = DescribeProviderAndItsAddresses("Its own DNS", vpnAskedFirst) }])
             {
                 StartHoverText = DescribeVpnAtTheStart(vpnAskedFirst),
             });
@@ -354,7 +389,7 @@ public static class LookupPathDescriber
                 StartCategory: null,
                 hasSeveralRows ? 1 : null,
                 [PathStretchMark.ByRule],
-                [new PathStop(Capitalize(homeSummary.WhereTheRuleForEveryNameSends!), PathStopKind.DnsService)]));
+                [new PathStop(Capitalize(homeSummary.WhereTheRuleForEveryNameSends!), PathStopKind.DnsService) { SpokenLabel = homeSummary.WhereTheRuleForEveryNameSends }]));
         }
 
         bool isOwnConnectionAskedFirst = vpnAskedFirst is null && !isRuleAskedFirst;
@@ -377,7 +412,7 @@ public static class LookupPathDescriber
                 row.Category,
                 OrderNumber: null,
                 [DescribeVpnStretch(row)],
-                [new PathStop("Its own DNS", PathStopKind.DnsService) { HoverText = DescribeProviderAndItsAddresses("Its own DNS", row) }])
+                [new PathStop("Its own DNS", PathStopKind.DnsService) { SpokenLabel = "its own DNS", HoverText = DescribeProviderAndItsAddresses("Its own DNS", row) }])
             {
                 StartHoverText = DescribeVpnAtTheStart(row),
             });
@@ -555,10 +590,15 @@ public static class LookupPathDescriber
                     new PathStop(label, PathStopKind.OnTheWay)
                     {
                         Place = place,
+                        SpokenLabel = SayInsideASentence(label),
                         WhatItDoes = whatThePassingStopDoes,
                         HoverText = JoinLines(DescribeDefaultGatewaysByKind(row), DescribeAsASentence(whatThePassingStopDoes)),
                     },
-                    new PathStop(row.ProviderLabel, kind) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) },
+                    new PathStop(row.ProviderLabel, kind)
+                    {
+                        SpokenLabel = row.ProviderLabel == "Not recognized" ? "a DNS server that is not recognized" : null,
+                        HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row),
+                    },
                 ])
             {
                 StartHoverText = startHoverText,
@@ -578,7 +618,7 @@ public static class LookupPathDescriber
         // Behind a stop on the local network Windows holds no address of the DNS
         // service: the end is known from Quad9's test or from what the service names
         // itself, and the hover text says so and gives no address.
-        PathStop notKnown = new("Not known", PathStopKind.NotKnown) { HoverText = NotKnownFromThisPc };
+        PathStop notKnown = new("Not known", PathStopKind.NotKnown) { SpokenLabel = "a DNS service that is not known", HoverText = NotKnownFromThisPc };
         PathStop dnsService = !hasInternetAccess
             ? new PathStop(row.ProviderLabel, PathStopKind.NotKnown) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) }
             : !doesTheTestTellWhatLiesBeyond || testReport is null ? notKnown
@@ -597,6 +637,7 @@ public static class LookupPathDescriber
                 new PathStop(label, PathStopKind.LocalNetwork)
                 {
                     Place = place,
+                    SpokenLabel = SayInsideASentence(label),
                     WhatItDoes = whatTheAnsweringStopDoes,
                     HoverText = JoinLines(
                         DescribeAddressesByKind(row),
@@ -608,6 +649,12 @@ public static class LookupPathDescriber
         {
             StartHoverText = startHoverText,
         };
+    }
+
+    /// <summary>A first stop's label as it is said inside a sentence: "your router", "this network".</summary>
+    private static string SayInsideASentence(string label)
+    {
+        return char.ToLowerInvariant(label[0]) + label[1..];
     }
 
     /// <summary>What a stop does, as a sentence of its own for a hover text; empty for nothing known.</summary>

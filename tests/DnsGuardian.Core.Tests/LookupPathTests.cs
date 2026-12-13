@@ -91,7 +91,7 @@ public sealed class LookupPathTests
         // (request 17, part D). It is kept for a window too narrow for the drawing.
         Assert.Empty(strip.Explainer);
         Assert.Equal(["Encrypted from this PC all the way to Quad9."], strip.ExplainerInPlaceOfTheDrawing);
-        Assert.Equal("Ethernet 2: encrypted to Your router, which passes these lookups on and cannot read them, then encrypted to Quad9.", strip.SpokenSentence);
+        Assert.Equal("Ethernet 2: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9.", strip.SpokenSentence);
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetWithQuad9, Tunnel], testReport: null);
 
         Assert.Equal(
-            "First, WireGuard Tunnel: inside the VPN to Its own DNS. Next, Ethernet 2: encrypted to Your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
+            "First, WireGuard Tunnel: inside the VPN to its own DNS. Next, Ethernet 2: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
             + "Windows asks WireGuard Tunnel first, then Ethernet 2. DNS Guardian cannot see inside this VPN.",
             strip.SpokenSentence);
     }
@@ -270,7 +270,7 @@ public sealed class LookupPathTests
         Assert.Equal(
             ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
             strip.Explainer);
-        Assert.StartsWith("First, WireGuard Tunnel: encrypted inside the VPN to Its own DNS.", strip.SpokenSentence, StringComparison.Ordinal);
+        Assert.StartsWith("First, WireGuard Tunnel: encrypted inside the VPN to its own DNS.", strip.SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -473,7 +473,7 @@ public sealed class LookupPathTests
         LookupPathStrip strip = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps));
 
         Assert.Equal(
-            "Ethernet 2: readable by others to Your router, which answers them and passes them on, then encrypted to Quad9. Readable as far as your router. Encrypted from there to Quad9.",
+            "Ethernet 2: readable by others to your router, which answers them and passes them on, then encrypted to Quad9. Readable as far as your router. Encrypted from there to Quad9.",
             strip.SpokenSentence);
     }
 
@@ -587,7 +587,7 @@ public sealed class LookupPathTests
 
     private static List<PathStop> WithoutHoverText(IReadOnlyList<PathStop> stops)
     {
-        return stops.Select(stop => stop with { HoverText = null, Place = null, WhatItDoes = null }).ToList();
+        return stops.Select(stop => stop with { HoverText = null, Place = null, WhatItDoes = null, SpokenLabel = null }).ToList();
     }
 
     private static Quad9TestReport Test(Quad9TestOutcome outcome)

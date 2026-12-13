@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- What a screen reader says for the path on Home and for a connection first seen in History reads as plain sentences (owner decision 138): for example "Ethernet: readable by others to your router, which answers them and passes them on, then on to a DNS service that is not known."
 - From the pre-check on build 0.1.1166.0 (decision 137): the card with the result of a DNS change is closed when the connection's DNS settings are then changed elsewhere, as in Windows Settings; it had gone on saying "Quad9 is set". And where the focus is already on Back as a page changes, a screen reader now hears where Back leads as well as the page's name.
 - The card after a kept `Use Quad9` says "Windows reported Internet access after the change." It said "Windows still reports Internet access", which was no longer true when the connection dropped later while the card was still shown (owner decision 135).
 - From the pre-check on build 0.1.1164.0 (decision 134): a screen reader now hears the page's name and then the Back button on every way to a page. On going back it had heard only the page's name.

@@ -2305,6 +2305,18 @@ section holds.
       while Windows reports no Internet access. The hover text of a stop that passes
       lookups on gives the gateway's address; of one that answers, the DNS servers'
       addresses, as before.
+    - The row as a screen reader hears it (owner, 2026-12-13: the developer to choose
+      "the ideal wording that makes things clear to the average user"): the stops are
+      said as words inside a sentence ("your router", "this network", "its own
+      DNS"); "…then on to a DNS service that is not known." where nothing tells what
+      lies beyond a stop that answers, and "…then on to Quad9, though how is not
+      known." where only the service is known; a possible fallback is said once, at
+      the end of the stretch it applies to ("…then encrypted to Cloudflare, unless
+      Windows falls back to unencrypted DNS."); and where nothing is known of any
+      stretch, as without Internet access, "Ethernet: how lookups travel is not
+      known." Before: "…then not known how to Not known.", "encrypted, with fallback
+      allowed to Your router", "not known how to Your router, then not known how to
+      Not reached."
     - Sentences under the strip: unchanged where they were true with the stop drawn
       ("Encrypted from this PC all the way to Quad9.", "Readable from this PC all the
       way to Cloudflare.", "Readable as far as your router. …"). Changed: "the server

@@ -143,7 +143,7 @@ public sealed class DnsConfigurationChangeDescriberTests
         Assert.Equal(RecordedEncryptionLevel.NotEncrypted, row.LevelAfter);
         Assert.Null(row.AddressesBefore);
         Assert.Null(row.SettingsBefore);
-        Assert.Equal("First seen to Your router, Ethernet, first seen. To IPv4 DNS servers: 192.168.1.1, provided by the network, No encryption.", row.SpokenSentence);
+        Assert.Equal("Ethernet, first seen: Your router. To IPv4 DNS servers: 192.168.1.1, provided by the network, No encryption.", row.SpokenSentence);
     }
 
     [Fact]
