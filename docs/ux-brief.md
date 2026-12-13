@@ -2236,8 +2236,12 @@ section holds.
       order; the last is the page shown and is not a link: "Home > DNS setting", "Home
       > Details > Technical details", "Home > History", "Home > Details > History".
       The earlier steps are in the quieter text color and come forward under the
-      pointer, as in Windows Settings; in a contrast theme the control keeps the
-      colors Windows gives it.
+      pointer, as in Windows Settings. In a contrast theme, which has no quieter
+      text, the earlier steps are in the theme's color for links, the page's name
+      and the chevrons in its color for text, and a step under the pointer or with
+      the keyboard focus is in its highlight color (changed after build 0.1.1161.0,
+      where every part was in the theme's text color and the links could not be told
+      from the page's name).
     - It follows the list of pages Back uses. Choosing an earlier step goes back to
       that page and takes the later ones off the list.
     - When the steps do not fit, the earlier ones fold into the control's "..." item,

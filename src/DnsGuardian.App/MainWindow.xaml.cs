@@ -753,18 +753,7 @@ public sealed partial class MainWindow : Window
         // scrolled to.
         if (!isGoingBack)
         {
-            foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
-            {
-                section.IsExpanded = false;
-            }
-
-            // The one group that is open when its page opens: it is what the page is for.
-            DnsServersExpander.IsExpanded = true;
-
-            foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
-            {
-                changeRow.IsExpanded = false;
-            }
+            CloseSectionsOf(page);
         }
 
         // The breadcrumb: Home, the pages behind, this page. Its last step is the page's
@@ -982,6 +971,46 @@ public sealed partial class MainWindow : Window
     {
         RememberWhereThePageIsScrolledTo();
         ShowPage(AppPage.History);
+    }
+
+    /// <summary>
+    /// Puts the sections of one page as they are when the page is opened: closed, but
+    /// for the one group its page is for.
+    /// </summary>
+    /// <remarks>
+    /// Only the page being opened. The sections of every page were closed here until
+    /// build 0.1.1161.0, and that closed the open section of the very page being left:
+    /// coming back to Details from Technical details found it closed, and the page,
+    /// now shorter, could not be put where it had been scrolled to.
+    /// </remarks>
+    private void CloseSectionsOf(AppPage page)
+    {
+        switch (page)
+        {
+            case AppPage.Details:
+                WhatThisMeansExpander.IsExpanded = false;
+                WhatYouCanDoExpander.IsExpanded = false;
+                WhenSettingsChangeExpander.IsExpanded = false;
+                break;
+            case AppPage.ChangeDns:
+                WhyOnlyQuad9Expander.IsExpanded = false;
+                break;
+            case AppPage.Settings:
+                NotificationsExpander.IsExpanded = false;
+                break;
+            case AppPage.TechnicalDetails:
+                // The one group that is open when its page opens: it is what the page is for.
+                DnsServersExpander.IsExpanded = true;
+                AdaptersExpander.IsExpanded = false;
+                break;
+            case AppPage.History:
+                foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
+                {
+                    changeRow.IsExpanded = false;
+                }
+
+                break;
+        }
     }
 
     /// <summary>Notes how far down the page being left is scrolled, for when the person comes back to it.</summary>

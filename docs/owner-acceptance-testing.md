@@ -748,11 +748,11 @@ ah4. Going back. The Back arrow, Alt+Left and the mouse's back button go back on
 
 ah5. Keyboard and Narrator. When a page opens, the focus is on Back. Tab then goes to the breadcrumb's links (`Home`, and `Details` where there is one) and then into the page; the focus never starts on a button that changes DNS. Narrator: the breadcrumb is read as a heading of level 1 with the page's name ("DNS setting"), and its steps by their words; say what Narrator says when a page opens and when the breadcrumb is reached. On Home the strip card is read "Details: the path a lookup takes".
 
-ah6. Where a page was. Make the window small enough that Details scrolls, open one of its sections, scroll down, and open `Technical details`. Go back by the Back arrow. Expected: Details is where it was scrolled to and the section is still open. The same by the breadcrumb's `Details`, by Backspace, and from `History`. A page that is opened again from Home starts at its top with its sections closed.
+ah6. Where a page was. Make the window small enough that Details scrolls, open one of its sections, scroll down, and open `Technical details`. Go back by the Back arrow. Expected: Details is where it was scrolled to and the section is still open. The same by the breadcrumb's `Details`, by Backspace, and from `History`. A page that is opened again from Home starts at its top with its sections closed. (In build 0.1.1161.0 the section was closed on every return.) Also: on Technical details open `All network adapters`, go back to Details and open `Technical details` again: a page that is opened, not come back to, starts with `All network adapters` closed and `DNS servers and encryption settings` open.
 
 ah7. No right-click menu. Right-click the Back arrow and each step of the breadcrumb. Expected: no menu for going back.
 
-ah8. In a contrast theme. Expected: the breadcrumb is in the theme's own colors, the links can be told from the page's name, and the focus rectangle shows on each link.
+ah8. In a contrast theme. Expected: the breadcrumb is in the theme's own colors, the links can be told from the page's name, and the focus rectangle shows on each link. The earlier steps and "..." are in the theme's color for links (in Aquatic a light blue), the page's name and the chevrons in its color for text; a step changes color under the pointer. Look at Technical details through Details in each of the four themes Windows comes with, and check that every part can be read against the page. (In build 0.1.1161.0 all parts were in the text color and nothing changed under the pointer.)
 
 ag. A faster check after `Use Quad9` (owner decision 127). On guests. None of this has been timed by the developer.
 

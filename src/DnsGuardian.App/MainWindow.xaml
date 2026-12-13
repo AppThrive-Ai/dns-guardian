@@ -71,7 +71,14 @@
                     its heading is the state. For a screen reader the control is the
                     page's heading and carries the page's name, which is set in code.
                 -->
-                <BreadcrumbBar x:Name="PageBreadcrumb" HorizontalAlignment="Stretch" AutomationProperties.HeadingLevel="Level1" ItemClicked="OnBreadcrumbItemClicked" Visibility="Collapsed">
+                <!--
+                    HighContrastAdjustment="None": in a contrast theme Windows otherwise draws
+                    every text of the control in the theme's text color, whatever the control
+                    asks for, so the earlier steps could not be told from the page's name and
+                    did not change under the pointer (build 0.1.1161.0, Aquatic). The contrast
+                    theme's colors below are all the theme's own.
+                -->
+                <BreadcrumbBar x:Name="PageBreadcrumb" HorizontalAlignment="Stretch" HighContrastAdjustment="None" AutomationProperties.HeadingLevel="Level1" ItemClicked="OnBreadcrumbItemClicked" Visibility="Collapsed">
                     <BreadcrumbBar.Resources>
                         <ResourceDictionary>
                             <ResourceDictionary.ThemeDictionaries>
@@ -79,8 +86,7 @@
                                     The earlier steps are quieter than the page's own name and come
                                     forward under the pointer. Two names for one thing: the control
                                     takes a step's text color from the first and its chevron's from
-                                    the second. Light and dark only: a contrast theme keeps the
-                                    colors Windows gives the control.
+                                    the second.
                                 -->
                                 <ResourceDictionary x:Key="Light">
                                     <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
@@ -91,6 +97,18 @@
                                     <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                                     <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
                                     <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                </ResourceDictionary>
+                                <!--
+                                    A contrast theme has no quieter text. The earlier steps take
+                                    the theme's color for links, as the links in the app's text
+                                    do; the page's name and the chevrons take its color for text.
+                                    Under the pointer and with the keyboard focus a step keeps the
+                                    control's own choice, the theme's highlight color.
+                                -->
+                                <ResourceDictionary x:Key="HighContrast">
+                                    <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="SystemColorHotlightColorBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarCurrentNormalForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                                 </ResourceDictionary>
                             </ResourceDictionary.ThemeDictionaries>
                         </ResourceDictionary>

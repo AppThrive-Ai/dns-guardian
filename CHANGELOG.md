@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- From the pre-check on build 0.1.1161.0 (decision 130): coming back to Details now finds the section that was open still open and the page where it was scrolled to; the build before closed it. In a contrast theme the breadcrumb's earlier steps are in the theme's color for links and change under the pointer; before, every part was in the text color and the links could not be told from the page's name.
 - **A breadcrumb in place of the page title (owner decision 128).** Every page but Home now shows the way to it where its title stood, as Windows Settings does: "Home > DNS setting", "Home > Details > Technical details". The earlier steps are links; when they do not fit they fold into "...". Backspace goes back a page, like the Back arrow, Alt+Left and the mouse's back button. A page you come back to is where you left it: scrolled to the same place, with the sections you had opened still open.
 - From the pre-check on build 0.1.1159.0: when Windows updated the app while the Windows approval prompt of a change was still open, the app could not end and was closed as hung after about half a minute, with an "Application Hang" record. The app now ends at once (decision 129). Nothing is changed by a prompt answered after the app has gone.
 
