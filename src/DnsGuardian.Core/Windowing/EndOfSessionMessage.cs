@@ -34,4 +34,48 @@ public static class EndOfSessionMessage
     /// <param name="firstParameter">The message's wParam.</param>
     public static bool MeansWindowsIsEndingTheApp(uint messageNumber, nuint firstParameter) =>
         messageNumber == EndSessionMessageNumber && firstParameter != 0;
+
+    /// <summary>The flag in WM_ENDSESSION's second parameter that says "this app is being closed", as for an update of its package (ENDSESSION_CLOSEAPP, winuser.h).</summary>
+    public const long CloseTheAppFlag = 0x00000001;
+
+    /// <summary>The flag that says the app may be ended by force if it does not end (ENDSESSION_CRITICAL).</summary>
+    public const long CriticalFlag = 0x40000000;
+
+    /// <summary>The flag that says the person is signing out (ENDSESSION_LOGOFF).</summary>
+    public const long SignOutFlag = 0x80000000;
+
+    /// <summary>
+    /// The longest the app stays, after Windows said it is ending it, to let a DNS change
+    /// that is waiting for its check end by itself.
+    /// </summary>
+    /// <remarks>
+    /// Before decision 123, Windows was seen to wait about half a minute at an update
+    /// before it ended the app by force and recorded it as hung. A change is usually
+    /// decided about ten seconds after it was applied. Twenty seconds leaves room on both
+    /// sides; when they are over the app ends, and the helper puts the change back.
+    /// </remarks>
+    public static readonly TimeSpan LongestWaitForARunningDnsChange = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// True when the message says Windows is ending only this app, as it does to update
+    /// or remove its package, and not the whole session. Only then may the app stay a
+    /// little longer to let a DNS change that waits for its check end
+    /// (<see cref="LongestWaitForARunningDnsChange"/>).
+    /// </summary>
+    /// <remarks>
+    /// At a sign-out, a restart or a shutdown the app ends at once, as before: Windows
+    /// gives an app a few seconds there and then shows the person a screen that names the
+    /// app as what holds them up. A change cut short that way is put back by the helper.
+    /// A message with no flag at all is a shutdown or restart.
+    /// </remarks>
+    /// <param name="messageNumber">The window message's number.</param>
+    /// <param name="firstParameter">The message's wParam.</param>
+    /// <param name="secondParameter">The message's lParam.</param>
+    public static bool MeansWindowsIsEndingOnlyThisApp(uint messageNumber, nuint firstParameter, nint secondParameter)
+    {
+        long flags = secondParameter & 0xFFFFFFFFL;
+        return MeansWindowsIsEndingTheApp(messageNumber, firstParameter)
+            && (flags & CloseTheAppFlag) != 0
+            && (flags & (SignOutFlag | CriticalFlag)) == 0;
+    }
 }

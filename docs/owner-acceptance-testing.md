@@ -724,7 +724,7 @@ ac6. Task Manager's `End task` on the app's row. Known and not a fault: Task Man
 
 ac7. Exit from the notification area's menu with the window open and in front (keyboard: focus the icon, open the menu, choose `Exit`). Expected: the app ends; no record.
 
-ac8. Windows ends the app while a DNS change waits for its check (start `Use Quad9`, approve, and install a newer package within the next seconds). Expected: the app ends; the helper, not hearing from the app, puts the settings from before the change back; after the update the app shows what Windows holds. NOT SEEN by the developer.
+ac8. Windows ends the app while a DNS change waits for its check (start `Use Quad9`, approve, and install a newer package within the next seconds). Expected: the app ends; the helper, not hearing from the app, puts the settings from before the change back; after the update the app shows what Windows holds. NOT SEEN by the developer. (Since decision 125 the app waits for the check at an update: steps af1 to af6 replace this step.)
 
 ad. Why the last check was made (from the run on 0.1.1153.0, its draft 21). On Technical details, the card with "Windows network status changes: …" ends with "Last check: <reason>." Read it after each step, without choosing `Check again` unless the step says so.
 
@@ -735,6 +735,20 @@ ad2. On `DNS setting` choose `Use Quad9`, approve, close the result card, open T
 ad3. Close the window with its X, open it again from the notification area, open Technical details. Expected: "Last check: made when the window was opened again."
 
 ad4. Choose `Check again` on Home, open Technical details. Expected: "Last check: requested with Check again."
+
+af. A change the app is ended during (owner decision 125; from step ac8 of the run on 0.1.1155.0). On guests. After each step read the Application log for records that name DnsGuardian, as in step ac. None of these has been seen by the developer.
+
+af1. An update during the check, the README's way. Choose `Use Quad9`, approve, and start the install of a newer package at once, so that Windows begins to replace the package while Home says "Checking that the Internet still works". Expected: the app does not end at once: it stays until the check has ended, then ends by itself within a second or two, at most about 20 seconds after Windows began; the installer waits that long and then finishes. No "Application Hang" record. After the update, start the app: `DNS Secured`, "In use: Quad9", `Your previous settings` offered, and History's row "… to Quad9, …, by DNS Guardian, at your request" as after any kept change. Note the seconds from the start of the deployment to the end of the app's process.
+
+af2. The same when the change is put back. As af1, and disconnect the guest's network adapter from its network right after the approval, so that the check fails. Expected: either the check ends within 20 seconds and the app records "The change was undone" as always, then ends; or the 20 seconds are over first, the app ends, the helper puts the settings back, and at the next start History has the row of af4. Say which was seen, with the times. No "Application Hang" record.
+
+af3. A sign-out during the check. Choose `Use Quad9`, approve, and sign out within the next seconds. Expected: the app ends at once, as in step ac4; Windows shows no screen that names DNS Guardian as holding up the sign-out. After signing in and starting the app: the row of af4.
+
+af4. The app ended by force during the check. Choose `Use Quad9`, approve, and while Home says "Checking that the Internet still works" end the app's process from an administrator console (`Stop-Process -Name DnsGuardian.App -Force`). Expected: Windows holds the settings from before the change within seconds (the helper put them back). Start the app from the Start menu. Expected: no Windows prompt and no change; Home says `DNS Not Secured` and offers `Use Quad9`; Home's second small line reads "Last change today <time>, not kept by DNS Guardian", with the link `History`; History's newest row has the headline "The change was not kept" and under it "<connection> · not kept, DNS Guardian was ended before its check", with the time the change was applied; opened, it shows the settings in place and, under "What happened", "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. A change that is not checked is put back. These are the settings found when DNS Guardian next started." There is no card about it on Home and no notification.
+
+af5. The row is written once. Exit and start the app again after af4. Expected: no second such row. A start after an ordinary exit, with no change interrupted, adds no such row either.
+
+af6. An update while the Windows prompt is still open (choose `Use Quad9` and start the update before answering the prompt), and an update while no change runs. Expected: the app ends at once, as in steps ac1 and ac2; no wait.
 
 ae. One Quad9 card on `DNS setting` (owner, 2026-12-12; `docs/ux-brief.md`, section 6, entry 73). This replaces, in steps aa10, aa12 and aa16 and in step i of round 9, the row `Quad9 without malware blocking` with its button `Use`: that row is gone. Everything else in those steps stands. The steps that change DNS are for a guest.
 

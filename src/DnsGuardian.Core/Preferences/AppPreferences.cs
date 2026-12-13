@@ -53,6 +53,14 @@ public sealed record AppPreferences
     public bool IsKeptChangeNoteStarted { get; init; }
 
     /// <summary>
+    /// The app's note of a change that has been applied and waits for its check, or null.
+    /// Still there at a start, it means the app was ended during that wait, and History
+    /// then says what became of the change. It never leads to a DNS change.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck? ChangeAwaitingItsCheck { get; init; }
+
+    /// <summary>
     /// No longer used (owner's revision of 2026-12-08). It was the choice "Keep my DNS
     /// settings when DNS Guardian is closed": turned off, the app asked on exit whether
     /// to go back to automatic DNS and offered the provider again at the next start.
@@ -114,7 +122,8 @@ public sealed class AppPreferencesStore
 
             AppPreferences? preferences = JsonSerializer.Deserialize(File.ReadAllBytes(filePath), AppPreferencesJsonContext.Default.AppPreferences);
             if (preferences is null
-                || preferences.KeptChange is { AdapterIds: null or { Count: 0 or > DnsGuardian.Core.DnsChange.KeptDnsChange.MaximumAdapterCount } })
+                || preferences.KeptChange is { AdapterIds: null or { Count: 0 or > DnsGuardian.Core.DnsChange.KeptDnsChange.MaximumAdapterCount } }
+                || preferences.ChangeAwaitingItsCheck is { ProfileId.Length: > DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck.MaximumProfileIdLength })
             {
                 return AppPreferences.Default;
             }

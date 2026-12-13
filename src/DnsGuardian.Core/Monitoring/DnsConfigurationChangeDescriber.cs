@@ -96,6 +96,13 @@ public sealed record DnsChangeListRow(
     public string? WhichProgram { get; init; }
 
     /// <summary>
+    /// What happened, in a sentence or two, shown in the opened row under its own label,
+    /// or null. Set for a change that was not kept because the app was ended before its
+    /// check: the row's two lines alone would not say why.
+    /// </summary>
+    public string? WhatHappened { get; init; }
+
+    /// <summary>
     /// The row with its full detail, for a screen reader, which reads the same whether
     /// the row is open or not.
     /// </summary>
@@ -120,7 +127,8 @@ public sealed record DnsChangeListRow(
             string before = AddressesBefore is null
                 ? string.Empty
                 : EndWithOneFullStop($" From {SayServers(ServersBefore, AddressesBefore)}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}");
-            return summary + before + EndWithOneFullStop($" To {SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}");
+            string whatHappened = WhatHappened is null ? string.Empty : $" {WhatHappened}";
+            return summary + before + EndWithOneFullStop($" To {SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}") + whatHappened;
         }
     }
 
@@ -313,6 +321,28 @@ public static class DnsConfigurationChangeDescriber
             };
         }
 
+        // A change DNS Guardian made and was ended before it had checked: the row says
+        // that it was not kept, and shows the settings found at the next start.
+        if (change.Attribution == DnsChangeAttribution.DnsGuardianNotKept)
+        {
+            return new DnsChangeListRow(
+                AnsweredBefore: string.Empty,
+                AnswersAfter: string.Empty,
+                $"{change.NewConfiguration.AdapterDisplayName} · {NotKeptByDnsGuardian}",
+                DescribeLevel(change.NewConfiguration),
+                AddressesBefore: null,
+                SettingsBefore: null,
+                DescribeAddresses(change.NewConfiguration),
+                DescribeEncryption(change.NewConfiguration),
+                DnsOverHttpsAddressesBefore: null,
+                DescribeDnsOverHttpsAddresses(change.NewConfiguration))
+            {
+                Headline = ChangeWasNotKeptTitle,
+                ServersAfter = DescribeServersByKind(change.NewConfiguration, recognizedProviders),
+                WhatHappened = DescribeAttribution(change.Attribution),
+            };
+        }
+
         string origin = DescribeHowItCameAbout(change);
 
         return new DnsChangeListRow(
@@ -389,6 +419,11 @@ public static class DnsConfigurationChangeDescriber
             return "put back by DNS Guardian";
         }
 
+        if (change.Attribution == DnsChangeAttribution.DnsGuardianNotKept)
+        {
+            return NotKeptByDnsGuardian;
+        }
+
         // The rule for every name: where it is kept is not recorded, and who set it is
         // never known.
         if (change.RuleNote is not null)
@@ -462,6 +497,11 @@ public static class DnsConfigurationChangeDescriber
         return sources.All(source => source == DnsConfiguration.DnsServerSource.AutomaticFromNetwork) ? false : null;
     }
 
+    /// <summary>What a History row says in place of "before → after" for a change that was not kept.</summary>
+    public const string ChangeWasNotKeptTitle = "The change was not kept";
+
+    private const string NotKeptByDnsGuardian = "not kept, DNS Guardian was ended before its check";
+
     /// <summary>Says what is known about who made a change.</summary>
     public static string DescribeAttribution(DnsChangeAttribution attribution)
     {
@@ -473,6 +513,8 @@ public static class DnsConfigurationChangeDescriber
                 "The network supplied different DNS servers, as happens when you join another network.",
             DnsChangeAttribution.DnsGuardianPutBack =>
                 "DNS Guardian made a change at your request and put the previous settings back.",
+            DnsChangeAttribution.DnsGuardianNotKept =>
+                "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. A change that is not checked is put back. These are the settings found when DNS Guardian next started.",
             _ =>
                 "What made this change is not known. Windows does not tell apps which program changes DNS settings.",
         };

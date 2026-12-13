@@ -2201,6 +2201,22 @@ section holds.
     - Home's card still says "In use: Quad9" or "In use: Quad9 without malware
       blocking"; the row `Your previous settings` and History keep that name too. The
       notification-area menu is unchanged.
+74. **A change the app was ended during: a row in History (owner, 2026-12-12; decision
+    125; the texts are not yet read by the owner).** When the app was ended while a
+    change waited for its check and the change is not in place at the next start:
+    - History's row: the headline "The change was not kept" in place of "before →
+      after"; second line "{connection} · not kept, DNS Guardian was ended before its
+      check"; the mark and the settings shown are those found at that start, as in the
+      row of a change that was put back. The row's time is when the change was applied.
+    - Opened, under the label "What happened": "DNS Guardian made a change at your request and
+      was ended before it could check that the Internet still works. A change that is
+      not checked is put back. These are the settings found when DNS Guardian next
+      started."
+    - Home's second small line: "Last change today {time}, not kept by DNS Guardian";
+      Details' History card: "Last change: today {time}, {connection}, made by DNS
+      Guardian and not kept."
+    - No card on Home, no notification, no prompt, and no change: Home shows the state
+      and offers `Use Quad9` as always.
 
 ### Wording from the mock-ups
 

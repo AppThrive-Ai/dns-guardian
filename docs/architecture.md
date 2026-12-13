@@ -270,7 +270,13 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show
   notifications; whether the introduction, the offer to start with Windows and the
-  notice that the app keeps running have been shown; and the note of a kept change.
+  notice that the app keeps running have been shown; the note of a kept change; and the
+  note of a change that waits for its check.
+- `DnsChangeAwaitingItsCheck`: the app's own note that a change has been applied and
+  waits for its check, written when the wait begins and removed when the change has
+  ended. Found at a start, it means the app was ended during the check; History then
+  gets one row, "The change was not kept", when what was chosen is not what Windows
+  holds. It never leads to a change: the change is not taken up again.
 - `KeptDnsChange`: the app's own note that DNS Guardian made a change that was kept and
   can still be undone (when, and on which connections). It decides only whether
   `Restore previous settings` is offered. The helper does not read it.
@@ -329,6 +335,17 @@ menu, from its own message loop a moment later. It does so also while a change i
 Windows would end the app by force anyway, and the helper, hearing nothing, puts the
 settings from before the change back. A close request alone is not taken as that: the
 window's Close button sends one too, and the app then goes to the notification area.
+
+One wait (owner decision 125): when Windows ends only this app, as for an update of its
+package (the message carries the flag "close the app" and none for a sign-out), and a
+change has been applied and waits for its check, the app first lets the change end, for
+at most 20 seconds (`EndOfSessionMessage.LongestWaitForARunningDnsChange`), and then
+ends (`MainWindow.EndForWindows`). The change is kept or put back by the same rule as
+always. At a sign-out, a restart or a shutdown there is no wait. Whenever the app is
+gone before a change has ended, by this time running out, a sign-out, Task Manager or a
+crash, the helper puts the change back, and at its next start the app finds its note
+(`DnsChangeAwaitingItsCheck`) and records in History that the change was not kept.
+Nothing is changed at that start and nothing is asked.
 
 The helper that ships is compiled to native code by the package script. An ordinary
 `dotnet build` produces a managed helper that answers the status check and refuses to
@@ -594,9 +611,9 @@ Rules the window keeps:
 - **Home is one column that scrolls when it does not fit**, with large text or a small
   window. Nothing is drawn over anything.
 
-`preferences.json` holds six values that only decide what is shown, offered or notified:
+`preferences.json` holds seven values that only decide what is shown, offered or notified:
 `ShowNotifications`, `HasSeenIntroduction`, `HasOfferedStartWithWindows`,
-`HasSaidAppKeepsRunning`, `KeptChange` and `IsKeptChangeNoteStarted`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
+`HasSaidAppKeepsRunning`, `KeptChange`, `IsKeptChangeNoteStarted` and, only while a change waits for its check, `ChangeAwaitingItsCheck`. The elevated helper does not read it. Preview builds 0.1.1077.0 to
 0.1.1082.0 also kept `HasPreviousSettingsToRestore`, and builds up to 0.1.1090.0 kept
 `KeepDnsSettingsBetweenRuns` and `LastAppliedProfileId`; a file that holds any of them is
 still read, and the values are dropped the next time the file is saved.

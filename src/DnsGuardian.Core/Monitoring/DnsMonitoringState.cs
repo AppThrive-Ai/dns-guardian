@@ -132,6 +132,40 @@ public sealed record DnsMonitoringState(
 
         return this with { RecentChanges = recentChanges };
     }
+
+    /// <summary>
+    /// Adds one entry to the history for a change DNS Guardian made and did not get to
+    /// check, because the app was ended first, and that was not in place when the app
+    /// started again. It names the first connection DNS Guardian changes, with the
+    /// settings found at that start. Nothing else that is remembered changes.
+    /// </summary>
+    /// <param name="observationAtNextStart">What Windows reported when the app had started again.</param>
+    /// <param name="changedAtUtc">When the change had been applied.</param>
+    public DnsMonitoringState WithChangeThatWasNotKept(DnsObservation observationAtNextStart, DateTimeOffset changedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(observationAtNextStart);
+
+        ObservedNetworkAdapter? connection = observationAtNextStart.ManagementCandidates.FirstOrDefault();
+        if (connection is null)
+        {
+            return this;
+        }
+
+        RecordedAdapterDnsConfiguration settingsFound = RecordedAdapterDnsConfiguration.FromObservedAdapter(connection);
+        List<DnsConfigurationChangeEvent> recentChanges =
+        [
+            .. RecentChanges,
+            new DnsConfigurationChangeEvent(
+                changedAtUtc,
+                settingsFound,
+                settingsFound,
+                observationAtNextStart.Trigger,
+                DnsChangeAttribution.DnsGuardianNotKept),
+        ];
+        KeepWithinBounds(recentChanges);
+
+        return this with { RecentChanges = recentChanges };
+    }
 }
 
 /// <summary>What one observation led to.</summary>

@@ -34,4 +34,54 @@ public sealed class EndOfSessionMessageTests
         Assert.False(EndOfSessionMessage.MeansWindowsIsEndingTheApp(CloseMessageNumber, firstParameter: 0));
         Assert.False(EndOfSessionMessage.MeansWindowsIsEndingTheApp(CloseMessageNumber, firstParameter: 1));
     }
+
+    // ---- When the app may stay a little to let a DNS change end ---------------------------
+    // Only when Windows ends this app alone, as for an update of its package. At a
+    // sign-out, a restart or a shutdown the app must not hold the person up.
+
+    [Fact]
+    public void AnUpdateOfThePackageEndsOnlyThisApp()
+    {
+        Assert.True(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            EndOfSessionMessage.EndSessionMessageNumber, firstParameter: 1, secondParameter: (nint)EndOfSessionMessage.CloseTheAppFlag));
+    }
+
+    [Fact]
+    public void AShutdownOrRestartEndsTheWholeSession()
+    {
+        // Windows sends no flag at all for these.
+        Assert.False(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            EndOfSessionMessage.EndSessionMessageNumber, firstParameter: 1, secondParameter: 0));
+    }
+
+    [Fact]
+    public void ASignOutEndsTheWholeSession_AlsoWhenTheCloseFlagIsSetWithIt()
+    {
+        Assert.False(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            EndOfSessionMessage.EndSessionMessageNumber, firstParameter: 1, secondParameter: unchecked((nint)EndOfSessionMessage.SignOutFlag)));
+        Assert.False(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            EndOfSessionMessage.EndSessionMessageNumber, firstParameter: 1, secondParameter: unchecked((nint)(EndOfSessionMessage.SignOutFlag | EndOfSessionMessage.CloseTheAppFlag))));
+    }
+
+    [Fact]
+    public void AnEndThatMayBeForcedIsNotWaitedOn()
+    {
+        Assert.False(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            EndOfSessionMessage.EndSessionMessageNumber, firstParameter: 1, secondParameter: (nint)(EndOfSessionMessage.CriticalFlag | EndOfSessionMessage.CloseTheAppFlag)));
+    }
+
+    [Fact]
+    public void AnEndThatWasCalledOff_OrAnotherMessage_IsNotAnEndOfThisApp()
+    {
+        Assert.False(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            EndOfSessionMessage.EndSessionMessageNumber, firstParameter: 0, secondParameter: (nint)EndOfSessionMessage.CloseTheAppFlag));
+        Assert.False(EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(
+            QueryEndSessionMessageNumber, firstParameter: 1, secondParameter: (nint)EndOfSessionMessage.CloseTheAppFlag));
+    }
+
+    [Fact]
+    public void TheWaitIsShorterThanTheHalfMinuteAfterWhichWindowsEndsTheAppByForce()
+    {
+        Assert.True(EndOfSessionMessage.LongestWaitForARunningDnsChange < TimeSpan.FromSeconds(30));
+    }
 }

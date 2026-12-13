@@ -1726,6 +1726,7 @@ public static class HomeDescriber
         {
             DnsChangeAttribution.DnsGuardian => "made by DNS Guardian",
             DnsChangeAttribution.DnsGuardianPutBack => "made by DNS Guardian and put back",
+            DnsChangeAttribution.DnsGuardianNotKept => "made by DNS Guardian and not kept",
 
             // For a change DNS Guardian did not make: how it came about, as far as the
             // settings show, in History's words (request 14).
@@ -1773,6 +1774,11 @@ public static class HomeDescriber
         if (latestChange.Attribution == DnsChangeAttribution.DnsGuardianPutBack)
         {
             return $"{when}, put back by DNS Guardian";
+        }
+
+        if (latestChange.Attribution == DnsChangeAttribution.DnsGuardianNotKept)
+        {
+            return $"{when}, not kept by DNS Guardian";
         }
 
         // How it came about, in History's words, as the longer line has it.

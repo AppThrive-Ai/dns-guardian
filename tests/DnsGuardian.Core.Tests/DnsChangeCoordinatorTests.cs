@@ -1186,6 +1186,115 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation(), CreateObservation()).RecentChanges);
     }
 
+    // ---- A change the app was ended during (acceptance run on 0.1.1155.0, step ac8) ------
+    // The app notes a change that has been applied and waits for its check. A note found
+    // at a start means the app was ended during that check. The rules these tests
+    // protect: the note only ever leads to a row in History, never to a change; the row
+    // is written only when what was chosen is not what Windows holds; and it says "not
+    // kept", not "put back", because the app did not see the helper put it back.
+
+    private static readonly NetworkAdapterDnsConfiguration WifiOnAutomaticDns = TestAdapters.Create(
+        isOperational: true,
+        HardwareWifi,
+        displayName: "Wi-Fi",
+        ipv4DnsServers: [RouterAddress]);
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_UseQuad9ThatIsNotInPlace_IsFoundAsNotKept()
+    {
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+
+        Assert.Equal(UncheckedChangeFinding.NotInPlace, note.Find(CreateObservation(WifiOnAutomaticDns)));
+    }
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_AChoiceThatIsInPlace_IsNotSpokenOf()
+    {
+        // The helper did not put it back (it was ended too, as when the PC loses power):
+        // what differs from before is then found as any change is.
+        DnsChangeAwaitingItsCheck quad9Note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+        Assert.Equal(UncheckedChangeFinding.InPlaceOrNotKnown, quad9Note.Find(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+
+        DnsChangeAwaitingItsCheck automaticDnsNote = new(ObservationTime.AddMinutes(-5), ProfileId: null);
+        Assert.Equal(UncheckedChangeFinding.InPlaceOrNotKnown, automaticDnsNote.Find(CreateObservation(WifiOnAutomaticDns)));
+    }
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_UseAutomaticDnsThatIsNotInPlace_IsFoundAsNotKept()
+    {
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), ProfileId: null);
+
+        Assert.Equal(UncheckedChangeFinding.NotInPlace, note.Find(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+    }
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_NothingIsSaidUntilAConnectionIsRead()
+    {
+        // At a sign-in the first reading can come before the network is up.
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+
+        Assert.Equal(UncheckedChangeFinding.NotYetKnown, note.Find(CreateObservation()));
+    }
+
+    [Fact]
+    public void ANoteThatNamesAChoiceThisBuildDoesNotKnow_SaysNothing()
+    {
+        // The file is the user's own and any program can edit it.
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), "some-other-provider");
+
+        Assert.Equal(UncheckedChangeFinding.InPlaceOrNotKnown, note.Find(CreateObservation(WifiOnAutomaticDns)));
+    }
+
+    [Fact]
+    public void AChangeThatWasNotKept_GetsOneEntryInTheHistory_ThatDoesNotSayItWasPutBack()
+    {
+        DnsObservation atNextStart = CreateObservation(WifiOnAutomaticDns);
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+
+        DnsMonitoringState state = DnsMonitoringState.Empty.WithChangeThatWasNotKept(atNextStart, note.TimeForHistory(atNextStart));
+
+        DnsConfigurationChangeEvent entry = Assert.Single(state.RecentChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardianNotKept, entry.Attribution);
+        Assert.Equal(ObservationTime.AddMinutes(-5), entry.ObservedAtUtc);
+        Assert.Equal(entry.NewConfiguration, entry.PreviousConfiguration);
+
+        DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(entry, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn, isOrganizationLikely: false);
+        Assert.Equal("The change was not kept", row.Headline);
+        Assert.Equal("Wi-Fi · not kept, DNS Guardian was ended before its check", row.ConnectionAndOrigin);
+        Assert.Null(row.AddressesBefore);
+        Assert.DoesNotContain("put back by", row.SpokenSentence, StringComparison.Ordinal);
+
+        // The opened row says what happened, and a screen reader hears it with the row.
+        Assert.Equal(DnsConfigurationChangeDescriber.DescribeAttribution(entry.Attribution), row.WhatHappened);
+        Assert.StartsWith("The change was not kept, Wi-Fi, not kept, DNS Guardian was ended before its check. To ", row.SpokenSentence, StringComparison.Ordinal);
+        Assert.EndsWith(" These are the settings found when DNS Guardian next started.", row.SpokenSentence, StringComparison.Ordinal);
+
+        Assert.Equal(
+            "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. A change that is not checked is put back. These are the settings found when DNS Guardian next started.",
+            DnsConfigurationChangeDescriber.DescribeAttribution(entry.Attribution));
+
+        Assert.EndsWith(
+            ", Wi-Fi, made by DNS Guardian and not kept.",
+            DnsGuardian.Core.Home.HomeDescriber.DescribeLastChange(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+        Assert.EndsWith(
+            ", not kept by DNS Guardian",
+            DnsGuardian.Core.Home.HomeDescriber.DescribeLastChangeOnHome(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+
+        // With no connection to name there is nothing to record.
+        Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasNotKept(CreateObservation(), ObservationTime).RecentChanges);
+    }
+
+    [Fact]
+    public void TheTimeOfAChangeThatWasNotKept_IsNeverLaterThanTheReadingThatFoundIt()
+    {
+        DnsObservation atNextStart = CreateObservation(WifiOnAutomaticDns);
+
+        Assert.Equal(ObservationTime.AddHours(-2), new DnsChangeAwaitingItsCheck(ObservationTime.AddHours(-2), null).TimeForHistory(atNextStart));
+        Assert.Equal(ObservationTime, new DnsChangeAwaitingItsCheck(ObservationTime.AddHours(2), null).TimeForHistory(atNextStart));
+    }
+
     private static DnsConfigurationChangeEvent CreateChangeEvent(DnsChangeAttribution attribution)
     {
         RecordedAdapterDnsConfiguration configuration = RecordedAdapterDnsConfiguration.FromObservedAdapter(

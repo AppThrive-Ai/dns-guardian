@@ -148,6 +148,22 @@ public sealed partial class MainWindow : Window
     // Windows said that it is ending the app, and the app's own way out is queued
     // (WatchWindowMessages). Until it runs, a close request does not hide the window.
     private bool isBeingEndedByWindows;
+
+    /// <summary>
+    /// True from the moment a DNS change has been applied until it has ended: the time in
+    /// which the app checks that the Internet still works. Only in this time does the app
+    /// stay a little longer when Windows ends it for an update (EndForWindows).
+    /// </summary>
+    private bool isDnsChangeAwaitingItsCheck;
+
+    /// <summary>The profile of the change that is running, or null for a change that sets none. For the app's note only.</summary>
+    private DnsProfile? profileOfRunningChange;
+
+    /// <summary>True while the app, told by Windows that it is being ended, lets a DNS change end first.</summary>
+    private bool isEndingForWindowsAfterTheDnsChange;
+
+    /// <summary>Ends that wait when the change has not ended in time.</summary>
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? endForWindowsTimer;
 #if DNSGUARDIAN_SCREENSHOT_STATES
     private bool isScreenshotDialogShown;
 #endif
@@ -958,6 +974,7 @@ public sealed partial class MainWindow : Window
     public void CloseForExit()
     {
         isExiting = true;
+        endForWindowsTimer?.Stop();
         PowerManager.SystemSuspendStatusChanged -= OnSystemSuspendStatusChanged;
         observationMonitor.Dispose();
         windowsConnectivityMonitor.Dispose();
@@ -2398,7 +2415,8 @@ public sealed partial class MainWindow : Window
                 // 2026-12-12). So the way out is taken a moment later, from the app's
                 // own message loop, and this message is answered first.
                 isBeingEndedByWindows = true;
-                DispatcherQueue.TryEnqueue(() => WindowsIsEndingTheApp?.Invoke(this, EventArgs.Empty));
+                bool isOnlyThisAppBeingEnded = EndOfSessionMessage.MeansWindowsIsEndingOnlyThisApp(message, wParam.Value, lParam.Value);
+                DispatcherQueue.TryEnqueue(() => EndForWindows(isOnlyThisAppBeingEnded));
             }
 
             return global::Windows.Win32.PInvoke.DefSubclassProc(windowHandle, message, wParam, lParam);
@@ -2411,6 +2429,58 @@ public sealed partial class MainWindow : Window
     }
 
     private const nuint WindowMessageWatcherSubclassIdentifier = 2;
+
+    /// <summary>
+    /// Ends the app because Windows said it is ending it. At once, with one exception:
+    /// when Windows is ending only this app, as for an update of its package, and a DNS
+    /// change has been applied and waits for its check, the app first lets that change
+    /// end, for at most <see cref="EndOfSessionMessage.LongestWaitForARunningDnsChange"/>.
+    /// </summary>
+    /// <remarks>
+    /// Without the wait, a change the person had just approved was put back by the helper
+    /// the moment the app was gone, and nothing said so (acceptance run on build
+    /// 0.1.1155.0, step ac8). The wait changes nothing about the change itself: it is
+    /// kept or put back by the same rule as always, and then the app ends. When the time
+    /// is over first the app ends as before, the helper puts the change back, and History
+    /// says at the next start that it was not kept. At a sign-out or a shutdown the app
+    /// does not wait: there Windows would show the person a screen that names the app as
+    /// what holds them up.
+    /// </remarks>
+    /// <param name="isOnlyThisAppBeingEnded">True for an update or removal of the package; false when the session ends.</param>
+    private void EndForWindows(bool isOnlyThisAppBeingEnded)
+    {
+        if (isExiting)
+        {
+            return;
+        }
+
+        if (!isOnlyThisAppBeingEnded || !isDnsChangeAwaitingItsCheck)
+        {
+            WindowsIsEndingTheApp?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        isEndingForWindowsAfterTheDnsChange = true;
+        endForWindowsTimer = DispatcherQueue.CreateTimer();
+        endForWindowsTimer.Interval = EndOfSessionMessage.LongestWaitForARunningDnsChange;
+        endForWindowsTimer.IsRepeating = false;
+        endForWindowsTimer.Tick += (_, _) => EndForWindowsAfterTheWait();
+        endForWindowsTimer.Start();
+    }
+
+    /// <summary>Ends the app after the wait in <see cref="EndForWindows"/>: the change has ended, or the time is over.</summary>
+    private void EndForWindowsAfterTheWait()
+    {
+        endForWindowsTimer?.Stop();
+        endForWindowsTimer = null;
+        if (!isEndingForWindowsAfterTheDnsChange || isExiting)
+        {
+            return;
+        }
+
+        isEndingForWindowsAfterTheDnsChange = false;
+        WindowsIsEndingTheApp?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Fits the window to Home once the layout in progress is done. Several requests become one.</summary>
     private void QueueFitOfWindowToHome()
@@ -2977,6 +3047,44 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// When the app's note says a DNS change was waiting for its check, and no change is
+    /// running, the app was ended during that check. If what was chosen is not what
+    /// Windows holds now, History gets one row that says the change was not kept; either
+    /// way the note is then removed. Nothing is changed and nothing is asked: the change
+    /// is not taken up again (<see cref="DnsChangeAwaitingItsCheck"/>).
+    /// </summary>
+    /// <remarks>
+    /// Called only where a reading is compared and recorded, which is never while a
+    /// change runs, so a note found here is always one left by an earlier run of the app.
+    /// </remarks>
+    private void RecordChangeThatWasNotKept(DnsObservation observation)
+    {
+        if (appPreferences.ChangeAwaitingItsCheck is not DnsChangeAwaitingItsCheck uncheckedChange)
+        {
+            return;
+        }
+
+        UncheckedChangeFinding finding = uncheckedChange.Find(observation);
+        if (finding == UncheckedChangeFinding.NotYetKnown)
+        {
+            // No connection to read yet, as at a sign-in before the network is up. The
+            // note waits for a reading that has one.
+            return;
+        }
+
+        SavePreferences(appPreferences with { ChangeAwaitingItsCheck = null });
+        if (finding != UncheckedChangeFinding.NotInPlace)
+        {
+            return;
+        }
+
+        monitoringState = monitoringState.WithChangeThatWasNotKept(observation, uncheckedChange.TimeForHistory(observation));
+        monitoringStateStore.TrySave(monitoringState);
+        ShowRecentChanges();
+        ShowCheckedAndLastChange();
+    }
+
+    /// <summary>
     /// Compares what was just observed with what was seen before, records any change of DNS
     /// configuration in the history, and asks for a notification when protection materially
     /// changed. This never changes DNS: a change that is seen is reported, not repaired.
@@ -2993,6 +3101,7 @@ public sealed partial class MainWindow : Window
         }
 
         lastWatchedObservationAtUtc = observation.ObservedAtUtc;
+        RecordChangeThatWasNotKept(observation);
 
         bool wasChangeMadeByDnsGuardian = isNextObservationAfterOwnChange;
         bool isResultOfUsersOwnChange = isAwaitingStateAfterOwnChange;
@@ -3229,6 +3338,24 @@ public sealed partial class MainWindow : Window
             }
 
             AddChangeDetail(detailGrid, detailRow++, "To", row.AddressesAfter, row.ServersAfter, row.SettingsAfter, row.DnsOverHttpsAddressesAfter, secondaryCaptionStyle, secondaryTextStyle);
+        }
+
+        // For a change that was not kept because the app was ended before its check:
+        // what happened, which the row's two lines alone do not say. A screen reader
+        // has it in the row's own name, like every other line of an opened row.
+        if (row.WhatHappened is not null)
+        {
+            detailGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            TextBlock whatHappenedLabel = new() { Text = "What happened", Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap };
+            TextBlock whatHappenedValue = new() { Text = row.WhatHappened, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            Grid.SetRow(whatHappenedLabel, detailRow);
+            Grid.SetRow(whatHappenedValue, detailRow);
+            Grid.SetColumn(whatHappenedValue, 1);
+            AutomationProperties.SetAccessibilityView(whatHappenedLabel, AccessibilityView.Raw);
+            AutomationProperties.SetAccessibilityView(whatHappenedValue, AccessibilityView.Raw);
+            detailGrid.Children.Add(whatHappenedLabel);
+            detailGrid.Children.Add(whatHappenedValue);
+            detailRow++;
         }
 
         // For a change DNS Guardian did not make: that the program is not known, said
@@ -3728,6 +3855,14 @@ public sealed partial class MainWindow : Window
         {
             if (isDnsChangeRunning && !isExiting)
             {
+                // Noted before anything else: if the app is ended during the check, the
+                // next start finds this note and History says what became of the change.
+                isDnsChangeAwaitingItsCheck = true;
+                SavePreferences(appPreferences with
+                {
+                    ChangeAwaitingItsCheck = new DnsChangeAwaitingItsCheck(TimeProvider.System.GetUtcNow(), profileOfRunningChange?.ProfileId),
+                });
+
                 ShowObservation(observationMonitor.ObserveNow(ObservationTrigger.OwnDnsChange));
                 ShowDnsChangeProgress(DnsChangeResultDescriber.CheckingInternetStillWorks);
             }
@@ -3768,6 +3903,7 @@ public sealed partial class MainWindow : Window
 
         SetDnsChangeButtonsEnabled(false);
         ChangeResultInfoBar.IsOpen = false;
+        profileOfRunningChange = profileBeingApplied;
         ShowDnsChangeProgress(DnsChangeResultDescriber.WaitingForApproval);
 
         try
@@ -3781,6 +3917,16 @@ public sealed partial class MainWindow : Window
         {
             // An event handler must not let an exception escape: it would end the app.
             resultToShow = DnsChangeResult.CreateOutcomeUnknown(unexpectedException.GetType().Name);
+        }
+
+        // The change has ended, however it ended, so it no longer waits for its check.
+        // The note goes before Windows is read again: a note that is found at a reading
+        // means the app was ended during a check (RecordChangeThatWasNotKept).
+        isDnsChangeAwaitingItsCheck = false;
+        profileOfRunningChange = null;
+        if (appPreferences.ChangeAwaitingItsCheck is not null)
+        {
+            SavePreferences(appPreferences with { ChangeAwaitingItsCheck = null });
         }
 
         // The next observation shows where the change ended. What it differs in from
@@ -3835,6 +3981,16 @@ public sealed partial class MainWindow : Window
             offersRestore: !wasRestore && changeResult?.Outcome == DnsChangeOutcome.Completed,
             holdsBackAction: changeResult?.Outcome == DnsChangeOutcome.RolledBack
                 || (changeKind == DnsChangeKind.UseAutomaticDns && changeResult?.Outcome == DnsChangeOutcome.Completed));
+
+        // Windows said during the check that it is ending the app, and the app stayed
+        // only to let the change end (EndForWindows). It has ended and is recorded.
+        // The way out is taken from the app's own message loop, a moment later, as
+        // always when Windows ends the app (WatchWindowMessages).
+        if (isEndingForWindowsAfterTheDnsChange)
+        {
+            DispatcherQueue.TryEnqueue(EndForWindowsAfterTheWait);
+            return changeResult;
+        }
 
         // After Quad9 was set and kept, Quad9 is asked once whether it answers and how
         // the lookup arrived, and the result card gains that sentence. This is a

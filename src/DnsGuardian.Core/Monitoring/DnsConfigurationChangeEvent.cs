@@ -33,6 +33,15 @@ public enum DnsChangeAttribution
     /// same, so nothing would otherwise show that it happened.
     /// </summary>
     DnsGuardianPutBack = 3,
+
+    /// <summary>
+    /// Not a change that was seen: a note that DNS Guardian made a change at the user's
+    /// request, was ended before it had checked the change, and found at its next start
+    /// that the change was not in place. The elevated helper puts an unchecked change
+    /// back by itself; the app did not see it do so, and the entry does not say that it
+    /// did (<see cref="DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck"/>).
+    /// </summary>
+    DnsGuardianNotKept = 4,
 }
 
 /// <summary>One DNS server as recorded in the change history.</summary>

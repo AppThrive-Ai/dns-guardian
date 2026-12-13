@@ -52,6 +52,29 @@ public sealed class AppPreferencesStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheNoteOfAChangeThatAwaitsItsCheck_IsRemembered_AndGoneWhenRemoved()
+    {
+        AppPreferencesStore store = new(FilePath);
+        DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck note = new(new DateTimeOffset(2026, 12, 12, 1, 29, 13, TimeSpan.Zero), "quad9-secure");
+
+        Assert.True(store.TrySave(AppPreferences.Default with { ChangeAwaitingItsCheck = note }));
+        Assert.Equal(note, new AppPreferencesStore(FilePath).Load().ChangeAwaitingItsCheck);
+
+        Assert.True(store.TrySave(AppPreferences.Default));
+        Assert.Null(new AppPreferencesStore(FilePath).Load().ChangeAwaitingItsCheck);
+        Assert.DoesNotContain("ChangeAwaitingItsCheck", File.ReadAllText(FilePath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ANoteWithAnOverlongProfileIdentifier_IsNotBelieved()
+    {
+        string overlongIdentifier = new('a', DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck.MaximumProfileIdLength + 1);
+        File.WriteAllText(FilePath, "{ \"ShowNotifications\": false, \"ChangeAwaitingItsCheck\": { \"AppliedAtUtc\": \"2026-12-12T01:29:13+00:00\", \"ProfileId\": \"" + overlongIdentifier + "\" } }");
+
+        Assert.Equal(AppPreferences.Default, new AppPreferencesStore(FilePath).Load());
+    }
+
+    [Fact]
     public void WithoutAFile_TheDefaultsAreLoaded()
     {
         Assert.Equal(AppPreferences.Default, new AppPreferencesStore(FilePath).Load());
