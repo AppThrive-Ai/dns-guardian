@@ -971,8 +971,10 @@ section holds.
       Guardian sets only Quad9" ends: "After it sets Quad9, DNS Guardian has Windows
       look up Quad9's own name once, to check that Quad9 answers." The two blocking
       descriptions begin "Quad9 states that ...".
-    - **Result and progress.** After a kept `Use Quad9`: "Windows still reports Internet
-      access. Your previous settings are saved. This is a Windows setting, so it stays
+    - **Result and progress.** After a kept `Use Quad9`: "Windows reported Internet access
+      after the change (owner, 2026-12-13; it was "Windows still reports Internet
+      access", which stopped being true when the Internet went later while the card
+      was still shown). Your previous settings are saved. This is a Windows setting, so it stays
       if DNS Guardian is closed or removed." When the test lookup fails: "A test lookup
       through <name> got no answer, so your previous settings were put back. Try again
       later." While Windows asks: "... Nothing changes until you approve."
@@ -2399,7 +2401,7 @@ for the two rows named.
 
 | Outcome in the code | Severity | Title | Text |
 |---|---|---|---|
-| Completed, a Quad9 profile | Informational | <profile> is set on <connections> | Windows still reports Internet access. Your previous settings are saved. |
+| Completed, a Quad9 profile | Informational | <profile> is set on <connections> | Windows reported Internet access after the change. Your previous settings are saved. |
 | RolledBack, Internet lost | Warning | The change was undone | Windows stopped reporting Internet access after <profile> was set, so your previous settings were put back. |
 | RolledBack, no answer | Warning | The change was undone | <profile> did not answer a test lookup, so your previous settings were put back. Try again later. |
 | ElevationDeclined | Informational | Nothing was changed | You declined the Windows prompt. |

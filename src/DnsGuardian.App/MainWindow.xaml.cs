@@ -1625,7 +1625,7 @@ public sealed partial class MainWindow : Window
         {
             ShowDnsChangeResult(
                 DnsChangeResultDescriber.DescribeProfileAfterChange(
-                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows still reports Internet access. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", null),
+                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows reported Internet access after the change. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", null),
                     DnsProfile.Quad9Secure,
                     lastObservationShown ?? observation),
                 offersRestore: true);
