@@ -50,9 +50,9 @@ public static class EndOfSessionMessage
     /// </summary>
     /// <remarks>
     /// Before decision 123, Windows was seen to wait about half a minute at an update
-    /// before it ended the app by force and recorded it as hung. A change is usually
-    /// decided about ten seconds after it was applied. Twenty seconds leaves room on both
-    /// sides; when they are over the app ends, and the helper puts the change back.
+    /// before it ended the app by force and recorded it as hung. A change was usually
+    /// decided about ten seconds after it was applied, and since decision 127 a provider
+    /// after about four. Twenty seconds leaves room on both sides; when they are over the app ends, and the helper puts the change back.
     /// </remarks>
     public static readonly TimeSpan LongestWaitForARunningDnsChange = TimeSpan.FromSeconds(20);
 

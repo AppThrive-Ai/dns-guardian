@@ -175,12 +175,17 @@ The order of one change:
    API, and reads each write back. If a write fails or does not read back as written, every
    adapter touched so far is put back before the helper answers.
 5. The helper answers "change applied, awaiting decision" and waits up to 60 seconds.
-6. The app watches the connectivity Windows reports. Once at least 8 seconds have passed
+6. The app watches the connectivity Windows reports. Once the minimum time has passed
    and Windows reports normal Internet access, the connectivity watch is satisfied; if
    Windows has not reported Internet access by 30 seconds, the app asks for a rollback.
-   For `Use Quad9` (either service) one more step follows a satisfied watch: the app has
-   Windows look up one name, Quad9's own, and waits up to 8 seconds for an answer. An
-   answer keeps the change; no answer asks for a rollback. The app decides no later than
+   The minimum is 8 seconds for `Use automatic DNS`, where the watch is the whole check.
+   For `Use Quad9` (either service) it is 3 seconds (owner decision 127; it was 8), and
+   one more step follows a satisfied watch: the app has Windows look up one name,
+   Quad9's own, and waits up to 8 seconds for an answer. An answer keeps the change; no
+   answer asks for a rollback. The lookup, not the watch, is what shows that DNS works:
+   Windows can report Internet access for minutes while no DNS server answers. What the
+   shorter watch gives up: a connection that drops between the third and the eighth
+   second after the change no longer leads to a rollback. The app decides no later than
    36 seconds after the change was applied, which is always inside the helper's 60.
 7. Only a valid "keep" that arrives in time keeps the change. A rollback request, silence,
    a closed pipe (for example because the app ended), a malformed message, or any other

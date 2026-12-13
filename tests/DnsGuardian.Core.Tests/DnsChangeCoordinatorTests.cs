@@ -1420,6 +1420,85 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(DnsChangeCoordinator.MaximumAnswerCheckTime, timeLimit);
     }
 
+    // ---- The shorter watch before the test lookup (owner decision 127) ---------------------
+    // Where the lookup follows, the watch before it is three seconds, not eight: the
+    // lookup is what shows that the provider answers. Where no lookup follows (Use
+    // automatic DNS, or no way to look up), the watch stays at eight seconds, because
+    // then it is all there is.
+
+    private const int SecondsWatchedBeforeTheTestLookup = 3;
+
+    [Fact]
+    public void TheWatchBeforeTheTestLookup_IsThreeSeconds_AndShorterThanTheWatchWithoutOne()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(SecondsWatchedBeforeTheTestLookup), DnsChangeCoordinator.MinimumObservationTimeBeforeALookup);
+        Assert.True(DnsChangeCoordinator.MinimumObservationTimeBeforeALookup < DnsChangeCoordinator.MinimumObservationTime);
+    }
+
+    [Fact]
+    public async Task WithATestLookup_TheProviderIsKeptAfterThreeSecondsOfWatching_AndTheLookup()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess), answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeTheTestLookup, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Single(answerCheck.Lookups);
+        AssertEveryWaitWasOneObservationInterval();
+    }
+
+    [Fact]
+    public async Task WithATestLookup_TheFirstSecondsAreStillNeverEnough()
+    {
+        // Internet access reported in the first two seconds and gone from the third:
+        // nothing is kept and nothing is looked up on the strength of those seconds.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited < SecondsWatchedBeforeTheTestLookup ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, monitor, answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+        Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Empty(answerCheck.Lookups);
+    }
+
+    [Fact]
+    public async Task WithATestLookup_WhenInternetAccessComesBackLater_TheLookupIsMadeThen()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited is 0 or >= 6 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, monitor, answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Equal(6, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Single(answerCheck.Lookups);
+    }
+
+    [Fact]
+    public async Task UseAutomaticDns_IsStillWatchedForEightSeconds_BecauseNoLookupFollows()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess), answerCheck);
+
+        DnsChangeResult result = await coordinator.UseAutomaticDnsAsync();
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Empty(answerCheck.Lookups);
+    }
+
     [Fact]
     public async Task WhenTheTestLookupIsNotAnswered_TheChangeIsRolledBack_EvenThoughWindowsReportsInternetAccess()
     {

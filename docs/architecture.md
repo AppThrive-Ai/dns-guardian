@@ -315,7 +315,8 @@ One change, in order:
 5. The helper reads the current settings, saves the snapshot, writes the new settings and
    reads them back; on any failure it puts back what it touched.
 6. The helper answers that the change is applied and waits for the decision.
-7. The coordinator watches Windows connectivity (8 to 30 seconds). For a provider it then has
+7. The coordinator watches Windows connectivity: 3 to 30 seconds for a provider (owner
+   decision 127), 8 to 30 for `Use automatic DNS`. For a provider it then has
    Windows make one test lookup of the provider's own name (up to 8 seconds). It sends keep
    or roll back no later than 36 seconds after the change was applied.
 8. The helper keeps the change, or puts the snapshot back and confirms it, and exits.

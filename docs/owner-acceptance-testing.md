@@ -736,9 +736,19 @@ ad3. Close the window with its X, open it again from the notification area, open
 
 ad4. Choose `Check again` on Home, open Technical details. Expected: "Last check: requested with Check again."
 
+ag. A faster check after `Use Quad9` (owner decision 127). On guests. None of this has been timed by the developer.
+
+ag1. Choose `Use Quad9` and approve. Expected: "Checking that the Internet still works" shows for about 3 to 4 seconds, counted from the moment the Windows prompt closes, then the result card "Quad9 is set on <connection>". Give the seconds on three tries. The same for `Turn off` and `Turn on` in the Quad9 card.
+
+ag2. Where Quad9 does not answer (block 9.9.9.9, 149.112.112.112 and Quad9's IPv6 addresses for the guest on the host or the router, port 443). Choose `Use Quad9` and approve. Expected: after at most about 11 seconds, "The change was undone" with "A test lookup through Quad9 got no answer, so your previous settings were put back. Try again later."; Windows holds the settings from before.
+
+ag3. The connection gone. Choose `Use Quad9`, approve, and disconnect the guest's network adapter from its network within the first two seconds. Expected: after about 30 seconds, "The change was undone" with "Windows stopped reporting Internet access after Quad9 was set, so your previous settings were put back." Then the same with the disconnect about five seconds after the approval, when the change has been kept: expected, and known (decision 127): the change stays, Home shows what Windows reports, and `Your previous settings` is offered.
+
+ag4. `Use automatic DNS` from Quad9. Expected: unchanged, about 8 to 9 seconds of "Checking that the Internet still works".
+
 af. A change the app is ended during (owner decision 125; from step ac8 of the run on 0.1.1155.0). On guests. After each step read the Application log for records that name DnsGuardian, as in step ac. None of these has been seen by the developer.
 
-af1. An update during the check, the README's way. Choose `Use Quad9`, approve, and start the install of a newer package at once, so that Windows begins to replace the package while Home says "Checking that the Internet still works". Expected: the app does not end at once: it stays until the check has ended, then ends by itself within a second or two, at most about 20 seconds after Windows began; the installer waits that long and then finishes. No "Application Hang" record. After the update, start the app: `DNS Secured`, "In use: Quad9", `Your previous settings` offered, and History's row "… to Quad9, …, by DNS Guardian, at your request" as after any kept change. Note the seconds from the start of the deployment to the end of the app's process.
+af1. An update during the check, the README's way. (Since decision 127 the check after `Use Quad9` lasts only about 3 to 4 seconds. Where that is too short to reach, use `Use automatic DNS` from Quad9, whose check still lasts about 8.) Choose `Use Quad9`, approve, and start the install of a newer package at once, so that Windows begins to replace the package while Home says "Checking that the Internet still works". Expected: the app does not end at once: it stays until the check has ended, then ends by itself within a second or two, at most about 20 seconds after Windows began; the installer waits that long and then finishes. No "Application Hang" record. After the update, start the app: `DNS Secured`, "In use: Quad9", `Your previous settings` offered, and History's row "… to Quad9, …, by DNS Guardian, at your request" as after any kept change. Note the seconds from the start of the deployment to the end of the app's process.
 
 af2. The same when the change is put back. As af1, and disconnect the guest's network adapter from its network right after the approval, so that the check fails. Expected: either the check ends within 20 seconds and the app records "The change was undone" as always, then ends; or the 20 seconds are over first, the app ends, the helper puts the settings back, and at the next start History has the row of af4. Say which was seen, with the times. No "Application Hang" record.
 

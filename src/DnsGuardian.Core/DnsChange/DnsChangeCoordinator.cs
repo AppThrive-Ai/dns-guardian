@@ -128,8 +128,26 @@ public sealed record DnsChangeResult(DnsChangeOutcome Outcome, DnsChangeResultSe
 /// </remarks>
 public sealed class DnsChangeCoordinator
 {
-    /// <summary>How long Windows is watched after a change before the change may be kept.</summary>
+    /// <summary>
+    /// How long Windows is watched after a change before the change may be kept, when no
+    /// test lookup follows the watch: <c>Use automatic DNS</c>, and a provider when the
+    /// app has no way to make the lookup.
+    /// </summary>
     public static readonly TimeSpan MinimumObservationTime = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// How long Windows is watched after a provider was set before the test lookup is
+    /// made (owner decision 127, 2026-12-12; it was <see cref="MinimumObservationTime"/>).
+    /// </summary>
+    /// <remarks>
+    /// The watch alone cannot show that DNS works: Windows can go on reporting Internet
+    /// access for minutes while no DNS server answers (issue 12). The lookup that follows
+    /// is what shows it, so the watch before it only has to give Windows a moment to put
+    /// the new settings to use and to notice a connection that is gone. Three seconds is
+    /// the owner's choice, not a measured time. A connection that drops later than this
+    /// and before the old eight seconds is no longer a reason to put the change back.
+    /// </remarks>
+    public static readonly TimeSpan MinimumObservationTimeBeforeALookup = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// How long Windows is given to report Internet access again before the change is rolled
@@ -214,21 +232,26 @@ public sealed class DnsChangeCoordinator
         // answers (issue 12). So before a provider is kept, Windows is asked to look up one
         // name through it: the provider's own.
         bool serversDidNotAnswer = false;
+        Uri? dnsOverHttpsAddress = null;
+        bool isLookupMadeAfterTheWatch = dnsAnswerCheck is not null
+            && Uri.TryCreate(profile.DnsOverHttpsTemplate, UriKind.Absolute, out dnsOverHttpsAddress)
+            && dnsOverHttpsAddress.HostNameType == UriHostNameType.Dns;
         async Task<ElevatedHelperOperation> DecideAfterWatchingConnectivityAndLookingUpAsync()
         {
             reportChangeAppliedAndWatched?.Invoke();
-            (ElevatedHelperOperation decision, TimeSpan watchedTime) = await WatchConnectivityAsync().ConfigureAwait(false);
-            if (decision != ElevatedHelperOperation.KeepAppliedChange
-                || dnsAnswerCheck is null
-                || !Uri.TryCreate(profile.DnsOverHttpsTemplate, UriKind.Absolute, out Uri? dnsOverHttpsAddress)
-                || dnsOverHttpsAddress.HostNameType != UriHostNameType.Dns)
+
+            // The shorter watch only where the lookup follows it: the lookup is what
+            // shows that the provider answers (MinimumObservationTimeBeforeALookup).
+            (ElevatedHelperOperation decision, TimeSpan watchedTime) = await WatchConnectivityAsync(
+                isLookupMadeAfterTheWatch ? MinimumObservationTimeBeforeALookup : MinimumObservationTime).ConfigureAwait(false);
+            if (decision != ElevatedHelperOperation.KeepAppliedChange || !isLookupMadeAfterTheWatch)
             {
                 return decision;
             }
 
             TimeSpan timeLeft = LatestDecisionTime - watchedTime;
             TimeSpan timeLimit = timeLeft < MaximumAnswerCheckTime ? timeLeft : MaximumAnswerCheckTime;
-            if (await dnsAnswerCheck.DoesALookupGetAnAnswerAsync(dnsOverHttpsAddress.Host, timeLimit).ConfigureAwait(false))
+            if (await dnsAnswerCheck!.DoesALookupGetAnAnswerAsync(dnsOverHttpsAddress!.Host, timeLimit).ConfigureAwait(false))
             {
                 return ElevatedHelperOperation.KeepAppliedChange;
             }
@@ -359,19 +382,20 @@ public sealed class DnsChangeCoordinator
     /// normal Internet access. If Windows has not reported Internet access by the end of the
     /// maximum time, the change is rolled back. Windows may take a moment to notice that DNS
     /// stopped working, which is why the first seconds are never enough to keep a change.
+    /// No test lookup follows this watch, so the minimum is the longer one.
     /// </remarks>
     private async Task<ElevatedHelperOperation> DecideAfterWatchingConnectivityAsync()
     {
-        return (await WatchConnectivityAsync().ConfigureAwait(false)).Decision;
+        return (await WatchConnectivityAsync(MinimumObservationTime).ConfigureAwait(false)).Decision;
     }
 
-    private async Task<(ElevatedHelperOperation Decision, TimeSpan WatchedTime)> WatchConnectivityAsync()
+    private async Task<(ElevatedHelperOperation Decision, TimeSpan WatchedTime)> WatchConnectivityAsync(TimeSpan minimumObservationTime)
     {
         for (TimeSpan watchedTime = ObservationInterval; watchedTime <= MaximumObservationTime; watchedTime += ObservationInterval)
         {
             await waitAsync(ObservationInterval).ConfigureAwait(false);
 
-            bool hasWatchedLongEnough = watchedTime >= MinimumObservationTime;
+            bool hasWatchedLongEnough = watchedTime >= minimumObservationTime;
             if (hasWatchedLongEnough && windowsConnectivityMonitor.ReadCurrentConnectivityState().HasNormalInternetAccess)
             {
                 return (ElevatedHelperOperation.KeepAppliedChange, watchedTime);
