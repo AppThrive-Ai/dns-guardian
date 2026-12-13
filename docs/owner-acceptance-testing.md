@@ -736,6 +736,24 @@ ad3. Close the window with its X, open it again from the notification area, open
 
 ad4. Choose `Check again` on Home, open Technical details. Expected: "Last check: requested with Check again."
 
+ah. A breadcrumb in place of the page title (owner, 2026-12-12; `docs/ux-brief.md`, section 6, entry 75). It replaces "the page's title" wherever earlier steps name one. Seen by the developer at Text size 100% only.
+
+ah1. The steps. Open each page each way. Expected, where the title stood, in the title's size: from Home's card `DNS setting`, "Home > DNS setting"; from the strip and then `Technical details`, "Home > Details > Technical details"; from Home's link `History`, "Home > History"; from Details' card `History`, "Home > Details > History"; `Settings`, "Home > Settings". The earlier steps are quieter than the last and are links; the last is the page's name and is not a link. Home has no breadcrumb.
+
+ah2. The breadcrumb and Back agree. On "Home > Details > Technical details" choose `Details` in the breadcrumb. Expected: Details, with "Home > Details"; Back now leads to Home and is named "Back to Home". From "Home > Details > History" choose `Home`: Home, and no page is left behind it.
+
+ah3. Where it does not fit. In the smallest window, and at Text size 200% (Settings, Accessibility), at display scale 100%, 125% and 150%. Expected: the earlier steps fold into "..." ("... > Technical details"); choosing "..." opens a short list of them, and choosing one goes to that page; the page's name is never cut off and nothing covers anything.
+
+ah4. Going back. The Back arrow, Alt+Left and the mouse's back button go back one page as before. Backspace does too. Expected of Backspace: on Home nothing happens; with one of the app's questions open ("Use automatic DNS?") nothing happens behind it; and the page it leads to is the one Back names.
+
+ah5. Keyboard and Narrator. When a page opens, the focus is on Back. Tab then goes to the breadcrumb's links (`Home`, and `Details` where there is one) and then into the page; the focus never starts on a button that changes DNS. Narrator: the breadcrumb is read as a heading of level 1 with the page's name ("DNS setting"), and its steps by their words; say what Narrator says when a page opens and when the breadcrumb is reached. On Home the strip card is read "Details: the path a lookup takes".
+
+ah6. Where a page was. Make the window small enough that Details scrolls, open one of its sections, scroll down, and open `Technical details`. Go back by the Back arrow. Expected: Details is where it was scrolled to and the section is still open. The same by the breadcrumb's `Details`, by Backspace, and from `History`. A page that is opened again from Home starts at its top with its sections closed.
+
+ah7. No right-click menu. Right-click the Back arrow and each step of the breadcrumb. Expected: no menu for going back.
+
+ah8. In a contrast theme. Expected: the breadcrumb is in the theme's own colors, the links can be told from the page's name, and the focus rectangle shows on each link.
+
 ag. A faster check after `Use Quad9` (owner decision 127). On guests. None of this has been timed by the developer.
 
 ag1. Choose `Use Quad9` and approve. Expected: "Checking that the Internet still works" shows for about 3 to 4 seconds, counted from the moment the Windows prompt closes, then the result card "Quad9 is set on <connection>". Give the seconds on three tries. The same for `Turn off` and `Turn on` in the Quad9 card.
@@ -760,7 +778,7 @@ af5. The row is written once. Exit and start the app again after af4. Expected: 
 
 af7. The way back after af3. In the state af3 left with Quad9 in place, choose `Restore` on `Your previous settings` and approve. Expected: the settings from before the change are in place again (automatic DNS, if that is what the guest had), and the row is gone.
 
-af6. An update while the Windows prompt is still open (choose `Use Quad9` and start the update before answering the prompt), and an update while no change runs. Expected: the app ends at once, as in steps ac1 and ac2; no wait.
+af6. An update while the Windows prompt is still open (choose `Use Quad9` and start the update before answering the prompt), and an update while no change runs. Expected: the app ends at once, as in steps ac1 and ac2; no wait. (Failed on 0.1.1158.0 and 0.1.1159.0, draft 23: the app was closed as hung after about 36 seconds; fixed in the build after 0.1.1160.0.) The prompt stays on screen after the app has gone, because an app cannot take a Windows prompt away. Then answer it Yes and, on another try, No. Expected both times: nothing is changed in Windows, and no window or message of DNS Guardian's appears.
 
 ae. One Quad9 card on `DNS setting` (owner, 2026-12-12; `docs/ux-brief.md`, section 6, entry 73). This replaces, in steps aa10, aa12 and aa16 and in step i of round 9, the row `Quad9 without malware blocking` with its button `Use`: that row is gone. Everything else in those steps stands. The steps that change DNS are for a guest.
 

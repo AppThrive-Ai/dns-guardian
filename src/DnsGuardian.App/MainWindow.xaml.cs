@@ -54,7 +54,12 @@ public sealed partial class MainWindow : Window
     private DateTimeOffset? lastObservationShownAtUtc;
 
     // The pages Back leads through before Home: Details when a page was opened from it.
+    // The breadcrumb at the top of a page shows the same list (PageTrail).
     private readonly List<AppPage> pagesBehindCurrentPage = [];
+
+    // How far down each page behind the current one was scrolled when it was left, so
+    // that going back puts it where it was.
+    private readonly Dictionary<AppPage, double> scrollOffsetOfPagesLeft = [];
 
     // The two cards of Home's one card slot that are not InfoBars.
     private OrganizationHomeCard? organizationCardForHome;
@@ -721,7 +726,13 @@ public sealed partial class MainWindow : Window
     /// Keyboard focus goes to Back on a page and to Check again on Home: never to a button
     /// that changes DNS, so that a stray Enter cannot start a change.
     /// </remarks>
-    private void ShowPage(AppPage page)
+    /// <param name="page">The page to show.</param>
+    /// <param name="isGoingBack">
+    /// True when the page is one the person comes back to, by Back or by the breadcrumb.
+    /// It is then shown as it was left: scrolled to where it was, with the sections that
+    /// were open still open. A page that is opened starts at its top with its sections closed.
+    /// </param>
+    private void ShowPage(AppPage page, bool isGoingBack = false)
     {
         HomePage.Visibility = page == AppPage.Home ? Visibility.Visible : Visibility.Collapsed;
         ChangeDnsPage.Visibility = page == AppPage.ChangeDns ? Visibility.Visible : Visibility.Collapsed;
@@ -737,22 +748,32 @@ public sealed partial class MainWindow : Window
         }
 
 
-        // A page opens with its sections closed, each time it is opened.
-        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
+        // A page opens with its sections closed, each time it is opened. A page the
+        // person comes back to is left as it was, or it would not be where it was
+        // scrolled to.
+        if (!isGoingBack)
         {
-            section.IsExpanded = false;
+            foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
+            {
+                section.IsExpanded = false;
+            }
+
+            // The one group that is open when its page opens: it is what the page is for.
+            DnsServersExpander.IsExpanded = true;
+
+            foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
+            {
+                changeRow.IsExpanded = false;
+            }
         }
 
-        // The one group that is open when its page opens: it is what the page is for.
-        DnsServersExpander.IsExpanded = true;
-
-        foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
-        {
-            changeRow.IsExpanded = false;
-        }
-
-        PageTitleText.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
-        PageTitleText.Text = isHome ? string.Empty : DescribePageTitle(page);
+        // The breadcrumb: Home, the pages behind, this page. Its last step is the page's
+        // name, and for a screen reader the control is the page's heading with that name.
+        PageBreadcrumb.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
+        PageBreadcrumb.ItemsSource = isHome
+            ? null
+            : PageTrail.ListSteps(AppPage.Home, pagesBehindCurrentPage, page).Select(DescribePageTitle).ToList();
+        AutomationProperties.SetName(PageBreadcrumb, isHome ? string.Empty : DescribePageTitle(page));
 
         // Back is the title bar's own button. It says where it leads.
         AppTitleBar.IsBackButtonVisible = !isHome;
@@ -778,7 +799,23 @@ public sealed partial class MainWindow : Window
         }
 
         ShowOneHomeCard();
-        PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: 0, zoomFactor: null, disableAnimation: true);
+
+        // A page that is opened starts at its top. A page the person comes back to is
+        // put where it was scrolled to when it was left, once its content is laid out;
+        // before that the view cannot be moved further than the page before was long.
+        double scrollOffset = isGoingBack && scrollOffsetOfPagesLeft.TryGetValue(page, out double offsetWhenLeft) ? offsetWhenLeft : 0;
+        scrollOffsetOfPagesLeft.Remove(page);
+        if (isHome)
+        {
+            scrollOffsetOfPagesLeft.Clear();
+        }
+
+        if (scrollOffset > 0)
+        {
+            PagesPanel.UpdateLayout();
+        }
+
+        PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
 
         if (isHome)
         {
@@ -800,7 +837,7 @@ public sealed partial class MainWindow : Window
     /// The focus never starts on a button that changes DNS. On a page it starts on
     /// Back, which is in the title bar; without this it would fall on the first
     /// control of the page, which on DNS setting is Use Quad9. When the button cannot
-    /// be found, the page title takes the focus instead: it changes nothing either.
+    /// be found, the breadcrumb's first link takes the focus instead: it changes nothing either.
     /// </remarks>
     private void NameAndFocusTitleBarBackButton()
     {
@@ -812,8 +849,12 @@ public sealed partial class MainWindow : Window
         titleBarBackButton ??= FindButtonByName(AppTitleBar, "PART_BackButton");
         if (titleBarBackButton is null)
         {
-            PageTitleText.IsTabStop = true;
-            PageTitleText.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
+            // The breadcrumb's first link, Home, which changes nothing either.
+            if (FocusManager.FindFirstFocusableElement(PageBreadcrumb) is Control firstStep)
+            {
+                MoveFocusTo(firstStep);
+            }
+
             return;
         }
 
@@ -926,6 +967,7 @@ public sealed partial class MainWindow : Window
         if (sender is FrameworkElement { Tag: string pageName } && Enum.TryParse(pageName, out AppPage page))
         {
             // Back from a page opened on Details returns to Details.
+            RememberWhereThePageIsScrolledTo();
             if (currentPage != AppPage.Home)
             {
                 pagesBehindCurrentPage.Add(currentPage);
@@ -938,7 +980,46 @@ public sealed partial class MainWindow : Window
     /// <summary>Opens the History page from the link in Home's header.</summary>
     private void OnHistoryLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
     {
+        RememberWhereThePageIsScrolledTo();
         ShowPage(AppPage.History);
+    }
+
+    /// <summary>Notes how far down the page being left is scrolled, for when the person comes back to it.</summary>
+    private void RememberWhereThePageIsScrolledTo()
+    {
+        scrollOffsetOfPagesLeft[currentPage] = PageScrollViewer.VerticalOffset;
+    }
+
+    /// <summary>
+    /// A step of the breadcrumb was chosen: goes back to that page and forgets the later
+    /// ones, so that Back then leads where the breadcrumb says. The last step is the
+    /// page shown and leads nowhere.
+    /// </summary>
+    private void OnBreadcrumbItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs eventArguments)
+    {
+        GoBackToStep(eventArguments.Index);
+    }
+
+    /// <summary>
+    /// Backspace goes back a page, as in Windows Settings. Not while a field that takes
+    /// text has the keyboard focus, where Backspace deletes a character; not while one
+    /// of the app's questions is open; and not on Home, which has nothing behind it.
+    /// </summary>
+    private void OnBackspaceAcceleratorInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs invokedEventArguments)
+    {
+        if (currentPage == AppPage.Home || isQuestionShown || IsKeyboardFocusInAFieldThatTakesText())
+        {
+            return;
+        }
+
+        GoBack();
+        invokedEventArguments.Handled = true;
+    }
+
+    private bool IsKeyboardFocusInAFieldThatTakesText()
+    {
+        return Content.XamlRoot is XamlRoot xamlRoot
+            && FocusManager.GetFocusedElement(xamlRoot) is TextBox or RichEditBox or PasswordBox or AutoSuggestBox or NumberBox or ComboBox { IsEditable: true };
     }
 
     private void OnTitleBarBackRequested(TitleBar sender, object eventArguments)
@@ -960,14 +1041,19 @@ public sealed partial class MainWindow : Window
 
     private void GoBack()
     {
-        AppPage pageBehind = AppPage.Home;
-        if (pagesBehindCurrentPage.Count > 0)
-        {
-            pageBehind = pagesBehindCurrentPage[^1];
-            pagesBehindCurrentPage.RemoveAt(pagesBehindCurrentPage.Count - 1);
-        }
+        GoBackToStep(PageTrail.IndexOfStepBehind(pagesBehindCurrentPage));
+    }
 
-        ShowPage(pageBehind);
+    /// <summary>
+    /// Goes back to a step of the way here (PageTrail): 0 is Home. Back and the
+    /// breadcrumb both end here, so they cannot disagree.
+    /// </summary>
+    private void GoBackToStep(int stepIndex)
+    {
+        if (currentPage != AppPage.Home && PageTrail.TryGoBackTo(AppPage.Home, pagesBehindCurrentPage, stepIndex, out AppPage pageToShow))
+        {
+            ShowPage(pageToShow, isGoingBack: true);
+        }
     }
 
     /// <summary>Really closes the window. Used only when the user chooses Exit.</summary>
@@ -1731,7 +1817,8 @@ public sealed partial class MainWindow : Window
             Tag = nameof(AppPage.Details),
         };
         stripCard.Chosen += OnPageLinkClicked;
-        AutomationProperties.SetName(stripCard, "The path a lookup takes");
+        // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
+        AutomationProperties.SetName(stripCard, "Details: the path a lookup takes");
         AutomationProperties.SetFullDescription(stripCard, strip.SpokenSentence);
 
         // One element for a screen reader: every text inside is hidden from it, and

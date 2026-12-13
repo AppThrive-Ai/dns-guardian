@@ -234,6 +234,20 @@
                 <Setter Property="IsHitTestVisible" Value="False" />
             </Style>
 
+            <!--
+                The breadcrumb that is a page's title (owner, 2026-12-12). The standard
+                control, with the size and weight of a page title (TitleTextBlockStyle:
+                28, SemiBold), a chevron to match, and the earlier steps in the quieter
+                text color, as Windows Settings draws its own. The resources are the
+                control's own. Size, weight and chevron are set here; the earlier steps'
+                colors are set on the control itself (MainWindow.xaml), because set here
+                they had no effect (seen in a local build, 2026-12-12).
+            -->
+            <x:Double x:Key="BreadcrumbBarItemThemeFontSize">28</x:Double>
+            <FontWeight x:Key="BreadcrumbBarItemFontWeight">SemiBold</FontWeight>
+            <x:Double x:Key="BreadcrumbBarChevronFontSize">16</x:Double>
+            <Thickness x:Key="BreadcrumbBarChevronPadding">12,4,12,0</Thickness>
+
             <!-- The check mark and the words "In use", where a choice's button would stand. -->
             <Style x:Key="DnsGuardianInUseMarkStyle" TargetType="StackPanel">
                 <Setter Property="Orientation" Value="Horizontal" />

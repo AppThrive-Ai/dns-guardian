@@ -44,6 +44,8 @@
         <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
+                <!-- Backspace goes back a page, as it does in Windows Settings; never while text is being typed (owner, 2026-12-12). -->
+                <KeyboardAccelerator Key="Back" Invoked="OnBackspaceAcceleratorInvoked" />
             </ScrollViewer.KeyboardAccelerators>
             <!--
                 The column is as wide as the window lets it be, up to a largest width,
@@ -58,8 +60,42 @@
                 </Grid.ColumnDefinitions>
             <StackPanel x:Name="PagesPanel" Spacing="16">
 
-                <!-- A page's title: large, at the left, at the top of the content. Home has none; its heading is the state. -->
-                <TextBlock x:Name="PageTitleText" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" Visibility="Collapsed" />
+                <!--
+                    A page's title is a breadcrumb, as in Windows Settings (owner,
+                    2026-12-12): Home, the pages taken to get here, and the page itself,
+                    which is the last step and not a link. It is the standard control in
+                    the size and weight of a page title; only those and the quieter color
+                    of the earlier steps are set (App.xaml). When the steps do not fit,
+                    the control folds the earlier ones into its "..." item by itself.
+                    It follows the list of pages Back uses (PageTrail). Home has none;
+                    its heading is the state. For a screen reader the control is the
+                    page's heading and carries the page's name, which is set in code.
+                -->
+                <BreadcrumbBar x:Name="PageBreadcrumb" HorizontalAlignment="Stretch" AutomationProperties.HeadingLevel="Level1" ItemClicked="OnBreadcrumbItemClicked" Visibility="Collapsed">
+                    <BreadcrumbBar.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <!--
+                                    The earlier steps are quieter than the page's own name and come
+                                    forward under the pointer. Two names for one thing: the control
+                                    takes a step's text color from the first and its chevron's from
+                                    the second. Light and dark only: a contrast theme keeps the
+                                    colors Windows gives the control.
+                                -->
+                                <ResourceDictionary x:Key="Light">
+                                    <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Dark">
+                                    <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </BreadcrumbBar.Resources>
+                </BreadcrumbBar>
 
                 <!--
                     Home, built as the Windows Update page of Windows Settings is

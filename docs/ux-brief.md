@@ -2228,6 +2228,35 @@ section holds.
       "Last change today {time}, by DNS Guardian"), there is no notification, and `Your
       previous settings` is offered. The change stays in place (owner, 2026-12-12,
       decision 126). Nothing says that it was never checked.
+75. **A breadcrumb in place of the page title (owner, 2026-12-12; drawing
+    `artifacts/concepts/d-breadcrumb.png`).** On every page but Home, where the page's
+    title stood:
+    - The standard WinUI breadcrumb control in the size and weight of a page title
+      (28, SemiBold). The first step is `Home`; then the pages taken to get here, in
+      order; the last is the page shown and is not a link: "Home > DNS setting", "Home
+      > Details > Technical details", "Home > History", "Home > Details > History".
+      The earlier steps are in the quieter text color and come forward under the
+      pointer, as in Windows Settings; in a contrast theme the control keeps the
+      colors Windows gives it.
+    - It follows the list of pages Back uses. Choosing an earlier step goes back to
+      that page and takes the later ones off the list.
+    - When the steps do not fit, the earlier ones fold into the control's "..." item,
+      which opens a short list of them: in the smallest window, "... > Technical
+      details".
+    - The Back arrow in the title bar, Alt+Left and the mouse's back button are as
+      before. Backspace goes back a page too, as in Windows Settings: not while a
+      field that takes text has the keyboard focus, not while one of the app's
+      questions is open, and not on Home.
+    - For a screen reader the breadcrumb is the page's heading (level 1) and has the
+      page's name; its steps are named by their words. When a page opens the keyboard
+      focus is on Back, as before, and never on a button that changes DNS. Tab goes
+      from Back to the breadcrumb's links and then into the page.
+    - Home's strip card, which opens Details, is named "Details: the path a lookup
+      takes" for a screen reader (it was "The path a lookup takes").
+    - A page the person comes back to is where it was scrolled to, with the sections
+      that were open still open. A page that is opened starts at its top with its
+      sections closed, as before.
+    - No right-click menu for going back.
 
 ### Wording from the mock-ups
 
