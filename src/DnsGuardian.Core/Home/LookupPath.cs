@@ -160,7 +160,8 @@ public sealed record LookupPathLine(
 
     /// <summary>
     /// The row in words, for a screen reader: nothing is conveyed by the drawing alone.
-    /// The order mark is spoken as a word ("First", "Next").
+    /// The order mark is spoken as words that say what the order is of ("Asked
+    /// first", "Asked next"): the strip's sentence about the order is then not read.
     /// </summary>
     public string SpokenSentence
     {
@@ -169,9 +170,9 @@ public sealed record LookupPathLine(
             string orderWord = OrderNumber switch
             {
                 null => string.Empty,
-                1 => "First, ",
-                2 => "Next, ",
-                _ => "Then, ",
+                1 => "Asked first, ",
+                2 => "Asked next, ",
+                _ => "Asked after that, ",
             };
 
             // Nothing known of any stretch, as without Internet access: said once and
@@ -228,8 +229,9 @@ public sealed record LookupPathLine(
 /// <param name="LinesNotShown">How many more ways there are; they are on Details.</param>
 /// <param name="Explainer">The short sentences at the bottom of the card, each on a line of its own.</param>
 /// <param name="SpokenExplainer">
-/// The explainer for a screen reader, with the rows' names in place of the numbers,
-/// since the order marks are spoken as words there.
+/// What a screen reader is told after the rows' own sentences: only what those
+/// sentences do not already say, and with no numbers, since the order marks are
+/// spoken as words there. Empty where the rows say it all.
 /// </param>
 public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int LinesNotShown, IReadOnlyList<string> Explainer, string SpokenExplainer)
 {
@@ -330,6 +332,30 @@ public static class LookupPathDescriber
         return [vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncrypts : whenNothingMoreIsKnown];
     }
 
+    /// <summary>The explainer's line about a VPN that stands alone on the strip and that the app knows nothing more about.</summary>
+    private const string InsideTheVpnFirst = "Inside the VPN first, which DNS Guardian cannot see into.";
+
+    /// <summary>What a screen reader is told lies beyond a tunnel that always encrypts, when nothing is known of it.</summary>
+    public const string CannotSeeBeyondTheVpn = "Beyond the VPN, DNS Guardian cannot see.";
+
+    /// <summary>
+    /// The same as <see cref="DescribeVpnAskedFirst"/> for a screen reader, after the
+    /// VPN's row has been read as a sentence. That sentence already says "encrypted
+    /// inside the VPN" for a tunnel that always encrypts, so "WireGuard encrypts what
+    /// goes through it" is not said again.
+    /// </summary>
+    private static List<string> DescribeVpnAskedFirstForAScreenReader(HomeEvidenceRow vpnAskedFirst, Quad9TestReport? testReport, string testedAt, string whenNothingMoreIsKnown)
+    {
+        if (testReport?.Outcome == Quad9TestOutcome.AnsweredOverPlainDns)
+        {
+            return vpnAskedFirst.IsTunnelThatAlwaysEncrypts
+                ? [DescribeBeyondTheTunnel(testedAt)]
+                : [CannotSeeInsideThisVpn, DescribeBeyondTheTunnel(testedAt)];
+        }
+
+        return [vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? CannotSeeBeyondTheVpn : whenNothingMoreIsKnown];
+    }
+
     /// <summary>Describes the strip.</summary>
     /// <param name="homeSummary">What Home says about the observation.</param>
     /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>
@@ -427,10 +453,23 @@ public static class LookupPathDescriber
         }
         else
         {
-            explainer = isTestRunning && hasInternetAccess
+            bool isAskingQuad9 = isTestRunning && hasInternetAccess;
+            explainer = isAskingQuad9
                 ? [LookupPathStrip.AskingQuad9]
                 : DescribeSentences(homeSummary, vpnAskedFirst, isRuleAskedFirst, ownRows, lines, testReport, testedAt, hasInternetAccess);
-            spokenExplainer = string.Join(" ", explainer);
+
+            // A screen reader reads each row as a sentence and then the explainer.
+            // Where the first row is the person's own connection, the explainer says
+            // again what that row's sentence has just said, stretch by stretch
+            // ("…then encrypted to Quad9. Readable as far as your router. Encrypted
+            // from there to Quad9."; acceptance run on build 0.1.1168.0), so it is
+            // not read there. It is still read where it adds something: while Quad9
+            // is being asked, without Internet access, and for a VPN or a rule.
+            bool doTheRowsSayItAll = !isAskingQuad9 && hasInternetAccess && isOwnConnectionAskedFirst && ownRows.Count > 0;
+            spokenExplainer = doTheRowsSayItAll ? string.Empty
+                : !isAskingQuad9 && hasInternetAccess && vpnAskedFirst is not null
+                    ? string.Join(" ", DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, testReport, testedAt, InsideTheVpnFirst))
+                    : string.Join(" ", explainer);
         }
 
         // One row, the person's own connection, encrypted all the way to a provider:
@@ -517,7 +556,7 @@ public static class LookupPathDescriber
     public const string PassesOnAndCanRead = "passes these lookups on and can read them";
 
     /// <summary>What a DNS server on the network does: it answers, and asks a DNS service in its turn.</summary>
-    public const string AnswersAndPassesOn = "answers them and passes them on";
+    public const string AnswersAndPassesOn = "answers these lookups and passes them on";
 
     /// <summary>
     /// The row of one of the person's own connections: always the connection, the
@@ -642,7 +681,7 @@ public static class LookupPathDescriber
                     HoverText = JoinLines(
                         DescribeAddressesByKind(row),
                         DescribeHowTheDnsServersWereSet(row, string.Empty),
-                        whatTheAnsweringStopDoes is null ? string.Empty : "Answers these lookups and passes them on."),
+                        DescribeAsASentence(whatTheAnsweringStopDoes)),
                 },
                 dnsService,
             ])
@@ -752,15 +791,16 @@ public static class LookupPathDescriber
         List<string> spoken = [];
         if (second is not null)
         {
+            // Not said to a screen reader: there the rows begin "Asked first," and
+            // "Asked next,", and the order was heard twice when this was read as well
+            // (acceptance run on build 0.1.1168.0).
             explainer.Add("Windows asks 1 first, then 2.");
-            spoken.Add($"Windows asks {first.StartLabel} first, then {second.StartLabel}.");
         }
 
         if (vpnAskedFirst is not null)
         {
-            List<string> aboutTheVpn = DescribeVpnAskedFirst(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn);
-            explainer.AddRange(aboutTheVpn);
-            spoken.AddRange(aboutTheVpn);
+            explainer.AddRange(DescribeVpnAskedFirst(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn));
+            spoken.AddRange(DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn));
         }
         else
         {
@@ -801,7 +841,7 @@ public static class LookupPathDescriber
         if (vpnAskedFirst is not null)
         {
             // A VPN alone: no connection of the person's own has DNS servers.
-            return DescribeVpnAskedFirst(vpnAskedFirst, testReport, testedAt, "Inside the VPN first, which DNS Guardian cannot see into.");
+            return DescribeVpnAskedFirst(vpnAskedFirst, testReport, testedAt, InsideTheVpnFirst);
         }
 
         if (isRuleAskedFirst)

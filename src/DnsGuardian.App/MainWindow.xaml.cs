@@ -739,7 +739,11 @@ public sealed partial class MainWindow : Window
     /// It is then scrolled to where it was. A page that is opened starts at its top.
     /// Either way its sections are closed (owner, 2026-12-13).
     /// </param>
-    private void ShowPage(AppPage page, bool isGoingBack = false)
+    /// <param name="isByPointerClickOnBack">
+    /// True when the person clicked or tapped Back itself. A screen reader then reads
+    /// Back with its new name by itself, so the app does not say where Back leads.
+    /// </param>
+    private void ShowPage(AppPage page, bool isGoingBack = false, bool isByPointerClickOnBack = false)
     {
         // The keyboard focus leaves the page before the page changes, and is kept out
         // of it until the new page is laid out. Focus left on a control that is about
@@ -775,13 +779,20 @@ public sealed partial class MainWindow : Window
         // Telling it that the focus is there did not make Narrator read it (draft 27,
         // build 0.1.1166.0), so in that case the app says where Back leads, after the
         // page's name.
+        //
+        // One exception: after a click or a tap on Back itself, Narrator does read
+        // Back with its new name, though the focus was on it and stays there (6 of 6
+        // over the acceptance runs on builds 0.1.1166.0 and 0.1.1168.0). Saying it too
+        // had "Back to Home" heard twice (draft 28), so there the app says the page's
+        // name alone.
         bool isBackShownOnBothPages = !isHome && pageLeft != AppPage.Home && titleBarBackButton is not null;
         bool wasFocusOnBackAlready = isBackShownOnBothPages
             && Content.XamlRoot is XamlRoot rootBeforeTheChange
             && ReferenceEquals(FocusManager.GetFocusedElement(rootBeforeTheChange), titleBarBackButton);
+        bool doesAScreenReaderReadBackByItself = !wasFocusOnBackAlready || isByPointerClickOnBack;
         if (page != pageLeft)
         {
-            AnnouncePageToScreenReader(page, whereBackLeadsWhenItIsNotRead: wasFocusOnBackAlready ? backButtonName : null);
+            AnnouncePageToScreenReader(page, whereBackLeadsWhenItIsNotRead: doesAScreenReaderReadBackByItself ? null : backButtonName);
         }
 
         isFocusHeldOnBackWhileThePageChanges = false;
@@ -1134,7 +1145,10 @@ public sealed partial class MainWindow : Window
     {
         if (currentPage != AppPage.Home)
         {
-            GoBack();
+            // Back raises this for a click, a tap, Enter and Space alike. Only after a
+            // click or a tap does a screen reader read Back again by itself (see ShowPage).
+            bool isByPointerClickOnBack = !wasLastInputFromKeyboard && titleBarBackButton is { IsPointerOver: true };
+            GoBack(isByPointerClickOnBack);
         }
     }
 
@@ -1147,20 +1161,20 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void GoBack()
+    private void GoBack(bool isByPointerClickOnBack = false)
     {
-        GoBackToStep(PageTrail.IndexOfStepBehind(pagesBehindCurrentPage));
+        GoBackToStep(PageTrail.IndexOfStepBehind(pagesBehindCurrentPage), isByPointerClickOnBack);
     }
 
     /// <summary>
     /// Goes back to a step of the way here (PageTrail): 0 is Home. Back and the
     /// breadcrumb both end here, so they cannot disagree.
     /// </summary>
-    private void GoBackToStep(int stepIndex)
+    private void GoBackToStep(int stepIndex, bool isByPointerClickOnBack = false)
     {
         if (currentPage != AppPage.Home && PageTrail.TryGoBackTo(AppPage.Home, pagesBehindCurrentPage, stepIndex, out AppPage pageToShow))
         {
-            ShowPage(pageToShow, isGoingBack: true);
+            ShowPage(pageToShow, isGoingBack: true, isByPointerClickOnBack);
         }
     }
 

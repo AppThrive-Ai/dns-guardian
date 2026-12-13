@@ -39,7 +39,7 @@ public sealed class LookupPathThreePartsTests
         Assert.Equal("Your router", line.Stops[0].Label);
         Assert.Equal(PathStopPlace.Router, line.Stops[0].Place);
         Assert.Equal(PathStopKind.LocalNetwork, line.Stops[0].Kind);
-        Assert.Equal("answers them and passes them on", line.Stops[0].WhatItDoes);
+        Assert.Equal("answers these lookups and passes them on", line.Stops[0].WhatItDoes);
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], line.Stretches);
     }
 
@@ -53,13 +53,12 @@ public sealed class LookupPathThreePartsTests
         LookupPathLine line = Assert.Single(strip.Lines);
         Assert.Equal("A DNS server on your network", line.Stops[0].Label);
         Assert.Equal(PathStopPlace.DnsServerOnTheNetwork, line.Stops[0].Place);
-        Assert.Equal("answers them and passes them on", line.Stops[0].WhatItDoes);
+        Assert.Equal("answers these lookups and passes them on", line.Stops[0].WhatItDoes);
         Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], line.Stretches);
         Assert.Equal("Not known", line.Stops[1].Label);
         Assert.Equal("Readable as far as the DNS server on your network. How lookups travel after that is not known.", strip.Sentence);
         Assert.Equal(
-            "Ethernet: readable by others to a DNS server on your network, which answers them and passes them on, then on to a DNS service that is not known. "
-            + "Readable as far as the DNS server on your network. How lookups travel after that is not known.",
+            "Ethernet: readable by others to a DNS server on your network, which answers these lookups and passes them on, then on to a DNS service that is not known.",
             strip.SpokenSentence);
     }
 
@@ -135,8 +134,7 @@ public sealed class LookupPathThreePartsTests
         // The sentence under the strip still reads true with the stop drawn.
         Assert.Equal("Readable from this PC all the way to Cloudflare.", unencrypted.Sentence);
         Assert.Equal(
-            "Ethernet: readable by others to your router, which passes these lookups on and can read them, then readable by others to Cloudflare. "
-            + "Readable from this PC all the way to Cloudflare.",
+            "Ethernet: readable by others to your router, which passes these lookups on and can read them, then readable by others to Cloudflare.",
             unencrypted.SpokenSentence);
     }
 
@@ -201,6 +199,12 @@ public sealed class LookupPathThreePartsTests
         Assert.Equal(
             "Ethernet: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Cloudflare, unless Windows falls back to unencrypted DNS.",
             line.SpokenSentence);
+
+        // And once in all that the card says: the sentence under the drawing, which
+        // says it too, was read after the row (acceptance run on build 0.1.1168.0).
+        LookupPathStrip strip = Describe([withFallback], testReport: null);
+        Assert.Equal(line.SpokenSentence, strip.SpokenSentence);
+        Assert.Equal("Encrypted from this PC to Cloudflare, unless Windows falls back to unencrypted DNS.", strip.Sentence);
     }
 
     [Fact]
@@ -219,10 +223,10 @@ public sealed class LookupPathThreePartsTests
         Quad9TestReport quad9NotRecognized = new(Quad9TestOutcome.AnsweredNotRecognized, "A test sentence.", []);
 
         Assert.Equal(
-            "Ethernet: readable by others to your router, which answers them and passes them on, then on to a DNS service that is not known.",
+            "Ethernet: readable by others to your router, which answers these lookups and passes them on, then on to a DNS service that is not known.",
             DescribeOneRow(onRouter).SpokenSentence);
         Assert.Equal(
-            "Ethernet: readable by others to your router, which answers them and passes them on, then on to Quad9, though how is not known.",
+            "Ethernet: readable by others to your router, which answers these lookups and passes them on, then on to Quad9, though how is not known.",
             Assert.Single(Describe([onRouter], quad9NotRecognized).Lines).SpokenSentence);
     }
 

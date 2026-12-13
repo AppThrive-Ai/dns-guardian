@@ -2262,7 +2262,15 @@ section holds.
       back to Home (owner, 2026-12-13). Back alone says where the person came from,
       not where they are. Where the focus is on Back already as the page changes,
       a screen reader reads nothing of Back, so the app says it too: "Details. Back
-      to Home."
+      to Home." Not after a click or a tap on Back itself: Narrator then reads Back
+      with its new name, and the app says the page's name alone (acceptance run on
+      build 0.1.1168.0: "Back to Home" was heard twice).
+    - A click or a tap on a card or link that opens a page does not move the
+      keyboard focus onto it: the focus stays where it was, on Back when the page
+      has one, and then the rule above applies ("Technical details. Back to
+      Details."). Before, the focus went to the card and straight back to Back,
+      and Narrator read nothing of Back (the same run). Tab, Enter and Space on a
+      card are as before.
     - Home's strip card, which opens Details, is named "Details: the path a lookup
       takes" for a screen reader (it was "The path a lookup takes").
     - A page the person comes back to is where it was scrolled to. A page that is
@@ -2301,7 +2309,7 @@ section holds.
     - Hover text and the spoken description say what the stop does: "passes these
       lookups on and cannot read them" (with ", unless Windows falls back to
       unencrypted DNS" where fallback is allowed), "passes these lookups on and can
-      read them", or "answers them and passes them on". Nothing is said of the stop
+      read them", or "answers these lookups and passes them on". Nothing is said of the stop
       while Windows reports no Internet access. The hover text of a stop that passes
       lookups on gives the gateway's address; of one that answers, the DNS servers'
       addresses, as before.
@@ -2317,6 +2325,19 @@ section holds.
       known." Before: "…then not known how to Not known.", "encrypted, with fallback
       allowed to Your router", "not known how to Your router, then not known how to
       Not reached."
+    - What a screen reader hears of the card is the rows, and after them only what
+      the rows do not say (acceptance run on build 0.1.1168.0, where things were
+      heard twice). Where the first row is the person's own connection, the
+      sentence under the drawing is not read: "…then encrypted to Quad9." was
+      followed by "Readable as far as your router. Encrypted from there to
+      Quad9." It is still read while Quad9 is asked ("Asking Quad9…"), without
+      Internet access ("Not checked without Internet access."), and for a VPN or a
+      rule. Numbered rows begin "Asked first," and "Asked next," (they were
+      "First," and "Next,"), and "Windows asks 1 first, then 2." is then not read.
+      For a tunnel that always encrypts the row says "encrypted inside the VPN",
+      and "WireGuard encrypts what goes through it." is not read after it; where
+      nothing is known beyond the tunnel a screen reader hears "Beyond the VPN,
+      DNS Guardian cannot see." What is drawn keeps every sentence.
     - Sentences under the strip: unchanged where they were true with the stop drawn
       ("Encrypted from this PC all the way to Quad9.", "Readable from this PC all the
       way to Cloudflare.", "Readable as far as your router. …"). Changed: "the server

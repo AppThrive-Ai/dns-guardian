@@ -23,6 +23,15 @@ public sealed partial class PageLinkCard : SettingsCard
     public PageLinkCard()
     {
         IsClickEnabled = true;
+
+        // A click or a tap does not put the keyboard focus on the card: the card leads
+        // to another page and is hidden a moment later, and the focus then goes to
+        // Back. Where Back had the focus already, the focus now simply stays there,
+        // and the window knows it has to tell a screen reader where Back leads. Before
+        // this the focus went to the card and straight back to Back, which Narrator
+        // did not take for a move, so it read nothing of Back (acceptance run on build
+        // 0.1.1168.0, draft 28). Tab, Enter and Space are not affected.
+        AllowFocusOnInteraction = false;
         Click += (_, routedEventArguments) => Chosen?.Invoke(this, routedEventArguments);
     }
 

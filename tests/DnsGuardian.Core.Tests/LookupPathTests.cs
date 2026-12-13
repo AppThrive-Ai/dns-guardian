@@ -191,14 +191,42 @@ public sealed class LookupPathTests
     }
 
     [Fact]
-    public void ForAScreenReader_TheOrderMarksAreWords_AndTheExplainerNamesTheRows()
+    public void ForAScreenReader_TheOrderMarksAreWords_AndTheOrderIsSaidOnce()
     {
         LookupPathStrip strip = Describe([EthernetWithQuad9, Tunnel], testReport: null);
 
+        // It was "First, … Next, … Windows asks WireGuard Tunnel first, then Ethernet
+        // 2. …": the order was heard twice (acceptance run on build 0.1.1168.0).
         Assert.Equal(
-            "First, WireGuard Tunnel: inside the VPN to its own DNS. Next, Ethernet 2: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
-            + "Windows asks WireGuard Tunnel first, then Ethernet 2. DNS Guardian cannot see inside this VPN.",
+            "Asked first, WireGuard Tunnel: inside the VPN to its own DNS. Asked next, Ethernet 2: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
+            + "DNS Guardian cannot see inside this VPN.",
             strip.SpokenSentence);
+
+        // What is drawn still carries the numbers and their sentence.
+        Assert.Equal("Windows asks 1 first, then 2.", strip.Explainer[0]);
+    }
+
+    [Fact]
+    public void ForAScreenReader_ATunnelThatAlwaysEncryptsIsSaidToEncryptOnce()
+    {
+        NetworkAdapterDnsConfiguration wireGuardTunnel = Tunnel with { IsMadeByWireGuardDriver = true };
+
+        // The row's sentence says "encrypted inside the VPN"; "WireGuard encrypts what
+        // goes through it" after it said the same again.
+        Assert.Equal(
+            "Asked first, WireGuard Tunnel: encrypted inside the VPN to its own DNS. Asked next, Ethernet 2: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
+            + "Beyond the VPN, DNS Guardian cannot see.",
+            Describe([EthernetWithQuad9, wireGuardTunnel], testReport: null).SpokenSentence);
+        Assert.Equal(
+            "Asked first, WireGuard Tunnel: encrypted inside the VPN to Quad9. Asked next, Ethernet 2: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9. "
+            + "Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at 11:17 AM.",
+            Describe([EthernetWithQuad9, wireGuardTunnel], Test(Quad9TestOutcome.AnsweredOverPlainDns)).SpokenSentence);
+
+        // A VPN the app cannot vouch for keeps its sentence: the row does not say it.
+        Assert.EndsWith(
+            " DNS Guardian cannot see inside this VPN. Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at 11:17 AM.",
+            Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.AnsweredOverPlainDns)).SpokenSentence,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -270,7 +298,7 @@ public sealed class LookupPathTests
         Assert.Equal(
             ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
             strip.Explainer);
-        Assert.StartsWith("First, WireGuard Tunnel: encrypted inside the VPN to its own DNS.", strip.SpokenSentence, StringComparison.Ordinal);
+        Assert.StartsWith("Asked first, WireGuard Tunnel: encrypted inside the VPN to its own DNS.", strip.SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -472,9 +500,24 @@ public sealed class LookupPathTests
     {
         LookupPathStrip strip = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps));
 
+        // The row's sentence says it all. The sentence under the drawing ("Readable
+        // as far as your router. Encrypted from there to Quad9.") was read after it
+        // and said the same again (acceptance run on build 0.1.1168.0).
         Assert.Equal(
-            "Ethernet 2: readable by others to your router, which answers them and passes them on, then encrypted to Quad9. Readable as far as your router. Encrypted from there to Quad9.",
+            "Ethernet 2: readable by others to your router, which answers these lookups and passes them on, then encrypted to Quad9.",
             strip.SpokenSentence);
+        Assert.Equal("Readable as far as your router. Encrypted from there to Quad9.", strip.Sentence);
+    }
+
+    [Fact]
+    public void ForAScreenReader_TheSentenceUnderTheDrawingIsReadOnlyWhereItAddsSomething()
+    {
+        // While Quad9 is being asked, and without Internet access, it says what the
+        // row cannot.
+        Assert.EndsWith(" Asking Quad9…", Describe([EthernetOnRouter], testReport: null, isTestRunning: true).SpokenSentence, StringComparison.Ordinal);
+        Assert.Equal(
+            "Ethernet 2: how lookups travel is not known. Not checked without Internet access.",
+            Describe([EthernetOnRouter], testReport: null, connectivityLevel: WindowsConnectivityLevel.None).SpokenSentence);
     }
 
     // ---- Use Quad9 when Quad9 already answers through the router -------------------------

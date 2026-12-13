@@ -286,7 +286,7 @@
                             <StackPanel Spacing="4">
                                 <TextBlock x:Name="OrganizationCardTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
                                 <TextBlock x:Name="OrganizationCardMessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                <HyperlinkButton Content="See what was found" Click="OnPageLinkClicked" Tag="TechnicalDetails" Padding="0" />
+                                <HyperlinkButton Content="See what was found" Click="OnPageLinkClicked" Tag="TechnicalDetails" Padding="0" AllowFocusOnInteraction="False" />
                             </StackPanel>
                         </Border>
 
