@@ -341,11 +341,21 @@ package (the message carries the flag "close the app" and none for a sign-out), 
 change has been applied and waits for its check, the app first lets the change end, for
 at most 20 seconds (`EndOfSessionMessage.LongestWaitForARunningDnsChange`), and then
 ends (`MainWindow.EndForWindows`). The change is kept or put back by the same rule as
-always. At a sign-out, a restart or a shutdown there is no wait. Whenever the app is
-gone before a change has ended, by this time running out, a sign-out, Task Manager or a
-crash, the helper puts the change back, and at its next start the app finds its note
-(`DnsChangeAwaitingItsCheck`) and records in History that the change was not kept.
-Nothing is changed at that start and nothing is asked.
+always. At a sign-out, a restart or a shutdown there is no wait.
+
+What becomes of a change when the app is gone before its check has ended depends on
+whether the helper is still running. After this wait has run out, after Task Manager's
+`End task` or after a crash of the app, it is: the helper finds the pipe closed and puts
+the change back. At a sign-out, a restart, a shutdown or a loss of power it is not:
+Windows ends the helper together with the app, the change stays in place, and nothing has
+checked it (seen in the acceptance run on build 0.1.1158.0, step af3; the sentence above
+that the helper "puts the settings from before the change back" holds only while the
+helper runs). Either way the app finds its note (`DnsChangeAwaitingItsCheck`) at its next
+start and says what it finds: a change that is not in place gets the History row "The
+change was not kept"; a change that is in place is recorded as DNS Guardian's own, at
+the time it was made, without a notification, and `Your previous settings` is offered,
+because the helper saved the settings from before the change when it applied it. Nothing
+is changed at that start and nothing is asked.
 
 The helper that ships is compiled to native code by the package script. An ordinary
 `dotnet build` produces a managed helper that answers the status check and refuses to

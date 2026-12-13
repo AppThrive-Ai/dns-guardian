@@ -514,7 +514,7 @@ public static class DnsConfigurationChangeDescriber
             DnsChangeAttribution.DnsGuardianPutBack =>
                 "DNS Guardian made a change at your request and put the previous settings back.",
             DnsChangeAttribution.DnsGuardianNotKept =>
-                "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. A change that is not checked is put back. These are the settings found when DNS Guardian next started.",
+                "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. The change is not in place: these are the settings found when DNS Guardian next started.",
             _ =>
                 "What made this change is not known. Windows does not tell apps which program changes DNS settings.",
         };

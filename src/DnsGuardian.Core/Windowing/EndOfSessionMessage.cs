@@ -65,7 +65,9 @@ public static class EndOfSessionMessage
     /// <remarks>
     /// At a sign-out, a restart or a shutdown the app ends at once, as before: Windows
     /// gives an app a few seconds there and then shows the person a screen that names the
-    /// app as what holds them up. A change cut short that way is put back by the helper.
+    /// app as what holds them up. Windows ends the helper with the session too, so a
+    /// change cut short that way stays in place, unchecked; the app says so at its next
+    /// start (<see cref="DnsGuardian.Core.DnsChange.UncheckedChangeFinding.InPlace"/>).
     /// A message with no flag at all is a shutdown or restart.
     /// </remarks>
     /// <param name="messageNumber">The window message's number.</param>

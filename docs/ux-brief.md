@@ -2199,8 +2199,11 @@ section holds.
       malware blocking", each read with the row's description; the value is read with
       the row, "Malware blocking, On" or "Malware blocking, Off".
     - Home's card still says "In use: Quad9" or "In use: Quad9 without malware
-      blocking"; the row `Your previous settings` and History keep that name too. The
-      notification-area menu is unchanged.
+      blocking", and so does the row `Your previous settings`. History, Home's
+      sentence and the result card name that profile "Quad9 (no malware blocking)", as
+      before (decision 59); this entry first said History had the other name, which
+      was wrong (acceptance run on 0.1.1158.0, point ER: two names, the owner's to
+      settle). The notification-area menu is unchanged.
 74. **A change the app was ended during: a row in History (owner, 2026-12-12; decision
     125; the texts are not yet read by the owner).** When the app was ended while a
     change waited for its check and the change is not in place at the next start:
@@ -2208,15 +2211,23 @@ section holds.
       after"; second line "{connection} · not kept, DNS Guardian was ended before its
       check"; the mark and the settings shown are those found at that start, as in the
       row of a change that was put back. The row's time is when the change was applied.
-    - Opened, under the label "What happened": "DNS Guardian made a change at your request and
-      was ended before it could check that the Internet still works. A change that is
-      not checked is put back. These are the settings found when DNS Guardian next
-      started."
+    - Opened, under the label "What happened": "DNS Guardian made a change at your
+      request and was ended before it could check that the Internet still works. The
+      change is not in place: these are the settings found when DNS Guardian next
+      started." (Until build 0.1.1158.0 the middle sentence was "A change that is not
+      checked is put back.", which is not true at a sign-out.)
     - Home's second small line: "Last change today {time}, not kept by DNS Guardian";
       Details' History card: "Last change: today {time}, {connection}, made by DNS
       Guardian and not kept."
     - No card on Home, no notification, no prompt, and no change: Home shows the state
       and offers `Use Quad9` as always.
+    - When the change is still in place at the next start (a sign-out or a shutdown
+      during the check, where Windows ends the helper too): no new text. History and
+      Home say what they say after any change of DNS Guardian's, with the time the
+      change was made ("… → Quad9", "{connection} · by DNS Guardian, at your request";
+      "Last change today {time}, by DNS Guardian"), there is no notification, and `Your
+      previous settings` is offered. Nothing says that the change was never checked;
+      whether it should is the owner's to decide (decision 126).
 
 ### Wording from the mock-ups
 

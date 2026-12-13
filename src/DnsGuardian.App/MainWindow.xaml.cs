@@ -2444,7 +2444,9 @@ public sealed partial class MainWindow : Window
     /// is over first the app ends as before, the helper puts the change back, and History
     /// says at the next start that it was not kept. At a sign-out or a shutdown the app
     /// does not wait: there Windows would show the person a screen that names the app as
-    /// what holds them up.
+    /// what holds them up. Windows ends the helper with the session too, so such a
+    /// change stays in place, unchecked, and the next start records it as DNS Guardian's
+    /// own (TakeUpNoteOfChangeTheAppWasEndedDuring).
     /// </remarks>
     /// <param name="isOnlyThisAppBeingEnded">True for an update or removal of the package; false when the session ends.</param>
     private void EndForWindows(bool isOnlyThisAppBeingEnded)
@@ -3048,20 +3050,34 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// When the app's note says a DNS change was waiting for its check, and no change is
-    /// running, the app was ended during that check. If what was chosen is not what
-    /// Windows holds now, History gets one row that says the change was not kept; either
-    /// way the note is then removed. Nothing is changed and nothing is asked: the change
-    /// is not taken up again (<see cref="DnsChangeAwaitingItsCheck"/>).
+    /// running, the app was ended during that check. This says what became of the
+    /// change, from what Windows holds now, and removes the note. Nothing is changed and
+    /// nothing is asked: the change is not taken up again
+    /// (<see cref="DnsChangeAwaitingItsCheck"/>).
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Not in place (the helper put it back): History gets one row that says the change
+    /// was not kept.
+    /// </para>
+    /// <para>
+    /// In place (Windows ended the helper too, as at a sign-out): the note is returned,
+    /// and the caller records what this reading finds changed as DNS Guardian's own
+    /// change, at the time it was made, without a notification, and offers the previous
+    /// settings. Without that the app called its own change one made outside DNS
+    /// Guardian while it was not running (acceptance run on build 0.1.1158.0, step af3).
+    /// </para>
+    /// <para>
     /// Called only where a reading is compared and recorded, which is never while a
     /// change runs, so a note found here is always one left by an earlier run of the app.
+    /// </para>
     /// </remarks>
-    private void RecordChangeThatWasNotKept(DnsObservation observation)
+    /// <returns>The note when the change it is about was found in place; otherwise null.</returns>
+    private DnsChangeAwaitingItsCheck? TakeUpNoteOfChangeTheAppWasEndedDuring(DnsObservation observation)
     {
         if (appPreferences.ChangeAwaitingItsCheck is not DnsChangeAwaitingItsCheck uncheckedChange)
         {
-            return;
+            return null;
         }
 
         UncheckedChangeFinding finding = uncheckedChange.Find(observation);
@@ -3069,19 +3085,24 @@ public sealed partial class MainWindow : Window
         {
             // No connection to read yet, as at a sign-in before the network is up. The
             // note waits for a reading that has one.
-            return;
+            return null;
         }
 
         SavePreferences(appPreferences with { ChangeAwaitingItsCheck = null });
-        if (finding != UncheckedChangeFinding.NotInPlace)
+        if (finding == UncheckedChangeFinding.InPlace)
         {
-            return;
+            return uncheckedChange;
         }
 
-        monitoringState = monitoringState.WithChangeThatWasNotKept(observation, uncheckedChange.TimeForHistory(observation));
-        monitoringStateStore.TrySave(monitoringState);
-        ShowRecentChanges();
-        ShowCheckedAndLastChange();
+        if (finding == UncheckedChangeFinding.NotInPlace)
+        {
+            monitoringState = monitoringState.WithChangeThatWasNotKept(observation, uncheckedChange.TimeForHistory(observation));
+            monitoringStateStore.TrySave(monitoringState);
+            ShowRecentChanges();
+            ShowCheckedAndLastChange();
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -3101,7 +3122,15 @@ public sealed partial class MainWindow : Window
         }
 
         lastWatchedObservationAtUtc = observation.ObservedAtUtc;
-        RecordChangeThatWasNotKept(observation);
+
+        // A change the app was ended during and that is still in place is DNS Guardian's
+        // own: this reading is treated as the one at the end of that change.
+        DnsChangeAwaitingItsCheck? changeFoundInPlace = TakeUpNoteOfChangeTheAppWasEndedDuring(observation);
+        if (changeFoundInPlace is not null)
+        {
+            isNextObservationAfterOwnChange = true;
+            isAwaitingStateAfterOwnChange = true;
+        }
 
         bool wasChangeMadeByDnsGuardian = isNextObservationAfterOwnChange;
         bool isResultOfUsersOwnChange = isAwaitingStateAfterOwnChange;
@@ -3114,12 +3143,23 @@ public sealed partial class MainWindow : Window
         // When something else changed a connection DNS Guardian had changed, there is
         // no longer anything of DNS Guardian's to restore on it.
         KeptDnsChange? keptChange = KeptDnsChange.AfterChangesWereNoticed(appPreferences.KeptChange, monitoringStep.NewChanges);
+        bool isHistoryRedated = false;
+        if (changeFoundInPlace is not null)
+        {
+            // The rows are written now and belong to the moment the change was made.
+            // The helper saved the settings from before it, so they can be restored.
+            DateTimeOffset appliedAtUtc = changeFoundInPlace.TimeForHistory(observation);
+            monitoringState = monitoringState.WithOwnChangesDatedAt(monitoringStep.NewChanges, appliedAtUtc);
+            keptChange = KeptDnsChange.AfterChangeFoundInPlace(keptChange, observation, appliedAtUtc);
+            isHistoryRedated = monitoringStep.NewChanges.Count > 0;
+        }
+
         if (!ReferenceEquals(keptChange, appPreferences.KeptChange))
         {
             SavePreferences(appPreferences with { KeptChange = keptChange });
         }
 
-        if (monitoringStep.ShouldSave)
+        if (monitoringStep.ShouldSave || isHistoryRedated)
         {
             // When the file cannot be written the history still works until the app is
             // closed, which is all that is lost.

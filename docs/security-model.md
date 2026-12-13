@@ -312,6 +312,15 @@ These gates were set in Milestone 0. This is where each stands at the end of Mil
 | 5. Administrator Protection and standard users | The caller check uses `QueryFullProcessImageName`; the helper keeps nothing in the user's profile; the pipe relies on the Administrators group. This follows the documented design. | **Not tested on any machine.** | Windows Administrator Protection turned on, and a standard user elevating with another administrator's credentials. Both must be tested before a public release. They are optional steps in the owner checklist. |
 | 6. Separate deadlines | The helper waits 60 seconds for the decision; the app decides within 40; writing is never cancelled part-way; no decision means rollback. | Tests of the decision rules and of the "app goes away" case. The real 60-second timeout is not waited for in tests. | The timeout itself in a real run. |
 
+A limit of gate 6, found in the acceptance run on build 0.1.1158.0 (step af3): "no decision
+means rollback" holds only while the helper runs. When the session ends during the check
+(sign-out, restart, shutdown) or the PC loses power, Windows ends the helper together with
+the app, and the change stays in place without having been checked. The settings from
+before it are saved, and the app offers them at its next start as `Your previous settings`;
+it does not put them back by itself, because that needs the Windows prompt. Putting the
+change back at a sign-out would mean holding the sign-out up for some seconds; that is an
+open decision of the owner's (`docs/product-decisions.md`, 126).
+
 One more limit that is not a gate: the code that writes DNS settings through Windows is
 exercised only on the CI virtual machine, where two tests set and restore a real adapter's
 settings. It has not yet run on a real PC with Wi-Fi. The owner's Milestone 5 acceptance

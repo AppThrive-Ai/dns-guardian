@@ -11,16 +11,25 @@ public enum UncheckedChangeFinding
 
     /// <summary>
     /// What was chosen is not what Windows holds: the change was not kept. The elevated
-    /// helper puts a change back when it does not hear from the app, which is the
-    /// expected reason; the app did not see it happen.
+    /// helper puts a change back when the app goes away and the helper itself is still
+    /// running, which is the expected reason; the app did not see it happen.
     /// </summary>
     NotInPlace = 1,
 
     /// <summary>
-    /// What was chosen is what Windows holds, or the note names a choice this build does
-    /// not know. Nothing is said: whatever differs from before is found as any change is.
+    /// What was chosen is what Windows holds: the change stayed, although it was never
+    /// checked. This is what a sign-out or a shutdown during the check leaves, because
+    /// Windows ends the helper together with the app, before it can put anything back
+    /// (seen in the acceptance run on build 0.1.1158.0, step af3). The change is then
+    /// DNS Guardian's own, made at the person's request, and is recorded as that.
     /// </summary>
-    InPlaceOrNotKnown = 2,
+    InPlace = 2,
+
+    /// <summary>
+    /// The note names a choice this build does not know. Nothing is said: whatever
+    /// differs from before is found as any change is.
+    /// </summary>
+    ChoiceNotKnown = 3,
 }
 
 /// <summary>
@@ -32,9 +41,13 @@ public enum UncheckedChangeFinding
 /// <para>
 /// A note that is still there when the app starts means the app was ended during that
 /// wait: by Windows for an update or a sign-out, by Task Manager, by a crash, or by the
-/// PC losing power. The person approved a change and would otherwise find nothing that
-/// says what became of it: History has no row, because the app was gone before it could
-/// record one (seen in the acceptance run on build 0.1.1155.0, step ac8).
+/// PC losing power. The person approved a change and would otherwise find nothing true
+/// about what became of it. When the helper put it back, History has no row, because
+/// the app was gone before it could record one (acceptance run on build 0.1.1155.0, step
+/// ac8). When the helper was ended too, the change is still in place, and without this
+/// note the app takes its own change for one made outside DNS Guardian while it was not
+/// running, says so in a notification, and does not offer the previous settings
+/// (acceptance run on build 0.1.1158.0, step af3).
 /// </para>
 /// <para>
 /// This is a hint for what History says, and nothing else. It never leads to a DNS
@@ -69,18 +82,18 @@ public sealed record DnsChangeAwaitingItsCheck(DateTimeOffset AppliedAtUtc, stri
         if (ProfileId is null)
         {
             return DnsChangeOffers.IsAutomaticDnsInUse(observation)
-                ? UncheckedChangeFinding.InPlaceOrNotKnown
+                ? UncheckedChangeFinding.InPlace
                 : UncheckedChangeFinding.NotInPlace;
         }
 
         DnsProfile? profile = DnsProfile.BuiltIn.FirstOrDefault(builtInProfile => string.Equals(builtInProfile.ProfileId, ProfileId, StringComparison.Ordinal));
         if (profile is null)
         {
-            return UncheckedChangeFinding.InPlaceOrNotKnown;
+            return UncheckedChangeFinding.ChoiceNotKnown;
         }
 
         return DnsChangeOffers.IsProfileInUse(observation, profile)
-            ? UncheckedChangeFinding.InPlaceOrNotKnown
+            ? UncheckedChangeFinding.InPlace
             : UncheckedChangeFinding.NotInPlace;
     }
 

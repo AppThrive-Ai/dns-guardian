@@ -134,6 +134,26 @@ public sealed record DnsMonitoringState(
     }
 
     /// <summary>
+    /// Gives the entries just recorded as DNS Guardian's own change the time that change
+    /// was applied. Used when the app was ended during the change's check and finds the
+    /// change in place at its next start: the entries are written at that start, and
+    /// would otherwise carry its time.
+    /// </summary>
+    /// <param name="newChanges">The entries the reading just added, as <see cref="DnsMonitoringStep.NewChanges"/> gives them.</param>
+    /// <param name="appliedAtUtc">When the change had been applied.</param>
+    public DnsMonitoringState WithOwnChangesDatedAt(IReadOnlyList<DnsConfigurationChangeEvent> newChanges, DateTimeOffset appliedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(newChanges);
+
+        List<DnsConfigurationChangeEvent> recentChanges = RecentChanges
+            .Select(change => change.Attribution == DnsChangeAttribution.DnsGuardian && newChanges.Any(newChange => ReferenceEquals(newChange, change))
+                ? change with { ObservedAtUtc = appliedAtUtc }
+                : change)
+            .ToList();
+        return this with { RecentChanges = recentChanges };
+    }
+
+    /// <summary>
     /// Adds one entry to the history for a change DNS Guardian made and did not get to
     /// check, because the app was ended first, and that was not in place when the app
     /// started again. It names the first connection DNS Guardian changes, with the

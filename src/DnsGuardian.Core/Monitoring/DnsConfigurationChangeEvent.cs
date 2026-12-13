@@ -38,8 +38,8 @@ public enum DnsChangeAttribution
     /// Not a change that was seen: a note that DNS Guardian made a change at the user's
     /// request, was ended before it had checked the change, and found at its next start
     /// that the change was not in place. The elevated helper puts an unchecked change
-    /// back by itself; the app did not see it do so, and the entry does not say that it
-    /// did (<see cref="DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck"/>).
+    /// back by itself while it runs; the app did not see it do so, and the entry does
+    /// not say that it did (<see cref="DnsGuardian.Core.DnsChange.DnsChangeAwaitingItsCheck"/>).
     /// </summary>
     DnsGuardianNotKept = 4,
 }

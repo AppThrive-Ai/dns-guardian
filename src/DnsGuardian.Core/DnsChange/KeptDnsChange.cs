@@ -63,6 +63,27 @@ public sealed record KeptDnsChange(DateTimeOffset MadeAtUtc, IReadOnlyList<Guid>
     }
 
     /// <summary>
+    /// The note for a change the app was ended during and that was found in place at the
+    /// next start (<see cref="UncheckedChangeFinding.InPlace"/>): the helper saved the
+    /// settings from before it when it applied the change, so they can be restored, and
+    /// <c>Restore previous settings</c> is the way back from a change nobody checked.
+    /// </summary>
+    /// <param name="current">The note before, or null.</param>
+    /// <param name="observationAtNextStart">What Windows reported when the app had started again.</param>
+    /// <param name="appliedAtUtc">When the change had been applied.</param>
+    /// <returns>A new note naming the connections DNS Guardian changes, or the note as it was when there is none.</returns>
+    public static KeptDnsChange? AfterChangeFoundInPlace(KeptDnsChange? current, DnsObservation observationAtNextStart, DateTimeOffset appliedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(observationAtNextStart);
+
+        List<Guid> changedAdapterIds = observationAtNextStart.ManagementCandidates
+            .Select(adapter => adapter.Configuration.AdapterId)
+            .Take(MaximumAdapterCount)
+            .ToList();
+        return changedAdapterIds.Count == 0 ? current : new KeptDnsChange(appliedAtUtc, changedAdapterIds);
+    }
+
+    /// <summary>
     /// The note after changes of DNS settings were noticed. It is dropped when something
     /// other than DNS Guardian changed the settings of a connection it names: the saved
     /// settings are from before DNS Guardian's change, not from before that one.
