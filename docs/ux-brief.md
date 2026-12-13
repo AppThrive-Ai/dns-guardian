@@ -2168,6 +2168,39 @@ section holds.
     and after such a change, and "made when the window was opened again" for the
     reading made when the window comes back from the notification area. Both said
     "requested with Check again" before, which now stands only for `Check again`.
+73. **`DNS setting`: one Quad9 card, with malware blocking as a setting inside it
+    (owner, 2026-12-12; drawing `artifacts/concepts/d-dns-setting-combined.png`).** This
+    replaces, in entry 64 part E, the two rows `Quad9` and `Quad9 without malware
+    blocking`; the rest of the page is as there.
+    - **Neither Quad9 choice in use:** the card is one row as before: `Quad9` with the
+      tag `Recommended`, "Encryption required. Quad9 states that it blocks websites
+      known to spread malware or steal passwords, and that it does not keep a record
+      of your IP address.", and `Use Quad9`. There is no row for "without malware
+      blocking".
+    - **Quad9 in use:** the first row has the tag, "Encryption required. Quad9 states
+      that it does not keep a record of your IP address." and the check mark with "In
+      use". Under it, inside the same card and its accent border, a second row:
+      `Malware blocking`, the value "On", "Quad9 states that it blocks websites known
+      to spread malware or steal passwords. Turn it off only when it blocks a website
+      you are sure is safe.", and an ordinary button `Turn off`.
+    - **Quad9 without malware blocking in use:** the first row is the same, with "In
+      use". The second row has the value "Off", "Off. Quad9 no longer blocks websites
+      known to spread malware or steal passwords.", and the button `Turn on`, filled
+      as `Use Quad9` is, and an ordinary button where `Use Quad9` would be one (a
+      change that is confirmed first).
+    - `Turn off` applies Quad9 without malware blocking, after the dialog `Use Quad9
+      without malware blocking?` (decision 68) and the Windows prompt. `Turn on`
+      applies Quad9. Nothing else about either change differs. They are buttons and
+      not a switch: the value is what was last read from Windows, so a change that is
+      cancelled or declined never shows as made.
+    - Both buttons carry the shield every button on this page has that leads to the
+      Windows prompt. (The drawing shows it on `Turn on` only.)
+    - For a screen reader the buttons are "Turn off malware blocking" and "Turn on
+      malware blocking", each read with the row's description; the value is read with
+      the row, "Malware blocking, On" or "Malware blocking, Off".
+    - Home's card still says "In use: Quad9" or "In use: Quad9 without malware
+      blocking"; the row `Your previous settings` and History keep that name too. The
+      notification-area menu is unchanged.
 
 ### Wording from the mock-ups
 

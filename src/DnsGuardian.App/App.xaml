@@ -210,6 +210,30 @@
                 <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
             </Style>
 
+            <!--
+                The Quad9 card on the DNS setting page while Quad9 is in use: two cards
+                drawn as one (owner, 2026-12-12). The first keeps its lower border as the
+                line between the rows and loses its rounding below; the second has no
+                upper border, no rounding above, and its text set in from the first
+                row's. The outline lies over both and carries the accent border, so the
+                line between the rows stays quiet. 4 is the rounding the toolkit's card
+                has (ControlCornerRadius).
+            -->
+            <Style x:Key="DnsGuardianCardFirstRowStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="CornerRadius" Value="4,4,0,0" />
+            </Style>
+            <Style x:Key="DnsGuardianCardSecondRowStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="CornerRadius" Value="0,0,4,4" />
+                <Setter Property="BorderThickness" Value="1,0,1,1" />
+                <Setter Property="Padding" Value="36,16,16,16" />
+            </Style>
+            <Style x:Key="DnsGuardianInUseOutlineStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+
             <!-- The check mark and the words "In use", where a choice's button would stand. -->
             <Style x:Key="DnsGuardianInUseMarkStyle" TargetType="StackPanel">
                 <Setter Property="Orientation" Value="Horizontal" />

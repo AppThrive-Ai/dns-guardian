@@ -26,7 +26,7 @@ A provider switch is transactional: baseline, snapshot, apply, observe, verify, 
 
 As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; Windows must report Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds; then Windows is asked to look up one name, Quad9's own, and the change is kept when a DNS server answers within 8 seconds and put back when none does. The decision comes no later than 36 seconds after the change. `Restore previous settings` and `Use automatic DNS` are separate actions.
 
-`Use Quad9 without malware blocking` works the same way, after a confirmation in the app. DNS Guardian sets no other provider (owner decision 80). A provider set in Windows by other means is reported on, never changed.
+Quad9 without malware blocking works the same way, after a confirmation in the app. It is offered only while Quad9 is in use, as `Turn off` in the row `Malware blocking` of the Quad9 card on the page `DNS setting`; `Turn on` there sets Quad9 again, as `Use Quad9` does. DNS Guardian sets no other provider (owner decision 80). A provider set in Windows by other means is reported on, never changed.
 
 ## Between runs
 

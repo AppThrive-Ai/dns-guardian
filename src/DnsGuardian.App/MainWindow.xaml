@@ -432,15 +432,35 @@
                     and its result are shown. The choices are a flat list. The one that
                     is already what Windows holds has no button: it shows a check mark
                     and "In use", and its card has the accent border, so no prompt is
-                    raised for nothing. When what is in use is none of the choices, a
-                    last row says what it is.
+                    raised for nothing. Quad9 is one card: once it is in use, malware
+                    blocking is a second row inside it. When what is in use is none of
+                    the choices, a last row says what it is.
                 -->
                 <StackPanel x:Name="ChangeDnsPage" Spacing="12" Visibility="Collapsed">
                         <TextBlock TextWrapping="Wrap"
                                    Text="Windows asks for your approval before any change. DNS Guardian changes your active Wi-Fi and Ethernet connections only, and saves your current settings first." />
 
                         <StackPanel Spacing="{StaticResource DnsGuardianCardSpacing}">
-                        <!-- The one choice the app recommends: its button is the page's only filled one, unless the change is confirmed first (ShowHome). -->
+                        <!--
+                            One card for Quad9 (owner, 2026-12-12). While neither of the two
+                            Quad9 choices is in use it is one row with the page's only filled
+                            button, Use Quad9, unless that change is confirmed first (ShowHome).
+                            While one of them is in use it has a second row, Malware blocking,
+                            with the value On or Off and a button that applies the other
+                            choice: Turn off applies Quad9 without malware blocking after its
+                            confirmation, Turn on applies Quad9. Buttons and not a switch: a
+                            switch would show the new value at once, also when the Windows
+                            prompt is then declined, and the value here is only ever what was
+                            read from Windows (ShowWhichChangesAreOffered).
+                            The two rows are two cards drawn as one: the first has no rounding
+                            below, the second none above, and the outline over both carries the
+                            accent border of the choice in use.
+                        -->
+                        <Grid x:Name="Quad9Card">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                         <toolkit:SettingsCard x:Name="UseQuad9Row">
                             <toolkit:SettingsCard.Header>
                                 <controls:WrappingRowPanel>
@@ -451,6 +471,7 @@
                                 </controls:WrappingRowPanel>
                             </toolkit:SettingsCard.Header>
                             <toolkit:SettingsCard.Description>
+                                <!-- The text is set in code (Quad9CardDescriber): it is shorter while Quad9 is in use, when the second row says whether blocking is on. -->
                                 <TextBlock x:Name="UseQuad9SentenceText" TextWrapping="Wrap" Text="Encryption required. Quad9 states that it blocks websites known to spread malware or steal passwords, and that it does not keep a record of your IP address." />
                             </toolkit:SettingsCard.Description>
                             <Grid>
@@ -468,27 +489,42 @@
                         </toolkit:SettingsCard>
 
                         <!--
+                            The value is not an item of its own for a screen reader: the part
+                            that holds it and the button is a group named with it, "Malware
+                            blocking, On" (set in code with the value), and each button's name
+                            is the full one, because "Turn off" alone says nothing out of its
+                            row.
+                        -->
+                        <toolkit:SettingsCard x:Name="MalwareBlockingRow" Grid.Row="1" Header="Malware blocking" Style="{StaticResource DnsGuardianCardSecondRowStyle}" Visibility="Collapsed">
+                            <toolkit:SettingsCard.Description>
+                                <TextBlock x:Name="MalwareBlockingSentenceText" TextWrapping="Wrap" />
+                            </toolkit:SettingsCard.Description>
+                            <StackPanel x:Name="MalwareBlockingValueAndButton" Orientation="Horizontal" Spacing="12" AutomationProperties.Name="Malware blocking">
+                                <TextBlock x:Name="MalwareBlockingValueText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <Button x:Name="TurnOffMalwareBlockingButton" AutomationProperties.Name="Turn off malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                        <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Text="Turn off" AutomationProperties.AccessibilityView="Raw" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TurnOnMalwareBlockingButton" AutomationProperties.Name="Turn on malware blocking" Click="OnUseQuad9Clicked" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                        <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Text="Turn on" AutomationProperties.AccessibilityView="Raw" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+
+                        <!-- Drawn over both rows and never in the way of a click or the keyboard. -->
+                        <Border x:Name="Quad9CardInUseOutline" Grid.RowSpan="2" Style="{StaticResource DnsGuardianInUseOutlineStyle}" Visibility="Collapsed" />
+                        </Grid>
+
+                        <!--
                             The choices that are seldom wanted. Each button's name for a
                             screen reader is the full one, because "Use" alone says
                             nothing out of its row.
                         -->
-                        <toolkit:SettingsCard x:Name="UseQuad9WithoutMalwareBlockingRow" Header="Quad9 without malware blocking">
-                            <toolkit:SettingsCard.Description>
-                                <TextBlock x:Name="UseQuad9WithoutMalwareBlockingSentenceText" TextWrapping="Wrap" Text="Only when Quad9 blocks a website you are sure is safe" />
-                            </toolkit:SettingsCard.Description>
-                            <Grid>
-                                <Button x:Name="UseQuad9WithoutMalwareBlockingButton" AutomationProperties.Name="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
-                                    <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Use" AutomationProperties.AccessibilityView="Raw" />
-                                </StackPanel>
-                                </Button>
-                                <StackPanel x:Name="UseQuad9WithoutMalwareBlockingInUseMark" Style="{StaticResource DnsGuardianInUseMarkStyle}" Visibility="Collapsed">
-                                    <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="In use" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                </StackPanel>
-                            </Grid>
-                        </toolkit:SettingsCard>
                         <toolkit:SettingsCard x:Name="UseAutomaticDnsRow" Header="Automatic">
                             <toolkit:SettingsCard.Description>
                                 <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="From your network. Usually not encrypted" />

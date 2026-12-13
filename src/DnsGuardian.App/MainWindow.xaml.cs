@@ -361,7 +361,8 @@ public sealed partial class MainWindow : Window
 
         // A screen reader reads each action's sentence with its button.
         AutomationProperties.GetDescribedBy(UseQuad9Button).Add(UseQuad9SentenceText);
-        AutomationProperties.GetDescribedBy(UseQuad9WithoutMalwareBlockingButton).Add(UseQuad9WithoutMalwareBlockingSentenceText);
+        AutomationProperties.GetDescribedBy(TurnOffMalwareBlockingButton).Add(MalwareBlockingSentenceText);
+        AutomationProperties.GetDescribedBy(TurnOnMalwareBlockingButton).Add(MalwareBlockingSentenceText);
         AutomationProperties.GetDescribedBy(RestorePreviousSettingsButton).Add(RestorePreviousSettingsSentenceText);
         AutomationProperties.GetDescribedBy(UseAutomaticDnsButton).Add(UseAutomaticDnsSentenceText);
 
@@ -1560,7 +1561,11 @@ public sealed partial class MainWindow : Window
         // The same holds on the DNS setting page: the filled look marks the one
         // action the app recommends, and it does not recommend a change it will
         // first question.
-        UseQuad9Button.Style = (Style)Application.Current.Resources[isUseQuad9ConfirmedFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
+        // Turn on (malware blocking) applies the same choice as Use Quad9, so it follows
+        // the same rule.
+        Style useQuad9ButtonStyle = (Style)Application.Current.Resources[isUseQuad9ConfirmedFirst ? "DefaultButtonStyle" : "AccentButtonStyle"];
+        UseQuad9Button.Style = useQuad9ButtonStyle;
+        TurnOnMalwareBlockingButton.Style = useQuad9ButtonStyle;
 
         // Until the first check Check again is unavailable and cannot take the keyboard
         // focus, which then falls on the first control of the page. Once the button is
@@ -3511,6 +3516,10 @@ public sealed partial class MainWindow : Window
         await ApplyProfileChosenByUserAsync(DnsProfile.Quad9Secure);
     }
 
+    /// <summary>
+    /// <c>Turn off</c> in the row Malware blocking of the Quad9 card: applies the profile
+    /// Quad9 without malware blocking, after the confirmation below.
+    /// </summary>
     private async void OnUseQuad9WithoutMalwareBlockingClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         // This gives up a protection, so it is confirmed before Windows shows its own
@@ -4131,8 +4140,10 @@ public sealed partial class MainWindow : Window
     /// button of a choice that is already what Windows holds, gives that card the
     /// accent border, and shows Your previous settings only when there may be
     /// something to restore. Choosing such a button would raise the Windows prompt
-    /// and then change nothing. When what is in use is none of the choices, a last
-    /// row says what it is. Home's card DNS setting says the same in a few words.
+    /// and then change nothing. With Quad9 in use, with or without malware blocking,
+    /// its card has a second row that says which and offers the other. When what is
+    /// in use is none of the choices, a last row says what it is. Home's card DNS
+    /// setting says the same in a few words.
     /// </summary>
     /// <remarks>
     /// This decides what is offered and shown, and nothing else. The helper still
@@ -4149,8 +4160,7 @@ public sealed partial class MainWindow : Window
         DnsSettingInUse settingInUse = DnsSettingDescriber.Describe(lastObservationShown, DnsProvider.BuiltIn);
         DnsSettingHomeCard.Description = settingInUse.DescriptionOnHome;
 
-        ShowButtonOrInUse(UseQuad9Row, UseQuad9Button, UseQuad9InUseMark, settingInUse.Kind == DnsSettingKind.Quad9);
-        ShowButtonOrInUse(UseQuad9WithoutMalwareBlockingRow, UseQuad9WithoutMalwareBlockingButton, UseQuad9WithoutMalwareBlockingInUseMark, settingInUse.Kind == DnsSettingKind.Quad9WithoutMalwareBlocking);
+        ShowQuad9Card(Quad9CardDescriber.Describe(settingInUse.Kind));
         ShowButtonOrInUse(UseAutomaticDnsRow, UseAutomaticDnsButton, UseAutomaticDnsInUseMark, settingInUse.Kind == DnsSettingKind.Automatic);
 
         bool isSomethingElseInUse = settingInUse.Kind is DnsSettingKind.ProviderSetInWindows
@@ -4191,6 +4201,53 @@ public sealed partial class MainWindow : Window
 #endif
     }
 
+    /// <summary>
+    /// Shows the Quad9 card as one row that offers Use Quad9, or, while one of the two
+    /// Quad9 choices is in use, as two rows under one accent outline: "In use" above,
+    /// and Malware blocking with its value and the button for the other choice below.
+    /// </summary>
+    /// <remarks>
+    /// The value shown is what the last reading of Windows found, and this is the only
+    /// place it is set. Pressing Turn off or Turn on changes nothing here: a declined
+    /// confirmation or Windows prompt leaves the value as it was, and an applied change
+    /// shows only when Windows has been read again.
+    /// </remarks>
+    private void ShowQuad9Card(Quad9Card quad9Card)
+    {
+        bool isInUse = quad9Card.IsInUse;
+        UseQuad9SentenceText.Text = quad9Card.Sentence;
+        UseQuad9Button.Visibility = isInUse ? Visibility.Collapsed : Visibility.Visible;
+        UseQuad9InUseMark.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
+        MalwareBlockingRow.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
+        Quad9CardInUseOutline.Visibility = isInUse ? Visibility.Visible : Visibility.Collapsed;
+
+        // Styles, not values: a style's color and shape follow the theme (App.xaml).
+        if (isInUse)
+        {
+            UseQuad9Row.Style = (Style)Application.Current.Resources["DnsGuardianCardFirstRowStyle"];
+        }
+        else
+        {
+            // Cleared, not set to nothing: the card then has its ordinary look again.
+            UseQuad9Row.ClearValue(FrameworkElement.StyleProperty);
+        }
+
+        if (quad9Card.MalwareBlocking is not MalwareBlockingSetting malwareBlocking)
+        {
+            return;
+        }
+
+        MalwareBlockingValueText.Text = malwareBlocking.Value;
+        MalwareBlockingSentenceText.Text = malwareBlocking.Sentence;
+
+        // Set each time, with the value of this reading: a screen reader reads the
+        // group's name, and a name kept from an earlier reading would say the other
+        // value (as issue 35 did with a row's title).
+        AutomationProperties.SetName(MalwareBlockingValueAndButton, malwareBlocking.NameForScreenReader);
+        TurnOffMalwareBlockingButton.Visibility = malwareBlocking.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        TurnOnMalwareBlockingButton.Visibility = malwareBlocking.IsOn ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private static void ShowButtonOrInUse(CommunityToolkit.WinUI.Controls.SettingsCard row, Button button, StackPanel inUseMark, bool isInUse)
     {
         button.Visibility = isInUse ? Visibility.Collapsed : Visibility.Visible;
@@ -4222,7 +4279,8 @@ public sealed partial class MainWindow : Window
         UseQuad9Button.IsEnabled = isEnabled;
         UseQuad9HomeButton.IsEnabled = isEnabled;
         UseAutomaticDnsHomeButton.IsEnabled = isEnabled;
-        UseQuad9WithoutMalwareBlockingButton.IsEnabled = isEnabled;
+        TurnOffMalwareBlockingButton.IsEnabled = isEnabled;
+        TurnOnMalwareBlockingButton.IsEnabled = isEnabled;
         RestorePreviousSettingsButton.IsEnabled = isEnabled;
         RestoreFromResultButton.IsEnabled = isEnabled;
         UseAutomaticDnsButton.IsEnabled = isEnabled;
