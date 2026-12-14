@@ -406,9 +406,16 @@ public sealed partial class MainWindow : Window
         // Windows' giving back could not be sent on from there: two builds tried.
         // GotFocus comes up to the window's content from every control in it, the
         // title bar's Back included; nothing can mark it as handled on the way.
-        Content.GotFocus += (_, routedEventArguments) =>
+        //
+        // Windows raises GotFocus a moment after the focus has moved, so the control
+        // an event names may no longer have the focus when it arrives: the page had
+        // taken it back, and the late event of the control before took the page's
+        // name and its Tab stop away (seen on build 0.1.1196.0 after a return to
+        // Home: the page had the focus, unnamed). What counts is where the focus is
+        // when the event arrives.
+        Content.GotFocus += (_, _) =>
         {
-            if (!ReferenceEquals(routedEventArguments.OriginalSource, PageScrollViewer))
+            if (Content.XamlRoot is XamlRoot xamlRoot && !ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), PageScrollViewer))
             {
                 PageScrollViewer.IsTabStop = false;
 
