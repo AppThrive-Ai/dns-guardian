@@ -2416,6 +2416,14 @@ section holds.
       place of the card with the button pressed; the focus is on `Check again` from
       then on, before the Windows prompt too.
     - Where the text wraps, the button stands beside its first line.
+81. **The app never puts the keyboard focus on `Check again` (owner, 2026-12-13).**
+    This replaces the first sentence of decision 78 and the first, second and fourth
+    points of decision 80. Home is shown without the app moving the focus: it stays
+    where the person put it, and where the control that had it is gone (Back, on
+    returning to Home; a card that gives way) it is where Windows puts it. `Check
+    again` is the first control Tab reaches on Home. When the person puts the focus
+    on `Check again` and presses it, the focus stays on it. On every other page the
+    focus goes to Back when the page opens, as before.
 
 ### Wording from the mock-ups
 

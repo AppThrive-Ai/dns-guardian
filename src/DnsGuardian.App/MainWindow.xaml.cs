@@ -347,7 +347,6 @@ public sealed partial class MainWindow : Window
             };
         }
 
-        CheckAgainButton.Loaded += (_, _) => FocusCheckAgainWhenHomeIsShown();
         SetToolTipForThePointerOnly(CheckAgainButton, "Check again");
         SetToolTipForThePointerOnly(CloseIntroductionButton, "Close this introduction");
         SetToolTipForThePointerOnly(CloseStartWithWindowsOfferButton, "Close this offer");
@@ -859,12 +858,10 @@ public sealed partial class MainWindow : Window
 
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
 
-        isFocusOwedToCheckAgain = isHome;
-        if (isHome)
-        {
-            FocusCheckAgainWhenHomeIsShown();
-        }
-        else
+        // On Home the app puts the keyboard focus nowhere: it is where the person put it,
+        // or where Windows puts it when the control that had it is gone (owner,
+        // 2026-12-13, decision 144). On a page it goes to Back.
+        if (!isHome)
         {
             // The title bar shows its Back button a moment after it is asked to, so the
             // focus is moved once that has happened.
@@ -1226,7 +1223,6 @@ public sealed partial class MainWindow : Window
     {
         isIntroductionOpen = false;
         ShowOneHomeCard();
-        MoveFocusTo(CheckAgainButton);
     }
 
     private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -1234,7 +1230,6 @@ public sealed partial class MainWindow : Window
         isStartWithWindowsOfferOpen = false;
         isStartWithWindowsResultShown = false;
         ShowOneHomeCard();
-        MoveFocusTo(CheckAgainButton);
     }
 
     /// <summary>
@@ -1423,44 +1418,6 @@ public sealed partial class MainWindow : Window
         if (!isExiting)
         {
             observationMonitor.ObserveNow(trigger);
-        }
-    }
-
-    /// <summary>
-    /// True from the moment Home is shown until Check again has taken the keyboard
-    /// focus for that showing. Home is the page shown at start.
-    /// </summary>
-    private bool isFocusOwedToCheckAgain = true;
-
-    /// <summary>
-    /// Puts the keyboard focus on Check again when Home has just been shown. At start the
-    /// button may not be loaded yet, or not yet available; this is called again when it is
-    /// (on build 0.1.1078.0 focus was left on the first link of the page instead).
-    /// </summary>
-    /// <remarks>
-    /// Once per showing of Home, and never after that: a reading made while Home is
-    /// open must leave the keyboard focus wherever the person has put it. Up to build
-    /// 0.1.1173.0 the button stood inside the line of text before it, and Windows took
-    /// it out of the page and loaded it again whenever the words of that line changed,
-    /// which they do at every reading. Each load called this, so a screen reader's
-    /// user on the card with the path was moved to Check again when DNS was changed
-    /// in Windows Settings or a VPN connected (acceptance run on build 0.1.1169.0,
-    /// point FS); and with the limit alone, the button lost the focus it had been
-    /// given as soon as it was loaded again, and nothing had it (build 0.1.1173.0,
-    /// draft 30). The button now stands beside the text and is loaded once.
-    /// </remarks>
-    private void FocusCheckAgainWhenHomeIsShown()
-    {
-        if (isFocusOwedToCheckAgain
-            && currentPage == AppPage.Home
-            && CheckAgainButton.IsLoaded
-            && CheckAgainButton.IsEnabled
-            && CheckAgainButton.XamlRoot is not null)
-        {
-            // Owed no longer from the moment it is asked for, whatever Windows answers:
-            // a later load of the button must never move the focus again.
-            isFocusOwedToCheckAgain = false;
-            MoveFocusTo(CheckAgainButton);
         }
     }
 
@@ -1800,15 +1757,9 @@ public sealed partial class MainWindow : Window
         UseQuad9Button.Style = useQuad9ButtonStyle;
         TurnOnMalwareBlockingButton.Style = useQuad9ButtonStyle;
 
-        // Until the first check Check again is unavailable and cannot take the keyboard
-        // focus, which then falls on the first control of the page. Once the button is
-        // there, focus goes where Home always puts it.
-        bool isFirstTimeCheckAgainIsAvailable = !CheckAgainButton.IsEnabled;
+        // Unavailable until the first check. The app never gives it the keyboard focus
+        // (decision 144).
         CheckAgainButton.IsEnabled = true;
-        if (isFirstTimeCheckAgainIsAvailable)
-        {
-            FocusCheckAgainWhenHomeIsShown();
-        }
 
         // Details carries what Home does not spell out.
         WhySentenceText.Text = homeSummary.WhySentence;
@@ -4300,8 +4251,7 @@ public sealed partial class MainWindow : Window
             resultToShow = DnsChangeResultDescriber.DescribeProfileAfterChange(resultToShow, profileBeingApplied, observationAfterChange);
         }
 
-        // Home carries the state the change led to, with the result beside it. Keyboard
-        // focus goes to Check again, as whenever Home is shown.
+        // Home carries the state the change led to, with the result beside it.
         ShowPage(AppPage.Home);
         bool wasRestore = changeKind == DnsChangeKind.RestorePreviousSettings;
         if (changeResult is not null)

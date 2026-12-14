@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- The app no longer puts the keyboard focus on `Check again` by itself (owner decision 144). It did so whenever Home was shown. The focus is now where you put it; `Check again` is still the first control Tab reaches on Home.
 - From the pre-check on build 0.1.1173.0 (decision 143): `Check again` keeps the keyboard focus once Home has given it. On that build the focus was lost a moment after Home was shown again, after `Check again` was pressed and after a DNS change, so a screen reader said "Home" and no more, and the next Tab started over; and the first time the app read Windows again after a start, the focus still jumped to `Check again`. The button stood inside a line of text that Windows rebuilds whenever its words change; it now stands beside the text.
 - Technical details names the components the app runs on and their versions in use, under the build line: "Components in use: .NET …, Windows App SDK …, Windows Community Toolkit …" (owner's request, decision 142).
 - From the pre-check on build 0.1.1169.0 (decision 141): the keyboard focus on Home stays where you put it. Before, it jumped to `Check again` whenever the app read Windows again by itself, as after DNS was changed in Windows Settings or a VPN connected, which also moved a screen reader. A click in the empty part of the line beside the `History` link no longer opens History. For a screen reader, History's row for a connection first seen no longer says "To" before its DNS servers.

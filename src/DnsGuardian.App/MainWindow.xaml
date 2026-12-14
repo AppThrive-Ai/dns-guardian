@@ -159,9 +159,10 @@
                                 build 0.1.1142.0, where they were one line): when DNS was checked,
                                 with Check again, which reads Windows again and changes nothing;
                                 and under it the latest change DNS Guardian saw, short, with the
-                                link to the History page. Check again is where the keyboard focus
-                                starts, never on a button that changes DNS; the link is reached
-                                after it. The second line is only as wide as its words, and a
+                                link to the History page. Check again is the first control Tab
+                                reaches, and the link is reached after it; the app itself
+                                never puts the keyboard focus on either (owner, 2026-12-13,
+                                decision 144). The second line is only as wide as its words, and a
                                 piece of text of no width follows the link: Windows takes a
                                 click in the empty part of a line for a click on the text
                                 nearest to it, so a click far to the right of "History" opened
@@ -171,9 +172,10 @@
                                 the line of text, Windows took the button out of the page and
                                 put it back whenever the line's words changed, which they do
                                 at every reading: the button lost the keyboard focus when it
-                                had it, and the app, giving it back, took it from wherever
-                                the person had put it (acceptance runs on builds 0.1.1169.0
-                                and 0.1.1173.0, points FS, drafts 29 and 30).
+                                had it, also when the person had put it there and pressed
+                                the button; and the app, which then gave it back, took it
+                                from wherever the person had put it (acceptance runs on
+                                builds 0.1.1169.0 and 0.1.1173.0, points FS, drafts 29 and 30).
                                 The row is only as wide as its text and the button. The text
                                 starts 4 units down and the button reaches 4 units below the
                                 row, which puts the button's middle on the middle of the
