@@ -778,6 +778,8 @@ aj3. A click beside a link (point FX a). On Home click in the empty part of the 
 
 aj4. History, a connection first seen, with Narrator (point FU): "<day> <time>. Ethernet 2, first seen: Your router. IPv4 DNS servers: <address>, provided by the network, No encryption." There is no "To" before the servers, as there is nothing they changed from. A row of a change still says "From … To …".
 
+aj5. The components' versions (decision 142). On Technical details the card `Build` has two lines: the build line as before ("Version <number>, installed package …, running without administrator rights."), and under it "Components in use: .NET <version>, Windows App SDK <version>, Windows Community Toolkit <version>." Expected: three versions, none "(version not reported)"; the Windows App SDK's agrees with the Microsoft.WindowsAppRuntime package Windows lists (`Get-AppxPackage Microsoft.WindowsAppRuntime.2*`, the newest); the text can be selected and copied; it is whole at Text size 200% and in a contrast theme. Write the line down as shown.
+
 ag. A faster check after `Use Quad9` (owner decision 127). On guests. None of this has been timed by the developer.
 
 ag1. Choose `Use Quad9` and approve. Expected: "Checking that the Internet still works" shows for about 1 to 2 seconds (decision 132; it was 3 to 4), counted from the moment the Windows prompt closes, then the result card "Quad9 is set on <connection>". Give the seconds on three tries, and say whether "Checking…" can be read at all in that time or only flashes. The same for `Turn off` and `Turn on` in the Quad9 card. The first change after an install can take a second longer (the helper's first start).

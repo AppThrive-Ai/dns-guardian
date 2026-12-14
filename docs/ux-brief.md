@@ -2390,6 +2390,18 @@ section holds.
       encryption." without "To" before the servers (point FU). A change still says
       "From … To …".
 
+79. **The components' versions on Technical details (owner, 2026-12-13: "add the
+    dependency versions to technical details").** The card `Build` on Technical
+    details has a second line under the build line: "Components in use: .NET
+    <version>, Windows App SDK <version>, Windows Community Toolkit <version>." Each
+    version is read from the component as it is loaded now, not typed: the .NET
+    runtime's own description, the Windows App SDK runtime's own report, and the
+    toolkit's assembly. A version that cannot be read is "(version not reported)" and
+    is never guessed. The About card on Settings keeps to the app's own version
+    (decision 77): these are for someone who reports a problem. The Windows App SDK
+    runtime is a package of its own, which Windows can update without the app, so its
+    version in use can be newer than the one the app was built with.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- Technical details names the components the app runs on and their versions in use, under the build line: "Components in use: .NET …, Windows App SDK …, Windows Community Toolkit …" (owner's request, decision 142).
 - From the pre-check on build 0.1.1169.0 (decision 141): the keyboard focus on Home stays where you put it. Before, it jumped to `Check again` whenever the app read Windows again by itself, as after DNS was changed in Windows Settings or a VPN connected, which also moved a screen reader. A click in the empty part of the line beside the `History` link no longer opens History. For a screen reader, History's row for a connection first seen no longer says "To" before its DNS servers.
 - The About card on Settings shows the installed version, for example "Version 0.1.1169.0" (owner's request, decision 140). Before, it could be read only on Technical details or in Windows' list of installed apps.
 - From the pre-check on build 0.1.1168.0 (decision 139): with Narrator, a click on a card that opens a page from Details now says where Back leads ("Technical details. Back to Details."), and a click on Back no longer has "Back to Home" said twice. A click on such a card no longer moves the keyboard focus onto the card. What a screen reader hears of the path on Home says each thing once: the sentence under the drawing is not read where the row already says it, a VPN asked first is "Asked first, …" and your own connection "Asked next, …", and a stop that answers "answers these lookups and passes them on".

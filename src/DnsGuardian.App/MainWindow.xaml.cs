@@ -415,7 +415,7 @@ public sealed partial class MainWindow : Window
         screenshotStateTimer.Start();
 #endif
 
-        BuildInformationText.Text = DescribeBuild();
+        BuildInformationText.Text = DescribeBuild() + Environment.NewLine + DescribeComponentsInUse();
 
         ShowAbout();
 
@@ -3948,6 +3948,51 @@ public sealed partial class MainWindow : Window
             // Thrown when the app runs without package identity (for example straight from the build folder).
             return $"Not running from an installed package, {processDescription}.";
         }
+    }
+
+    /// <summary>
+    /// Names the components from others that this process runs on, each with the
+    /// version loaded now, for the Build card on Technical details (owner's request,
+    /// 2026-12-13). Read from the components themselves; nothing is contacted and
+    /// nothing is typed here, so the line cannot name a version that is not in use.
+    /// </summary>
+    /// <remarks>
+    /// The Windows App SDK's runtime is a package of its own that Windows can update
+    /// without the app, so the version in use can be newer than the one the app was
+    /// built with. That is the one a problem report needs.
+    /// </remarks>
+    private static string DescribeComponentsInUse()
+    {
+        // ".NET 11.0.0" as the runtime describes itself; the name is ours, once.
+        const string dotNetName = ".NET";
+        string dotNetDescription = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+        string dotNetVersion = dotNetDescription.StartsWith(dotNetName, StringComparison.Ordinal)
+            ? dotNetDescription[dotNetName.Length..]
+            : dotNetDescription;
+
+        string? windowsAppSdkVersion;
+        try
+        {
+            windowsAppSdkVersion = Microsoft.Windows.ApplicationModel.WindowsAppRuntime.RuntimeInfo.AsString;
+        }
+        catch (Exception exception) when (exception is System.Runtime.InteropServices.COMException or InvalidOperationException or TypeLoadException or FileNotFoundException)
+        {
+            // The runtime did not say. The line then says so; no version is guessed.
+            windowsAppSdkVersion = null;
+        }
+
+        // The toolkit's version as its own assembly states it.
+        System.Reflection.Assembly toolkitAssembly = typeof(CommunityToolkit.WinUI.Controls.SettingsCard).Assembly;
+        string? toolkitVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(toolkitAssembly)?.InformationalVersion
+            ?? toolkitAssembly.GetName().Version?.ToString();
+
+        return DnsGuardian.Core.About.ComponentsInUse.Describe(
+            (DnsGuardian.Core.About.ComponentInUse[])
+            [
+                new(dotNetName, dotNetVersion),
+                new("Windows App SDK", windowsAppSdkVersion),
+                new("Windows Community Toolkit", toolkitVersion),
+            ]);
     }
 
     private async void OnUseQuad9Clicked(object sender, RoutedEventArgs routedEventArguments)
