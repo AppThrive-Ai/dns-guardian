@@ -355,14 +355,24 @@
                         0.1.1143.0 the second line lay over its lowest pixel rows).
                         The texts are set in code (ShowCheckedAndLastChange).
                     -->
-                    <Border x:Name="PathCardFrame" Style="{StaticResource DnsGuardianCardStyle}" Padding="0">
+                    <!--
+                        The frame has no fill of its own: each part brings the card's fill.
+                        The path's part is a card with its ordinary fill, so under the
+                        pointer it changes as every other card does. Laid over a filled
+                        frame without a fill of its own, its highlight was one level of
+                        grey and could hardly be seen (acceptance run on build 0.1.1197.0;
+                        owner, 2026-12-14: "make the hover highlight more visible").
+                    -->
+                    <Border x:Name="PathCardFrame" Style="{StaticResource DnsGuardianCardStyle}" Background="Transparent" Padding="0">
                         <StackPanel>
                             <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
-                            <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" Background="Transparent" BorderThickness="0"  Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
+                            <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" BorderThickness="0" CornerRadius="3,3,0,0" Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
                                 <controls:PageLinkCard.HeaderIcon>
                                     <FontIcon Glyph="&#xE946;" />
                                 </controls:PageLinkCard.HeaderIcon>
                             </controls:PageLinkCard>
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="0,0,3,3">
+                            <StackPanel>
                             <Border Style="{StaticResource DnsGuardianPathHairlineStyle}" Margin="16,0" />
                             <StackPanel x:Name="PathCardFooter" Padding="16,8,16,12">
                                 <Grid x:Name="HeaderCheckedRow" HorizontalAlignment="Center">
@@ -408,6 +418,8 @@
                                     </controls:TextWithLinkAtItsEndPanel>
                                 </Grid>
                             </StackPanel>
+                            </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Border>
 

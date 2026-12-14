@@ -2429,13 +2429,12 @@ public sealed partial class MainWindow : Window
         if (homeStripCard is null)
         {
             // The frame round it is the card's (PathCardFrame in MainWindow.xaml): it
-            // also holds the two lines under the path, so this part has no frame and
-            // no background of its own. Under the pointer it still shows the card's
-            // highlight, rounded at the top as the frame is.
+            // also holds the two lines under the path, so this part has no frame of
+            // its own. It keeps a card's ordinary fill, and so a card's ordinary
+            // highlight under the pointer, rounded at the top as the frame is.
             homeStripCard = new Controls.PageLinkCard
             {
                 Tag = nameof(AppPage.Details),
-                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(3, 3, 0, 0),
             };
