@@ -326,6 +326,37 @@ public sealed class LookupPathTests
     }
 
     [Fact]
+    public void WhileATestIsStillToAnswer_TheEndOfAVpnThatIsAskedFirstIsBeingChecked_AndItsStretchKeepsItsPill()
+    {
+        // The test's lookup goes through the VPN, and its answer can put Quad9 at the
+        // end of the VPN's row: until then "Its own DNS" and "Beyond it, DNS Guardian
+        // cannot see" would be findings not yet made (owner, 2026-12-14).
+        NetworkAdapterDnsConfiguration wireGuardTunnel = Tunnel with { IsMadeByWireGuardDriver = true };
+
+        LookupPathStrip strip = Describe([EthernetWithQuad9, wireGuardTunnel], testReport: null, isTestPending: true);
+        Assert.Equal([PathStretchMark.InsideEncryptingVpn], strip.Lines[0].Stretches);
+        Assert.Equal(new PathStop("Asking Quad9…", PathStopKind.BeingChecked), strip.Lines[0].Stops[0] with { HoverText = null, SpokenLabel = null });
+        Assert.Equal(PathEndMark.BeingChecked, strip.Lines[0].EndMark);
+        Assert.Equal(
+            ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it.", "Asking Quad9 what lies beyond it."],
+            strip.Explainer);
+        Assert.StartsWith("Asked first, WireGuard Tunnel: encrypted inside the VPN to a DNS service that is being checked.", strip.SpokenSentence, StringComparison.Ordinal);
+        Assert.EndsWith(" Asking Quad9…", strip.SpokenSentence, StringComparison.Ordinal);
+
+        // The person's own connection, asked next, is not the way the test took: it is
+        // drawn from Windows' settings and does not wait.
+        Assert.Equal(Describe([EthernetWithQuad9, wireGuardTunnel], testReport: null).Lines[1].Stretches, strip.Lines[1].Stretches);
+
+        // A VPN the app cannot see into keeps saying so, which is true whatever Quad9 answers.
+        Assert.Equal(
+            ["Windows asks 1 first, then 2.", "DNS Guardian cannot see inside this VPN.", "Asking Quad9 what lies beyond it."],
+            Describe([EthernetWithQuad9, Tunnel], testReport: null, isTestPending: true).Explainer);
+
+        // Once it has answered, the row is as before.
+        Assert.Equal("Its own DNS", Describe([EthernetWithQuad9, wireGuardTunnel], Test(Quad9TestOutcome.AnotherServiceAnswered)).Lines[0].Stops[0].Label);
+    }
+
+    [Fact]
     public void WhenQuad9AnsweredWithPlainDnsThroughTheVpn_TheExplainerSaysWhatWentOnBeyondTheTunnel()
     {
         NetworkAdapterDnsConfiguration wireGuardTunnel = Tunnel with { IsMadeByWireGuardDriver = true };
@@ -346,14 +377,11 @@ public sealed class LookupPathTests
             ],
             Describe([EthernetWithQuad9, Tunnel], plain).Explainer);
 
-        // In that case only: any other answer, none, or a test still running leaves
-        // the sentences about the tunnel as they were.
+        // In that case only: any other answer, or none, leaves the sentences about the
+        // tunnel as they were.
         Assert.Equal(
             ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
             Describe([EthernetWithQuad9, wireGuardTunnel], Test(Quad9TestOutcome.AnotherServiceAnswered)).Explainer);
-        Assert.Equal(
-            ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
-            Describe([EthernetWithQuad9, wireGuardTunnel], plain, isTestPending: true).Explainer);
         Assert.DoesNotContain("Beyond the tunnel", Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps)).Sentence, StringComparison.Ordinal);
     }
 

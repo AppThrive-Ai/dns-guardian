@@ -778,20 +778,31 @@
                             package's own. A document is a link once it has an
                             address (PublishedAddresses); until then it is named, with
                             "(not published yet)". Filled in code.
+
+                            The card opens to show the third-party notices: the software in
+                            the package that others wrote, with each licence (owner,
+                            2026-12-14, decision 147). They are the package's own file
+                            THIRD-PARTY-NOTICES.md, read when the card is first opened.
                         -->
                         <TextBlock Text="About" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
-                        <toolkit:SettingsCard Header="DNS Guardian">
-                            <toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsExpander x:Name="AboutExpander" Header="DNS Guardian">
+                            <toolkit:SettingsExpander.HeaderIcon>
                                 <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
-                            </toolkit:SettingsCard.HeaderIcon>
-                            <toolkit:SettingsCard.Description>
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <toolkit:SettingsExpander.Description>
                                 <StackPanel>
                                     <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                     <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                     <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
+                                    <TextBlock Text="Third-party notices are inside this card." TextWrapping="Wrap" />
                                 </StackPanel>
-                            </toolkit:SettingsCard.Description>
-                        </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Description>
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <StackPanel x:Name="ThirdPartyNoticesPanel" Spacing="8" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
                 </StackPanel>
 
                 <!--

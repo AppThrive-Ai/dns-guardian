@@ -2473,6 +2473,31 @@ section holds.
     - A reading never moves the focus (decision 78). When the person puts the focus on
       `Check again` and presses it, it stays there (decision 80).
     - On every other page the focus goes to Back when the page opens, as before.
+84. **The About card opens to show the third-party notices (owner, 2026-12-14).** The
+    card `DNS Guardian` under `About` is a card that opens, like the groups on
+    Details. Its lines: "Version <number>", "Published by <publisher>.", the line of
+    documents, and "Third-party notices are inside this card."
+    - Opened: the title "Third-party notices", then the notices as headings,
+      paragraphs and list items: what the licence of DNS Guardian covers; each
+      component shipped in the package with what it is, its licence and where that was
+      read; the licence texts of MIT (as .NET gives it), the Windows Community Toolkit
+      and WebView2 in full; what is used only to build or to test; and that Quad9 is
+      no component.
+    - The text can be selected and copied. A screen reader finds its headings.
+    - The card is closed whenever Settings is opened.
+    - If the file cannot be read: "The third-party notices could not be read from the
+      app's folder."
+85. **A VPN that is asked first is "being checked" too (owner, 2026-12-14).** Until
+    Quad9's test has answered, the VPN's row ends in a turning ring with "Asking
+    Quad9…" under it, in place of "Its own DNS"; the stretch keeps its pill `VPN`.
+    - Under the drawing, with a connection of the person's own asked next: "Windows
+      asks 1 first, then 2." / "WireGuard encrypts what goes through it." (or "DNS
+      Guardian cannot see inside this VPN.") / "Asking Quad9 what lies beyond it."
+    - Hover text of the end: "DNS Guardian is asking Quad9 whether it answers beyond
+      this VPN."
+    - For a screen reader: "Asked first, WireGuard Tunnel: encrypted inside the VPN to
+      a DNS service that is being checked. … Asking Quad9…".
+    - After the answer, as before: "Quad9" where it answered, "Its own DNS" otherwise.
 
 ### Wording from the mock-ups
 

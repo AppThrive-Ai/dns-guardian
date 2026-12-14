@@ -415,6 +415,7 @@ public sealed partial class MainWindow : Window
         BuildInformationText.Text = DescribeBuild() + Environment.NewLine + DescribeComponentsInUse();
 
         ShowAbout();
+        AboutExpander.RegisterPropertyChangedCallback(CommunityToolkit.WinUI.Controls.SettingsExpander.IsExpandedProperty, (_, _) => ShowThirdPartyNoticesWhenTheCardIsFirstOpened());
 
         // The path is the helper's own, so the text cannot name a folder the helper does not use.
         SavedSettingsFolderText.Text = $"Your saved previous settings are kept in {DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.DataFolderPath} until an administrator deletes that folder.";
@@ -1115,7 +1116,7 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void CloseSectionsOfEveryPage()
     {
-        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
+        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander, AboutExpander])
         {
             section.IsExpanded = false;
         }
@@ -1527,6 +1528,64 @@ public sealed partial class MainWindow : Window
         }
 
         return true;
+    }
+
+    // True once the third-party notices have been read into the About card.
+    private bool areThirdPartyNoticesShown;
+
+    /// <summary>
+    /// Fills the About card with the third-party notices the first time it is opened:
+    /// the software in the package that others wrote, with each licence (owner decision
+    /// 147). Changes nothing.
+    /// </summary>
+    /// <remarks>
+    /// The text is the package's own file, at a fixed place in the app's folder; no
+    /// path comes from input. It is shown as headings, paragraphs and list items
+    /// (<see cref="DnsGuardian.Core.About.NoticesDocument"/>) and can be selected and copied.
+    /// </remarks>
+    private void ShowThirdPartyNoticesWhenTheCardIsFirstOpened()
+    {
+        if (areThirdPartyNoticesShown || !AboutExpander.IsExpanded)
+        {
+            return;
+        }
+
+        areThirdPartyNoticesShown = true;
+        string noticesText;
+        try
+        {
+            noticesText = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.md"));
+        }
+        catch (Exception unexpectedException) when (unexpectedException is IOException or UnauthorizedAccessException)
+        {
+            // An event handler must not let an exception escape: it would end the app.
+            noticesText = "The third-party notices could not be read from the app's folder.";
+        }
+
+        foreach (DnsGuardian.Core.About.NoticesBlock block in DnsGuardian.Core.About.NoticesDocument.Read(noticesText))
+        {
+            bool isHeading = block.Kind is DnsGuardian.Core.About.NoticesBlockKind.Title or DnsGuardian.Core.About.NoticesBlockKind.Heading or DnsGuardian.Core.About.NoticesBlockKind.Subheading;
+            TextBlock blockText = new()
+            {
+                Text = block.Kind == DnsGuardian.Core.About.NoticesBlockKind.ListItem ? $"\u2022 {block.Text}" : block.Text,
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            };
+            if (isHeading)
+            {
+                // A style, not a brush: a style's color follows the theme (App.xaml).
+                blockText.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
+                blockText.Margin = new Thickness(0, block.Kind == DnsGuardian.Core.About.NoticesBlockKind.Subheading ? 4 : 12, 0, 0);
+                AutomationProperties.SetHeadingLevel(blockText, block.Kind switch
+                {
+                    DnsGuardian.Core.About.NoticesBlockKind.Title => AutomationHeadingLevel.Level3,
+                    DnsGuardian.Core.About.NoticesBlockKind.Heading => AutomationHeadingLevel.Level4,
+                    _ => AutomationHeadingLevel.Level5,
+                });
+            }
+
+            ThirdPartyNoticesPanel.Children.Add(blockText);
+        }
     }
 
     /// <summary>The name the files of a state's mark begin with, such as "StateSecured".</summary>
