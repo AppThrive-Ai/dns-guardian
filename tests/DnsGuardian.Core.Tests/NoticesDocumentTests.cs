@@ -61,6 +61,50 @@ public sealed class NoticesDocumentTests
     }
 
     [Fact]
+    public void ALinkIsReadAsItsWordsAndItsAddress_AndTheTextAroundItStays()
+    {
+        IReadOnlyList<NoticesSpan> spans = NoticesDocument.ReadSpans("Licence: MIT. [Package on nuget.org](https://www.nuget.org/packages/Example/1.0.0) and [Project](https://example.org/).");
+
+        Assert.Equal(
+            [
+                new NoticesSpan("Licence: MIT. ", null),
+                new NoticesSpan("Package on nuget.org", new Uri("https://www.nuget.org/packages/Example/1.0.0")),
+                new NoticesSpan(" and ", null),
+                new NoticesSpan("Project", new Uri("https://example.org/")),
+                new NoticesSpan(".", null),
+            ],
+            spans);
+        Assert.Equal([new NoticesSpan("No link here.", null)], NoticesDocument.ReadSpans("No link here."));
+    }
+
+    [Theory]
+    [InlineData("[Old page](http://example.org/)")]
+    [InlineData("[A file](file:///C:/Windows/notepad.exe)")]
+    [InlineData("[A setting](ms-settings:network)")]
+    [InlineData("[Nothing](not an address)")]
+    public void OnlyAnHttpsAddressBecomesALink_AnythingElseStaysAsWritten(string text)
+    {
+        // The card opens a link in the person's browser. Nothing but a web address
+        // over https is ever handed on.
+        Assert.Equal([new NoticesSpan(text, null)], NoticesDocument.ReadSpans(text));
+    }
+
+    [Fact]
+    public void TheOutline_GroupsWhatFollowsEachHeading()
+    {
+        NoticesOutline outline = NoticesDocument.ReadOutline("# Third-party notices\n\nIntro.\n\n## In this app\n\nAbout the list.\n\n### .NET runtime\n\nRuns the app.\n\n### Toolkit\n\nDraws the cards.\n\n## Not a component\n\nQuad9 is a DNS service.\n");
+
+        Assert.Equal("Third-party notices", outline.Title);
+        Assert.Equal([new NoticesBlock(NoticesBlockKind.Paragraph, "Intro.")], outline.Introduction);
+        Assert.Equal(["In this app", "Not a component"], outline.Sections.Select(section => section.Title));
+        Assert.Equal([new NoticesBlock(NoticesBlockKind.Paragraph, "About the list.")], outline.Sections[0].Blocks);
+        Assert.Equal([".NET runtime", "Toolkit"], outline.Sections[0].Subsections.Select(subsection => subsection.Title));
+        Assert.Equal([new NoticesBlock(NoticesBlockKind.Paragraph, "Draws the cards.")], outline.Sections[0].Subsections[1].Blocks);
+        Assert.Empty(outline.Sections[1].Subsections);
+        Assert.Equal([new NoticesBlock(NoticesBlockKind.Paragraph, "Quad9 is a DNS service.")], outline.Sections[1].Blocks);
+    }
+
+    [Fact]
     public void TheNoticesFileOfThisRepository_IsReadWhole_AndNamesEveryLicenceFileItShipsWith()
     {
         // The file is the one the package carries. Every licence file beside it is
@@ -71,9 +115,21 @@ public sealed class NoticesDocumentTests
         IReadOnlyList<NoticesBlock> blocks = NoticesDocument.Read(text);
 
         Assert.Equal(new NoticesBlock(NoticesBlockKind.Title, "Third-party notices"), blocks[0]);
-        Assert.Contains(blocks, block => block.Kind == NoticesBlockKind.Heading && block.Text == "Shipped inside the DNS Guardian package");
+        Assert.Contains(blocks, block => block.Kind == NoticesBlockKind.Heading && block.Text == "In this app");
         Assert.Contains(blocks, block => block.Kind == NoticesBlockKind.Paragraph && block.Text.StartsWith("The above copyright notice and this permission notice shall be included", StringComparison.Ordinal));
         Assert.DoesNotContain(blocks, block => block.Text.Contains('`') || block.Text.Contains('|'));
+
+        // Every link leads to one of the places the components are published at, and
+        // each component in the app has at least one.
+        string[] hostsLinkedTo = ["www.nuget.org", "licenses.nuget.org", "github.com", "dot.net", "aka.ms"];
+        List<Uri> links = blocks.SelectMany(block => NoticesDocument.ReadSpans(block.Text)).Where(span => span.LinkAddress is not null).Select(span => span.LinkAddress!).ToList();
+        Assert.NotEmpty(links);
+        Assert.All(links, link => Assert.Contains(link.Host, hostsLinkedTo));
+        NoticesOutline outline = NoticesDocument.ReadOutline(text);
+        NoticesSection inThisApp = outline.Sections.Single(section => section.Title == "In this app");
+        Assert.NotEmpty(inThisApp.Subsections);
+        Assert.All(inThisApp.Subsections, component =>
+            Assert.Contains(component.Blocks.SelectMany(block => NoticesDocument.ReadSpans(block.Text)), span => span.LinkAddress is not null));
 
         string[] licenceFiles = Directory.GetFiles(Path.Combine(repositoryRoot, "third-party-licenses")).Select(Path.GetFileName).ToArray()!;
         Assert.NotEmpty(licenceFiles);

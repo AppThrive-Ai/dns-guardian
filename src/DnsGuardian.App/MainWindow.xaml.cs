@@ -381,7 +381,15 @@ public sealed partial class MainWindow : Window
         AppTitleBar.LayoutUpdated += (_, _) => TrimTitleBarText();
 
         // Handled events too: a button marks its own key and pointer events as handled.
-        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) => wasLastInputFromKeyboard = true), handledEventsToo: true);
+        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, keyEventArguments) =>
+        {
+            wasLastInputFromKeyboard = true;
+            if (keyEventArguments.Key == global::Windows.System.VirtualKey.Tab)
+            {
+                tabKeyWentDownAtTick = Environment.TickCount64;
+                wasShiftDownWithTab = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(global::Windows.System.VirtualKey.Shift).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
+            }
+        }), handledEventsToo: true);
         Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
 
         // A screen reader reads each action's sentence with its button.
@@ -917,13 +925,15 @@ public sealed partial class MainWindow : Window
     /// </summary>
     /// <remarks>
     /// Windows chooses by itself when the window first opens and when the control that
-    /// had the focus goes (a card that gives way, a button made unavailable). Such a
-    /// move comes from no input device, in no direction, from nothing that is still
-    /// shown, and goes to the first control of the page. All four must hold. A screen
-    /// reader's or a test tool's own request also comes from no input device, but
-    /// from the page or a control that is still there; and where Windows gives the
-    /// focus back to the control a question was asked from, that control is not the
-    /// first of the page. Both are left alone.
+    /// had the focus goes (a card that gives way, a link in it, a button made
+    /// unavailable): then it takes the first control of the page or the one after the
+    /// control that went (the card with the path, on build 0.1.1179.0, draft 33). Such
+    /// a move comes from no input device, in no direction, and from nothing that is
+    /// still shown. A screen reader's or a test tool's own request also comes from no
+    /// input device, but from the page or a control that is still there, and is left
+    /// alone. So is the focus Windows gives back to where it was, as to the button a
+    /// question was asked from when the question is closed: Windows may give the
+    /// focus back, and may not choose.
     /// </remarks>
     private void OnPagesGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
     {
@@ -937,7 +947,7 @@ public sealed partial class MainWindow : Window
             && gettingFocusEventArguments.InputDevice == FocusInputDeviceKind.None
             && gettingFocusEventArguments.Direction == FocusNavigationDirection.None
             && !IsShownAndAvailable(gettingFocusEventArguments.OldFocusedElement)
-            && ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, FocusManager.FindFirstFocusableElement(PagesPanel));
+            && !ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, lastElementFocusedInThePages);
         if (isWindowsChoosingByItself)
         {
             gettingFocusEventArguments.TrySetNewFocusedElement(PageScrollViewer);
@@ -1096,7 +1106,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Opens the History page from the link in Home's header.</summary>
-    private void OnHistoryLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
+    private void OnHistoryLinkClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         RememberWhereThePageIsScrolledTo();
         ShowPage(AppPage.History);
@@ -1484,27 +1494,78 @@ public sealed partial class MainWindow : Window
     /// goes on to the control the person would have reached without that stop.
     /// </summary>
     /// <remarks>
-    /// Only for a move made with the keyboard in the order of Tab. A move Windows
-    /// makes by itself, and <see cref="RestFocusOnThePage"/>, carry no input device
-    /// and stay on the page.
+    /// Only for a move made with Tab. A move Windows makes by itself, and
+    /// <see cref="RestFocusOnThePage"/>, stay on the page. A Tab from one control to the
+    /// next comes with the keyboard as its device and a direction. The Tab that goes
+    /// round from the window's last control comes with neither: the focus leaves the
+    /// window's content and Windows gives it back at the start (on build 0.1.1179.0 it
+    /// stopped on the page there, draft 32). It is known by the Tab key having gone
+    /// down a moment before.
     /// </remarks>
     private void OnPageScrollViewerGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
     {
-        bool isTheMoveMadeWithTab = gettingFocusEventArguments.InputDevice is FocusInputDeviceKind.Keyboard or FocusInputDeviceKind.GameController
+        bool isOneTabStepWithItsDirection = gettingFocusEventArguments.InputDevice is FocusInputDeviceKind.Keyboard or FocusInputDeviceKind.GameController
             && gettingFocusEventArguments.Direction is FocusNavigationDirection.Next or FocusNavigationDirection.Previous;
-        if (!ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, PageScrollViewer) || !isTheMoveMadeWithTab)
+        bool didTheTabKeyJustGoDown = Environment.TickCount64 - tabKeyWentDownAtTick < LongestTimeFromTabKeyToItsMoveInMilliseconds;
+        if (!ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, PageScrollViewer) || !(isOneTabStepWithItsDirection || didTheTabKeyJustGoDown))
         {
             return;
         }
 
+        bool isGoingForwards = isOneTabStepWithItsDirection
+            ? gettingFocusEventArguments.Direction == FocusNavigationDirection.Next
+            : !wasShiftDownWithTab;
+
         // Forwards: into the page. Backwards: to what stands before the page, which is
         // Back in the title bar where it is shown, and otherwise round to the page's end.
-        DependencyObject? whereTabGoesOn = gettingFocusEventArguments.Direction == FocusNavigationDirection.Next
+        DependencyObject? whereTabGoesOn = isGoingForwards
             ? FocusManager.FindFirstFocusableElement(PagesPanel)
             : FocusManager.FindLastFocusableElement(AppTitleBar) ?? FocusManager.FindLastFocusableElement(PagesPanel);
         if (whereTabGoesOn is not null)
         {
             gettingFocusEventArguments.TrySetNewFocusedElement(whereTabGoesOn);
+        }
+    }
+
+    // When the Tab key last went down, and whether Shift was down with it: for the Tab
+    // that goes round the window (OnPageScrollViewerGettingFocus). The focus moves
+    // while the key is being handled; half a second is far longer than that takes and
+    // far shorter than the time to a move the person did not make with that key.
+    private const long LongestTimeFromTabKeyToItsMoveInMilliseconds = 500;
+    private long tabKeyWentDownAtTick = long.MinValue / 2;
+    private bool wasShiftDownWithTab;
+
+    // The control in the pages that last took the keyboard focus, by whatever means.
+    private DependencyObject? lastElementFocusedInThePages;
+
+    private void OnPagesGotFocus(object sender, RoutedEventArgs routedEventArguments)
+    {
+        lastElementFocusedInThePages = routedEventArguments.OriginalSource as DependencyObject;
+    }
+
+    /// <summary>
+    /// Once the page itself holds the focus, no control is "where the focus was": what
+    /// Windows then gives a control by itself is a choice, not a giving back
+    /// (<see cref="OnPagesGettingFocus"/>).
+    /// </summary>
+    private void OnPageScrollViewerGotFocus(object sender, RoutedEventArgs routedEventArguments)
+    {
+        if (ReferenceEquals(routedEventArguments.OriginalSource, PageScrollViewer))
+        {
+            lastElementFocusedInThePages = null;
+        }
+    }
+
+    /// <summary>
+    /// The X of a result card has the focus when it is pressed with the keyboard, and
+    /// goes with the card. The page takes the focus before that, so that Windows does
+    /// not choose a control (on build 0.1.1179.0 it chose the card with the path, draft 33).
+    /// </summary>
+    private void OnChangeResultCloseButtonClicked(InfoBar sender, object eventArguments)
+    {
+        if (currentPage == AppPage.Home)
+        {
+            RestFocusOnThePage();
         }
     }
 
@@ -1562,30 +1623,105 @@ public sealed partial class MainWindow : Window
             noticesText = "The third-party notices could not be read from the app's folder.";
         }
 
-        foreach (DnsGuardian.Core.About.NoticesBlock block in DnsGuardian.Core.About.NoticesDocument.Read(noticesText))
+        // One row for what stands before the first heading, one for each component,
+        // and the long parts (licence texts, how the list was made) folded, each under
+        // its title: opened, the card is a short list and not a wall of text.
+        DnsGuardian.Core.About.NoticesOutline outline = DnsGuardian.Core.About.NoticesDocument.ReadOutline(noticesText);
+        AboutExpander.Items.Clear();
+        AboutExpander.Items.Add(CreateNoticesRow(outline.Title.Length > 0 ? outline.Title : "Third-party notices", AutomationHeadingLevel.Level3, outline.Introduction));
+        foreach (DnsGuardian.Core.About.NoticesSection section in outline.Sections)
         {
-            bool isHeading = block.Kind is DnsGuardian.Core.About.NoticesBlockKind.Title or DnsGuardian.Core.About.NoticesBlockKind.Heading or DnsGuardian.Core.About.NoticesBlockKind.Subheading;
-            TextBlock blockText = new()
+            if (section.Subsections.Count == 0)
             {
-                Text = block.Kind == DnsGuardian.Core.About.NoticesBlockKind.ListItem ? $"\u2022 {block.Text}" : block.Text,
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-            };
-            if (isHeading)
-            {
-                // A style, not a brush: a style's color follows the theme (App.xaml).
-                blockText.Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"];
-                blockText.Margin = new Thickness(0, block.Kind == DnsGuardian.Core.About.NoticesBlockKind.Subheading ? 4 : 12, 0, 0);
-                AutomationProperties.SetHeadingLevel(blockText, block.Kind switch
-                {
-                    DnsGuardian.Core.About.NoticesBlockKind.Title => AutomationHeadingLevel.Level3,
-                    DnsGuardian.Core.About.NoticesBlockKind.Heading => AutomationHeadingLevel.Level4,
-                    _ => AutomationHeadingLevel.Level5,
-                });
+                AboutExpander.Items.Add(IsLongForARow(section.Blocks)
+                    ? CreateNoticesFoldedRow(section.Title, section.Blocks)
+                    : CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+                continue;
             }
 
-            ThirdPartyNoticesPanel.Children.Add(blockText);
+            AboutExpander.Items.Add(CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+            foreach (DnsGuardian.Core.About.NoticesSubsection subsection in section.Subsections)
+            {
+                AboutExpander.Items.Add(IsLongForARow(subsection.Blocks)
+                    ? CreateNoticesFoldedRow(subsection.Title, subsection.Blocks)
+                    : new CommunityToolkit.WinUI.Controls.SettingsCard { Header = subsection.Title, Description = CreateNoticesText(subsection.Blocks) });
+            }
         }
+    }
+
+    /// <summary>True when a part of the notices is too long to stand open in the card: a licence text, not a component's few lines.</summary>
+    private static bool IsLongForARow(IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    {
+        const int MostCharactersShownOpen = 600;
+        return blocks.Sum(block => block.Text.Length) > MostCharactersShownOpen;
+    }
+
+    /// <summary>A row of the notices with its title above its text.</summary>
+    private static CommunityToolkit.WinUI.Controls.SettingsCard CreateNoticesRow(string title, AutomationHeadingLevel headingLevel, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    {
+        // A style, not a brush: a style's color follows the theme (App.xaml).
+        TextBlock titleText = new() { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetHeadingLevel(titleText, headingLevel);
+        StackPanel rowContent = new() { Spacing = 6 };
+        rowContent.Children.Add(titleText);
+        if (blocks.Count > 0)
+        {
+            rowContent.Children.Add(CreateNoticesText(blocks));
+        }
+
+        return new CommunityToolkit.WinUI.Controls.SettingsCard
+        {
+            ContentAlignment = CommunityToolkit.WinUI.Controls.ContentAlignment.Left,
+            Content = rowContent,
+        };
+    }
+
+    /// <summary>A long part of the notices, closed until the person opens it, under its title.</summary>
+    private static Expander CreateNoticesFoldedRow(string title, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    {
+        return new Expander
+        {
+            Header = title,
+            Content = CreateNoticesText(blocks),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+    }
+
+    /// <summary>
+    /// The paragraphs and list items of one part of the notices. The text can be
+    /// selected and copied. A link opens its address in the person's browser: the
+    /// address is one the notices file names, always over https (NoticesDocument),
+    /// and DNS Guardian itself contacts nothing.
+    /// </summary>
+    private static StackPanel CreateNoticesText(IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    {
+        StackPanel text = new() { Spacing = 6 };
+        foreach (DnsGuardian.Core.About.NoticesBlock block in blocks)
+        {
+            TextBlock blockText = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            if (block.Kind == DnsGuardian.Core.About.NoticesBlockKind.ListItem)
+            {
+                blockText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u2022 " });
+            }
+
+            foreach (DnsGuardian.Core.About.NoticesSpan span in DnsGuardian.Core.About.NoticesDocument.ReadSpans(block.Text))
+            {
+                if (span.LinkAddress is null)
+                {
+                    blockText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = span.Text });
+                    continue;
+                }
+
+                Microsoft.UI.Xaml.Documents.Hyperlink link = new() { NavigateUri = span.LinkAddress };
+                link.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = span.Text });
+                blockText.Inlines.Add(link);
+            }
+
+            text.Children.Add(blockText);
+        }
+
+        return text;
     }
 
     /// <summary>The name the files of a state's mark begin with, such as "StateSecured".</summary>
@@ -2110,9 +2246,10 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The result of Quad9's test made for the settings as they are now, or null: while
-    /// one is running, when none was made, and when the last was made for an earlier
-    /// observation.
+    /// The result of Quad9's test made for the settings as they are now, or null: when
+    /// none was made yet, while the first one for these settings is running, and when
+    /// the last was made for an earlier observation. While these same settings are
+    /// asked about again, the answer already held is still returned.
     /// </summary>
     /// <param name="isTestPending">
     /// True when there is no such result and one is coming: Windows reports normal
@@ -2137,9 +2274,7 @@ public sealed partial class MainWindow : Window
             return null;
         }
 #endif
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = whatWasObservedAtQuad9Test == whatIsObservedNow && !IsQuad9TestRunningForWhatIsObserved()
-            ? quad9TestReport
-            : null;
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = whatWasObservedAtQuad9Test == whatIsObservedNow ? quad9TestReport : null;
         isTestPending = report is null && doesWindowsReportNormalInternetAccessNow;
         return report;
     }
@@ -2228,7 +2363,12 @@ public sealed partial class MainWindow : Window
                 PathStop stop = line.Stops[index];
                 bool isTheDnsService = index == line.Stops.Count - 1;
                 FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph(FindFirstStopGlyph(stop.Place), PathIconSize * textScale);
-                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale, stop.HoverText);
+                // "Asking Quad9…" is a little wider than a stop. It may reach past the
+                // stop on both sides, so that it stays on one line: on two it made the
+                // row a line higher while it showed, and the cards under it moved down
+                // and back (acceptance run on build 0.1.1179.0, point GL).
+                double labelReach = stop.Kind == PathStopKind.BeingChecked ? 10 * textScale : 0;
+                FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale, stop.HoverText, labelReach);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
                 row.Children.Add(stopElement);
             }
@@ -2318,7 +2458,8 @@ public sealed partial class MainWindow : Window
     /// <param name="width">The place's width.</param>
     /// <param name="textScale">Windows' Text size, as a factor.</param>
     /// <param name="hoverText">The text shown when the pointer rests on the picture, or null for none.</param>
-    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width, double textScale, string? hoverText)
+    /// <param name="labelReach">How far the name may reach past the place on each side; 0 for a name that wraps inside it.</param>
+    private static StackPanel CreatePathStop(string label, FrameworkElement sign, double width, double textScale, string? hoverText, double labelReach = 0)
     {
         Grid signPlace = new() { Height = PathRowHeight * textScale, HorizontalAlignment = HorizontalAlignment.Center };
         sign.VerticalAlignment = VerticalAlignment.Center;
@@ -2348,6 +2489,7 @@ public sealed partial class MainWindow : Window
             TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(-labelReach, 0, -labelReach, 0),
         });
         return stop;
     }
@@ -2539,11 +2681,18 @@ public sealed partial class MainWindow : Window
     /// the theme and a contrast theme. It is no element of its own for a screen
     /// reader: the card's description says "being checked" in words.
     /// </summary>
+    private static readonly global::Windows.UI.ViewManagement.UISettings WindowsUiSettings = new();
+
     private static ProgressRing CreatePathRing(double size)
     {
+        // With Windows' animation effects off the ring does not turn: it shows a still
+        // arc. Windows' own ring turns regardless (seen on build 0.1.1179.0, point GL).
+        bool areAnimationEffectsOn = WindowsUiSettings.AnimationsEnabled;
         ProgressRing ring = new()
         {
             IsActive = true,
+            IsIndeterminate = areAnimationEffectsOn,
+            Value = areAnimationEffectsOn ? 0 : 30,
             Width = size,
             Height = size,
             MinWidth = size,
@@ -3459,7 +3608,7 @@ public sealed partial class MainWindow : Window
         // the words before it when the line wraps.
         const char spaceThatDoesNotBreak = (char)0x00A0;
         const char middleDot = (char)0x00B7;
-        LastChangeRun.Text = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
+        HeaderLastChangeLine.Text = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 
@@ -4646,8 +4795,17 @@ public sealed partial class MainWindow : Window
 
         // Noted at the start, so that further readings of the same settings do not
         // start a second test while this one waits for its reply.
+        // An answer already held for these same settings stays shown while they are
+        // asked about again, as after Check again: Quad9 answers within half a second
+        // as a rule, and the end of the path would only flicker to "being checked" and
+        // back (0 of 8 presses showed it at all, acceptance run on build 0.1.1179.0,
+        // point GJ). An answer for other settings is dropped at once.
+        if (whatWasObservedAtQuad9Test != whatWasObserved)
+        {
+            quad9TestReport = null;
+        }
+
         whatWasObservedAtQuad9Test = whatWasObserved;
-        quad9TestReport = null;
         Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?> test = RunQuad9TestAsync();
         quad9TestRunning = test;
         ShowQuad9TestResult();

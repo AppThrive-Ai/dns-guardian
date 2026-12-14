@@ -155,7 +155,7 @@ Owner actions unless marked otherwise.
 - [ ] License agreement (EULA) written and published; address set in the app and in the listing.
 - [ ] Source code: licence chosen, licence file in the repository, repository public; address set.
 - [ ] The repository is public before the listing, the letter to Microsoft or the app says "open source".
-- [x] The package carries the notices and licence texts of the components in it that others wrote, and the app shows the notices (About card; decision 147, 2026-12-14). When a component's version changes, `THIRD-PARTY-NOTICES.md` and the copies in `third-party-licenses` are read again.
+- [x] The package carries the notices and licence texts of the components in it that others wrote, and the app shows the notices, with links to where each component is published (About card on Home; decisions 147 and 153, 2026-12-14). When a component's version changes, `THIRD-PARTY-NOTICES.md` and the copies in `third-party-licenses` are read again.
 - [ ] A lawyer has confirmed whether the licence notice needs an additional permission (GPL section 7) for the Windows App SDK and the .NET runtime, which Microsoft distributes under its own terms.
 - [ ] The Microsoft Store's developer agreement allows the owner to list an app under GPL 3.0; the licence terms field of the listing points to the GPL.
 - [ ] A contributor agreement exists before any outside contribution is merged.

@@ -2533,6 +2533,33 @@ section holds.
     with Windows` comes first, then `Notifications`, then "Good to know" and "About".
     "Settings" by itself is no longer a name in the app; Windows Settings keeps its
     name.
+90. **The About card on Home, the notices as a list with links, Technical details on
+    Preferences (owner, 2026-12-14).**
+    - Home ends with the small heading "About" and the card `DNS Guardian` (version,
+      publisher, documents, "Third-party notices are inside this card."). Preferences
+      ends with the card `Technical details`, after "Good to know"; under Home's card
+      `Preferences`: "Start with Windows, Notifications, Technical details". Details
+      keeps the card `History`.
+    - Opened, the About card is a list: a row "Third-party notices" with the opening
+      words; a row "In this app"; a row for each component (name; what it is and its
+      licence; links such as `Package on nuget.org`, `Licence`, `Project`); a row
+      "Licence texts" and three closed parts, one for each text; closed parts "Licence
+      files that ship with the app", "Used to build or to test, not in the app" and
+      "How this list was made"; a row "Not a component".
+    - A closed part opens and closes by a click on its title, or Enter or Space.
+    - A link opens its address in the person's browser.
+91. **From the pre-check on build 0.1.1179.0 (2026-12-14).**
+    - `History` in Home's header is a link of its own beside the text "Last change …",
+      as `Check again` is beside "Checked today at …". Same name, same look, same
+      place; a click beside it does nothing.
+    - On Home no control gets the focus unless the person gives it one, or Windows
+      gives it back to where it was (the button a question was asked from). Tab goes
+      round the window without stopping on the page. After the result card is closed
+      with its X the page has the focus.
+    - `Check again` does not show "being checked" while the settings are the ones
+      already answered for: the answer held stays until the new one is there.
+    - "Asking Quad9…" is on one line. With Windows' animation effects off the rings
+      are still.
 
 ### Wording from the mock-ups
 

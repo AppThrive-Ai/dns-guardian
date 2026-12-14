@@ -359,12 +359,19 @@ What was found that could look like one, and is not:
   as text. They are compared with what Windows reports and, for a provider being set,
   handed to Windows as a setting. DNS Guardian does not connect to them.
 - Quad9's documentation address is stored with the built-in profiles as text.
-- The About block on the Preferences page names four documents: the privacy policy, the terms
+- The About card on Home names four documents: the privacy policy, the terms
   of use, the license agreement and the source code. Their addresses are fixed values
   compiled into the app (`PublishedAddresses`); none is read from a file, a setting or
   anything a user can type. Today all four are empty, and the app shows "(not published
   yet)". Once one is set, it is a link: Windows opens it in your default browser when you
   select it. DNS Guardian itself contacts none of them.
+- **Links in the third-party notices (added 2026-12-14).** Opened, the About card shows the
+  third-party notices, read from a file in the app's own folder. Each component has
+  links to where it is published: its package on nuget.org, its licence, its project
+  page (nuget.org, licenses.nuget.org, github.com, dot.net, aka.ms). Only a web address
+  over https that the notices file names can be a link; Windows opens it in your default
+  browser when you select it. DNS Guardian itself contacts none of them, and nothing is
+  sent with the address.
 - The button that opens Windows' startup settings opens the Windows Settings page
   `ms-settings:startupapps` on this PC. The link "Set it in Windows Settings" on the page
   DNS options opens `ms-settings:network` in the same way.

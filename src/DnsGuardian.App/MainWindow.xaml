@@ -46,7 +46,7 @@
             drawn for it, and Tab and Shift+Tab pass over it
             (OnPageScrollViewerGettingFocus).
         -->
-        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GettingFocus="OnPageScrollViewerGettingFocus">
+        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GettingFocus="OnPageScrollViewerGettingFocus" GotFocus="OnPageScrollViewerGotFocus">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
                 <!-- Backspace goes back a page, as it does in Windows Settings; never while text is being typed (owner, 2026-12-12). -->
@@ -63,7 +63,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="PageColumn" Width="*" MaxWidth="900" />
                 </Grid.ColumnDefinitions>
-            <StackPanel x:Name="PagesPanel" Spacing="16" GettingFocus="OnPagesGettingFocus">
+            <StackPanel x:Name="PagesPanel" Spacing="16" GettingFocus="OnPagesGettingFocus" GotFocus="OnPagesGotFocus">
 
                 <!--
                     A page's title is a breadcrumb, as in Windows Settings (owner,
@@ -167,12 +167,9 @@
                                 link to the History page. Check again is the first control Tab
                                 reaches, and the link is reached after it; the app itself
                                 never puts the keyboard focus on either: when Home is shown
-                                no control has it (owner, decisions 144 and 146). The second line is only as wide as its words, and a
-                                piece of text of no width follows the link: Windows takes a
-                                click in the empty part of a line for a click on the text
-                                nearest to it, so a click far to the right of "History" opened
-                                History (acceptance run on build 0.1.1169.0, point FX a). The texts are set in code (ShowCheckedAndLastChange);
-                                spaces that do not break keep the link with the words before it.
+                                no control has it (owner, decisions 144 and 146). The texts are
+                                set in code (ShowCheckedAndLastChange); spaces that do not break
+                                keep the middle dot with the words before it.
                                 Check again stands beside the text, not inside it. Set inside
                                 the line of text, Windows took the button out of the page and
                                 put it back whenever the line's words changed, which they do
@@ -197,7 +194,22 @@
                                 <TextBlock x:Name="HeaderSmallLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Top" Margin="0,4,0,0" />
                                 <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" KeyTipPlacementMode="Right" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-4" VerticalAlignment="Top" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button>
                             </Grid>
-                            <RichTextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,5,0,0" HorizontalAlignment="Left"><Paragraph><Run x:Name="LastChangeRun" /><Hyperlink x:Name="HistoryLink" Click="OnHistoryLinkClicked" AutomationProperties.Name="History">History</Hyperlink><Run Text="&#x200B;" /></Paragraph></RichTextBlock>
+                            <!--
+                                The link to History is a control of its own beside the text,
+                                as Check again is: set inside the line of text, a screen
+                                reader's move onto it did not take the keyboard focus there,
+                                so Enter pressed whatever had it, and scan mode passed it by
+                                (acceptance run on build 0.1.1179.0, draft 35). A click
+                                beside it does nothing: it is only as wide as its word.
+                            -->
+                            <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Left" Margin="0,5,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Bottom" />
+                                <HyperlinkButton x:Name="HistoryLink" Grid.Column="1" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" VerticalAlignment="Bottom" AllowFocusOnInteraction="False" />
+                            </Grid>
                         </StackPanel>
 
                         <StackPanel x:Name="HomeActionLinesPanel" Grid.Row="1" Grid.Column="1">
@@ -279,7 +291,7 @@
                             change starts. An InfoBar is read to a screen reader when it opens. No
                             result is drawn as a success: the state above says how things stand.
                         -->
-                        <InfoBar x:Name="ChangeResultInfoBar" IsOpen="False" IsClosable="True" Closed="OnChangeResultClosed" HorizontalContentAlignment="Stretch">
+                        <InfoBar x:Name="ChangeResultInfoBar" IsOpen="False" IsClosable="True" CloseButtonClick="OnChangeResultCloseButtonClicked" Closed="OnChangeResultClosed" HorizontalContentAlignment="Stretch">
                             <StackPanel>
                                 <TextBlock x:Name="ChangeResultDetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
                                 <!--
@@ -386,11 +398,42 @@
                         </controls:PageLinkCard.HeaderIcon>
                     </controls:PageLinkCard>
                     <!-- Named Preferences (owner, 2026-12-14, decision 152); it was Settings, which is also what Windows calls its own. The page it opens has the same name. -->
-                    <controls:PageLinkCard Header="Preferences" Description="Start with Windows, Notifications, About"  Tag="Settings" Chosen="OnPageLinkClicked">
+                    <controls:PageLinkCard Header="Preferences" Description="Start with Windows, Notifications, Technical details"  Tag="Settings" Chosen="OnPageLinkClicked">
                         <controls:PageLinkCard.HeaderIcon>
                             <FontIcon Glyph="&#xE713;" />
                         </controls:PageLinkCard.HeaderIcon>
                     </controls:PageLinkCard>
+
+                    <!-- About stands at the end of Home (owner, 2026-12-14, decision 153); it stood on the page Preferences. -->
+                    <!--
+                        Which version is installed, who publishes the app, and its
+                        documents. The version and the publisher's name are the
+                        package's own. A document is a link once it has an
+                        address (PublishedAddresses); until then it is named, with
+                        "(not published yet)". Filled in code.
+
+                        The card opens to show the third-party notices: the software in
+                        the package that others wrote, with each licence (owner,
+                        2026-12-14, decision 147). They are the package's own file
+                        THIRD-PARTY-NOTICES.md, read when the card is first opened: a row
+                        for each component with links to where it is published, and the
+                        long texts folded away (decision 153).
+                    -->
+                    <TextBlock Text="About" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
+                    <toolkit:SettingsExpander x:Name="AboutExpander" Header="DNS Guardian">
+                        <toolkit:SettingsExpander.HeaderIcon>
+                            <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
+                        </toolkit:SettingsExpander.HeaderIcon>
+                        <toolkit:SettingsExpander.Description>
+                            <StackPanel>
+                                <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
+                                <TextBlock Text="Third-party notices are inside this card." TextWrapping="Wrap" />
+                            </StackPanel>
+                        </toolkit:SettingsExpander.Description>
+                        <!-- Its rows are the third-party notices, made in code when the card is first opened (ShowThirdPartyNoticesWhenTheCardIsFirstOpened). -->
+                    </toolkit:SettingsExpander>
                 </StackPanel>
 
                 <!--
@@ -490,11 +533,6 @@
                         <controls:PageLinkCard x:Name="HistoryDetailsCard" Header="History" Description="No changes seen yet."  Tag="History" Chosen="OnPageLinkClicked">
                             <controls:PageLinkCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE81C;" />
-                            </controls:PageLinkCard.HeaderIcon>
-                        </controls:PageLinkCard>
-                        <controls:PageLinkCard Header="Technical details" Description="Addresses, encryption settings and what stays on this PC"  Tag="TechnicalDetails" Chosen="OnPageLinkClicked">
-                            <controls:PageLinkCard.HeaderIcon>
-                                <FontIcon Glyph="&#xE90F;" />
                             </controls:PageLinkCard.HeaderIcon>
                         </controls:PageLinkCard>
                     </StackPanel>
@@ -797,37 +835,13 @@
                             </toolkit:SettingsCard.HeaderIcon>
                         </toolkit:SettingsCard>
 
-                        <!--
-                            Which version is installed, who publishes the app, and its
-                            documents. The version and the publisher's name are the
-                            package's own. A document is a link once it has an
-                            address (PublishedAddresses); until then it is named, with
-                            "(not published yet)". Filled in code.
 
-                            The card opens to show the third-party notices: the software in
-                            the package that others wrote, with each licence (owner,
-                            2026-12-14, decision 147). They are the package's own file
-                            THIRD-PARTY-NOTICES.md, read when the card is first opened.
-                        -->
-                        <TextBlock Text="About" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
-                        <toolkit:SettingsExpander x:Name="AboutExpander" Header="DNS Guardian">
-                            <toolkit:SettingsExpander.HeaderIcon>
-                                <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
-                            </toolkit:SettingsExpander.HeaderIcon>
-                            <toolkit:SettingsExpander.Description>
-                                <StackPanel>
-                                    <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                    <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                    <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
-                                    <TextBlock Text="Third-party notices are inside this card." TextWrapping="Wrap" />
-                                </StackPanel>
-                            </toolkit:SettingsExpander.Description>
-                            <toolkit:SettingsExpander.Items>
-                                <toolkit:SettingsCard ContentAlignment="Left">
-                                    <StackPanel x:Name="ThirdPartyNoticesPanel" Spacing="8" />
-                                </toolkit:SettingsCard>
-                            </toolkit:SettingsExpander.Items>
-                        </toolkit:SettingsExpander>
+                        <!-- Technical details is reached from here, at the end of the page (owner, 2026-12-14, decision 153); its card stood on Details. -->
+                        <controls:PageLinkCard Header="Technical details" Description="Addresses, encryption settings and what stays on this PC"  Tag="TechnicalDetails" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE90F;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
                 </StackPanel>
 
                 <!--

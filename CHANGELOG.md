@@ -4,6 +4,8 @@
 
 ### After Milestone 9
 
+- **About is on Home, and its third-party notices are a list with links (owner decision 153).** Each component has a row with its licence and links to its package, licence and project page; the long licence texts are folded under their titles. `Technical details` is now reached from the end of `Preferences`.
+- From the pre-check on build 0.1.1179.0 (decision 154): Tab no longer stops on an invisible place when it goes round Home; closing a result card with its X no longer puts the focus on the card with the path; with Narrator, Enter on `History` opens History (it pressed `Check again`), and scan mode reaches the link; `Check again` no longer makes the end of the path flicker; "Asking Quad9…" stays on one line, so the cards under it do not jump; the rings are still when Windows' animation effects are off.
 - The card and page `Settings` are now `Preferences`, and `Start with Windows` is the first card on that page (owner decision 152). "Settings" in the app now always means Windows' own.
 - On `DNS options` (owner decision 151): `Malware blocking` shows its value to the right of the button, "On" with a check mark. The row `Automatic` is `Windows default`, "DNS is assigned automatically by your network. Usually not encrypted.", with the button `Use Windows Defaults`; the same action has that name everywhere, where it was `Use automatic DNS`.
 - The card and page `DNS setting` are now `DNS options` (owner decision 150). The card on Home reads "Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS." It no longer says what is in use; the page still marks that.
