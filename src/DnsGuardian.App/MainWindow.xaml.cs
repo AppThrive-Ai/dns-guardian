@@ -1461,7 +1461,8 @@ public sealed partial class MainWindow : Window
     /// Once per showing of Home, and not at all once the person has pressed a key or a
     /// pointer button: from then on the focus is where they put it, and a reading
     /// made while Home is open never moves it (acceptance run on build 0.1.1169.0,
-    /// point FS).
+    /// point FS). Called when Home is shown, when the card is loaded, and when the
+    /// window becomes the active one.
     /// </remarks>
     private void FocusCardWithThePathWhenHomeIsShown()
     {
@@ -1470,9 +1471,10 @@ public sealed partial class MainWindow : Window
             && homeStripCard is { IsLoaded: true, XamlRoot: not null }
             && HomeConnectionCardsPanel.Children.Contains(homeStripCard))
         {
-            // Owed no longer from the moment it is asked for, whatever Windows answers.
-            isFocusOwedToCardWithThePath = false;
-            MoveFocusTo(homeStripCard);
+            // Still owed when Windows refuses, as it can before the window is the active
+            // one; it is asked again when the window becomes active. It cannot be taken
+            // from the person later: the first key or pointer button ends the debt.
+            isFocusOwedToCardWithThePath = !homeStripCard.TakeFocus(isFocusRectangleWanted: wasLastInputFromKeyboard);
         }
     }
 
@@ -4959,6 +4961,9 @@ public sealed partial class MainWindow : Window
 
         if (windowActivatedEventArguments.WindowActivationState != WindowActivationState.Deactivated)
         {
+            // After Windows has given the window its own first focus, which goes to the
+            // first control of the page.
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, FocusCardWithThePathWhenHomeIsShown);
             ApplyWindowTitle();
             await RefreshStartupTaskStateAsync();
         }
