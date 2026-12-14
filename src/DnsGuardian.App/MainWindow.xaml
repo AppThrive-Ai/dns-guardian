@@ -74,7 +74,9 @@
                     which is the last step and not a link. It is the standard control in
                     the size and weight of a page title; only those and the quieter color
                     of the earlier steps are set (App.xaml). When the steps do not fit,
-                    the control folds the earlier ones into its "..." item by itself.
+                    the whole breadcrumb is drawn smaller, just enough to fit and never
+                    smaller than body text (Controls/ShrinkToFitPanel; owner, 2026-12-14);
+                    only then does the control fold the earlier steps into its "..." item.
                     It follows the list of pages Back uses (PageTrail). Home has none;
                     its heading is the state. For a screen reader the control is the
                     page's heading and carries the page's name, which is set in code.
@@ -86,6 +88,7 @@
                     did not change under the pointer (build 0.1.1161.0, Aquatic). The contrast
                     theme's colors below are all the theme's own.
                 -->
+                <controls:ShrinkToFitPanel x:Name="PageBreadcrumbPlace" Visibility="Collapsed">
                 <BreadcrumbBar x:Name="PageBreadcrumb" HorizontalAlignment="Stretch" HighContrastAdjustment="None" AutomationProperties.HeadingLevel="Level1" ItemClicked="OnBreadcrumbItemClicked" Visibility="Collapsed">
                     <BreadcrumbBar.Resources>
                         <ResourceDictionary>
@@ -122,6 +125,7 @@
                         </ResourceDictionary>
                     </BreadcrumbBar.Resources>
                 </BreadcrumbBar>
+                </controls:ShrinkToFitPanel>
 
                 <!--
                     Home, built as the Windows Update page of Windows Settings is

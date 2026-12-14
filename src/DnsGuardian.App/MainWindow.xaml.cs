@@ -902,6 +902,8 @@ public sealed partial class MainWindow : Window
 
         // The breadcrumb: Home, the pages behind, this page. Its last step is the page's
         // name, and for a screen reader the control is the page's heading with that name.
+        // Its place goes with it: an empty place would still take a row's spacing.
+        PageBreadcrumbPlace.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
         PageBreadcrumb.Visibility = isHome ? Visibility.Collapsed : Visibility.Visible;
         PageBreadcrumb.ItemsSource = isHome
             ? null
