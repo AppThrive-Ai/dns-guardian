@@ -1623,35 +1623,39 @@ public sealed partial class MainWindow : Window
             noticesText = "The third-party notices could not be read from the app's folder.";
         }
 
-        // One row for what stands before the first heading, one for each component,
+        // One part for what stands before the first heading, one for each component,
         // and the long parts (licence texts, how the list was made) folded, each under
         // its title: opened, the card is a short list and not a wall of text.
+        //
+        // All in one row of the card, as parts of one panel, with a hairline between
+        // them. As rows of the card's own list they were drawn wrongly: that list
+        // draws only the rows it takes to be in view, and inside this card it took the
+        // wrong ones (on builds 0.1.1186.0 and 0.1.1187.0 titles were not drawn, the
+        // first rows were blank and the folded parts were missing).
         DnsGuardian.Core.About.NoticesOutline outline = DnsGuardian.Core.About.NoticesDocument.ReadOutline(noticesText);
-        List<object> rows = [];
-        rows.Add(CreateNoticesRow(outline.Title.Length > 0 ? outline.Title : "Third-party notices", AutomationHeadingLevel.Level3, outline.Introduction));
+        StackPanel parts = new() { Spacing = 12 };
+        parts.Children.Add(CreateNoticesPart(outline.Title.Length > 0 ? outline.Title : "Third-party notices", AutomationHeadingLevel.Level3, outline.Introduction));
         foreach (DnsGuardian.Core.About.NoticesSection section in outline.Sections)
         {
+            parts.Children.Add(CreatePathHairline());
             if (section.Subsections.Count == 0)
             {
-                rows.Add(IsLongForARow(section.Blocks)
-                    ? CreateNoticesFoldedRow(section.Title, section.Blocks)
-                    : CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+                parts.Children.Add(IsLongForARow(section.Blocks)
+                    ? CreateNoticesFoldedPart(section.Title, section.Blocks)
+                    : CreateNoticesPart(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
                 continue;
             }
 
-            rows.Add(CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+            parts.Children.Add(CreateNoticesPart(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
             foreach (DnsGuardian.Core.About.NoticesSubsection subsection in section.Subsections)
             {
-                rows.Add(IsLongForARow(subsection.Blocks)
-                    ? CreateNoticesFoldedRow(subsection.Title, subsection.Blocks)
-                    : new CommunityToolkit.WinUI.Controls.SettingsCard { Header = subsection.Title, Description = CreateNoticesText(subsection.Blocks) });
+                parts.Children.Add(IsLongForARow(subsection.Blocks)
+                    ? CreateNoticesFoldedPart(subsection.Title, subsection.Blocks)
+                    : CreateNoticesPart(subsection.Title, AutomationHeadingLevel.Level5, subsection.Blocks));
             }
         }
 
-        // Given to the card as one new list. Rows added one by one to the list the
-        // card already had were drawn wrongly: it is not told of them (on build
-        // 0.1.1186.0 the titles were not drawn and the list stopped after six rows).
-        AboutExpander.ItemsSource = rows;
+        ThirdPartyNoticesPlace.Content = parts;
     }
 
     /// <summary>True when a part of the notices is too long to stand open in the card: a licence text, not a component's few lines.</summary>
@@ -1661,28 +1665,30 @@ public sealed partial class MainWindow : Window
         return blocks.Sum(block => block.Text.Length) > MostCharactersShownOpen;
     }
 
-    /// <summary>A row of the notices with its title above its text.</summary>
-    private static CommunityToolkit.WinUI.Controls.SettingsCard CreateNoticesRow(string title, AutomationHeadingLevel headingLevel, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    /// <summary>A part of the notices with its title above its text: the opening words, a component, a short section.</summary>
+    private static StackPanel CreateNoticesPart(string title, AutomationHeadingLevel headingLevel, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
     {
         // A style, not a brush: a style's color follows the theme (App.xaml).
-        TextBlock titleText = new() { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap };
+        TextBlock titleText = new()
+        {
+            Text = title,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = true,
+        };
         AutomationProperties.SetHeadingLevel(titleText, headingLevel);
-        StackPanel rowContent = new() { Spacing = 6 };
-        rowContent.Children.Add(titleText);
+        StackPanel part = new() { Spacing = 4 };
+        part.Children.Add(titleText);
         if (blocks.Count > 0)
         {
-            rowContent.Children.Add(CreateNoticesText(blocks));
+            part.Children.Add(CreateNoticesText(blocks));
         }
 
-        return new CommunityToolkit.WinUI.Controls.SettingsCard
-        {
-            ContentAlignment = CommunityToolkit.WinUI.Controls.ContentAlignment.Left,
-            Content = rowContent,
-        };
+        return part;
     }
 
     /// <summary>A long part of the notices, closed until the person opens it, under its title.</summary>
-    private static Expander CreateNoticesFoldedRow(string title, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    private static Expander CreateNoticesFoldedPart(string title, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
     {
         return new Expander
         {
@@ -1704,7 +1710,13 @@ public sealed partial class MainWindow : Window
         StackPanel text = new() { Spacing = 6 };
         foreach (DnsGuardian.Core.About.NoticesBlock block in blocks)
         {
-            TextBlock blockText = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            // A style, not a brush: a style's color follows the theme (App.xaml).
+            TextBlock blockText = new()
+            {
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
+            };
             if (block.Kind == DnsGuardian.Core.About.NoticesBlockKind.ListItem)
             {
                 blockText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u2022 " });

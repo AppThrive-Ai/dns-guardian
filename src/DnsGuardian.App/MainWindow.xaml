@@ -433,7 +433,12 @@
                                 <TextBlock Text="Third-party notices are inside this card." TextWrapping="Wrap" />
                             </StackPanel>
                         </toolkit:SettingsExpander.Description>
-                        <!-- Its rows are the third-party notices, made in code when the card is first opened (ShowThirdPartyNoticesWhenTheCardIsFirstOpened). -->
+                        <!-- One row, filled in code with the third-party notices when the card is first opened (ShowThirdPartyNoticesWhenTheCardIsFirstOpened). -->
+                        <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard ContentAlignment="Left">
+                                <ContentControl x:Name="ThirdPartyNoticesPlace" IsTabStop="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
+                            </toolkit:SettingsCard>
+                        </toolkit:SettingsExpander.Items>
                     </toolkit:SettingsExpander>
                 </StackPanel>
 

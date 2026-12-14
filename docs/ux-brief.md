@@ -2540,7 +2540,8 @@ section holds.
       ends with the card `Technical details`, after "Good to know"; under Home's card
       `Preferences`: "Start with Windows, Notifications, Technical details". Details
       keeps the card `History`.
-    - Opened, the About card is a list: a row "Third-party notices" with the opening
+    - Opened, the About card is a list in one panel, its parts divided by hairlines
+      ("row" below means such a part): a row "Third-party notices" with the opening
       words; a row "In this app"; a row for each component (name; what it is and its
       licence; links such as `Package on nuget.org`, `Licence`, `Project`); a row
       "Licence texts" and three closed parts, one for each text; closed parts "Licence
