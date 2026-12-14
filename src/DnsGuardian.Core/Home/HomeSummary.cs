@@ -521,7 +521,7 @@ public sealed record HomeSummary(
                 DnsProtectionState.DnsSecured => $"Lookups go to {(Line is { DestinationKind: HomeDestinationKind.DnsProvider } ? Line.DestinationCaption : ProviderNotRecognized)}, encrypted",
                 DnsProtectionState.DnsPartlySecured => "Encrypted, but Windows may fall back",
                 DnsProtectionState.DnsNotSecured => "Lookups leave this PC without encryption",
-                _ => "DNS cannot be checked without a connection",
+                _ => HomeDescriber.WaitsForInternetAccess,
             };
 
         if (whoCanSeeLookups.Length > 0)
@@ -1173,6 +1173,16 @@ public static class HomeDescriber
             LinksToDetails: true);
     }
 
+    /// <summary>
+    /// The sentence under <c>No Internet</c>, without its full stop. A status, not a
+    /// fault: it says what DNS Guardian is doing, which is waiting, and that it goes on
+    /// by itself (owner, 2026-12-14). It read "DNS cannot be checked without a
+    /// connection" before. True of the app: a change of the network that Windows
+    /// reports makes it read Windows again, and it judges DNS again once Windows
+    /// reports normal Internet access.
+    /// </summary>
+    public const string WaitsForInternetAccess = "DNS Guardian waits for Internet access, then checks again by itself";
+
     private static HomeSummary DescribeNoInternet(
         DnsProtectionEvaluation evaluation,
         List<ObservedNetworkAdapter> connections,
@@ -1189,7 +1199,7 @@ public static class HomeDescriber
         return new HomeSummary(
             evaluation.State,
             DnsProtectionDescriber.DescribeState(evaluation.State),
-            "DNS cannot be checked without a connection",
+            WaitsForInternetAccess,
             isLimited
                 ? "Windows does not report normal Internet access. This network may require you to sign in."
                 : DnsProtectionDescriber.DescribeFinding(new ProtectionFinding(ProtectionFindingKind.WindowsReportsNoInternet)),

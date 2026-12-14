@@ -133,14 +133,6 @@ public sealed partial class MainWindow : Window
     private bool isShowingPreferences;
     private bool isDnsChangeRunning;
 
-    // The offer to start with Windows waits for its turn in Home's card slot. It is
-    // recorded as made when it is first on screen, so it is made once.
-    private bool isStartWithWindowsOfferOpen;
-
-    // True from Turn on until the card is dismissed: the card then says what came of it.
-    private bool isStartWithWindowsResultShown;
-    private string startupTaskStateDescription = string.Empty;
-    private StartupTaskState? startupTaskStateShown;
 
     // What was last seen, and the history of DNS changes. Only ever compared and shown:
     // seeing a change never leads to changing DNS.
@@ -361,7 +353,6 @@ public sealed partial class MainWindow : Window
 
         SetToolTipForThePointerOnly(CheckAgainButton, "Check again");
         SetToolTipForThePointerOnly(CloseIntroductionButton, "Close this introduction");
-        SetToolTipForThePointerOnly(CloseStartWithWindowsOfferButton, "Close this offer");
 
         // The X of a result card is a part of Windows' own control, which gives it the
         // tooltip "Close" when the card is first drawn. It is replaced then: every
@@ -477,7 +468,40 @@ public sealed partial class MainWindow : Window
 
         // The path is the helper's own, so the text cannot name a folder the helper does not use.
         SavedSettingsFolderText.Text = $"Your saved previous settings are kept in {DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.DataFolderPath} until an administrator deletes that folder.";
-        _ = RefreshStartupTaskStateAsync();
+        _ = TurnOnStartWithWindowsOnceAsync();
+    }
+
+    /// <summary>
+    /// Turns Start with Windows on, once, at the app's first start, and then shows what
+    /// Windows reports of it (owner, 2026-12-14: on by default, with no offer on Home).
+    /// </summary>
+    /// <remarks>
+    /// Starting with Windows only starts the observer in the notification area; it
+    /// changes no DNS setting. Windows is asked as the switch in Preferences asks it,
+    /// and has the final say: where the person or an organization has turned it off
+    /// in Windows, it stays off. It is done once. After that the switch is the
+    /// person's, and one turned off is never turned on again by the app. Not done on
+    /// a PC where an earlier build showed its offer: what was chosen there stands.
+    /// </remarks>
+    private async Task TurnOnStartWithWindowsOnceAsync()
+    {
+        if (!appPreferences.HasSetStartWithWindowsOnce)
+        {
+            if (!appPreferences.HasOfferedStartWithWindows
+                && await TryGetStartupTaskAsync() is StartupTask { State: StartupTaskState.Disabled } startupTask)
+            {
+                await startupTask.RequestEnableAsync();
+            }
+
+            if (isExiting)
+            {
+                return;
+            }
+
+            SavePreferences(appPreferences with { HasSetStartWithWindowsOnce = true });
+        }
+
+        await RefreshStartupTaskStateAsync();
     }
 
     /// <summary>Raised on the UI thread with the new evaluation whenever one is shown.</summary>
@@ -1403,58 +1427,6 @@ public sealed partial class MainWindow : Window
         ShowOneHomeCard();
     }
 
-    private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        // The X that has the focus goes with its card.
-        RestFocusOnThePage(isHomeShown: true);
-        isStartWithWindowsOfferOpen = false;
-        isStartWithWindowsResultShown = false;
-        ShowOneHomeCard();
-    }
-
-    /// <summary>
-    /// Turns on Start with Windows from the card on Home. It is the switch on Settings:
-    /// Windows is asked in the same way, and has the final say.
-    /// </summary>
-    /// <remarks>
-    /// The card stays and says what came of it. The same button is then Dismiss.
-    /// </remarks>
-    private async void OnTurnOnStartWithWindowsClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        if (isStartWithWindowsResultShown)
-        {
-            OnCloseStartWithWindowsOfferClicked(sender, routedEventArguments);
-            return;
-        }
-
-        TurnOnStartWithWindowsButton.IsEnabled = false;
-        StartupTask? startupTask = await TryGetStartupTaskAsync();
-        if (startupTask is not null)
-        {
-            await startupTask.RequestEnableAsync();
-        }
-
-        isStartWithWindowsResultShown = true;
-        await RefreshStartupTaskStateAsync();
-
-        // When Windows did not turn it on, the card says why in the words Settings
-        // uses for that state (turned off in Task Manager, or decided by an organization).
-        string result = startupTaskStateShown switch
-        {
-            StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy => "Start with Windows is on. You can turn it off in Preferences.",
-            _ when startupTaskStateDescription.Length > 0 => startupTaskStateDescription,
-            _ => "Start with Windows is still off. Windows did not turn it on.",
-        };
-
-        StartWithWindowsCardTitleText.Visibility = Visibility.Collapsed;
-        StartWithWindowsCardMessageText.Text = result;
-        CloseStartWithWindowsOfferButton.Visibility = Visibility.Collapsed;
-        TurnOnStartWithWindowsButton.Content = "Dismiss";
-        TurnOnStartWithWindowsButton.IsEnabled = true;
-        ShowOneHomeCard();
-        AnnounceToScreenReader(StartWithWindowsCardMessageText, result, "DnsGuardianStartWithWindows");
-    }
-
     private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
     {
         isActionHeldBackByResult = false;
@@ -1527,17 +1499,18 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// Home shows one card under its status row. When several apply, the one that
     /// matters most now is shown: the result of a change, then the organization
-    /// card, then the introduction, then the offer to start with Windows. The next
-    /// shows when the one before it is closed or no longer applies.
+    /// card, then the introduction. The next shows when the one before it is closed
+    /// or no longer applies.
     /// </summary>
     /// <remarks>
-    /// Neither the introduction nor the offer stands beside the card with Use Quad9
-    /// or Use Windows Defaults. The introduction did until build 0.1.1200.0, and
-    /// with both cards the first Home was taller than a laptop's screen, so it
-    /// scrolled with its last card cut (acceptance run on build 0.1.1197.0, point
-    /// GV; owner, 2026-12-14). It waits as the offer does, and comes the first time
-    /// Home has no action to offer; until it has been on screen it is not counted
-    /// as seen.
+    /// The introduction does not stand beside the card with Use Quad9 or Use Windows
+    /// Defaults. It did until build 0.1.1200.0, and with both cards the first Home
+    /// was taller than a laptop's screen, so it scrolled with its last card cut
+    /// (acceptance run on build 0.1.1197.0, point GV; owner, 2026-12-14). It waits,
+    /// and comes the first time Home has no action to offer; until it has been on
+    /// screen it is not counted as seen. An offer to start with Windows stood here
+    /// too until build 0.1.1206.0; that is now on by default
+    /// (<see cref="TurnOnStartWithWindowsOnceAsync"/>).
     /// </remarks>
     private void ShowOneHomeCard()
     {
@@ -1556,40 +1529,12 @@ public sealed partial class MainWindow : Window
             && !isDnsChangeRunning;
         bool isOnHome = currentPage == AppPage.Home;
 
-        // The offer is made the first time Home has no action to offer and no other
-        // card to show, and only while the switch is off and can be turned on here: not
-        // when it is on already, and not when Windows or an organization decides it.
-        // It never sits beside Use Quad9 or Use Windows Defaults. Until it is made it
-        // waits, and is not counted as made.
-        // Nor while a change runs: Home then shows the state the change led to, which
-        // may offer no action, with the change's progress in the action's place.
-        bool isNoOtherCardShown = !isResultShown
-            && !isOrganizationCardShown
-            && !isIntroductionShown
-            && !isDnsChangeRunning
-            && (!isHomeOfferingAnAction || isStartWithWindowsResultShown);
-        if (isOnHome
-            && isNoOtherCardShown
-            && !isStartWithWindowsOfferOpen
-            && !appPreferences.HasOfferedStartWithWindows
-            && startupTaskStateShown == StartupTaskState.Disabled
-            && AppWindow.IsVisible)
-        {
-            isStartWithWindowsOfferOpen = true;
-            SavePreferences(appPreferences with { HasOfferedStartWithWindows = true });
-        }
-
-        bool isStartWithWindowsOfferShown = isNoOtherCardShown
-            && isStartWithWindowsOfferOpen
-            && (isStartWithWindowsResultShown || startupTaskStateShown == StartupTaskState.Disabled);
-
         // A card that goes while one of its controls has the focus gives the focus to
         // the page first (draft 33).
         foreach ((FrameworkElement card, bool isShown) in (ReadOnlySpan<(FrameworkElement, bool)>)[
             (ChangeResultInfoBar, isResultShown),
             (OrganizationCard, isOrganizationCardShown),
-            (IntroductionCard, isIntroductionShown),
-            (StartWithWindowsCard, isStartWithWindowsOfferShown)])
+            (IntroductionCard, isIntroductionShown)])
         {
             if (!isShown)
             {
@@ -1600,9 +1545,8 @@ public sealed partial class MainWindow : Window
         ChangeResultInfoBar.Visibility = isResultShown ? Visibility.Visible : Visibility.Collapsed;
         OrganizationCard.Visibility = isOrganizationCardShown ? Visibility.Visible : Visibility.Collapsed;
         IntroductionCard.Visibility = isIntroductionShown ? Visibility.Visible : Visibility.Collapsed;
-        StartWithWindowsCard.Visibility = isStartWithWindowsOfferShown ? Visibility.Visible : Visibility.Collapsed;
 
-        HomeCardSlot.Visibility = isOnHome && (isResultShown || isOrganizationCardShown || isIntroductionShown || isStartWithWindowsOfferShown)
+        HomeCardSlot.Visibility = isOnHome && (isResultShown || isOrganizationCardShown || isIntroductionShown)
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -5719,7 +5663,6 @@ public sealed partial class MainWindow : Window
         bool isOn = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy;
         bool canBeChangedHere = startupTask?.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
 
-        startupTaskStateShown = startupTask?.State;
         isShowingStartupTaskState = true;
         StartupTaskSwitch.IsOn = isOn;
         StartupTaskSwitch.IsEnabled = canBeChangedHere;
@@ -5739,7 +5682,6 @@ public sealed partial class MainWindow : Window
             _ => $"Windows reports: {startupTask.State}.",
         };
 
-        startupTaskStateDescription = stateDescription;
         // The card's description: what the switch does, or, when Windows or an
         // organization decides it, where to change it or why it cannot be changed.
         StartupTaskStateText.Text = stateDescription.Length > 0
@@ -5754,9 +5696,6 @@ public sealed partial class MainWindow : Window
         OpenWindowsStartupSettingsButton.Visibility = startupTask?.State == StartupTaskState.DisabledByUser
             ? Visibility.Visible
             : Visibility.Collapsed;
-
-        // The offer on Home depends on this state.
-        ShowOneHomeCard();
     }
 
     private static async Task<StartupTask?> TryGetStartupTaskAsync()

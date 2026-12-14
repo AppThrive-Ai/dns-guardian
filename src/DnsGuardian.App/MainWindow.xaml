@@ -291,40 +291,13 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="DNS Guardian checks how Windows is set up to look up website names. It changes nothing unless you ask." />
+                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="DNS Guardian checks how Windows is set up to look up website names. It changes no DNS setting unless you ask. It starts with Windows; you can turn that off in Preferences." />
                                 <Button x:Name="CloseIntroductionButton" Grid.Column="1" Click="OnCloseIntroductionClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this introduction" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
                                     <FontIcon Glyph="&#xE711;" FontSize="12" />
                                 </Button>
                             </Grid>
                         </Border>
 
-                        <!--
-                            Offered once, the first time Home has no other card to show, and only
-                            while the switch on Settings is off and can be turned on here. Turn on
-                            is that same switch. Starting with Windows only observes.
-                        -->
-                        <Border x:Name="StartWithWindowsCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
-                            <Grid ColumnSpacing="8" RowSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <StackPanel Spacing="4">
-                                    <TextBlock x:Name="StartWithWindowsCardTitleText" Text="Start with Windows?" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-                                    <!-- After Turn on, this text is replaced by what came of it, and the button becomes Dismiss. -->
-                                    <TextBlock x:Name="StartWithWindowsCardMessageText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="DNS Guardian then watches from the notification area and tells you when your DNS protection changes. It only observes." />
-                                </StackPanel>
-                                <!-- The button stands before the X here, so that Tab reaches it first, as on a result card. -->
-                                <Button x:Name="TurnOnStartWithWindowsButton" Grid.Row="1" Grid.ColumnSpan="2" Content="Turn on" Click="OnTurnOnStartWithWindowsClicked" HorizontalAlignment="Right" />
-                                <Button x:Name="CloseStartWithWindowsOfferButton" Grid.Column="1" Click="OnCloseStartWithWindowsOfferClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this offer" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
-                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
-                                </Button>
-                            </Grid>
-                        </Border>
                     </StackPanel>
 
                     <!--

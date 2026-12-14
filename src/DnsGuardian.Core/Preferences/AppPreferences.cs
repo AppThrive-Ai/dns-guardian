@@ -27,10 +27,19 @@ public sealed record AppPreferences
     public bool HasSeenIntroduction { get; init; }
 
     /// <summary>
-    /// True once the card on Home that offers Start with Windows has been shown. The
-    /// offer is made once.
+    /// True once the card on Home that offered Start with Windows was shown, on a build
+    /// that still made that offer (until 0.1.1206.0). Kept so that a PC on which the
+    /// offer was answered, or left unanswered, keeps what was chosen there: on such a
+    /// PC Start with Windows is not turned on by itself.
     /// </summary>
     public bool HasOfferedStartWithWindows { get; init; }
+
+    /// <summary>
+    /// True once the app has turned Start with Windows on by itself, or has found that
+    /// it need not. It does so once, at its first start (owner, 2026-12-14): from then
+    /// on the switch is the person's, in Preferences and in Windows.
+    /// </summary>
+    public bool HasSetStartWithWindowsOnce { get; init; }
 
     /// <summary>
     /// True once the notification "DNS Guardian is still running" has been asked for:

@@ -519,6 +519,8 @@ Start-with-Windows is optional. On startup, observe and evaluate first. Do not m
 
 Owner's revision, 2026-12-08 (replaces the decision of 2026-12-06): there is no choice to undo DNS settings when the app is closed, and nothing is offered at start or asked at exit. Settings applied through DNS Guardian are Windows settings: they stay when the app is closed or uninstalled. Exit from the notification-area menu exits. The app may offer once, as a card on Home, to turn on Start-with-Windows; that only starts the observer.
 
+Owner's revision, 2026-12-14 (replaces the offer above): Start-with-Windows is on by default. The app turns it on once, at its first start, and makes no offer on Home. It stays optional: the person turns it off in Preferences or in Windows, and the app never turns it on again. It still only starts the observer.
+
 ## 27. Microsoft Store goal
 
 Microsoft Store distribution is a first-class goal.

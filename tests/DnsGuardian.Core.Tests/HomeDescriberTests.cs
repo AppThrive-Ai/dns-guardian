@@ -233,7 +233,7 @@ public sealed class HomeDescriberTests
             CreateWifi([Quad9Ipv4], [], ipv4Source: DnsServerSource.ManuallyConfigured, settings: Encrypted(Quad9Ipv4, Quad9Template)));
 
         Assert.Equal(DnsProtectionState.NoInternet, withManualServers.State);
-        Assert.Equal("DNS cannot be checked without a connection", withManualServers.ProviderLine);
+        Assert.Equal("DNS Guardian waits for Internet access, then checks again by itself", withManualServers.ProviderLine);
         Assert.False(withManualServers.OffersUseQuad9);
         Assert.True(withManualServers.OffersUseAutomaticDns);
         Assert.Equal(
@@ -452,7 +452,7 @@ public sealed class HomeDescriberTests
             "Lookups leave this PC without encryption",
             Describe(CreateWifi([RouterAddress], [])).StateSentence);
         Assert.Equal(
-            "DNS cannot be checked without a connection",
+            "DNS Guardian waits for Internet access, then checks again by itself",
             Describe(WindowsConnectivityLevel.ConstrainedInternetAccess, isOrganizationLikely: false, CreateWifi([RouterAddress], [])).StateSentence);
     }
 

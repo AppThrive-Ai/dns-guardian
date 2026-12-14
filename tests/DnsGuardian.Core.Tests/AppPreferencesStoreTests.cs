@@ -95,6 +95,7 @@ public sealed class AppPreferencesStoreTests : IDisposable
     public void TheOfferToStartWithWindows_IsNotYetMade_OnANewInstallationOrAfterAnUpgrade()
     {
         Assert.False(AppPreferences.Default.HasOfferedStartWithWindows);
+        Assert.False(AppPreferences.Default.HasSetStartWithWindowsOnce);
         Assert.False(AppPreferences.Default.HasSaidAppKeepsRunning);
 
         File.WriteAllText(FilePath, """{ "KeepDnsSettingsBetweenRuns": true, "LastAppliedProfileId": null, "ShowNotifications": true, "HasSeenIntroduction": true }""");
