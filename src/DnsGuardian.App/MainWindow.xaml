@@ -208,7 +208,8 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Bottom" />
-                                <HyperlinkButton x:Name="HistoryLink" Grid.Column="1" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" VerticalAlignment="Bottom" AllowFocusOnInteraction="False" />
+                                <!-- The space after the middle dot is the link's margin: a space at the end of a text takes no room. -->
+                                <HyperlinkButton x:Name="HistoryLink" Grid.Column="1" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" Margin="4,0,0,0" MinHeight="0" MinWidth="0" BorderThickness="0" VerticalAlignment="Bottom" AllowFocusOnInteraction="False" />
                             </Grid>
                         </StackPanel>
 

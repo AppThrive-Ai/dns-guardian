@@ -1627,26 +1627,31 @@ public sealed partial class MainWindow : Window
         // and the long parts (licence texts, how the list was made) folded, each under
         // its title: opened, the card is a short list and not a wall of text.
         DnsGuardian.Core.About.NoticesOutline outline = DnsGuardian.Core.About.NoticesDocument.ReadOutline(noticesText);
-        AboutExpander.Items.Clear();
-        AboutExpander.Items.Add(CreateNoticesRow(outline.Title.Length > 0 ? outline.Title : "Third-party notices", AutomationHeadingLevel.Level3, outline.Introduction));
+        List<object> rows = [];
+        rows.Add(CreateNoticesRow(outline.Title.Length > 0 ? outline.Title : "Third-party notices", AutomationHeadingLevel.Level3, outline.Introduction));
         foreach (DnsGuardian.Core.About.NoticesSection section in outline.Sections)
         {
             if (section.Subsections.Count == 0)
             {
-                AboutExpander.Items.Add(IsLongForARow(section.Blocks)
+                rows.Add(IsLongForARow(section.Blocks)
                     ? CreateNoticesFoldedRow(section.Title, section.Blocks)
                     : CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
                 continue;
             }
 
-            AboutExpander.Items.Add(CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+            rows.Add(CreateNoticesRow(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
             foreach (DnsGuardian.Core.About.NoticesSubsection subsection in section.Subsections)
             {
-                AboutExpander.Items.Add(IsLongForARow(subsection.Blocks)
+                rows.Add(IsLongForARow(subsection.Blocks)
                     ? CreateNoticesFoldedRow(subsection.Title, subsection.Blocks)
                     : new CommunityToolkit.WinUI.Controls.SettingsCard { Header = subsection.Title, Description = CreateNoticesText(subsection.Blocks) });
             }
         }
+
+        // Given to the card as one new list. Rows added one by one to the list the
+        // card already had were drawn wrongly: it is not told of them (on build
+        // 0.1.1186.0 the titles were not drawn and the list stopped after six rows).
+        AboutExpander.ItemsSource = rows;
     }
 
     /// <summary>True when a part of the notices is too long to stand open in the card: a licence text, not a component's few lines.</summary>
@@ -3071,7 +3076,10 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnLayoutUpdatedFitWindowToHome(object? sender, object eventArguments)
     {
-        if (currentPage != AppPage.Home || hasPersonResizedTheWindow || PageScrollViewer.Content is not FrameworkElement content)
+        // Not while the About card is open: its notices are many rows, and the window
+        // grew to the height of the screen to hold them (seen on build 0.1.1186.0).
+        // Home scrolls then, and the window is fitted again when the card is closed.
+        if (currentPage != AppPage.Home || hasPersonResizedTheWindow || AboutExpander.IsExpanded || PageScrollViewer.Content is not FrameworkElement content)
         {
             return;
         }
@@ -3095,6 +3103,7 @@ public sealed partial class MainWindow : Window
         if (hasPersonResizedTheWindow
             || isExiting
             || currentPage != AppPage.Home
+            || AboutExpander.IsExpanded
             || !AppWindow.IsVisible
             || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }
             || PageScrollViewer.Content is not FrameworkElement content
@@ -3608,7 +3617,7 @@ public sealed partial class MainWindow : Window
         // the words before it when the line wraps.
         const char spaceThatDoesNotBreak = (char)0x00A0;
         const char middleDot = (char)0x00B7;
-        HeaderLastChangeLine.Text = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}{spaceThatDoesNotBreak}";
+        HeaderLastChangeLine.Text = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}";
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 
