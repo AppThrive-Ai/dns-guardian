@@ -386,18 +386,28 @@
                                 <!--
                                     The latest change wraps and is centered as text, and History
                                     stands at its end (Controls/TextWithLinkAtItsEndPanel): the
-                                    text's last run keeps the link's room, in no color, after a
-                                    space that does not break. The contrast themes would draw
-                                    that run in the theme's text color, whatever it asks for;
+                                    drawn text's last run keeps the link's room, in no color,
+                                    after a space that does not break. The contrast themes would
+                                    draw that run in the theme's text color, whatever it asks for;
                                     HighContrastAdjustment="None" leaves it undrawn, and the
-                                    line's own color is the theme's there in any case. The
-                                    words and the room are set in code (ShowCheckedAndLastChange),
-                                    which also names the line for a screen reader without the room.
+                                    line's own color is the theme's there in any case.
+
+                                    A screen reader is given the line by a text of its own that
+                                    is not drawn and holds the words without the room; the
+                                    drawn text is no item for it. Told the drawn text under
+                                    another name, Narrator's scan mode read the line twice, the
+                                    second time ending in "History", and then the link
+                                    (developer's pre-check on build 0.1.1198.0). The words and
+                                    the room are set in code (ShowCheckedAndLastChange).
                                 -->
-                                <controls:TextWithLinkAtItsEndPanel x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
-                                    <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
-                                    <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" />
-                                </controls:TextWithLinkAtItsEndPanel>
+                                <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
+                                    <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" Opacity="0" IsHitTestVisible="False" />
+                                    <controls:TextWithLinkAtItsEndPanel>
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None" AutomationProperties.AccessibilityView="Raw"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
+                                        <!-- The focus rectangle stands close round the word, clear of the middle dot before it. -->
+                                        <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" FocusVisualMargin="-1" />
+                                    </controls:TextWithLinkAtItsEndPanel>
+                                </Grid>
                             </StackPanel>
                         </StackPanel>
                     </Border>

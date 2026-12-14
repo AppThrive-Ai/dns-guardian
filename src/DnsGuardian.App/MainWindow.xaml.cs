@@ -3847,12 +3847,12 @@ public sealed partial class MainWindow : Window
         string latestChangeWords = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}";
         HeaderLastChangeWords.Text = latestChangeWords;
 
-        // The line's last run only keeps room for the link, which stands over it
-        // (MainWindow.xaml): the link's own words after a space that does not break,
-        // so the link is never alone at the start of a line. A screen reader is given
-        // the line's words without it, as before.
+        // The drawn text's last run only keeps room for the link, which stands over
+        // it (MainWindow.xaml): the link's own words after a space that does not
+        // break, so the link is never alone at the start of a line. A screen reader
+        // is given the words alone, by the text that is not drawn.
         HeaderLastChangeRoomForTheLink.Text = $"{spaceThatDoesNotBreak}{HistoryLink.Content}";
-        AutomationProperties.SetName(HeaderLastChangeLine, latestChangeWords);
+        HeaderLastChangeLine.Text = latestChangeWords;
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 
