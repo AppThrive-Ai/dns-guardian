@@ -2664,6 +2664,13 @@ section holds.
     - Under the pointer the path's part of its card is highlighted as the cards
       `DNS options`, `Preferences` and `About` are. The two lines under it are not.
 
+100. **A breadcrumb that does not fit is drawn smaller (owner, 2026-12-14).**
+    - In the size of a page title (28 units) where all its steps fit.
+    - Where they do not: the whole breadcrumb smaller, just enough to fit, down to half
+      (the size of body text) and no further.
+    - Only at half size are the earlier steps folded into "...". The last step, the
+      page's name, is never cut.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
