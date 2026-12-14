@@ -407,7 +407,7 @@
                                     line's own color is the theme's there in any case.
 
                                     The space before the link is one space that does not break,
-                                    widened by a fifth of the letters' height. A plain space left
+                                    widened by a tenth of the letters' height. A plain space left
                                     the link's focus rectangle over the middle dot (pre-check on
                                     build 0.1.1198.0); two read as a double space (acceptance run
                                     on build 0.1.1202.0, draft 47).
@@ -423,7 +423,7 @@
                                 <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
                                     <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" Opacity="0" IsHitTestVisible="False" />
                                     <controls:TextWithLinkAtItsEndPanel>
-                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None" AutomationProperties.AccessibilityView="Raw"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeGapBeforeTheLink" CharacterSpacing="200" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None" AutomationProperties.AccessibilityView="Raw"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeGapBeforeTheLink" CharacterSpacing="100" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
                                         <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" />
                                     </controls:TextWithLinkAtItsEndPanel>
                                 </Grid>

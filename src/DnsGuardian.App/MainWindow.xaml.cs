@@ -1350,6 +1350,7 @@ public sealed partial class MainWindow : Window
     {
         isExiting = true;
         endForWindowsTimer?.Stop();
+        pageSizeCheckTimer?.Stop();
         PowerManager.SystemSuspendStatusChanged -= OnSystemSuspendStatusChanged;
         observationMonitor.Dispose();
         windowsConnectivityMonitor.Dispose();
@@ -3152,6 +3153,101 @@ public sealed partial class MainWindow : Window
         {
             isTheAppSizingTheWindow = false;
         }
+
+        CheckSoonThatThePageFollowedTheWindow();
+    }
+
+    // How long after a resize of the app's own the page is looked at. Windows' window
+    // for the content had its new size within a tenth of a second where it followed.
+    private static readonly TimeSpan TimeFromAResizeToThePageSizeCheck = TimeSpan.FromMilliseconds(250);
+
+    // The extra resizes made in a row for a page that did not follow. A page that
+    // still has another size after these is left as it is, so that a size this check
+    // misjudges can never keep the window moving.
+    private const int MostExtraResizesForThePageToFollow = 3;
+
+    private DispatcherQueueTimer? pageSizeCheckTimer;
+    private int extraResizesMadeForThePageToFollow;
+    private global::Windows.Graphics.SizeInt32? windowSizeToPutBackAfterTheExtraResize;
+
+    /// <summary>
+    /// After a resize the app made: a moment later, checks that the page has the
+    /// window's size, and resizes the window once more where it has not.
+    /// </summary>
+    /// <remarks>
+    /// Why the page can keep an earlier size, and what was seen, is told at
+    /// <see cref="DnsGuardian.Core.Windowing.PageSizeCheck"/>. The extra resize is one
+    /// pixel wider and, at the next look, back: a resize of one pixel was seen to
+    /// bring the page to the window's size every time (developer's guest, build
+    /// 0.1.1203.0), as closing and reopening the window did.
+    /// </remarks>
+    private void CheckSoonThatThePageFollowedTheWindow()
+    {
+        if (isExiting)
+        {
+            return;
+        }
+
+        if (pageSizeCheckTimer is null)
+        {
+            pageSizeCheckTimer = DispatcherQueue.CreateTimer();
+            pageSizeCheckTimer.Interval = TimeFromAResizeToThePageSizeCheck;
+            pageSizeCheckTimer.IsRepeating = false;
+            pageSizeCheckTimer.Tick += (_, _) => CheckThatThePageFollowedTheWindow();
+        }
+
+        pageSizeCheckTimer.Stop();
+        pageSizeCheckTimer.Start();
+    }
+
+    private void CheckThatThePageFollowedTheWindow()
+    {
+        if (isExiting
+            || !AppWindow.IsVisible
+            || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }
+            || PageScrollViewer.XamlRoot is not XamlRoot xamlRoot)
+        {
+            windowSizeToPutBackAfterTheExtraResize = null;
+            return;
+        }
+
+        // The second half of an extra resize: back to the size the window had, unless
+        // something else has resized it meanwhile. That resize is looked at in its turn.
+        if (windowSizeToPutBackAfterTheExtraResize is global::Windows.Graphics.SizeInt32 sizeToPutBack)
+        {
+            windowSizeToPutBackAfterTheExtraResize = null;
+            if (AppWindow.Size.Width == sizeToPutBack.Width + 1 && AppWindow.Size.Height == sizeToPutBack.Height)
+            {
+                SizeWindowByTheApp(sizeToPutBack.Width, sizeToPutBack.Height);
+            }
+            else
+            {
+                CheckSoonThatThePageFollowedTheWindow();
+            }
+
+            return;
+        }
+
+        bool hasThePageNotFollowed = DnsGuardian.Core.Windowing.PageSizeCheck.HasThePageNotFollowedTheWindow(
+            AppWindow.ClientSize.Width,
+            AppWindow.ClientSize.Height,
+            xamlRoot.Size.Width,
+            xamlRoot.Size.Height,
+            xamlRoot.RasterizationScale);
+        if (!hasThePageNotFollowed)
+        {
+            extraResizesMadeForThePageToFollow = 0;
+            return;
+        }
+
+        if (extraResizesMadeForThePageToFollow >= MostExtraResizesForThePageToFollow)
+        {
+            return;
+        }
+
+        extraResizesMadeForThePageToFollow++;
+        windowSizeToPutBackAfterTheExtraResize = AppWindow.Size;
+        SizeWindowByTheApp(AppWindow.Size.Width + 1, AppWindow.Size.Height);
     }
 
     /// <summary>
