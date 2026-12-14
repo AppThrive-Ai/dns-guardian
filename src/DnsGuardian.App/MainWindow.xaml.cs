@@ -82,16 +82,18 @@ public sealed partial class MainWindow : Window
     private string? askQuad9Description;
 
     // Quad9's test: what was observed when the last one was made, its result while it
-    // is current, when it was made, and what is needed to make one by itself at most
-    // once a minute (request 13). The timer is the wait for that minute to end and
-    // fires once; nothing here repeats.
+    // is current, when it was made, and what is needed to make one by itself only
+    // while the window is open and at most once in ten seconds (request 13; owner
+    // decision 145). The timer is the wait for those seconds to end and fires once;
+    // nothing here repeats.
     private string whatIsObservedNow = string.Empty;
+    private bool doesWindowsReportNormalInternetAccessNow;
     private string? whatWasObservedAtQuad9Test;
     private DnsGuardian.Core.Quad9Test.Quad9TestReport? quad9TestReport;
     private DateTimeOffset? quad9TestedAt;
     private Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?>? quad9TestRunning;
     private DateTimeOffset? lastQuad9TestMadeByItselfAtUtc;
-    private bool isQuad9TestWaitingForTheMinuteToEnd;
+    private bool isQuad9TestOwed;
     private DispatcherQueueTimer? quad9TestTimer;
 
     // Counts the result cards shown, so that a reply that comes after another result
@@ -1650,6 +1652,7 @@ public sealed partial class MainWindow : Window
         // early reading after a rule to Quad9 was removed was shown for about a second
         // with the test made while the rule stood ("Set Quad9 on this PC too").
         whatIsObservedNow = DescribeWhatWasObserved(homeSummary);
+        doesWindowsReportNormalInternetAccessNow = observation.WindowsConnectivityState.HasNormalInternetAccess;
         ShowHome(homeSummary, OrganizationManagementDescriber.DescribeHomeCard(organizationAssessment));
         lastObservationShownAtUtc = observation.ObservedAtUtc;
         lastObservationShown = observation;
@@ -1772,7 +1775,7 @@ public sealed partial class MainWindow : Window
         StateMarkIcon.Style = (Style)Application.Current.Resources[$"DnsGuardian{currentStateIconName}IconStyle"];
 
         StateTitleText.Text = homeSummary.StateTitle;
-        StateSentenceText.Text = homeSummary.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out _));
+        StateSentenceText.Text = homeSummary.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out bool isQuad9TestPending), isQuad9TestPending);
         ShowCheckedAndLastChange();
         ShowHomeConnectionCards(homeSummary);
 
@@ -1883,9 +1886,9 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void ShowHomeConnectionCards(HomeSummary homeSummary)
     {
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestRunning);
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestPending);
         string testedAt = quad9TestedAt?.ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
-        LookupPathStrip strip = LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestRunning);
+        LookupPathStrip strip = LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestPending);
 
         HomeConnectionCardsPanel.Margin = new Thickness(0);
         DetailsHomeCard.Visibility = Visibility.Collapsed;
@@ -2004,26 +2007,50 @@ public sealed partial class MainWindow : Window
     /// one is running, when none was made, and when the last was made for an earlier
     /// observation.
     /// </summary>
-    private DnsGuardian.Core.Quad9Test.Quad9TestReport? FindQuad9TestReportForWhatIsObserved(out bool isTestRunning)
+    /// <param name="isTestPending">
+    /// True when there is no such result and one is coming: Windows reports normal
+    /// Internet access, so a test for these settings is running, waits for its ten
+    /// seconds, or is made when the window is opened (Quad9TestSchedule). Home then
+    /// shows the end of the path as being checked, not as not known. A test that
+    /// answers nothing still ends with a result, "no result", so this does not last.
+    /// </param>
+    private DnsGuardian.Core.Quad9Test.Quad9TestReport? FindQuad9TestReportForWhatIsObserved(out bool isTestPending)
     {
 #if DNSGUARDIAN_SCREENSHOT_STATES
         // A developer's local build only (ScreenshotStates.cs): a test result named in
         // the state file is shown as if the test had been made. No lookup is made.
-        if (ScreenshotStates.FindQuad9TestResult(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, out isTestRunning) is DnsGuardian.Core.Quad9Test.Quad9TestReport simulatedReport)
+        if (ScreenshotStates.FindQuad9TestResult(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, out isTestPending) is DnsGuardian.Core.Quad9Test.Quad9TestReport simulatedReport)
         {
             quad9TestedAt ??= DateTimeOffset.Now;
             return simulatedReport;
         }
 
-        if (isTestRunning)
+        if (isTestPending)
         {
             return null;
         }
 #endif
-        bool isTestForWhatIsObservedNow = whatWasObservedAtQuad9Test == whatIsObservedNow;
-        isTestRunning = quad9TestRunning is not null && isTestForWhatIsObservedNow;
-        return isTestForWhatIsObservedNow && !isTestRunning ? quad9TestReport : null;
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? report = whatWasObservedAtQuad9Test == whatIsObservedNow && !IsQuad9TestRunningForWhatIsObserved()
+            ? quad9TestReport
+            : null;
+        isTestPending = report is null && doesWindowsReportNormalInternetAccessNow;
+        return report;
     }
+
+    /// <summary>True while a test made for the settings as they are now waits for its reply.</summary>
+    private bool IsQuad9TestRunningForWhatIsObserved()
+    {
+#if DNSGUARDIAN_SCREENSHOT_STATES
+        // A developer's local build only: the state file can name a test as running.
+        ScreenshotStates.FindQuad9TestResult(global::Windows.Storage.ApplicationData.Current.LocalFolder.Path, out bool isSimulatedTestRunning);
+        if (isSimulatedTestRunning)
+        {
+            return true;
+        }
+#endif
+        return quad9TestRunning is not null && whatWasObservedAtQuad9Test == whatIsObservedNow;
+    }
+
 
     /// <summary>
     /// Draws the strip's rows (request 16): for each row its order mark when it has
@@ -2230,6 +2257,11 @@ public sealed partial class MainWindow : Window
     /// <param name="textScale">Windows' Text size, as a factor: the plate grows with its letters.</param>
     private static FrameworkElement CreatePathEndMark(PathEndMark endMark, double textScale)
     {
+        if (endMark == PathEndMark.BeingChecked)
+        {
+            return CreatePathRing(24 * textScale);
+        }
+
         string? stateName = endMark switch
         {
             PathEndMark.Encrypted => "Secured",
@@ -2332,6 +2364,8 @@ public sealed partial class MainWindow : Window
             PathStretchMark.EncryptedWithFallback => "DnsGuardianPathPartlySecuredLineStyle",
             PathStretchMark.Readable => "DnsGuardianPathNotSecuredLineStyle",
             PathStretchMark.InsideVpn or PathStretchMark.ByRule => "DnsGuardianPathNeutralLineStyle",
+
+            // Being checked shares the grey dashed line of not known; its mark differs.
             _ => "DnsGuardianPathNotKnownLineStyle",
         };
         FrameworkElement markElement = mark switch
@@ -2342,6 +2376,7 @@ public sealed partial class MainWindow : Window
             PathStretchMark.InsideVpn => CreatePathPill("VPN"),
             PathStretchMark.InsideEncryptingVpn => CreatePathPill("VPN", isEncrypted: true),
             PathStretchMark.ByRule => CreatePathPill("Rule"),
+            PathStretchMark.BeingChecked => CreatePathRing(16 * textScale),
             _ => CreatePathMarkIcon("NoInternet", textScale),
         };
 
@@ -2367,7 +2402,7 @@ public sealed partial class MainWindow : Window
             {
                 PathStretchMark.Readable => [1, 1.5],
                 PathStretchMark.EncryptedWithFallback => [6, 2],
-                PathStretchMark.NotKnown => [3, 3],
+                PathStretchMark.NotKnown or PathStretchMark.BeingChecked => [3, 3],
                 _ => null,
             };
             if (pattern is not null)
@@ -2389,6 +2424,26 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(markElement, 1);
         stretch.Children.Add(markElement);
         return stretch;
+    }
+
+    /// <summary>
+    /// A turning ring: Quad9's test, which will say what belongs here, is running or
+    /// still to be made (owner decision 145). Windows' own progress ring, so it follows
+    /// the theme and a contrast theme. It is no element of its own for a screen
+    /// reader: the card's description says "being checked" in words.
+    /// </summary>
+    private static ProgressRing CreatePathRing(double size)
+    {
+        ProgressRing ring = new()
+        {
+            IsActive = true,
+            Width = size,
+            Height = size,
+            MinWidth = size,
+            MinHeight = size,
+        };
+        AutomationProperties.SetAccessibilityView(ring, AccessibilityView.Raw);
+        return ring;
     }
 
     /// <summary>The lock, the Partly Secured lock, the eye or the question mark, in the color of its state.</summary>
@@ -4366,7 +4421,7 @@ public sealed partial class MainWindow : Window
     /// After Quad9 was set and kept, adds what Quad9's test found as the last sentence
     /// of the result card, if that card is still the one shown. The test is the one
     /// made by itself for the settings as they now are; when that one waits for its
-    /// minute to end, one is made here.
+    /// ten seconds to end, one is made here.
     /// </summary>
     private async Task AddQuad9TestToResultCardAsync(DnsChangeResult resultShown)
     {
@@ -4406,7 +4461,9 @@ public sealed partial class MainWindow : Window
     /// After a settled reading of Windows: makes Quad9's test by itself when the rule
     /// says one is due (<see cref="DnsGuardian.Core.Quad9Test.Quad9TestSchedule"/>), and stops showing a
     /// result that was made for an earlier observation. Never from a timer of its own:
-    /// the one wait, for the rest of a minute, ends in a single test.
+    /// the one wait, for the rest of ten seconds, ends in a single test. Only while
+    /// the window is open: a test that is due while it is not is made at the reading
+    /// that follows its being opened.
     /// </summary>
     private void ConsiderQuad9TestMadeByItself(DnsObservation observation, HomeSummary homeSummary)
     {
@@ -4415,10 +4472,11 @@ public sealed partial class MainWindow : Window
 
         DnsGuardian.Core.Quad9Test.Quad9TestDecision decision = DnsGuardian.Core.Quad9Test.Quad9TestSchedule.Decide(
             observation.WindowsConnectivityState.HasNormalInternetAccess,
+            isWindowOpen: AppWindow.IsVisible,
             whatIsObservedNow,
             whatWasObservedAtQuad9Test,
             isDueWhateverWasObserved: DnsGuardian.Core.Quad9Test.Quad9TestSchedule.IsDueWhateverWasObserved(observation.Trigger),
-            isQuad9TestWaitingForTheMinuteToEnd,
+            isQuad9TestOwed,
             lastQuad9TestMadeByItselfAtUtc,
             TimeProvider.System.GetUtcNow());
 
@@ -4426,32 +4484,39 @@ public sealed partial class MainWindow : Window
         {
             _ = MakeQuad9TestAsync(isMadeByItself: true);
         }
-        else if (decision == DnsGuardian.Core.Quad9Test.Quad9TestDecision.RunWhenTheMinuteIsOver && lastQuad9TestMadeByItselfAtUtc is DateTimeOffset lastTestAtUtc)
+        else if (decision == DnsGuardian.Core.Quad9Test.Quad9TestDecision.RunWhenTheWindowIsOpened)
         {
-            isQuad9TestWaitingForTheMinuteToEnd = true;
+            // Opening the window reads Windows again (ShowAndBringToFront), and that
+            // reading finds this test owed.
+            isQuad9TestOwed = true;
+        }
+        else if (decision == DnsGuardian.Core.Quad9Test.Quad9TestDecision.RunWhenTheWaitIsOver && lastQuad9TestMadeByItselfAtUtc is DateTimeOffset lastTestAtUtc)
+        {
+            isQuad9TestOwed = true;
             TimeSpan wait = lastTestAtUtc + DnsGuardian.Core.Quad9Test.Quad9TestSchedule.ShortestTimeBetweenTests - TimeProvider.System.GetUtcNow();
             quad9TestTimer ??= DispatcherQueue.CreateTimer();
             quad9TestTimer.Stop();
             quad9TestTimer.IsRepeating = false;
             quad9TestTimer.Interval = wait > TimeSpan.FromMilliseconds(200) ? wait : TimeSpan.FromMilliseconds(200);
-            quad9TestTimer.Tick -= OnQuad9TestMinuteIsOver;
-            quad9TestTimer.Tick += OnQuad9TestMinuteIsOver;
+            quad9TestTimer.Tick -= OnQuad9TestWaitIsOver;
+            quad9TestTimer.Tick += OnQuad9TestWaitIsOver;
             quad9TestTimer.Start();
         }
     }
 
-    /// <summary>The minute since the last test is over: the one that waited is made, once, if it is still allowed.</summary>
-    private void OnQuad9TestMinuteIsOver(DispatcherQueueTimer sender, object eventArguments)
+    /// <summary>The wait since the last test is over: the one that waited is made, once, if it is still allowed.</summary>
+    private void OnQuad9TestWaitIsOver(DispatcherQueueTimer sender, object eventArguments)
     {
         sender.Stop();
-        if (isExiting || !isQuad9TestWaitingForTheMinuteToEnd)
+        if (isExiting || !isQuad9TestOwed)
         {
             return;
         }
 
-        // Windows may have lost Internet access meanwhile. The test then stays due
-        // and is made after the next reading that finds Internet access.
-        if (lastObservationShown?.WindowsConnectivityState.HasNormalInternetAccess == true)
+        // Windows may have lost Internet access meanwhile, or the window may have been
+        // closed. The test then stays owed and is made after the next reading that
+        // finds Internet access with the window open.
+        if (AppWindow.IsVisible && lastObservationShown?.WindowsConnectivityState.HasNormalInternetAccess == true)
         {
             _ = MakeQuad9TestAsync(isMadeByItself: true);
         }
@@ -4462,14 +4527,14 @@ public sealed partial class MainWindow : Window
     /// that observation stands. It informs only: no notification, nothing in the
     /// history, no part in the state, and never a change of DNS.
     /// </summary>
-    /// <param name="isMadeByItself">True for a test not started by the person. It counts towards the limit of one a minute.</param>
+    /// <param name="isMadeByItself">True for a test not started by the person. It counts towards the limit of one in ten seconds.</param>
     private async Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?> MakeQuad9TestAsync(bool isMadeByItself)
     {
         string whatWasObserved = whatIsObservedNow;
         if (isMadeByItself)
         {
             lastQuad9TestMadeByItselfAtUtc = TimeProvider.System.GetUtcNow();
-            isQuad9TestWaitingForTheMinuteToEnd = false;
+            isQuad9TestOwed = false;
         }
 
         // Noted at the start, so that further readings of the same settings do not
@@ -4561,13 +4626,13 @@ public sealed partial class MainWindow : Window
         if (homeSummaryShown is not null)
         {
             ShowHomeConnectionCards(homeSummaryShown);
-            StateSentenceText.Text = homeSummaryShown.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out _));
+            StateSentenceText.Text = homeSummaryShown.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out bool isQuad9TestPending), isQuad9TestPending);
             ShowHomeActions();
         }
 
         askQuad9Description ??= AskQuad9SentenceText.Text;
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? reportShown = FindQuad9TestReportForWhatIsObserved(out bool isTestRunning);
-        if (isTestRunning)
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? reportShown = FindQuad9TestReportForWhatIsObserved(out _);
+        if (IsQuad9TestRunningForWhatIsObserved())
         {
             AskQuad9SentenceText.Text = "Asking…";
             AskQuad9CaptionText.Visibility = Visibility.Collapsed;

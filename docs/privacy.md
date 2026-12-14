@@ -322,8 +322,11 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
   (either service) changed your settings and the change was kept; and by itself at the first reading
   after the app starts, when you choose `Check again`, and after a network or DNS change
   when what the app observed has changed. By itself it is made only while Windows reports
-  normal Internet access, at most once a minute (a change within that minute is tested
-  once, when the minute is over), and never on a timer: without one of those events
+  normal Internet access and only while DNS Guardian's window is open (changed on
+  2026-12-13: a test that falls due while the window is not open is made when you open
+  it, so nothing is looked up while the app only sits in the notification area), at most
+  once in ten seconds (once a minute until that day; a change within those seconds is
+  tested once, when they are over), and never on a timer: without one of those events
   nothing is looked up, however long the app runs. Windows makes the lookup through whichever
   DNS servers it uses for any lookup, with its cache bypassed. The receiver learns one
   lookup of that name, from your address as for any lookup. If Quad9 is your DNS service,

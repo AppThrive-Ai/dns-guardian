@@ -426,9 +426,10 @@ public sealed record HomeSummary(
     /// state.
     /// </summary>
     /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>
-    public string DescribeSentenceOnHome(Quad9TestReport? testReport)
+    /// <param name="isTestPending">True while a test for this observation is running or still to be made.</param>
+    public string DescribeSentenceOnHome(Quad9TestReport? testReport, bool isTestPending)
     {
-        string sentence = ComposeStateSentence(DescribeWhoCanSeeLookups(testReport));
+        string sentence = ComposeStateSentence(DescribeWhoCanSeeLookups(testReport, isTestPending));
         return sentence.EndsWith('.') ? sentence : sentence + ".";
     }
 
@@ -436,7 +437,7 @@ public sealed record HomeSummary(
     public const string WhoeverRunsThisNetworkAndPossiblyYourProvider =
         "Whoever runs this network, and possibly your Internet provider, can see which websites you look up.";
 
-    /// <summary>The same when Quad9's test says the lookup arrived at Quad9 encrypted: the router forwards it encrypted.</summary>
+    /// <summary>The same when Quad9's test says the lookup arrived at Quad9 encrypted: the router forwards it encrypted. Also said while the test is still to answer.</summary>
     public const string WhoeverRunsThisNetwork = "Whoever runs this network can see which websites you look up.";
 
     /// <summary>The same when lookups go unencrypted straight to a DNS service on the Internet.</summary>
@@ -455,8 +456,13 @@ public sealed record HomeSummary(
     /// forwards to or whether it encrypts. Nothing is added where an organization
     /// likely runs the network: who sees lookups there is the organization's matter,
     /// and the app knows nothing of it.
+    /// While the test is still to answer, only what is true whatever it answers is
+    /// said, that whoever runs the network can see: "and possibly your Internet
+    /// provider" is the finding that the test left it open, and was shown for some
+    /// seconds and then taken back when Quad9 answered (acceptance run on build
+    /// 0.1.1173.0; owner decision 145).
     /// </remarks>
-    public string DescribeWhoCanSeeLookups(Quad9TestReport? testReport)
+    public string DescribeWhoCanSeeLookups(Quad9TestReport? testReport, bool isTestPending)
     {
         bool isOrdinaryNotSecured = StateAtTheTop == DnsProtectionState.DnsNotSecured
             && !LinksToDetails
@@ -480,7 +486,7 @@ public sealed record HomeSummary(
         bool didTheLookupArriveEncrypted = testReport?.Outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
             or Quad9TestOutcome.AnsweredOverDnsOverTls
             or Quad9TestOutcome.AnsweredOverDnsCrypt;
-        return didTheLookupArriveEncrypted ? WhoeverRunsThisNetwork : WhoeverRunsThisNetworkAndPossiblyYourProvider;
+        return didTheLookupArriveEncrypted || isTestPending ? WhoeverRunsThisNetwork : WhoeverRunsThisNetworkAndPossiblyYourProvider;
     }
 
     /// <summary>True when an organization likely runs this PC. A DNS server at a private address is then "a server on your network".</summary>

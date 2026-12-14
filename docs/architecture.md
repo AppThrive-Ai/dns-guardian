@@ -265,7 +265,9 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
   2026-12-10). That lookup takes no part in keeping a change or putting it back. Since request 13
   it is also made by itself, when `Quad9TestSchedule` says one is due: at the first
   reading, on `Check again`, for a DNS change chosen in DNS Guardian, when the window is
-  opened again, and after a change, at most once a minute, never on a timer.
+  opened again, and after a change; only while the window is open (a test due while it
+  is not is made when it is opened), at most once in ten seconds, never on a timer
+  (owner decision 145; once a minute and also with the window closed until build 0.1.1177.0).
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show

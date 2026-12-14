@@ -2430,6 +2430,33 @@ section holds.
     - `Check again` is the first control Tab reaches on Home. When the person puts the
       focus on it and presses it, the focus stays on it.
     - On every other page the focus goes to Back when the page opens, as before.
+82. **The end of the path is "being checked" until Quad9's test has answered (owner,
+    2026-12-13).** Three things can stand at the end of a row behind a first stop on
+    the local network: a DNS service (Quad9, or the name the service gave itself),
+    "Not known", and now "Asking Quad9…" under a turning ring.
+    - Being checked, drawn: the first stretch as Windows' settings have it (eye or
+      lock); the second stretch a grey dashed line with a small turning ring in place
+      of its mark; at the end a turning ring, and under it "Asking Quad9…". Hover
+      text of the end: "DNS Guardian is asking Quad9 whether it answers behind this
+      stop."
+    - Under the drawing: "Readable as far as your router. Asking Quad9 where lookups
+      go from there." (the first sentence as the first stretch is).
+    - For a screen reader: "Ethernet: readable by others to your router, which answers
+      these lookups and passes them on, then on to a DNS service that is being
+      checked. Asking Quad9…". Nothing is announced when the answer comes; the card
+      can be read again.
+    - The sentence under the state, in DNS Not Secured behind a router, while being
+      checked: "Lookups leave this PC without encryption. Whoever runs this network
+      can see which websites you look up." Then, by the answer: unchanged when the
+      lookup reached Quad9 encrypted; with "and possibly your Internet provider"
+      otherwise.
+    - It shows from the first reading after a change until the test answers, usually
+      some seconds; ten seconds longer at most when another test was made just
+      before. "Not known" is a finding and shows only after an answer.
+    - Where the DNS servers set on this PC are a provider's, nothing on Home waits for
+      the test and nothing says "Asking Quad9…".
+    - The test is made by itself only while the window is open, and at most once in
+      ten seconds.
 
 ### Wording from the mock-ups
 

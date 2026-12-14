@@ -769,7 +769,7 @@ public sealed class HomeDescriberTests
         HomeSummary secured = Describe(CreateWifi([Quad9Ipv4], [], Encrypted(Quad9Ipv4, Quad9Template)));
 
         Assert.Equal("Lookups go to Quad9, encrypted", secured.StateSentence);
-        Assert.Equal("Lookups go to Quad9, encrypted.", secured.DescribeSentenceOnHome(testReport: null));
+        Assert.Equal("Lookups go to Quad9, encrypted.", secured.DescribeSentenceOnHome(testReport: null, isTestPending: false));
     }
 
     [Fact]

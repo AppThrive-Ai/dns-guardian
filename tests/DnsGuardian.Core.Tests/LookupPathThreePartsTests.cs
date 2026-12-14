@@ -421,7 +421,7 @@ public sealed class LookupPathThreePartsTests
         WindowsConnectivityLevel connectivityLevel = WindowsConnectivityLevel.InternetAccess,
         bool isOrganizationLikely = false)
     {
-        return LookupPathDescriber.Describe(Summarize(adapters, connectivityLevel, isOrganizationLikely), testReport, "9:00 AM", isTestRunning: false);
+        return LookupPathDescriber.Describe(Summarize(adapters, connectivityLevel, isOrganizationLikely), testReport, "9:00 AM", isTestPending: false);
     }
 
     private static LookupPathLine DescribeOneRow(NetworkAdapterDnsConfiguration adapter)

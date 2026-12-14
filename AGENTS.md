@@ -74,7 +74,7 @@ Treat captive/guest Wi-Fi as a first-class safety case. Use Windows native const
 
 Use native Windows network-status change notifications as the trigger for debounced DNS-security reevaluation. A read made at once on the first notification may update what is displayed, and nothing else: only the debounced reevaluation is compared with the last state, recorded, or notified about. Re-read Windows connectivity first; only evaluate DNS security when normal Internet access is present. Update UI state every time the effective state changes, but notify only for meaningful protection-state transitions. Suppress duplicate alerts. Never treat a network-change event as authorization to change DNS.
 
-One exception to "observation and reevaluation only": after the debounced reevaluation, the app may have Windows make Quad9's documented test lookup, at most once a minute, only while Windows reports normal Internet access, never on a timer, and never as a connectivity check; its result informs and never decides the state or leads to a change.
+One exception to "observation and reevaluation only": after the debounced reevaluation, the app may have Windows make Quad9's documented test lookup, at most once in ten seconds, only while the app's window is open, only while Windows reports normal Internet access, never on a timer, and never as a connectivity check; its result informs and never decides the state or leads to a change.
 
 ## DNS drift and attribution rule
 

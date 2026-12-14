@@ -31,6 +31,13 @@ public enum PathStretchMark
     /// this stretch means by encrypted DNS or by such a VPN (owner, 2026-12-10).
     /// </summary>
     InsideEncryptingVpn = 6,
+
+    /// <summary>
+    /// Quad9's test, which will tell, is running or still to be made. A small turning
+    /// ring on a grey dashed line: not a finding, and so not the question mark of
+    /// <see cref="NotKnown"/> (owner, 2026-12-13, decision 145).
+    /// </summary>
+    BeingChecked = 7,
 }
 
 /// <summary>
@@ -56,6 +63,9 @@ public enum PathEndMark
     /// letters DNS. No lock shape where the app has judged nothing.
     /// </summary>
     NotSeenInto = 4,
+
+    /// <summary>Quad9's test is running or still to be made. A turning ring in place of the plate.</summary>
+    BeingChecked = 5,
 }
 
 /// <summary>What stands at a stop of the path.</summary>
@@ -76,6 +86,9 @@ public enum PathStopKind
     /// DNS service Windows holds (owner, 2026-12-13).
     /// </summary>
     OnTheWay = 3,
+
+    /// <summary>The DNS service at the end while Quad9's test, which will name it, is running or still to be made.</summary>
+    BeingChecked = 4,
 }
 
 /// <summary>Which picture and words the first stop on the network has.</summary>
@@ -155,6 +168,7 @@ public sealed record LookupPathLine(
         // Also behind a tunnel that encrypts: that says nothing about what happens
         // beyond the tunnel.
         PathStretchMark.InsideVpn or PathStretchMark.InsideEncryptingVpn or PathStretchMark.ByRule => PathEndMark.NotSeenInto,
+        PathStretchMark.BeingChecked => PathEndMark.BeingChecked,
         _ => PathEndMark.NotKnown,
     };
 
@@ -203,8 +217,9 @@ public sealed record LookupPathLine(
                     PathStretchMark.InsideEncryptingVpn => $"encrypted inside the VPN to {where}",
                     PathStretchMark.ByRule => $"by the rule to {where}",
 
-                    // Beyond a stop that answers, with nothing to tell how lookups go on.
-                    _ => stop.Kind == PathStopKind.NotKnown ? $"on to {where}" : $"on to {where}, though how is not known",
+                    // Beyond a stop that answers, with nothing to tell how lookups go on,
+                    // or nothing yet.
+                    _ => stop.Kind is PathStopKind.NotKnown or PathStopKind.BeingChecked ? $"on to {where}" : $"on to {where}, though how is not known",
                 };
                 if (Stretches[index] == PathStretchMark.EncryptedWithFallback)
                 {
@@ -246,8 +261,14 @@ public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int Li
     /// <summary>The most rows the strip draws.</summary>
     public const int MostLinesShown = 4;
 
-    /// <summary>What the strip says while Quad9's test is running.</summary>
+    /// <summary>
+    /// What the strip says while Quad9's test is running or still to be made: under
+    /// the turning ring at the end of the row, and to a screen reader after the row.
+    /// </summary>
     public const string AskingQuad9 = "Asking Quad9…";
+
+    /// <summary>The second sentence under the drawing while the test is still to answer, after what is known of the first stretch.</summary>
+    public const string AskingQuad9WhereLookupsGoFromThere = "Asking Quad9 where lookups go from there.";
 
     /// <summary>The explainer as one piece of text.</summary>
     public string Sentence => string.Join(" ", Explainer);
@@ -278,7 +299,9 @@ public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int Li
 /// stop on the local network nothing in Windows says how lookups go on: there the mark
 /// comes from Quad9's test, and only for the way Windows asks first, which is the way
 /// the test's lookup took. What comes from the test is said with "as Quad9 reported at
-/// {time}". Without a current result that stretch is "not known".
+/// {time}". While the test is running or still to be made, that stretch and the end
+/// of the row are "being checked"; "not known" is said only once a test has answered
+/// and left it open, or where no test is made.
 /// </para>
 /// <para>
 /// Only the order Microsoft states is claimed: name-resolution rules first, then the
@@ -360,8 +383,8 @@ public static class LookupPathDescriber
     /// <param name="homeSummary">What Home says about the observation.</param>
     /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>
     /// <param name="testedAt">When that test was made, in the words of the clock ("11:17 AM"). Ignored without a result.</param>
-    /// <param name="isTestRunning">True while a test for this observation waits for its reply.</param>
-    public static LookupPathStrip Describe(HomeSummary homeSummary, Quad9TestReport? testReport, string testedAt, bool isTestRunning)
+    /// <param name="isTestPending">True while a test for this observation is running or still to be made.</param>
+    public static LookupPathStrip Describe(HomeSummary homeSummary, Quad9TestReport? testReport, string testedAt, bool isTestPending)
     {
         ArgumentNullException.ThrowIfNull(homeSummary);
 
@@ -428,7 +451,7 @@ public static class LookupPathDescriber
             // say what Windows does when a rule's servers do not answer.
             int? orderNumber = vpnAskedFirst is not null && index == 0 ? 2 : null;
             bool isTheWayTheTestTook = isOwnConnectionAskedFirst && index == 0;
-            lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, homeSummary.IsOrganizationLikely, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestRunning, testedAt));
+            lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, homeSummary.IsOrganizationLikely, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestPending, testedAt));
         }
 
         foreach (HomeEvidenceRow row in otherVpnRows)
@@ -449,12 +472,19 @@ public static class LookupPathDescriber
         string spokenExplainer;
         if (linesShown.Any(line => line.OrderNumber is not null))
         {
-            (explainer, spokenExplainer) = DescribeNumberedRows(linesShown, vpnAskedFirst, hasInternetAccess, isTestRunning ? null : testReport, testedAt);
+            (explainer, spokenExplainer) = DescribeNumberedRows(linesShown, vpnAskedFirst, hasInternetAccess, isTestPending ? null : testReport, testedAt);
         }
         else
         {
-            bool isAskingQuad9 = isTestRunning && hasInternetAccess;
-            explainer = isAskingQuad9
+            // The test is waited for only where its answer changes what the strip
+            // says: behind a first stop on the local network, and for a VPN that
+            // stands alone. Where the DNS servers set on this PC are a provider's, or a
+            // rule sends every name, Windows' settings say all there is to say here,
+            // and nothing waits.
+            bool isTheEndOfTheOwnRowBeingChecked = lines.Count > 0 && isOwnConnectionAskedFirst && lines[0].Stops[^1].Kind == PathStopKind.BeingChecked;
+            bool isTheVpnAloneBeingChecked = isTestPending && hasInternetAccess && vpnAskedFirst is not null;
+            bool isAskingQuad9 = isTheEndOfTheOwnRowBeingChecked || isTheVpnAloneBeingChecked;
+            explainer = isTheVpnAloneBeingChecked
                 ? [LookupPathStrip.AskingQuad9]
                 : DescribeSentences(homeSummary, vpnAskedFirst, isRuleAskedFirst, ownRows, lines, testReport, testedAt, hasInternetAccess);
 
@@ -467,7 +497,8 @@ public static class LookupPathDescriber
             // is being asked, without Internet access, and for a VPN or a rule.
             bool doTheRowsSayItAll = !isAskingQuad9 && hasInternetAccess && isOwnConnectionAskedFirst && ownRows.Count > 0;
             spokenExplainer = doTheRowsSayItAll ? string.Empty
-                : !isAskingQuad9 && hasInternetAccess && vpnAskedFirst is not null
+                : isAskingQuad9 ? LookupPathStrip.AskingQuad9
+                : hasInternetAccess && vpnAskedFirst is not null
                     ? string.Join(" ", DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, testReport, testedAt, InsideTheVpnFirst))
                     : string.Join(" ", explainer);
         }
@@ -580,7 +611,7 @@ public static class LookupPathDescriber
     /// on the rest of Home: the stop is then a DNS server on the network, or the network.
     /// </para>
     /// </remarks>
-    private static LookupPathLine DescribeOwnConnection(HomeEvidenceRow row, int? orderNumber, bool hasInternetAccess, bool isOrganizationLikely, Quad9TestReport? testReport, bool isTestRunning, string testedAt)
+    private static LookupPathLine DescribeOwnConnection(HomeEvidenceRow row, int? orderNumber, bool hasInternetAccess, bool isOrganizationLikely, Quad9TestReport? testReport, bool isTestPending, string testedAt)
     {
         string startHoverText = JoinLines(row.ConnectionName, row.AdapterDescription, DescribeHowTheDnsServersWereSet(row, "DNS servers: "));
 
@@ -647,8 +678,11 @@ public static class LookupPathDescriber
         // A DNS server on the network answers. Quad9's test says something about what
         // lies beyond it only where that server is what Windows asks: with Internet
         // access, and on a connection whose servers are not all a provider's.
-        bool doesTheTestTellWhatLiesBeyond = hasInternetAccess && !isTestRunning && row.DestinationKind == HomeDestinationKind.LocalNetwork;
-        PathStretchMark beyond = !doesTheTestTellWhatLiesBeyond ? PathStretchMark.NotKnown : testReport?.Outcome switch
+        // Until the test has answered, that stretch and the end are being checked,
+        // which is not the same as not known.
+        bool isBeingChecked = hasInternetAccess && isTestPending && row.DestinationKind == HomeDestinationKind.LocalNetwork;
+        bool doesTheTestTellWhatLiesBeyond = hasInternetAccess && !isTestPending && row.DestinationKind == HomeDestinationKind.LocalNetwork;
+        PathStretchMark beyond = isBeingChecked ? PathStretchMark.BeingChecked : !doesTheTestTellWhatLiesBeyond ? PathStretchMark.NotKnown : testReport?.Outcome switch
         {
             Quad9TestOutcome.AnsweredOverDnsOverHttps or Quad9TestOutcome.AnsweredOverDnsOverTls or Quad9TestOutcome.AnsweredOverDnsCrypt => PathStretchMark.Encrypted,
             Quad9TestOutcome.AnsweredOverPlainDns => PathStretchMark.Readable,
@@ -660,6 +694,7 @@ public static class LookupPathDescriber
         PathStop notKnown = new("Not known", PathStopKind.NotKnown) { SpokenLabel = "a DNS service that is not known", HoverText = NotKnownFromThisPc };
         PathStop dnsService = !hasInternetAccess
             ? new PathStop(row.ProviderLabel, PathStopKind.NotKnown) { HoverText = DescribeProviderAndItsAddresses(row.ProviderLabel, row) }
+            : isBeingChecked ? new PathStop(LookupPathStrip.AskingQuad9, PathStopKind.BeingChecked) { SpokenLabel = "a DNS service that is being checked", HoverText = AskingQuad9WhichDnsServiceAnswers }
             : !doesTheTestTellWhatLiesBeyond || testReport is null ? notKnown
             : testReport.Outcome is Quad9TestOutcome.AnotherServiceAnswered or Quad9TestOutcome.NoResult
                 ? testReport.NameTheDnsServiceGivesItself is string name
@@ -709,6 +744,9 @@ public static class LookupPathDescriber
             row.Ipv4DefaultGateways.Count > 0 ? $"{HomeDescriber.Ipv4DefaultGatewayLabel}: {string.Join(", ", row.Ipv4DefaultGateways)}" : string.Empty,
             row.Ipv6DefaultGateways.Count > 0 ? $"{HomeDescriber.Ipv6DefaultGatewayLabel}: {string.Join(", ", row.Ipv6DefaultGateways)}" : string.Empty);
     }
+
+    /// <summary>The hover text of an end that is being checked.</summary>
+    public const string AskingQuad9WhichDnsServiceAnswers = "DNS Guardian is asking Quad9 whether it answers behind this stop.";
 
     /// <summary>The hover text of an end that is not known: Windows holds only the address of the stop before it.</summary>
     public const string NotKnownFromThisPc = "Which DNS service answers behind this stop is not known from this PC.";
@@ -889,7 +927,7 @@ public static class LookupPathDescriber
             PathStretchMark.Readable => $"Readable as far as {stop}.",
             _ => $"As far as {stop}, not known.",
         };
-        string beyond = testReport?.Outcome switch
+        string beyond = ownLine.Stops[^1].Kind == PathStopKind.BeingChecked ? LookupPathStrip.AskingQuad9WhereLookupsGoFromThere : testReport?.Outcome switch
         {
             Quad9TestOutcome.AnsweredOverDnsOverHttps or Quad9TestOutcome.AnsweredOverDnsOverTls or Quad9TestOutcome.AnsweredOverDnsCrypt =>
                 "Encrypted from there to Quad9.",

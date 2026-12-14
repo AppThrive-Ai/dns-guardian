@@ -67,8 +67,8 @@ Deliberately not declared:
 - Any network capability. A full-trust app does not need one. DNS Guardian opens no
   network connection of its own; its network contacts are lookups that Windows makes for
   it: one of Quad9's own name right after the user sets Quad9; one of Quad9's test name
-  then, at the start of the app, on `Check again`, after a network or DNS change (at most
-  once a minute, never on a timer) and when the user presses `Test`; and with it, only
+  then, at the start of the app, on `Check again`, after a network or DNS change (only
+  while the window is open, at most once in ten seconds, never on a timer) and when the user presses `Test`; and with it, only
   when Quad9 did not answer and the router is asked first, one that asks the DNS service
   in use to name itself (RFC 9462). No third party is contacted (`docs/privacy.md`,
   "Every network contact DNS Guardian makes"; revised 2026-12-10).
@@ -95,8 +95,8 @@ submission. The owner sends it; a draft follows.
 > no account, no telemetry, no driver, no service and no background task. Its only network
 > contacts are DNS lookups made by Windows: of Quad9's own name right after the user sets
 > Quad9; of Quad9's documented test name then, when the app starts, when the user chooses
-> Check again or presses Test, and after a network or DNS change, at most once a minute
-> and never on a timer; and with it, only if Quad9 did not answer and the router is asked
+> Check again or presses Test, and after a network or DNS change, only while its window is open, at most once
+> in ten seconds and never on a timer; and with it, only if Quad9 did not answer and the router is asked
 > first, one lookup that asks the DNS service already in use to name itself (RFC 9462).
 > No third party is contacted.
 >

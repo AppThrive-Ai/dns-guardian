@@ -135,12 +135,36 @@ public sealed class LookupPathTests
     }
 
     [Fact]
-    public void WhileATestIsRunning_TheStretchItWillFillShowsTheQuestionMark_AndTheSentenceSaysAsking()
+    public void WhileATestIsStillToAnswer_TheStretchItWillFillAndTheEndAreShownAsBeingChecked_NotAsNotKnown()
     {
-        LookupPathStrip strip = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps), isTestRunning: true);
+        // Running, or still to be made: either way there is no answer yet, and "not
+        // known" would be a finding the app has not made (owner decision 145).
+        LookupPathStrip strip = Describe([EthernetOnRouter], testReport: null, isTestPending: true);
 
-        Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], strip.Lines[0].Stretches);
-        Assert.Equal(LookupPathStrip.AskingQuad9, strip.Sentence);
+        Assert.Equal([PathStretchMark.Readable, PathStretchMark.BeingChecked], strip.Lines[0].Stretches);
+        Assert.Equal(new PathStop("Asking Quad9…", PathStopKind.BeingChecked), strip.Lines[0].Stops[1] with { HoverText = null, SpokenLabel = null });
+        Assert.Equal(PathEndMark.BeingChecked, strip.Lines[0].EndMark);
+
+        // What Windows' settings say of the first stretch is known at once and stays.
+        Assert.Equal("Readable as far as your router. Asking Quad9 where lookups go from there.", strip.Sentence);
+        Assert.Equal(
+            "Ethernet 2: readable by others to your router, which answers these lookups and passes them on, then on to a DNS service that is being checked. Asking Quad9…",
+            strip.SpokenSentence);
+    }
+
+    [Fact]
+    public void WhileATestIsStillToAnswer_ARowThatDoesNotDependOnIt_IsDrawnAndSaidAsWithoutOne()
+    {
+        // DNS servers of a provider, set on this PC: Windows' settings say all there
+        // is to draw, and the test adds nothing on Home.
+        LookupPathStrip pending = Describe([EthernetWithQuad9], testReport: null, isTestPending: true);
+        LookupPathStrip settled = Describe([EthernetWithQuad9], testReport: null);
+
+        Assert.Equal(settled.Lines[0].Stretches, pending.Lines[0].Stretches);
+        Assert.Equal(settled.Lines[0].Stops.Select(stop => stop.Label), pending.Lines[0].Stops.Select(stop => stop.Label));
+        Assert.Equal(settled.Explainer, pending.Explainer);
+        Assert.Equal(settled.SpokenSentence, pending.SpokenSentence);
+        Assert.DoesNotContain("Asking Quad9", pending.SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -329,7 +353,7 @@ public sealed class LookupPathTests
             Describe([EthernetWithQuad9, wireGuardTunnel], Test(Quad9TestOutcome.AnotherServiceAnswered)).Explainer);
         Assert.Equal(
             ["Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."],
-            Describe([EthernetWithQuad9, wireGuardTunnel], plain, isTestRunning: true).Explainer);
+            Describe([EthernetWithQuad9, wireGuardTunnel], plain, isTestPending: true).Explainer);
         Assert.DoesNotContain("Beyond the tunnel", Describe([EthernetWithQuad9, Tunnel], Test(Quad9TestOutcome.AnsweredOverDnsOverHttps)).Sentence, StringComparison.Ordinal);
     }
 
@@ -363,7 +387,7 @@ public sealed class LookupPathTests
             ipv4DnsServers: [IPAddress.Parse("10.3.0.1")]) with { Ipv4InterfaceMetric = 50, AdapterDescription = "WireGuard Tunnel" };
 
         HomeSummary summary = Summarize([EthernetWithQuad9, Tunnel, secondTunnel]);
-        LookupPathStrip strip = LookupPathDescriber.Describe(summary, null, "11:17 AM", isTestRunning: false);
+        LookupPathStrip strip = LookupPathDescriber.Describe(summary, null, "11:17 AM", isTestPending: false);
 
         Assert.Equal(
             ["WireGuard Tunnel \"Quad9\"", "Ethernet 2", "WireGuard Tunnel \"Office\""],
@@ -514,7 +538,7 @@ public sealed class LookupPathTests
     {
         // While Quad9 is being asked, and without Internet access, it says what the
         // row cannot.
-        Assert.EndsWith(" Asking Quad9…", Describe([EthernetOnRouter], testReport: null, isTestRunning: true).SpokenSentence, StringComparison.Ordinal);
+        Assert.EndsWith(" Asking Quad9…", Describe([EthernetOnRouter], testReport: null, isTestPending: true).SpokenSentence, StringComparison.Ordinal);
         Assert.Equal(
             "Ethernet 2: how lookups travel is not known. Not checked without Internet access.",
             Describe([EthernetOnRouter], testReport: null, connectivityLevel: WindowsConnectivityLevel.None).SpokenSentence);
@@ -658,10 +682,10 @@ public sealed class LookupPathTests
     private static LookupPathStrip Describe(
         NetworkAdapterDnsConfiguration[] adapters,
         Quad9TestReport? testReport,
-        bool isTestRunning = false,
+        bool isTestPending = false,
         WindowsConnectivityLevel connectivityLevel = WindowsConnectivityLevel.InternetAccess,
         NameResolutionRule[]? rules = null)
     {
-        return LookupPathDescriber.Describe(Summarize(adapters, connectivityLevel, rules), testReport, "11:17 AM", isTestRunning);
+        return LookupPathDescriber.Describe(Summarize(adapters, connectivityLevel, rules), testReport, "11:17 AM", isTestPending);
     }
 }

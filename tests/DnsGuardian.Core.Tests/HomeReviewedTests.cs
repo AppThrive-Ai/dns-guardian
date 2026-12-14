@@ -57,9 +57,9 @@ public sealed class HomeReviewedTests
         HomeSummary summary = Summarize([EthernetOnRouter]);
 
         const string expected = "Lookups leave this PC without encryption. Whoever runs this network, and possibly your Internet provider, can see which websites you look up.";
-        Assert.Equal(expected, summary.DescribeSentenceOnHome(testReport: null));
-        Assert.Equal(expected, summary.DescribeSentenceOnHome(Test(Quad9TestOutcome.AnotherServiceAnswered)));
-        Assert.Equal(expected, summary.DescribeSentenceOnHome(Test(Quad9TestOutcome.AnsweredOverPlainDns)));
+        Assert.Equal(expected, summary.DescribeSentenceOnHome(testReport: null, isTestPending: false));
+        Assert.Equal(expected, summary.DescribeSentenceOnHome(Test(Quad9TestOutcome.AnotherServiceAnswered), isTestPending: false));
+        Assert.Equal(expected, summary.DescribeSentenceOnHome(Test(Quad9TestOutcome.AnsweredOverPlainDns), isTestPending: false));
 
         // What a screen reader is told once per change of state does not depend on the test.
         Assert.Equal("Lookups leave this PC without encryption", summary.StateSentence);
@@ -72,7 +72,22 @@ public sealed class HomeReviewedTests
 
         Assert.Equal(
             "Lookups leave this PC without encryption. Whoever runs this network can see which websites you look up.",
-            summary.DescribeSentenceOnHome(Test(Quad9TestOutcome.AnsweredOverDnsOverHttps)));
+            summary.DescribeSentenceOnHome(Test(Quad9TestOutcome.AnsweredOverDnsOverHttps), isTestPending: false));
+    }
+
+    [Fact]
+    public void BehindARouter_WhileQuad9sTestIsStillToAnswer_OnlyWhatIsCertainIsSaid()
+    {
+        // True whatever the test answers; "and possibly your Internet provider" is added
+        // only once the test has answered and left it open (owner decision 145).
+        Assert.Equal(
+            "Lookups leave this PC without encryption. Whoever runs this network can see which websites you look up.",
+            Summarize([EthernetOnRouter]).DescribeSentenceOnHome(testReport: null, isTestPending: true));
+
+        // Straight to a provider nothing depends on the test, so nothing waits for it.
+        Assert.Equal(
+            "Lookups leave this PC without encryption. Whoever runs this network, and your Internet provider, can see which websites you look up.",
+            Summarize([EthernetWithCloudflareUnencrypted]).DescribeSentenceOnHome(testReport: null, isTestPending: true));
     }
 
     [Fact]
@@ -82,7 +97,7 @@ public sealed class HomeReviewedTests
 
         Assert.Equal(
             "Lookups leave this PC without encryption. Whoever runs this network, and your Internet provider, can see which websites you look up.",
-            summary.DescribeSentenceOnHome(testReport: null));
+            summary.DescribeSentenceOnHome(testReport: null, isTestPending: false));
     }
 
     [Fact]
@@ -90,7 +105,7 @@ public sealed class HomeReviewedTests
     {
         HomeSummary summary = Summarize([EthernetOnRouter], isOrganizationLikely: true);
 
-        Assert.Equal("Lookups leave this PC without encryption.", summary.DescribeSentenceOnHome(testReport: null));
+        Assert.Equal("Lookups leave this PC without encryption.", summary.DescribeSentenceOnHome(testReport: null, isTestPending: false));
     }
 
     [Fact]
@@ -100,11 +115,11 @@ public sealed class HomeReviewedTests
 
         Assert.Equal(
             "Lookups leave this PC without encryption. Whoever runs this network, and possibly your Internet provider, can see which websites you look up. A VPN or virtual network also uses its own DNS.",
-            Summarize([EthernetOnRouter, vpnThatIsNotAskedFirst]).DescribeSentenceOnHome(testReport: null));
+            Summarize([EthernetOnRouter, vpnThatIsNotAskedFirst]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
 
         // DNS via VPN keeps its own sentence, now with its full stop.
-        Assert.Equal("Windows asks a VPN first for your lookups.", Summarize([EthernetOnRouter, Tunnel]).DescribeSentenceOnHome(testReport: null));
-        Assert.Equal("Lookups go to Quad9, encrypted.", Summarize([CreateEthernetWithProfile(DnsProfile.Quad9Secure)]).DescribeSentenceOnHome(testReport: null));
+        Assert.Equal("Windows asks a VPN first for your lookups.", Summarize([EthernetOnRouter, Tunnel]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
+        Assert.Equal("Lookups go to Quad9, encrypted.", Summarize([CreateEthernetWithProfile(DnsProfile.Quad9Secure)]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
     }
 
     [Fact]
