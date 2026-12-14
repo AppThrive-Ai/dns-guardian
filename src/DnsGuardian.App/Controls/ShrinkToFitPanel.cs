@@ -28,13 +28,26 @@ public sealed partial class ShrinkToFitPanel : Panel
 {
     private readonly ScaleTransform scaleOfTheChild = new();
     private double scale = 1;
+    private double smallestScale = 0.5;
 
     /// <summary>
-    /// The smallest scale the child is drawn at. For the breadcrumb it is one half: a
-    /// page title is 28 units and body text is 14, so the page's name is never smaller
-    /// than the text it stands over, at any Text size.
+    /// The smallest scale the child is drawn at. For the breadcrumb the window sets it
+    /// to the height of body text over the height of a page's title, as Windows draws
+    /// them at the Text size in use, so that the page's name is never smaller than
+    /// the text it stands over.
     /// </summary>
-    public double SmallestScale { get; set; } = 0.5;
+    public double SmallestScale
+    {
+        get => smallestScale;
+        set
+        {
+            if (double.IsFinite(value) && value > 0 && value <= 1 && value != smallestScale)
+            {
+                smallestScale = value;
+                InvalidateMeasure();
+            }
+        }
+    }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)

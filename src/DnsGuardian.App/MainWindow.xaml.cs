@@ -313,6 +313,7 @@ public sealed partial class MainWindow : Window
         // screen with another scale; Text size is reported on another thread.
         SetSmallestWindowSize();
         SetLargestPageWidth();
+        SetSmallestBreadcrumbScale();
         WatchWindowMessages();
         AppWindow.Changed += (_, changeArguments) =>
         {
@@ -334,6 +335,7 @@ public sealed partial class MainWindow : Window
         {
             SetSmallestWindowSize();
             SetLargestPageWidth();
+            SetSmallestBreadcrumbScale();
             TrimTitleBarText();
 
             // The strip's drawing is sized for the Text size it was made at, and so is
@@ -3290,6 +3292,39 @@ public sealed partial class MainWindow : Window
     private void SetLargestPageWidth()
     {
         PageColumn.MaxWidth = LargestPageWidth * textScaleSettings.TextScaleFactor;
+    }
+
+    /// <summary>
+    /// Sets how small a breadcrumb that does not fit may be drawn: as small as makes its
+    /// text the size of body text, at the Text size in use.
+    /// </summary>
+    /// <remarks>
+    /// The two sizes are measured, not reckoned. Windows enlarges large text less than
+    /// small text, so a page's title is twice the size of body text at Text size 100%
+    /// and about one and a half times at 200%. At a fixed half, the page's name was
+    /// smaller than the text under it at 200% in the smallest window (acceptance run
+    /// on build 0.1.1203.0, point HK).
+    /// </remarks>
+    private void SetSmallestBreadcrumbScale()
+    {
+        // Windows' own size for body text, and the breadcrumb's (App.xaml). Should
+        // either not be found, the sizes they have today stand in.
+        double sizeOfBodyText = Application.Current.Resources.TryGetValue("ControlContentThemeFontSize", out object? bodySize) && bodySize is double foundBodySize ? foundBodySize : 14;
+        double sizeOfATitle = Application.Current.Resources.TryGetValue("BreadcrumbBarItemThemeFontSize", out object? titleSize) && titleSize is double foundTitleSize ? foundTitleSize : 28;
+        double heightOfBodyText = MeasureHeightOfALine(sizeOfBodyText);
+        double heightOfATitle = MeasureHeightOfALine(sizeOfATitle);
+        if (heightOfBodyText > 0 && heightOfATitle > heightOfBodyText)
+        {
+            PageBreadcrumbPlace.SmallestScale = heightOfBodyText / heightOfATitle;
+        }
+    }
+
+    /// <summary>The height Windows gives a line of text of a font size, at the Text size in use.</summary>
+    private static double MeasureHeightOfALine(double fontSize)
+    {
+        TextBlock line = new() { Text = "X", FontSize = fontSize };
+        line.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return line.DesiredSize.Height;
     }
 
     // Kept in a field so that it is not collected while Windows holds a pointer to it.
