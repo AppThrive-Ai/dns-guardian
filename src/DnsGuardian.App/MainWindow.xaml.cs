@@ -3870,11 +3870,10 @@ public sealed partial class MainWindow : Window
         // The drawn text's last run only keeps room for the link, which stands over
         // it (MainWindow.xaml): the link's own words after a space that does not
         // break, so the link is never alone at the start of a line. A screen reader
-        // is given the words alone, by the text that is not drawn. Two spaces: the
-        // link's focus rectangle reaches 3 units beyond the word, and with one space
-        // its left edge lay over the middle dot (developer's pre-check on build
-        // 0.1.1198.0).
-        HeaderLastChangeRoomForTheLink.Text = $"{spaceThatDoesNotBreak}{spaceThatDoesNotBreak}{HistoryLink.Content}";
+        // is given the words alone, by the text that is not drawn. The space before
+        // the link is a run of its own, a little wider than a space (MainWindow.xaml).
+        HeaderLastChangeGapBeforeTheLink.Text = spaceThatDoesNotBreak.ToString();
+        HeaderLastChangeRoomForTheLink.Text = HistoryLink.Content?.ToString() ?? string.Empty;
         HeaderLastChangeLine.Text = latestChangeWords;
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
@@ -4593,12 +4592,7 @@ public sealed partial class MainWindow : Window
         {
             XamlRoot = Content.XamlRoot,
             Title = "Use Quad9 without malware blocking?",
-            Content = new TextBlock
-            {
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                Text = "Your lookups are still set to be encrypted, but Quad9 no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe.",
-            },
+            Content = CreateQuestionWords("Your lookups are still set to be encrypted, but Quad9 no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe."),
             PrimaryButtonText = "Use without blocking",
             CloseButtonText = "Cancel",
         };
@@ -4678,10 +4672,7 @@ public sealed partial class MainWindow : Window
         {
             XamlRoot = Content.XamlRoot,
             Title = $"Change DNS to {profile.DisplayName} on this PC?",
-            Content = new ScrollViewer
-            {
-                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Text = warning },
-            },
+            Content = CreateQuestionWords(warning),
             PrimaryButtonText = "Change anyway",
             CloseButtonText = "Cancel",
         };
@@ -4711,6 +4702,23 @@ public sealed partial class MainWindow : Window
         }
 
         await RunDnsChangeAsync(() => dnsChangeCoordinator.UseAutomaticDnsAsync(ReportChangeAppliedAndWatched), DnsChangeKind.UseAutomaticDns);
+    }
+
+    /// <summary>
+    /// The words of one of the app's questions: a text that wraps and can be selected,
+    /// in an area that scrolls where the question is taller than the window lets it be.
+    /// </summary>
+    /// <remarks>
+    /// Without the scrolling area the question "Use Quad9 without malware blocking?"
+    /// lost its last word, "safe.", at Text size 200% in the smallest window, and
+    /// nothing brought it into view (acceptance run on build 0.1.1202.0, draft 46).
+    /// </remarks>
+    private static ScrollViewer CreateQuestionWords(string words)
+    {
+        return new ScrollViewer
+        {
+            Content = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Text = words },
+        };
     }
 
     /// <summary>
@@ -4774,12 +4782,7 @@ public sealed partial class MainWindow : Window
         {
             XamlRoot = Content.XamlRoot,
             Title = "Use Windows Defaults?",
-            Content = new TextBlock
-            {
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted. Your current settings are saved first.",
-            },
+            Content = CreateQuestionWords("Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted. Your current settings are saved first."),
             PrimaryButtonText = "Use Windows Defaults",
             CloseButtonText = "Cancel",
         };
