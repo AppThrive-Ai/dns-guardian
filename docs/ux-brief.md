@@ -2679,6 +2679,17 @@ section holds.
       none is cut.
     - Between the middle dot and `History`: one space.
 
+102. **No offer to start with Windows; `No Internet` as a status (owner, 2026-12-14).**
+    - Home has no card "Start with Windows?". Starting with Windows is on from the
+      first start; its switch is on Preferences.
+    - The introduction: "DNS Guardian checks how Windows is set up to look up website
+      names. It changes no DNS setting unless you ask. It starts with Windows; you can
+      turn that off in Preferences." (draft)
+    - `No Internet`, under the state: "DNS Guardian waits for Internet access, then
+      checks again by itself." (draft, to be settled on pictures of the variants: no
+      connection; connected without Internet; limited; and each with DNS servers set
+      by hand, which adds the card "Use this network's own DNS").
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

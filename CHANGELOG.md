@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- **Start with Windows is on by default (owner decision 169).** DNS Guardian turns it on once, at its first start, and no longer offers it on Home; turn it off in Preferences or in Windows. In `No Internet` Home says that DNS Guardian waits for Internet access and then checks again by itself.
 - From the pre-check on build 0.1.1202.0 (decision 168): after Windows' Text size is changed while the window is open, the page takes the window's new size (it could stay at the old one, cut or with an empty band, until the window was reopened); a question's words scroll where they do not fit, so none is cut; one space stands between the middle dot and `History`.
 - A page's breadcrumb is drawn smaller where it does not fit, never smaller than body text, before its earlier steps are folded into "..." (owner decision 167). The page's name is no longer cut at a large Text size in a narrow window.
 - **The first Home fits a laptop's screen (owner decision 166).** The introduction no longer stands beside the card with `Use Quad9`; it comes the first time Home has no action to offer. The window may take the screen's whole height when Home needs it. Under the pointer the path on Home is highlighted as the other cards are.
