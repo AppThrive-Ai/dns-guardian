@@ -134,7 +134,8 @@
 
                     <!--
                         The status row, in one reading order (request 17, part A): the
-                        mark, the state, its sentence, then one line of small text. The
+                        mark, the state and its sentence. When DNS was checked and the
+                        latest change stand in the card with the path (decision 161). The
                         action and its reason are in a card of their own under the row
                         (RecommendationCard). While a change runs, its progress stands
                         under the row's text.
@@ -162,58 +163,6 @@
                                 AutomationProperties.HeadingLevel="Level1"
                                 AutomationProperties.LiveSetting="Polite" />
                             <TextBlock x:Name="StateSentenceText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                            <!--
-                                Two lines of small text, kept apart (owner, 2026-12-11, after
-                                build 0.1.1142.0, where they were one line): when DNS was checked,
-                                with Check again, which reads Windows again and changes nothing;
-                                and under it the latest change DNS Guardian saw, short, with the
-                                link to the History page. Check again is the first control Tab
-                                reaches, and the link is reached after it; the app itself
-                                never puts the keyboard focus on either: when Home is shown
-                                no control has it (owner, decisions 144 and 146). The texts are
-                                set in code (ShowCheckedAndLastChange); spaces that do not break
-                                keep the middle dot with the words before it.
-                                Check again stands beside the text, not inside it. Set inside
-                                the line of text, Windows took the button out of the page and
-                                put it back whenever the line's words changed, which they do
-                                at every reading: the button lost the keyboard focus when it
-                                had it, also when the person had put it there and pressed
-                                the button; and the app, which then gave it back, took it
-                                from wherever the person had put it (acceptance runs on
-                                builds 0.1.1169.0 and 0.1.1173.0, points FS, drafts 29 and 30).
-                                The row is only as wide as its text and the button. The text
-                                starts 4 units down and the button reaches 4 units below the
-                                row, which puts the button's middle on the middle of the
-                                letters, as it was inside the line, and leaves the line under
-                                it 1 unit below the button: on build 0.1.1143.0 the second line
-                                lay over the button's lowest two pixel rows, which took a click
-                                without checking, and the focus rectangle lay on its letters.
-                            -->
-                            <Grid x:Name="HeaderCheckedRow" HorizontalAlignment="Left" Margin="0,2,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="HeaderSmallLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Top" Margin="0,4,0,0" />
-                                <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" KeyTipPlacementMode="Right" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-4" VerticalAlignment="Top" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button>
-                            </Grid>
-                            <!--
-                                The link to History is a control of its own beside the text,
-                                as Check again is: set inside the line of text, a screen
-                                reader's move onto it did not take the keyboard focus there,
-                                so Enter pressed whatever had it, and scan mode passed it by
-                                (acceptance run on build 0.1.1179.0, draft 35). A click
-                                beside it does nothing: it is only as wide as its word.
-                            -->
-                            <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Left" Margin="0,5,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Bottom" />
-                                <!-- The space after the middle dot is the link's margin: a space at the end of a text takes no room. -->
-                                <HyperlinkButton x:Name="HistoryLink" Grid.Column="1" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" Margin="4,0,0,0" MinHeight="0" MinWidth="0" BorderThickness="0" VerticalAlignment="Bottom" AllowFocusOnInteraction="False" />
-                            </Grid>
                         </StackPanel>
 
                         <StackPanel x:Name="HomeActionLinesPanel" Grid.Row="1" Grid.Column="1">
@@ -383,12 +332,59 @@
                         the first reading a card named Details stands in, so that
                         Details and Technical details can still be reached.
                     -->
-                    <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
-                    <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details"  Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
-                        <controls:PageLinkCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE946;" />
-                        </controls:PageLinkCard.HeaderIcon>
-                    </controls:PageLinkCard>
+                    <!--
+                        One card, in three parts (owner, 2026-12-14, decision 161): the
+                        path a lookup takes, which opens Details when chosen; then, each
+                        under a hairline and centered, when DNS was checked with Check
+                        again, and the latest change with the link to History. The two
+                        lines stood in the header before. The path is a card of its own
+                        inside the frame, without a frame of its own: a button cannot
+                        hold other controls, so Check again and History stand under it
+                        and not in it.
+
+                        Check again and History are controls beside their texts, not
+                        inside them. Set inside a line of text, Windows took Check again
+                        out of the page and put it back whenever the line's words
+                        changed, and it lost the keyboard focus (builds 0.1.1169.0 and
+                        0.1.1173.0, drafts 29 and 30); and a screen reader's move onto
+                        History did not take the keyboard focus there, so Enter pressed
+                        whatever had it (build 0.1.1179.0, draft 35). The first row's
+                        text starts 4 units down and the button reaches 4 units below
+                        its row, which puts the button's middle on the middle of the
+                        letters and leaves the second line clear of the button (on build
+                        0.1.1143.0 the second line lay over its lowest pixel rows).
+                        The texts are set in code (ShowCheckedAndLastChange).
+                    -->
+                    <Border x:Name="PathCardFrame" Style="{StaticResource DnsGuardianCardStyle}" Padding="0">
+                        <StackPanel>
+                            <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
+                            <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" Background="Transparent" BorderThickness="0"  Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
+                                <controls:PageLinkCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE946;" />
+                                </controls:PageLinkCard.HeaderIcon>
+                            </controls:PageLinkCard>
+                            <Border Style="{StaticResource DnsGuardianPathHairlineStyle}" Margin="16,0" />
+                            <StackPanel x:Name="PathCardFooter" Padding="16,8,16,12">
+                                <Grid x:Name="HeaderCheckedRow" HorizontalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="HeaderSmallLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" KeyTipPlacementMode="Right" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-4" VerticalAlignment="Top" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button>
+                                </Grid>
+                                <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Bottom" />
+                                    <!-- The space after the middle dot is the link's margin: a space at the end of a text takes no room. -->
+                                    <HyperlinkButton x:Name="HistoryLink" Grid.Column="1" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" Margin="4,0,0,0" MinHeight="0" MinWidth="0" BorderThickness="0" VerticalAlignment="Bottom" AllowFocusOnInteraction="False" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
 
                     <!--
                         The cards that lead on. The first is named DNS options, with the

@@ -1451,7 +1451,7 @@ public sealed partial class MainWindow : Window
         // place changes, so that keyboard focus inside it is not lost at each reading.
         int placeNow = HomePage.Children.IndexOf(RecommendationCard);
         int placeWanted = recommendation.IsAfterTheStrip
-            ? HomePage.Children.IndexOf(DetailsHomeCard) + (placeNow < HomePage.Children.IndexOf(DetailsHomeCard) ? 0 : 1)
+            ? HomePage.Children.IndexOf(PathCardFrame) + (placeNow < HomePage.Children.IndexOf(PathCardFrame) ? 0 : 1)
             : HomePage.Children.IndexOf(HomeStatusRow) + 1;
         if (placeNow != placeWanted)
         {
@@ -2313,7 +2313,17 @@ public sealed partial class MainWindow : Window
         // elsewhere on the page (acceptance run on build 0.1.1169.0, point FS).
         if (homeStripCard is null)
         {
-            homeStripCard = new Controls.PageLinkCard { Tag = nameof(AppPage.Details) };
+            // The frame round it is the card's (PathCardFrame in MainWindow.xaml): it
+            // also holds the two lines under the path, so this part has no frame and
+            // no background of its own. Under the pointer it still shows the card's
+            // highlight, rounded at the top as the frame is.
+            homeStripCard = new Controls.PageLinkCard
+            {
+                Tag = nameof(AppPage.Details),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(3, 3, 0, 0),
+            };
             homeStripCard.Chosen += OnPageLinkClicked;
             // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
             AutomationProperties.SetName(homeStripCard, "Details: the path a lookup takes");
@@ -3699,7 +3709,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The small line of Home's header: when DNS was last checked, before Check again,
+    /// The two small lines under the path on Home: when DNS was last checked, before Check again,
     /// and the latest change DNS Guardian saw, short, before the link to History. The
     /// longer sentence about that change describes the History card on Details.
     /// </summary>
