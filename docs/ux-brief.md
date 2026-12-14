@@ -2505,6 +2505,13 @@ section holds.
     with administrator rights: Windows starts it for one change, after you approve its
     prompt, and it ends when that change is done." No button on Technical details
     leads to a Windows prompt.
+87. **`DNS options` (owner, 2026-12-14).** Home's card that was `DNS setting` reads `DNS
+    options`, and under it: "Choose between Quad9's non-blocking vs protective service
+    or revert to Windows default/DHCP assigned DNS." The page it opens is named `DNS
+    options` wherever it was named `DNS setting`: the breadcrumb, what a screen reader
+    is told when it opens, "Back to DNS options", and the explanation's "…open DNS
+    options and choose Automatic…". The card no longer says what is in use; the page
+    marks it, as before.
 
 ### Wording from the mock-ups
 

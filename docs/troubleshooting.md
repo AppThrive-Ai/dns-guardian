@@ -30,7 +30,7 @@ When DNS settings change, diagnostics should show the previous and current DNS c
 DNS Guardian puts your previous settings back by itself when Windows stops reporting
 Internet access right after a change (it watches for less than a minute). If browsing still does not work, try these in order:
 
-1. In DNS Guardian, open `DNS setting` and choose `Restore` on the row `Your previous settings`.
+1. In DNS Guardian, open `DNS options` and choose `Restore` on the row `Your previous settings`.
 2. If that does not help, choose `Use automatic DNS`. Your connections then take their DNS
    servers from the network, as a new PC does.
 3. Without DNS Guardian: Windows Settings > Network & internet > your connection (Wi-Fi or
@@ -63,7 +63,7 @@ Builds before the redesign had a choice, `Keep my DNS settings when DNS Guardian
 closed`. Turned off, the app asked on exit whether to go back to automatic DNS, and
 offered your provider again at the next start. That choice is gone. The settings you
 apply are Windows settings and stay when DNS Guardian is closed or uninstalled. To go back
-to automatic DNS, open `DNS setting` and choose `Use` on the row `Automatic`.
+to automatic DNS, open `DNS options` and choose `Use` on the row `Automatic`.
 
 ## DNS Guardian asks me to confirm every time I set a provider
 
@@ -87,7 +87,7 @@ never questioned this way.
 ## Work websites or file shares stopped working after changing DNS
 
 An organization often uses its own DNS servers so that internal names resolve. A public
-provider does not know those names. Open DNS Guardian, then `DNS setting`, and choose
+provider does not know those names. Open DNS Guardian, then `DNS options`, and choose
 `Restore` on the row `Your previous settings`. If that is not available, choose `Use automatic DNS`. If the
 PC is run by your organization, tell your IT support what was changed.
 

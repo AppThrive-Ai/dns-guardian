@@ -267,14 +267,14 @@ public sealed class HomeReviewedTests
         Assert.False(card?.IsRecommended);
     }
 
-    // ---- Part E: DNS setting says what is in use -------------------------------------------
+    // ---- Part E: which DNS setting is in use, in words -------------------------------------------
 
     [Fact]
     public void TheSettingInUse_IsNamedForEachChoice()
     {
-        Assert.Equal("In use: Quad9", InUse(CreateEthernetWithProfile(DnsProfile.Quad9Secure)).DescriptionOnHome);
-        Assert.Equal("In use: Quad9 without malware blocking", InUse(CreateEthernetWithProfile(DnsProfile.Quad9WithoutMalwareBlocking)).DescriptionOnHome);
-        Assert.Equal("In use: automatic, from your network", InUse(EthernetOnRouter).DescriptionOnHome);
+        Assert.Equal("Quad9", InUse(CreateEthernetWithProfile(DnsProfile.Quad9Secure)).Name);
+        Assert.Equal("Quad9 without malware blocking", InUse(CreateEthernetWithProfile(DnsProfile.Quad9WithoutMalwareBlocking)).Name);
+        Assert.Equal("automatic, from your network", InUse(EthernetOnRouter).Name);
         Assert.Equal(DnsSettingKind.Quad9, InUse(CreateEthernetWithProfile(DnsProfile.Quad9Secure)).Kind);
         Assert.Equal(DnsSettingKind.Automatic, InUse(EthernetOnRouter).Kind);
     }
@@ -295,10 +295,10 @@ public sealed class HomeReviewedTests
 
         DnsSettingInUse cloudflare = InUse(EthernetWithCloudflareUnencrypted);
         Assert.Equal(DnsSettingKind.ProviderSetInWindows, cloudflare.Kind);
-        Assert.Equal("In use: Cloudflare, set in Windows", cloudflare.DescriptionOnHome);
+        Assert.Equal("Cloudflare, set in Windows", cloudflare.Name);
         Assert.Equal("Cloudflare, set in Windows", cloudflare.NameAsTitle);
-        Assert.Equal("In use: DNS servers set in Windows", InUse(notRecognized).DescriptionOnHome);
-        Assert.Equal("In use: DNS servers set in Windows", InUse(twoProviders).DescriptionOnHome);
+        Assert.Equal("DNS servers set in Windows", InUse(notRecognized).Name);
+        Assert.Equal("DNS servers set in Windows", InUse(twoProviders).Name);
     }
 
     [Fact]
@@ -322,12 +322,12 @@ public sealed class HomeReviewedTests
         NetworkAdapterDnsConfiguration wifiOnRouter = EthernetOnRouter with { AdapterId = Guid.NewGuid(), AdapterDisplayName = "Wi-Fi" };
 
         Assert.Equal(
-            "In use: different settings on different connections",
-            DnsSettingDescriber.Describe(Observe([EthernetWithCloudflareUnencrypted, wifiOnRouter]), DnsProvider.BuiltIn).DescriptionOnHome);
+            "different settings on different connections",
+            DnsSettingDescriber.Describe(Observe([EthernetWithCloudflareUnencrypted, wifiOnRouter]), DnsProvider.BuiltIn).Name);
         Assert.Equal(
             new DnsSettingInUse(DnsSettingKind.NoConnection, "No active Wi-Fi or Ethernet connection"),
             DnsSettingDescriber.Describe(Observe([]), DnsProvider.BuiltIn));
-        Assert.Equal("No active Wi-Fi or Ethernet connection", DnsSettingDescriber.Describe(Observe([]), DnsProvider.BuiltIn).DescriptionOnHome);
+        Assert.Equal("No active Wi-Fi or Ethernet connection", DnsSettingDescriber.Describe(Observe([]), DnsProvider.BuiltIn).Name);
     }
 
     [Fact]

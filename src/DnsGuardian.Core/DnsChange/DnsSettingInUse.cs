@@ -35,15 +35,11 @@ public enum DnsSettingKind
 /// <summary>The DNS setting in use, as a kind and in words.</summary>
 /// <param name="Kind">Which kind it is.</param>
 /// <param name="Name">
-/// The words after "In use: " on Home's card: "Quad9", "automatic, from your network",
-/// "Cloudflare, set in Windows", "DNS servers set in Windows", "different settings on
-/// different connections".
+/// It in words: "Quad9", "automatic, from your network", "Cloudflare, set in Windows",
+/// "DNS servers set in Windows", "different settings on different connections".
 /// </param>
 public sealed record DnsSettingInUse(DnsSettingKind Kind, string Name)
 {
-    /// <summary>The description of Home's card <c>DNS setting</c>.</summary>
-    public string DescriptionOnHome => Kind == DnsSettingKind.NoConnection ? Name : $"In use: {Name}";
-
     /// <summary>The same words as the title of a row, with a capital first letter.</summary>
     public string NameAsTitle => char.ToUpperInvariant(Name[0]) + Name[1..];
 }
@@ -58,7 +54,7 @@ public static class DnsSettingDescriber
     /// <summary>The words for DNS servers that come from the network.</summary>
     public const string AutomaticFromYourNetwork = "automatic, from your network";
 
-    /// <summary>The second choice as its row on the DNS setting page names it.</summary>
+    /// <summary>The second choice as its row on the DNS options page names it.</summary>
     private const string Quad9WithoutMalwareBlocking = "Quad9 without malware blocking";
 
     private const string ServersSetInWindows = "DNS servers set in Windows";

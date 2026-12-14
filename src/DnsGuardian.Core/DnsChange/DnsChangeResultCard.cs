@@ -13,7 +13,7 @@ namespace DnsGuardian.Core.DnsChange;
 /// Settings or by the network, the card went on saying what was no longer so, with
 /// <c>Restore previous settings</c> beside it (acceptance run on build 0.1.1166.0).
 /// It is closed then. History keeps the record of both changes, and
-/// <c>Your previous settings</c> on the DNS setting page follows its own rule
+/// <c>Your previous settings</c> on the DNS options page follows its own rule
 /// (<see cref="KeptDnsChange.AfterChangesWereNoticed"/>). Pure: it decides nothing
 /// about DNS.
 /// </remarks>

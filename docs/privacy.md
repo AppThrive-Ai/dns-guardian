@@ -367,7 +367,7 @@ What was found that could look like one, and is not:
   select it. DNS Guardian itself contacts none of them.
 - The button that opens Windows' startup settings opens the Windows Settings page
   `ms-settings:startupapps` on this PC. The link "Set it in Windows Settings" on the page
-  DNS setting opens `ms-settings:network` in the same way.
+  DNS options opens `ms-settings:network` in the same way.
 - **The link to Quad9's own check page (added 2026-12-11).** When DNS Guardian's own test
   says Quad9 answered, the card "Checked with Quad9" on the Details page, and the result
   card after `Use Quad9`, show a link, "See Quad9's own check page". Only when you press

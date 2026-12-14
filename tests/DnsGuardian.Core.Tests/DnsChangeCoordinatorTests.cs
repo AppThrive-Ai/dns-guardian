@@ -1026,7 +1026,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.True(DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9Secure));
         Assert.False(DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9WithoutMalwareBlocking));
-        Assert.Equal("In use: Quad9", DnsSettingDescriber.Describe(observation, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn).DescriptionOnHome);
+        Assert.Equal("Quad9", DnsSettingDescriber.Describe(observation, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn).Name);
     }
 
     [Fact]

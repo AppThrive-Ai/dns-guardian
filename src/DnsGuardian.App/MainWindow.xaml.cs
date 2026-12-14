@@ -32,7 +32,7 @@ namespace DnsGuardian.App;
 /// The DNS Guardian window: what Windows reports about connectivity, the active connections,
 /// their DNS servers and encryption settings, and the actions that change DNS settings.
 /// The window itself never changes a setting. A change is made only by the elevated helper,
-/// only when the user chose one of the actions on Home or on the page "DNS setting".
+/// only when the user chose one of the actions on Home or on the page "DNS options".
 /// Closing the window hides it; the app keeps running in the notification area.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The monitors live as long as the window and are disposed in CloseForExit. A XAML Window is closed, not disposed.")]
@@ -557,7 +557,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Opens the window from the tray menu's <c>Use automatic DNS…</c> and asks the
-    /// question that the DNS setting page asks, with Cancel as the default. From there on it is the
+    /// question that the DNS options page asks, with Cancel as the default. From there on it is the
     /// same flow: nothing changes unless the person confirms here and then approves the
     /// Windows prompt.
     /// </summary>
@@ -698,7 +698,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The window's pages. Home is the first. Details, DNS setting and Settings are reached
+    /// The window's pages. Home is the first. Details, DNS options and Settings are reached
     /// from Home; History and Technical details from Details.
     /// </summary>
     private enum AppPage
@@ -715,7 +715,7 @@ public sealed partial class MainWindow : Window
     {
         return page switch
         {
-            AppPage.ChangeDns => "DNS setting",
+            AppPage.ChangeDns => "DNS options",
             AppPage.History => "History",
             AppPage.Settings => "Settings",
             AppPage.Details => "Details",
@@ -951,7 +951,7 @@ public sealed partial class MainWindow : Window
     /// <remarks>
     /// The focus never starts on a button that changes DNS. On a page it starts on
     /// Back, which is in the title bar; without this it would fall on the first
-    /// control of the page, which on DNS setting is Use Quad9. When the button cannot
+    /// control of the page, which on DNS options is Use Quad9. When the button cannot
     /// be found, the breadcrumb's first link takes the focus instead: it changes nothing either.
     /// </remarks>
     private void NameAndFocusTitleBarBackButton()
@@ -1916,7 +1916,7 @@ public sealed partial class MainWindow : Window
         // some results the result card stands in for it.
         homeSummaryShown = homeSummary;
         ShowHomeActions();
-        // The same holds on the DNS setting page: the filled look marks the one
+        // The same holds on the DNS options page: the filled look marks the one
         // action the app recommends, and it does not recommend a change it will
         // first question.
         // Turn on (malware blocking) applies the same choice as Use Quad9, so it follows
@@ -2612,7 +2612,7 @@ public sealed partial class MainWindow : Window
         return titleRow;
     }
 
-    /// <summary>A small outlined tag, as "Recommended" on the DNS setting page is drawn.</summary>
+    /// <summary>A small outlined tag, as "Recommended" on the DNS options page is drawn.</summary>
     private static Border CreateTag(string tagText)
     {
         return new Border
@@ -4415,7 +4415,7 @@ public sealed partial class MainWindow : Window
         // connection is gone by then, as with a cable pulled.
         DnsObservation? observationBeforeChange = lastObservationShown;
 
-        // A change can start from Home, from the DNS setting page or from a card. The window
+        // A change can start from Home, from the DNS options page or from a card. The window
         // does not leave Home while it runs: the state, the progress and then the
         // result are all there. Buttons that would start another change are
         // unavailable until it ends.
@@ -4807,7 +4807,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The link "Set it in Windows Settings" on the DNS setting page. It opens Windows
+    /// The link "Set it in Windows Settings" on the DNS options page. It opens Windows
     /// Settings at Network &amp; internet and changes nothing.
     /// </summary>
     private async void OnSetItInWindowsSettingsLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs eventArguments)
@@ -4822,7 +4822,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// On the DNS setting page, puts a check mark and "In use" in the place of the
+    /// On the DNS options page, puts a check mark and "In use" in the place of the
     /// button of a choice that is already what Windows holds, gives that card the
     /// accent border, and shows Your previous settings only when there may be
     /// something to restore. Choosing such a button would raise the Windows prompt
@@ -4844,7 +4844,6 @@ public sealed partial class MainWindow : Window
         }
 
         DnsSettingInUse settingInUse = DnsSettingDescriber.Describe(lastObservationShown, DnsProvider.BuiltIn);
-        DnsSettingHomeCard.Description = settingInUse.DescriptionOnHome;
 
         ShowQuad9Card(Quad9CardDescriber.Describe(settingInUse.Kind));
         ShowButtonOrInUse(UseAutomaticDnsRow, UseAutomaticDnsButton, UseAutomaticDnsInUseMark, settingInUse.Kind == DnsSettingKind.Automatic);

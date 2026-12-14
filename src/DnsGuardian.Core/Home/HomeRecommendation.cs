@@ -44,7 +44,7 @@ public sealed record HomeRecommendation(
 /// </summary>
 public static class HomeRecommendationDescriber
 {
-    /// <summary>The tag on a recommended choice, here and on the DNS setting page.</summary>
+    /// <summary>The tag on a recommended choice, here and on the DNS options page.</summary>
     public const string RecommendedTag = "Recommended";
 
     /// <summary>The ordinary title in DNS Not Secured.</summary>

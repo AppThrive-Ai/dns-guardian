@@ -374,8 +374,13 @@
                         </controls:PageLinkCard.HeaderIcon>
                     </controls:PageLinkCard>
 
-                    <!-- The cards that lead on. DNS setting says what is in use (request 17, part E); its description is set in code. -->
-                    <controls:PageLinkCard x:Name="DnsSettingHomeCard" Header="DNS setting" Description="Quad9, automatic, or your previous settings"  Tag="ChangeDns" Chosen="OnPageLinkClicked">
+                    <!--
+                        The cards that lead on. The first is named DNS options, with the
+                        owner's own sentence under it (2026-12-14, decision 150); it was
+                        DNS setting and said what is in use, which the page it opens
+                        still shows.
+                    -->
+                    <controls:PageLinkCard x:Name="DnsOptionsHomeCard" Header="DNS options" Description="Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS."  Tag="ChangeDns" Chosen="OnPageLinkClicked">
                         <controls:PageLinkCard.HeaderIcon>
                             <FontIcon Glyph="&#xE8AB;" />
                         </controls:PageLinkCard.HeaderIcon>
@@ -501,7 +506,7 @@
                 </StackPanel>
 
                 <!--
-                    The page DNS setting (request 17, part E; it was Change DNS). The
+                    The page DNS options (it was DNS setting, and before request 17, part E, Change DNS). The
                     only page whose buttons change DNS. Each one leads to a Windows
                     approval prompt first; none changes anything by being shown.
                     Choosing one moves the window to Home, where the change's progress

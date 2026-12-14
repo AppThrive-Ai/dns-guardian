@@ -1,7 +1,7 @@
 namespace DnsGuardian.Core.DnsChange;
 
 /// <summary>
-/// The second row of the Quad9 card on the DNS setting page: whether Quad9's malware
+/// The second row of the Quad9 card on the DNS options page: whether Quad9's malware
 /// blocking is on, in the words the row shows.
 /// </summary>
 /// <param name="IsOn">
@@ -13,7 +13,7 @@ namespace DnsGuardian.Core.DnsChange;
 /// <param name="NameForScreenReader">The row's title and its value, read as one: "Malware blocking, On".</param>
 public sealed record MalwareBlockingSetting(bool IsOn, string Value, string Sentence, string NameForScreenReader);
 
-/// <summary>What the Quad9 card on the DNS setting page says.</summary>
+/// <summary>What the Quad9 card on the DNS options page says.</summary>
 /// <param name="Sentence">The description under the card's title.</param>
 /// <param name="MalwareBlocking">
 /// The second row, or null when neither of DNS Guardian's two Quad9 choices is in use:
@@ -26,7 +26,7 @@ public sealed record Quad9Card(string Sentence, MalwareBlockingSetting? MalwareB
 }
 
 /// <summary>
-/// Says what the one Quad9 card on the DNS setting page shows (owner, 2026-12-12): the
+/// Says what the one Quad9 card on the DNS options page shows (owner, 2026-12-12): the
 /// two Quad9 choices are one card, and malware blocking is a setting inside it once
 /// Quad9 is in use. Pure: it turns the kind of setting already found in use into words.
 /// It reads nothing and decides nothing about a change; the buttons the card shows

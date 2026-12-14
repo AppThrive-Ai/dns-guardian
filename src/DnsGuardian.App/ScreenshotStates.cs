@@ -124,7 +124,7 @@ internal static class ScreenshotStates
     /// <summary>
     /// The file's fourth word, or nothing. "ResultCard": Home shows the card of a change
     /// that set Quad9. "WaitingForApproval" or "CheckingInternet": Home shows that step
-    /// of a running change. "PreviousSettings": the DNS setting page shows the row
+    /// of a running change. "PreviousSettings": the DNS options page shows the row
     /// Your previous settings as after a change that replaced Cloudflare. No change is
     /// run for any of them.
     /// </summary>

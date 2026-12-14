@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- The card and page `DNS setting` are now `DNS options` (owner decision 150). The card on Home reads "Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS." It no longer says what is in use; the page still marks that.
 - The `Check administrator helper` button on Technical details is gone (owner decision 149). It made Windows ask for an approval that changed nothing. The `Build` card now says in one line how administrator rights are used: only by the helper, for one change, after you approve the Windows prompt.
 - **Third-party notices (owner decision 147).** The app now carries the notices and licence texts of the software in it that others wrote, and the `DNS Guardian` card under `About` on Settings opens to show them.
 - A VPN that is asked first also shows "Asking Quad9…" at the end of its row until Quad9's test has answered (owner decision 148). It showed "Its own DNS" and could change a few seconds later.

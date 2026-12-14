@@ -242,7 +242,7 @@ It sets a provider only from the two profiles compiled into it (`docs/security-m
 ## Transactional DNS change (Milestone 5)
 
 From this milestone DNS Guardian can change DNS settings, only when the user chooses an
-action on the page `DNS setting` (named `Change DNS` until request 17) or on Home's card: `Use Quad9`, Quad9 without malware blocking
+action on the page `DNS options` (named `DNS setting` until decision 150, and `Change DNS` until request 17) or on Home's card: `Use Quad9`, Quad9 without malware blocking
 (the button `Turn off` in the Quad9 card's row `Malware blocking`, shown while Quad9 is in use; `Turn on` there applies Quad9 again),
 `Restore previous settings`, or `Use automatic DNS`. The security rules are in `docs/security-model.md`, "How a DNS change
 works". The pieces:
@@ -568,7 +568,7 @@ while it was built. It changed presentation and flow only: when and how DNS is c
 as the sections above describe.
 
 One window, `MainWindow`, with Home and five pages. Each is reached through a card,
-but for History from Home: `Details` through the strip's card on Home, `DNS setting`
+but for History from Home: `Details` through the strip's card on Home, `DNS options`
 and `Settings` through their cards on Home, `History` through the link in Home's
 header and through its card on Details, `Technical details` through its card on Details. There is no
 navigation pane and no footer: a page is left with Back in the title bar or Alt+Left,
@@ -597,9 +597,9 @@ Where the words come from. Text that depends on what was observed is composed in
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
 | The result card, and the progress shown on Home in the place of `Use Quad9` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
 | The sections "What this means" and "What you can do" on Details | `DnsExplainer` |
-| Which changes the DNS setting page offers ("In use", and whether Restore is shown) | `DnsChangeOffers` |
+| Which changes the DNS options page offers ("In use", and whether Restore is shown) | `DnsChangeOffers` |
 | Which DNS setting is in use, in words, and what the saved previous settings were | `DnsSettingDescriber` |
-| What the one Quad9 card on the DNS setting page says: one row with `Use Quad9`, or "In use" with the row `Malware blocking`, its value and its sentence | `Quad9CardDescriber` |
+| What the one Quad9 card on the DNS options page says: one row with `Use Quad9`, or "In use" with the row `Malware blocking`, its value and its sentence | `Quad9CardDescriber` |
 | Home's card with the action and its reason | `HomeRecommendationDescriber` |
 | The words around the link to Quad9's own check page | `Quad9CheckPage` (Core); the default browser's name from `DefaultBrowserName` (App) |
 | The card that offers Start with Windows once | `MainWindow.ShowOneHomeCard`, `AppPreferences.HasOfferedStartWithWindows` |
