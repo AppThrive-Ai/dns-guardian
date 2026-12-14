@@ -12,7 +12,14 @@ namespace DnsGuardian.Core.Windowing;
 /// wide as the work area less the usual margin at each side where that is less. Its
 /// height fits Home's content, so that nothing scrolls and no empty
 /// space is left under the last card: never less than the smallest height, never more
-/// than the work area less the usual margin above and below. Past that the page scrolls.
+/// than the work area. Past that the page scrolls.
+/// </para>
+/// <para>
+/// The usual margin above and below is not kept from Home (owner, 2026-12-14): on a
+/// 1280x800 screen the first Home needed 19 units more than the work area less the
+/// margins, and scrolled with its last card cut, while 24 units of the screen stood
+/// empty (acceptance run on build 0.1.1197.0, point GV). A window shorter than the
+/// work area is still placed a margin from its edge by the caller.
 /// </para>
 /// <para>
 /// Whether the window is fitted at all is decided by the caller: not after the person
@@ -38,7 +45,7 @@ public static class HomeWindowFit
     /// <param name="smallestSize">The smallest size the window may have (<see cref="SmallestWindowSize"/>), in pixels.</param>
     /// <param name="workAreaWidth">The width of the work area, in pixels. Zero or less when it is not known.</param>
     /// <param name="workAreaHeight">The height of the work area, in pixels. Zero or less when it is not known.</param>
-    /// <param name="margin">The usual margin between the window and the edge of the work area, in pixels.</param>
+    /// <param name="margin">The usual margin between the window and the edge of the work area, in pixels. It limits the width only.</param>
     public static WindowSizeInPixels Choose(
         int currentWindowHeight,
         double heightTheContentLacks,
@@ -69,7 +76,7 @@ public static class HomeWindowFit
         int height = currentWindowHeight + (int)Math.Ceiling(lackUsed * scaleUsed);
         if (workAreaHeight > 0)
         {
-            height = Math.Min(height, workAreaHeight - (2 * Math.Max(0, margin)));
+            height = Math.Min(height, workAreaHeight);
         }
 
         // The smallest height wins over the work area's limit: the smallest size already

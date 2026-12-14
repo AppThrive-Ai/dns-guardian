@@ -30,7 +30,9 @@ public static class NotificationAreaWindowPlacement
     /// Places the window in the corner of the work area that is nearest to the icon, a
     /// margin away from the work area's edges. The work area is the screen without the
     /// taskbar, so the window never runs under the taskbar or off the screen: when it is
-    /// larger than the work area allows, it is made smaller.
+    /// larger than the work area allows, it is made smaller. A window that needs more
+    /// height than the margins above and below leave takes it from them, up to the
+    /// work area's whole height (<see cref="DnsGuardian.Core.Windowing.HomeWindowFit"/>).
     /// </summary>
     /// <param name="workArea">The work area of the monitor that holds the icon.</param>
     /// <param name="iconCenterX">The middle of the icon, across.</param>
@@ -49,13 +51,16 @@ public static class NotificationAreaWindowPlacement
         // On a work area too small for any margin, the margin is given up, not the fit.
         int marginUsed = workArea.Width > 2 * margin && workArea.Height > 2 * margin ? Math.Max(0, margin) : 0;
         int width = Math.Min(windowWidth, workArea.Width - (2 * marginUsed));
-        int height = Math.Min(windowHeight, workArea.Height - (2 * marginUsed));
+        int height = Math.Min(windowHeight, workArea.Height);
+
+        // What the window leaves of the work area's height is shared above and below it.
+        int marginAboveAndBelow = Math.Min(marginUsed, (workArea.Height - height) / 2);
 
         bool isIconInRightHalf = iconCenterX >= workArea.Left + (workArea.Width / 2);
         bool isIconInLowerHalf = iconCenterY >= workArea.Top + (workArea.Height / 2);
 
         int left = isIconInRightHalf ? workArea.Right - marginUsed - width : workArea.Left + marginUsed;
-        int top = isIconInLowerHalf ? workArea.Bottom - marginUsed - height : workArea.Top + marginUsed;
+        int top = isIconInLowerHalf ? workArea.Bottom - marginAboveAndBelow - height : workArea.Top + marginAboveAndBelow;
         return new ScreenRectangle(left, top, width, height);
     }
 }

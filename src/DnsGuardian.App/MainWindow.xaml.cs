@@ -516,7 +516,8 @@ public sealed partial class MainWindow : Window
 
         // The introduction waits for its turn in Home's card slot from the first time
         // the window is shown, until it is closed or the app ends. It is recorded as
-        // seen when it is first on screen, so it never comes back.
+        // seen when it is first on screen, so it never comes back; while Home offers
+        // an action it is not on screen (ShowOneHomeCard).
         if (!appPreferences.HasSeenIntroduction)
         {
             isIntroductionOpen = true;
@@ -1524,11 +1525,30 @@ public sealed partial class MainWindow : Window
     /// card, then the introduction, then the offer to start with Windows. The next
     /// shows when the one before it is closed or no longer applies.
     /// </summary>
+    /// <remarks>
+    /// Neither the introduction nor the offer stands beside the card with Use Quad9
+    /// or Use Windows Defaults. The introduction did until build 0.1.1200.0, and
+    /// with both cards the first Home was taller than a laptop's screen, so it
+    /// scrolled with its last card cut (acceptance run on build 0.1.1197.0, point
+    /// GV; owner, 2026-12-14). It waits as the offer does, and comes the first time
+    /// Home has no action to offer; until it has been on screen it is not counted
+    /// as seen.
+    /// </remarks>
     private void ShowOneHomeCard()
     {
+        // Before the first reading Home is taken to offer an action, so that a card
+        // does not show for a moment and go when the reading comes.
+        bool isHomeOfferingAnAction = homeSummaryShown is null or { OffersUseQuad9: true } or { OffersUseAutomaticDns: true };
         bool isResultShown = ChangeResultInfoBar.IsOpen;
         bool isOrganizationCardShown = !isResultShown && organizationCardForHome is not null;
-        bool isIntroductionShown = !isResultShown && !isOrganizationCardShown && isIntroductionOpen;
+
+        // Nor while a change runs: Home then shows the state the change led to, which
+        // may offer no action, with the change's progress in the action's place.
+        bool isIntroductionShown = !isResultShown
+            && !isOrganizationCardShown
+            && isIntroductionOpen
+            && !isHomeOfferingAnAction
+            && !isDnsChangeRunning;
         bool isOnHome = currentPage == AppPage.Home;
 
         // The offer is made the first time Home has no action to offer and no other
@@ -1536,7 +1556,6 @@ public sealed partial class MainWindow : Window
         // when it is on already, and not when Windows or an organization decides it.
         // It never sits beside Use Quad9 or Use Windows Defaults. Until it is made it
         // waits, and is not counted as made.
-        bool isHomeOfferingAnAction = homeSummaryShown is null or { OffersUseQuad9: true } or { OffersUseAutomaticDns: true };
         // Nor while a change runs: Home then shows the state the change led to, which
         // may offer no action, with the change's progress in the action's place.
         bool isNoOtherCardShown = !isResultShown

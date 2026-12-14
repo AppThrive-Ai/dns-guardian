@@ -55,9 +55,21 @@ public sealed class NotificationAreaWindowPlacementTests
         ScreenRectangle placed = NotificationAreaWindowPlacement.PlaceAtIconCorner(
             shortWorkArea, iconCenterX: 900, iconCenterY: 576, windowWidth: 460, windowHeight: 640, margin: 12);
 
-        Assert.Equal(new ScreenRectangle(552, 12, 460, 528), placed);
+        // The whole height of the work area, with no margin above or below.
+        Assert.Equal(new ScreenRectangle(552, 0, 460, 552), placed);
         Assert.True(placed.Top >= shortWorkArea.Top);
         Assert.True(placed.Bottom <= shortWorkArea.Bottom);
+    }
+
+    [Fact]
+    public void AWindowThatNeedsPartOfTheMargins_SharesWhatIsLeftAboveAndBelow()
+    {
+        ScreenRectangle workArea = new(0, 0, 1280, 752);
+
+        ScreenRectangle placed = NotificationAreaWindowPlacement.PlaceAtIconCorner(
+            workArea, iconCenterX: 1200, iconCenterY: 776, windowWidth: 640, windowHeight: 747, margin: 12);
+
+        Assert.Equal(new ScreenRectangle(628, 3, 640, 747), placed);
     }
 
     [Fact]

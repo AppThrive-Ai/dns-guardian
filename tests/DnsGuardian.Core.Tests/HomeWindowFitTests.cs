@@ -87,12 +87,22 @@ public sealed class HomeWindowFitTests
     }
 
     [Fact]
-    public void TheHeightIsNeverMoreThanTheWorkAreaLessTheMargin_PastThatThePageScrolls()
+    public void TheHeightIsNeverMoreThanTheWorkArea_PastThatThePageScrolls()
     {
         // Text size 200% on a short screen: the content wants far more than there is.
         WindowSizeInPixels fitted = HomeWindowFit.Choose(640, 900, 1.0, 1.0, SmallestAt100, 1366, 728, 12);
 
-        Assert.Equal(728 - 24, fitted.Height);
+        Assert.Equal(728, fitted.Height);
+    }
+
+    [Fact]
+    public void WhereHomeNeedsTheMarginsToo_ItGetsThem()
+    {
+        // The first Home on a 1280x800 screen: 19 units more than the work area less
+        // the margins above and below (build 0.1.1197.0).
+        WindowSizeInPixels fitted = HomeWindowFit.Choose(752 - 24, 19, 1.0, 1.0, SmallestAt100, 1280, 752, 12);
+
+        Assert.Equal(747, fitted.Height);
     }
 
     [Fact]
