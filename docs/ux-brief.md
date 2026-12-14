@@ -2616,6 +2616,19 @@ section holds.
       Home that goes while one of its controls has the focus leaves the focus on the
       page, also with the app behind another window.
 
+96. **The card with the path holds "Checked" and the latest change (owner,
+    2026-12-14).** This replaces the two small lines of Home's header (request 17,
+    part A, kept apart since 2026-12-11) and where decision 91 put the link `History`.
+    - Header: the mark, the state, one sentence. Nothing else.
+    - The card with the path, from the top: the drawing; a hairline and the sentences
+      (where there are any); a hairline; centered, "Checked today at <time>" with the
+      `Check again` icon after it; centered under it, "Last change today <time>, …",
+      a middle dot, a space, the link `History`.
+    - One frame round all of it. The path's part opens Details and is highlighted under
+      the pointer; the two lines are not part of it.
+    - Tab order: `Use Quad9` (where its card is above the path), a card from the app,
+      the path, `Check again`, `History`, `DNS options`, `Preferences`, `About`.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
