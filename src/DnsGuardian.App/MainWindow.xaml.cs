@@ -314,6 +314,17 @@ public sealed partial class MainWindow : Window
             {
                 SetSmallestWindowSize();
             }
+
+            // Whoever resized the window, the page has to follow. On a page other
+            // than Home the app does not resize it, but Windows does when Text size
+            // is made smaller, and there too the page kept its old height, 11 and
+            // 16 pixels below the window's edge (acceptance run on build
+            // 0.1.1206.0, draft 48); Home, shown again, was then not fitted either,
+            // because the page still took its room for larger than it was.
+            if (changeArguments.DidSizeChange)
+            {
+                CheckSoonThatThePageFollowedTheWindow();
+            }
         };
 
         // Home's content decides the window's height, when it is shown and whenever it
@@ -3117,8 +3128,9 @@ public sealed partial class MainWindow : Window
     private global::Windows.Graphics.SizeInt32? windowSizeToPutBackAfterTheExtraResize;
 
     /// <summary>
-    /// After a resize the app made: a moment later, checks that the page has the
-    /// window's size, and resizes the window once more where it has not.
+    /// After a resize of the window, the app's own or any other: a moment later,
+    /// checks that the page has the window's size, and resizes the window once more
+    /// where it has not.
     /// </summary>
     /// <remarks>
     /// Why the page can keep an earlier size, and what was seen, is told at
@@ -4787,13 +4799,30 @@ public sealed partial class MainWindow : Window
     /// Without the scrolling area the question "Use Quad9 without malware blocking?"
     /// lost its last word, "safe.", at Text size 200% in the smallest window, and
     /// nothing brought it into view (acceptance run on build 0.1.1202.0, draft 46).
+    /// The area is a Tab stop while there is something to scroll, and only then, so
+    /// that the arrow keys, Page Down and End bring the rest into view: with the
+    /// wheel alone a person using the keyboard could not read the end (acceptance
+    /// run on build 0.1.1206.0, draft 49). Where the words fit, Tab goes between
+    /// the buttons as before.
     /// </remarks>
     private static ScrollViewer CreateQuestionWords(string words)
     {
-        return new ScrollViewer
+        ScrollViewer area = new()
         {
             Content = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Text = words },
+            IsTabStop = false,
+            UseSystemFocusVisuals = true,
         };
+        AutomationProperties.SetName(area, "Message");
+        area.LayoutUpdated += (_, _) =>
+        {
+            bool isThereMoreToScrollTo = area.ScrollableHeight > 0;
+            if (area.IsTabStop != isThereMoreToScrollTo)
+            {
+                area.IsTabStop = isThereMoreToScrollTo;
+            }
+        };
+        return area;
     }
 
     /// <summary>
