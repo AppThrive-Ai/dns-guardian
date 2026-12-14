@@ -411,6 +411,9 @@ public sealed partial class MainWindow : Window
             if (!ReferenceEquals(routedEventArguments.OriginalSource, PageScrollViewer))
             {
                 PageScrollViewer.IsTabStop = false;
+
+                // And it is named only while it holds the focus itself (decision 163).
+                PageScrollViewer.ClearValue(AutomationProperties.NameProperty);
             }
         };
         Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
@@ -830,16 +833,8 @@ public sealed partial class MainWindow : Window
         // The page's scrolling area holds the focus on Home, and a screen reader then
         // reads it: named, it says "Dashboard" and not a bare "pane" (owner,
         // 2026-12-14, decision 156). On the other pages the focus is on Back, and the
-        // area has no name, so that nothing calls another page by Home's word. Set
-        // before the area takes the focus, or a screen reader would read it unnamed.
-        if (isHome)
-        {
-            AutomationProperties.SetName(PageScrollViewer, NameOfHomeForScreenReaders);
-        }
-        else
-        {
-            PageScrollViewer.ClearValue(AutomationProperties.NameProperty);
-        }
+        // area has no name, so that nothing calls another page by Home's word.
+        NameThePageWhileItHoldsTheFocus(isHome);
 
         // Home is shown with no control holding the keyboard focus (owner, 2026-12-14,
         // decision 146). Before Back is hidden: Windows moves the focus by itself when
@@ -852,7 +847,7 @@ public sealed partial class MainWindow : Window
         // left to Windows it would now fall on the first control of the page that opens.
         if (isHome || pageLeft == AppPage.Home)
         {
-            RestFocusOnThePage();
+            RestFocusOnThePage(isHomeShown: isHome);
         }
 
         isFocusHeldOnBackWhileThePageChanges = false;
@@ -1009,10 +1004,12 @@ public sealed partial class MainWindow : Window
         {
             // The page can take the focus only as a Tab stop. If Windows does not
             // let the move be sent there, the page is none again at once.
+            NameThePageWhileItHoldsTheFocus(isHomeShown: true);
             PageScrollViewer.IsTabStop = true;
             if (!gettingFocusEventArguments.TrySetNewFocusedElement(PageScrollViewer))
             {
                 PageScrollViewer.IsTabStop = false;
+                PageScrollViewer.ClearValue(AutomationProperties.NameProperty);
             }
         }
     }
@@ -1333,7 +1330,7 @@ public sealed partial class MainWindow : Window
     private void OnCloseIntroductionClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         // The X that has the focus goes with its card.
-        RestFocusOnThePage();
+        RestFocusOnThePage(isHomeShown: true);
         isIntroductionOpen = false;
         ShowOneHomeCard();
     }
@@ -1341,7 +1338,7 @@ public sealed partial class MainWindow : Window
     private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
     {
         // The X that has the focus goes with its card.
-        RestFocusOnThePage();
+        RestFocusOnThePage(isHomeShown: true);
         isStartWithWindowsOfferOpen = false;
         isStartWithWindowsResultShown = false;
         ShowOneHomeCard();
@@ -1569,12 +1566,42 @@ public sealed partial class MainWindow : Window
     /// it holds the focus and at no other time (see the window's GotFocus handler),
     /// so Tab leaves it for the first control and never arrives on it.
     /// </remarks>
-    private void RestFocusOnThePage()
+    /// <param name="isHomeShown">
+    /// True when the page that is shown, or about to be, is Home. The scrolling area
+    /// is then named for a screen reader (<see cref="NameThePageWhileItHoldsTheFocus"/>).
+    /// </param>
+    private void RestFocusOnThePage(bool isHomeShown)
     {
         if (PageScrollViewer.XamlRoot is not null)
         {
+            NameThePageWhileItHoldsTheFocus(isHomeShown);
             PageScrollViewer.IsTabStop = true;
             PageScrollViewer.Focus(FocusState.Programmatic);
+        }
+    }
+
+    /// <summary>
+    /// Names the page's scrolling area "Dashboard" on Home, for the time it holds the
+    /// focus itself, and leaves it without a name otherwise.
+    /// </summary>
+    /// <remarks>
+    /// A screen reader says the names of what a control stands in. Named for as long
+    /// as Home was shown, the area was said before a control of Home whenever the
+    /// window came to the front: "Dashboard pane, Check again, button" (acceptance
+    /// run on build 0.1.1190.0, point GT). The owner wants the word only where the
+    /// page itself has the focus (2026-12-14, decision 163). The window's GotFocus
+    /// handler takes the name away when a control gets the focus. Set before the
+    /// area takes the focus, or a screen reader would read it unnamed.
+    /// </remarks>
+    private void NameThePageWhileItHoldsTheFocus(bool isHomeShown)
+    {
+        if (isHomeShown)
+        {
+            AutomationProperties.SetName(PageScrollViewer, NameOfHomeForScreenReaders);
+        }
+        else
+        {
+            PageScrollViewer.ClearValue(AutomationProperties.NameProperty);
         }
     }
 
@@ -1631,7 +1658,7 @@ public sealed partial class MainWindow : Window
         {
             if (ReferenceEquals(element, card))
             {
-                RestFocusOnThePage();
+                RestFocusOnThePage(isHomeShown: true);
                 return;
             }
         }
@@ -1646,7 +1673,7 @@ public sealed partial class MainWindow : Window
     {
         if (currentPage == AppPage.Home)
         {
-            RestFocusOnThePage();
+            RestFocusOnThePage(isHomeShown: true);
         }
     }
 

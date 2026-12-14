@@ -2629,6 +2629,16 @@ section holds.
     - Tab order: `Use Quad9` (where its card is above the path), a card from the app,
       the path, `Check again`, `History`, `DNS options`, `Preferences`, `About`.
 
+97. **A card `DNS options` on Details; "Dashboard" only while the page has the focus
+    (owner, 2026-12-14).**
+    - Details, after `Checked with Quad9` and before `History`: the card `DNS options`,
+      "Choose between Quad9's non-blocking vs protective service or revert to Windows
+      default/DHCP assigned DNS.", with the icon it has on Home. Breadcrumb from there:
+      "Home > Details > DNS options".
+    - For a screen reader the page of Home is named "Dashboard" only while the page
+      itself holds the focus; with a control focused it has no name.
+    - Home's cards `DNS options`, `Preferences` and `About` stay cards.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

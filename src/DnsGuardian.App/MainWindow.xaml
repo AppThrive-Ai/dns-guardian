@@ -504,9 +504,18 @@
 
                     <!--
                         The pages behind Details. Opening a page changes nothing in Windows.
+                        DNS options is here too, with the words of its card on Home, so
+                        that a person who has read the explanation can go on to the
+                        choices (owner, 2026-12-14, decision 163). The choices themselves
+                        stay on their own page: nothing on Details changes anything.
                         The History card says what the latest change was, or that none was seen.
                     -->
                     <StackPanel Spacing="{StaticResource DnsGuardianCardSpacing}">
+                        <controls:PageLinkCard x:Name="DnsOptionsDetailsCard" Header="DNS options" Description="Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS." Tag="ChangeDns" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8AB;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
                         <controls:PageLinkCard x:Name="HistoryDetailsCard" Header="History" Description="No changes seen yet."  Tag="History" Chosen="OnPageLinkClicked">
                             <controls:PageLinkCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE81C;" />
