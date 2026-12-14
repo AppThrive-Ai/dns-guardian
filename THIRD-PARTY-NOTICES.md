@@ -32,7 +32,7 @@ Comes with the Windows App SDK; DNS Guardian shows no web content. License: a th
 
 Lets .NET call Windows. Its package gives its license only as an address; the text behind it was not read for this list.
 
-[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.26100.87) · [The license address its package gives](https://aka.ms/WinSDKLicenseURL)
+[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.26100.87) · [The license address its package gives, which downloads a file](https://aka.ms/WinSDKLicenseURL)
 
 ### System.Numerics.Tensors 9.0.0
 

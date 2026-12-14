@@ -90,6 +90,33 @@ public sealed class NoticesDocumentTests
     }
 
     [Fact]
+    public void ALineOfLinks_IsOneThatHoldsLinksAndOnlyWhatPartsThem()
+    {
+        Assert.True(NoticesDocument.IsLineOfLinks(NoticesDocument.ReadSpans("[Package on nuget.org](https://www.nuget.org/packages/Example/1.0.0) \u00B7 [License](https://licenses.nuget.org/MIT) \u00B7 [Project](https://example.org/)")));
+        Assert.True(NoticesDocument.IsLineOfLinks(NoticesDocument.ReadSpans("[Project](https://example.org/)")));
+
+        // Words beside a link make it a sentence, which stays text.
+        Assert.False(NoticesDocument.IsLineOfLinks(NoticesDocument.ReadSpans("License: MIT. [Project](https://example.org/)")));
+        Assert.False(NoticesDocument.IsLineOfLinks(NoticesDocument.ReadSpans("No link here.")));
+        Assert.False(NoticesDocument.IsLineOfLinks(NoticesDocument.ReadSpans(" \u00B7 ")));
+    }
+
+    [Fact]
+    public void EveryLinkOfTheNoticesFile_StandsInALineOfLinks()
+    {
+        // A link inside a sentence would be shown as text that Narrator cannot press.
+        string text = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "THIRD-PARTY-NOTICES.md"));
+        foreach (NoticesBlock block in NoticesDocument.Read(text))
+        {
+            IReadOnlyList<NoticesSpan> spans = NoticesDocument.ReadSpans(block.Text);
+            if (spans.Any(span => span.LinkAddress is not null))
+            {
+                Assert.True(NoticesDocument.IsLineOfLinks(spans), $"A link stands inside a sentence: {block.Text}");
+            }
+        }
+    }
+
+    [Fact]
     public void TheOutline_GroupsWhatFollowsEachHeading()
     {
         NoticesOutline outline = NoticesDocument.ReadOutline("# Third-party notices\n\nIntro.\n\n## In this app\n\nAbout the list.\n\n### .NET runtime\n\nRuns the app.\n\n### Toolkit\n\nDraws the cards.\n\n## Not a component\n\nQuad9 is a DNS service.\n");

@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- From the pre-check on build 0.1.1189.0 (decision 158): Tab from Home's last card goes on to `Check again` and no longer stops on an invisible place; a card of Home that disappears while one of its controls has the focus leaves the focus on the page; on Third-party licenses each link is a control of its own, so that Narrator's Enter opens it, and the one link that downloads a file says so.
 - Two sentences in the app said what is no longer so and are corrected (decision 157): on DNS options, Quad9's test lookup is made by itself only while the window is open and at most once in ten seconds, not "once a minute"; on Preferences, the list of notifications no longer names one that was removed.
 - `docs/owner-acceptance-testing.md` is rewritten as one checklist per page (decision 157).
 - The `Build` card is on About, below `DNS Guardian`; it was on Technical details. With a screen reader, the area of Home that holds the focus is named "Dashboard", where Narrator said only "pane" (owner decision 156).

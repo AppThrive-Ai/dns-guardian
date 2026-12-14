@@ -2605,6 +2605,17 @@ section holds.
       connects for the first time. …" It also said "when one starts to be asked for
       some names", a notification removed with decision 54.
 
+95. **From the pre-check on build 0.1.1189.0 (2026-12-14).**
+    - Third-party licenses: under each component its links stand in a row, each a link
+      of its own (`Package on nuget.org`, `License`, `Project`, `Source`), 16 units
+      apart, with no middle dots; the row wraps where it does not fit. Narrator's
+      Enter on a link opens it.
+    - The Windows SDK projection's second link reads "The license address its package
+      gives, which downloads a file".
+    - Home: the Tab from `About` goes on to `Check again`, not to the page. A card of
+      Home that goes while one of its controls has the focus leaves the focus on the
+      page, also with the app behind another window.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

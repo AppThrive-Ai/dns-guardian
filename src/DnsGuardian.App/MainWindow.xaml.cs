@@ -974,7 +974,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        // The control a Tab is being passed on to (OnPageScrollViewerGettingFocus) was
+        // chosen by the person's key, not by Windows. Handing the focus on is a new
+        // move, which comes here from no device and in no direction, as Windows' own
+        // choice does: on build 0.1.1189.0 it was sent back to the page, and the Tab
+        // that goes round Home still stopped there (draft 32, 3 of 3).
+        bool isTabBeingPassedOn = ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, elementTabIsBeingPassedOnTo)
+            || Environment.TickCount64 - tabKeyWentDownAtTick < LongestTimeFromTabKeyToItsMoveInMilliseconds;
         bool isWindowsChoosingByItself = currentPage == AppPage.Home
+            && !isTabBeingPassedOn
             && gettingFocusEventArguments.InputDevice == FocusInputDeviceKind.None
             && gettingFocusEventArguments.Direction == FocusNavigationDirection.None
             && !IsShownAndAvailable(gettingFocusEventArguments.OldFocusedElement)
@@ -1377,6 +1385,11 @@ public sealed partial class MainWindow : Window
             ? null
             : HomeRecommendationDescriber.Describe(homeSummaryShown, FindQuad9TestReportForWhatIsObserved(out _), isUseQuad9ConfirmedFirst);
         bool isCardShown = recommendation is not null && !isDnsChangeRunning && !isActionHeldBackByResult;
+        if (!isCardShown)
+        {
+            RestFocusOnThePageIfItIsIn(RecommendationCard);
+        }
+
         RecommendationCard.Visibility = isCardShown ? Visibility.Visible : Visibility.Collapsed;
         if (recommendation is null)
         {
@@ -1463,6 +1476,20 @@ public sealed partial class MainWindow : Window
             && isStartWithWindowsOfferOpen
             && (isStartWithWindowsResultShown || startupTaskStateShown == StartupTaskState.Disabled);
 
+        // A card that goes while one of its controls has the focus gives the focus to
+        // the page first (draft 33).
+        foreach ((FrameworkElement card, bool isShown) in (ReadOnlySpan<(FrameworkElement, bool)>)[
+            (ChangeResultInfoBar, isResultShown),
+            (OrganizationCard, isOrganizationCardShown),
+            (IntroductionCard, isIntroductionShown),
+            (StartWithWindowsCard, isStartWithWindowsOfferShown)])
+        {
+            if (!isShown)
+            {
+                RestFocusOnThePageIfItIsIn(card);
+            }
+        }
+
         ChangeResultInfoBar.Visibility = isResultShown ? Visibility.Visible : Visibility.Collapsed;
         OrganizationCard.Visibility = isOrganizationCardShown ? Visibility.Visible : Visibility.Collapsed;
         IntroductionCard.Visibility = isIntroductionShown ? Visibility.Visible : Visibility.Collapsed;
@@ -1540,8 +1567,9 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void OnPageScrollViewerGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
     {
-        bool isOneTabStepWithItsDirection = gettingFocusEventArguments.InputDevice is FocusInputDeviceKind.Keyboard or FocusInputDeviceKind.GameController
-            && gettingFocusEventArguments.Direction is FocusNavigationDirection.Next or FocusNavigationDirection.Previous;
+        // A direction alone is enough: only Tab and Shift+Tab move the focus "next" or
+        // "previous", whatever device Windows names for the move.
+        bool isOneTabStepWithItsDirection = gettingFocusEventArguments.Direction is FocusNavigationDirection.Next or FocusNavigationDirection.Previous;
         bool didTheTabKeyJustGoDown = Environment.TickCount64 - tabKeyWentDownAtTick < LongestTimeFromTabKeyToItsMoveInMilliseconds;
         if (!ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, PageScrollViewer) || !(isOneTabStepWithItsDirection || didTheTabKeyJustGoDown))
         {
@@ -1559,6 +1587,8 @@ public sealed partial class MainWindow : Window
             : FocusManager.FindLastFocusableElement(AppTitleBar) ?? FocusManager.FindLastFocusableElement(PagesPanel);
         if (whereTabGoesOn is not null)
         {
+            // Noted first: the move to that control passes OnPagesGettingFocus.
+            elementTabIsBeingPassedOnTo = whereTabGoesOn;
             gettingFocusEventArguments.TrySetNewFocusedElement(whereTabGoesOn);
         }
     }
@@ -1574,9 +1604,14 @@ public sealed partial class MainWindow : Window
     // The control in the pages that last took the keyboard focus, by whatever means.
     private DependencyObject? lastElementFocusedInThePages;
 
+    // The control a Tab that would have stopped on the page is being passed on to,
+    // until the focus has arrived somewhere (OnPageScrollViewerGettingFocus).
+    private DependencyObject? elementTabIsBeingPassedOnTo;
+
     private void OnPagesGotFocus(object sender, RoutedEventArgs routedEventArguments)
     {
         lastElementFocusedInThePages = routedEventArguments.OriginalSource as DependencyObject;
+        elementTabIsBeingPassedOnTo = null;
     }
 
     /// <summary>
@@ -1589,6 +1624,38 @@ public sealed partial class MainWindow : Window
         if (ReferenceEquals(routedEventArguments.OriginalSource, PageScrollViewer))
         {
             lastElementFocusedInThePages = null;
+            elementTabIsBeingPassedOnTo = null;
+        }
+    }
+
+    /// <summary>
+    /// Before the app takes one of Home's cards away: when a control of that card has
+    /// the keyboard focus, the page takes it first, so that Windows does not choose a
+    /// control when the card goes.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="OnPagesGettingFocus"/> catches the choice Windows makes, but not
+    /// always: with the app behind another window, the card "An organization appears
+    /// to run this PC" went while its link had the focus, and the card with the path
+    /// took it, with its rectangle (acceptance run on build 0.1.1189.0, draft 33, 2 of
+    /// 2). Moving the focus before the card goes does not depend on how Windows
+    /// reports its own move.
+    /// </remarks>
+    /// <param name="card">The card that is about to be hidden.</param>
+    private void RestFocusOnThePageIfItIsIn(FrameworkElement card)
+    {
+        if (currentPage != AppPage.Home || card.Visibility != Visibility.Visible || card.XamlRoot is not XamlRoot xamlRoot)
+        {
+            return;
+        }
+
+        for (DependencyObject? element = FocusManager.GetFocusedElement(xamlRoot) as DependencyObject; element is not null; element = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element))
+        {
+            if (ReferenceEquals(element, card))
+            {
+                RestFocusOnThePage();
+                return;
+            }
         }
     }
 
@@ -1715,11 +1782,47 @@ public sealed partial class MainWindow : Window
     /// address is one the notices file names, always over https (NoticesDocument),
     /// and DNS Guardian itself contacts nothing.
     /// </summary>
+    /// <remarks>
+    /// A line that holds only links is a row of links that are controls of their own,
+    /// which wraps where it does not fit. As words inside a line of text they could
+    /// be reached by Tab and clicked, but a screen reader's own move onto one left the
+    /// keyboard focus where it was, and Narrator's Enter opened nothing (acceptance
+    /// run on build 0.1.1189.0, point GQ). The middle dots between them are not
+    /// drawn: scan mode stopped on each.
+    /// </remarks>
     private static StackPanel CreateNoticesText(IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks, bool isSecondary)
     {
         StackPanel text = new() { Spacing = 6 };
         foreach (DnsGuardian.Core.About.NoticesBlock block in blocks)
         {
+            IReadOnlyList<DnsGuardian.Core.About.NoticesSpan> spansOfBlock = DnsGuardian.Core.About.NoticesDocument.ReadSpans(block.Text);
+            if (DnsGuardian.Core.About.NoticesDocument.IsLineOfLinks(spansOfBlock))
+            {
+                Controls.WrappingRowPanel links = new() { Spacing = 16 };
+                foreach (DnsGuardian.Core.About.NoticesSpan span in spansOfBlock.Where(span => span.LinkAddress is not null))
+                {
+                    HyperlinkButton link = new()
+                    {
+                        Content = span.Text,
+                        NavigateUri = span.LinkAddress,
+                        Padding = new Thickness(0),
+                        MinHeight = 0,
+                        MinWidth = 0,
+                        BorderThickness = new Thickness(0),
+                    };
+                    if (isSecondary)
+                    {
+                        // The size of the card's small text, which the links stand under.
+                        link.FontSize = 12;
+                    }
+
+                    links.Children.Add(link);
+                }
+
+                text.Children.Add(links);
+                continue;
+            }
+
             // Under a card's title the text is small and in the color of secondary
             // text, as every card's description is. A style, not a brush: a style's
             // color follows the theme (App.xaml).
@@ -1734,7 +1837,7 @@ public sealed partial class MainWindow : Window
                 blockText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u2022 " });
             }
 
-            foreach (DnsGuardian.Core.About.NoticesSpan span in DnsGuardian.Core.About.NoticesDocument.ReadSpans(block.Text))
+            foreach (DnsGuardian.Core.About.NoticesSpan span in spansOfBlock)
             {
                 if (span.LinkAddress is null)
                 {
@@ -1796,6 +1899,7 @@ public sealed partial class MainWindow : Window
         ChangeProgressTitleText.Text = progress.Title;
         ChangeProgressMessageText.Text = progress.Message;
         ChangeProgressRing.IsActive = true;
+        RestFocusOnThePageIfItIsIn(RecommendationCard);
         RecommendationCard.Visibility = Visibility.Collapsed;
         HomeChangeProgressArea.Visibility = Visibility.Visible;
         AnnounceToScreenReader(ChangeProgressTitleText, $"{progress.Title}. {progress.Message}", "DnsGuardianDnsChange");

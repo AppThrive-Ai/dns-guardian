@@ -110,6 +110,26 @@ public static partial class NoticesDocument
         return spans;
     }
 
+    /// <summary>
+    /// True for a block that holds links and nothing else but what parts them: white
+    /// space and middle dots, as in "Package on nuget.org · License · Project".
+    /// </summary>
+    /// <remarks>
+    /// Such a line is shown as a row of links that are controls of their own. A link
+    /// inside a line of text cannot take the keyboard focus from a screen reader's
+    /// own move, so Narrator's Enter on it opened nothing (acceptance run on build
+    /// 0.1.1189.0, point GQ; the same cause as draft 35).
+    /// </remarks>
+    /// <param name="spans">The block's spans, from <see cref="ReadSpans"/>.</param>
+    public static bool IsLineOfLinks(IReadOnlyList<NoticesSpan> spans)
+    {
+        ArgumentNullException.ThrowIfNull(spans);
+
+        const char middleDot = '\u00B7';
+        return spans.Any(span => span.LinkAddress is not null)
+            && spans.All(span => span.LinkAddress is not null || span.Text.All(character => char.IsWhiteSpace(character) || character == middleDot));
+    }
+
     /// <summary>Reads the text of the notices file and groups it by its headings.</summary>
     /// <param name="text">The file's whole text, with any line endings.</param>
     public static NoticesOutline ReadOutline(string text)
