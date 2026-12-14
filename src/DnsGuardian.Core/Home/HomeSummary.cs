@@ -389,7 +389,7 @@ public sealed record HomeRuleCard(string Title, string Tag, string Description, 
 /// <param name="EvidenceRows">One row per active connection of the user.</param>
 /// <param name="OffersUseQuad9">True when Home shows <c>Use Quad9</c>: for DNS Not Secured and DNS Partly Secured.</param>
 /// <param name="UseQuad9Note">What <c>Use Quad9</c> does in this state. With <see cref="HomeDescriber.UseQuad9SecondLine"/> it is the reason on Home's card with the button (<see cref="HomeRecommendationDescriber"/>). Empty when the button is not shown.</param>
-/// <param name="OffersUseAutomaticDns">True when Home shows <c>Use automatic DNS</c>: without Internet access, when DNS servers are set by hand.</param>
+/// <param name="OffersUseAutomaticDns">True when Home shows <c>Use Windows Defaults</c>: without Internet access, when DNS servers are set by hand.</param>
 /// <param name="SecondaryLine">A further sentence under the buttons, or empty.</param>
 /// <param name="LinksToDetails">
 /// True when the cause lies where <c>Use Quad9</c> would not help, such as a policy, a
@@ -1198,7 +1198,7 @@ public static class HomeDescriber
             UseQuad9Note: string.Empty,
             OffersUseAutomaticDns: areDnsServersSetByHand,
             SecondaryLine: areDnsServersSetByHand
-                ? "If the sign-in page will not open, Use automatic DNS takes DNS servers from this network. Windows asks for your approval first."
+                ? "If the sign-in page will not open, Use Windows Defaults takes DNS servers from this network. Windows asks for your approval first."
                 : string.Empty);
     }
 

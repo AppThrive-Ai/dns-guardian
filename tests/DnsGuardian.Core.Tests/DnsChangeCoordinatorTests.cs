@@ -629,7 +629,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(DnsChangeOutcome.OutcomeUnknown, result.Outcome);
         Assert.Contains("could not confirm", result.Title, StringComparison.Ordinal);
         Assert.Contains("Restore previous settings", result.Message, StringComparison.Ordinal);
-        Assert.Contains("Use automatic DNS", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Use Windows Defaults", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]

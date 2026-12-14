@@ -95,7 +95,7 @@ public sealed record DnsChangeResult(DnsChangeOutcome Outcome, DnsChangeResultSe
             DnsChangeOutcome.OutcomeUnknown,
             DnsChangeResultSeverity.Error,
             "DNS Guardian could not confirm what happened",
-            "The state above is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS.",
+            "The state above is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use Windows Defaults.",
             technicalDetail);
     }
 
@@ -130,7 +130,7 @@ public sealed class DnsChangeCoordinator
 {
     /// <summary>
     /// How long Windows is watched after a change before the change may be kept, when no
-    /// test lookup follows the watch: <c>Use automatic DNS</c>, and a provider when the
+    /// test lookup follows the watch: <c>Use Windows Defaults</c>, and a provider when the
     /// app has no way to make the lookup.
     /// </summary>
     public static readonly TimeSpan MinimumObservationTime = TimeSpan.FromSeconds(8);

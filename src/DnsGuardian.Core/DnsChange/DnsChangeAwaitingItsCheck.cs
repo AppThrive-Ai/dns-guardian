@@ -59,7 +59,7 @@ public enum UncheckedChangeFinding
 /// </remarks>
 /// <param name="AppliedAtUtc">When the change was applied and the wait began.</param>
 /// <param name="ProfileId">
-/// The fixed identifier of the profile that was applied, or null for <c>Use automatic DNS</c>.
+/// The fixed identifier of the profile that was applied, or null for <c>Use Windows Defaults</c>.
 /// </param>
 public sealed record DnsChangeAwaitingItsCheck(DateTimeOffset AppliedAtUtc, string? ProfileId)
 {

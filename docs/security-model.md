@@ -96,7 +96,7 @@ Consequences for every DNS-changing operation:
   and stores it where only administrators can write. A restore request carries nothing:
   the helper restores the one snapshot it made. It can never carry snapshot contents. Otherwise "restore" would mean "set any
   DNS servers an unelevated program chooses".
-- "Use automatic DNS" lowers protection. The app must confirm it with the user, and the
+- "Use Windows Defaults" lowers protection. The app must confirm it with the user, and the
   helper must still be safe if a hostile caller requests it: the worst outcome is the DNS the
   network would have supplied anyway.
 - The app never reports success because the helper said so. It re-reads the configuration
@@ -180,7 +180,7 @@ The order of one change:
 6. The app watches the connectivity Windows reports. Once the minimum time has passed
    and Windows reports normal Internet access, the connectivity watch is satisfied; if
    Windows has not reported Internet access by 30 seconds, the app asks for a rollback.
-   The minimum is 8 seconds for `Use automatic DNS`, where the watch is the whole check.
+   The minimum is 8 seconds for `Use Windows Defaults`, where the watch is the whole check.
    For `Use Quad9` (either service) it is 1 second (owner decision 132; 3 since
    decision 127, 8 before), and
    one more step follows a satisfied watch: the app has Windows look up one name,
@@ -202,7 +202,7 @@ Further rules:
 
 - Applying a profile is refused by the app, before any prompt, unless Windows reports
   normal Internet access. Secure DNS is never applied on a network that still needs sign-in.
-- "Use automatic DNS" is allowed without Internet access, because it is the way out when a
+- "Use Windows Defaults" is allowed without Internet access, because it is the way out when a
   sign-in page cannot open. The app asks the user to confirm it first, because it lowers
   protection. With no working connection to lose, the change is kept without watching.
 - Once the helper has started writing, nothing cancels it part-way: every adapter ends up
@@ -254,7 +254,7 @@ helper reads the settings itself, and decides for itself whether anything is cha
   one button, `Open DNS Guardian`. Selecting the notification or the button opens the DNS
   Guardian window, exactly as the first item of the tray menu does. It offers no action
   that changes DNS. Nor does the tray icon or its menu: a click opens the window, and the
-  menu's items open the window (`Use Quad9…` on Home, `Use automatic DNS…` at the
+  menu's items open the window (`Use Quad9…` on Home, `Use Windows Defaults…` at the
   question the window asks before that change) or exit. Every change is still confirmed
   in the window and approved in the Windows prompt.
 - Notifications are Windows app notifications, so that one that was missed stays in the

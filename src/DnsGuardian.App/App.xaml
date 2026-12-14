@@ -256,6 +256,18 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
+            <!--
+                A value shown beside a button on the DNS options page: "On" in the
+                color of a choice in use, "Off" in the color of secondary text. Styles,
+                so that the color follows the theme and a contrast theme.
+            -->
+            <Style x:Key="DnsGuardianValueInUseTextBlockStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianValueNotInUseTextBlockStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
             <Style x:Key="DnsGuardianTagStyle" TargetType="Border">
                 <Setter Property="BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />

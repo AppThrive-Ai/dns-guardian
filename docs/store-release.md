@@ -125,7 +125,7 @@ submission. The owner sends it; a draft follows.
 >    restored from the app. Is that sufficient?
 > 4. An MSIX package cannot run code at uninstall, so DNS settings the user applied stay in
 >    place after uninstalling. The app says so when a setting is applied and on its Settings page, and offers
->    `Restore previous settings` and `Use automatic DNS`. Is that sufficient under policy
+>    `Restore previous settings` and `Use Windows Defaults`. Is that sufficient under policy
 >    10.2.7, or do you expect something further?
 >
 > The source code is public and we can provide a test package.
@@ -204,7 +204,7 @@ Description:
 >
 > It never changes your settings without being asked. It tells you when they change, and
 > it never applies a setting again by itself. On guest Wi-Fi that needs sign-in, required
-> encryption can stop the sign-in page from opening; `Use automatic DNS` is there for
+> encryption can stop the sign-in page from opening; `Use Windows Defaults` is there for
 > that. On a PC that shows signs of a VPN or an organization it asks before setting Quad9.
 >
 > Changing DNS settings needs administrator approval; Windows asks you each time.

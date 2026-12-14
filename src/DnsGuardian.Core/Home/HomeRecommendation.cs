@@ -9,7 +9,7 @@ public enum HomeRecommendationAction
     /// <summary>The button <c>Use Quad9</c>.</summary>
     UseQuad9 = 0,
 
-    /// <summary>The button <c>Use automatic DNS</c>, without Internet access when DNS servers are set by hand.</summary>
+    /// <summary>The button <c>Use Windows Defaults</c>, without Internet access when DNS servers are set by hand.</summary>
     UseAutomaticDns = 1,
 }
 
@@ -59,7 +59,7 @@ public static class HomeRecommendationDescriber
     /// <summary>The title in DNS Partly Secured, where setting Quad9 turns the unencrypted fallback off.</summary>
     public const string RequireEncryptionWithQuad9 = "Require encryption with Quad9";
 
-    /// <summary>The title of the card with <c>Use automatic DNS</c>, without Internet access.</summary>
+    /// <summary>The title of the card with <c>Use Windows Defaults</c>, without Internet access.</summary>
     public const string UseThisNetworksOwnDns = "Use this network's own DNS";
 
     /// <summary>What a button that sets Quad9 through a VPN or a rule leaves as it is.</summary>

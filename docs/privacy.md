@@ -311,7 +311,7 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
   that provider, encrypted as configured, and the provider learns nothing it would not
   learn from your first ordinary lookup. On a PC where a VPN or another connection has DNS
   servers of its own, Windows may send it there instead, and DNS Guardian cannot tell. It happens once per change you ask for: never on a timer, never when the network
-  changes, never for `Use automatic DNS` or `Restore previous settings`. Nothing is sent to
+  changes, never for `Use Windows Defaults` or `Restore previous settings`. Nothing is sent to
   AppThrive. Code: `WindowsDnsAnswerCheck`, called only from `DnsChangeCoordinator.ApplyProfileAsync`.
 - **One lookup of Quad9's test name (added 2026-12-10).** Quad9 documents a name that only
   Quad9 answers, `proto.on.quad9.net`, whose answer says how the lookup reached Quad9

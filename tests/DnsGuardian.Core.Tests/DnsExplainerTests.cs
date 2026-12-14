@@ -623,7 +623,7 @@ public sealed class DnsExplainerTests
         DnsExplanation explanation = Explain(CreateRouterObservation());
 
         Assert.Contains(explanation.WhatYouCanDo, suggestion =>
-            suggestion.Contains("sign in", StringComparison.Ordinal) && suggestion.Contains("open DNS options and choose Automatic", StringComparison.Ordinal));
+            suggestion.Contains("sign in", StringComparison.Ordinal) && suggestion.Contains("open DNS options and choose Use Windows Defaults", StringComparison.Ordinal));
     }
 
     [Fact]

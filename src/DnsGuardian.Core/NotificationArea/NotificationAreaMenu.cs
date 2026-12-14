@@ -12,7 +12,7 @@ public enum NotificationAreaMenuAction
     /// <summary><c>Use Quad9…</c>: opens the window on Home, where the button is.</summary>
     UseQuad9,
 
-    /// <summary><c>Use automatic DNS…</c>: opens the window and asks the question that the DNS options page asks.</summary>
+    /// <summary><c>Use Windows Defaults…</c>: opens the window and asks the question that the DNS options page asks.</summary>
     UseAutomaticDns,
 }
 
@@ -41,7 +41,7 @@ public static class NotificationAreaMenu
 
     /// <summary>
     /// Chooses the action item: <c>Use Quad9…</c> when Home recommends it, otherwise
-    /// <c>Use automatic DNS…</c> when the window offers that, otherwise none.
+    /// <c>Use Windows Defaults…</c> when the window offers that, otherwise none.
     /// </summary>
     /// <param name="homeSummary">What Home shows, or null before the first check.</param>
     /// <param name="isHomeShowingItsAction">False while a DNS change runs or the result of one stands in the action's place on Home.</param>
@@ -83,7 +83,7 @@ public static class NotificationAreaMenu
         return action switch
         {
             NotificationAreaMenuAction.UseQuad9 => "Use &Quad9…",
-            NotificationAreaMenuAction.UseAutomaticDns => "Use &automatic DNS…",
+            NotificationAreaMenuAction.UseAutomaticDns => "Use &Windows Defaults…",
             _ => null,
         };
     }

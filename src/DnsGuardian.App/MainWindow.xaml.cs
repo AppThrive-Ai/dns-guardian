@@ -182,7 +182,7 @@ public sealed partial class MainWindow : Window
     // waiting for the next check.
     private HomeSummary? homeSummaryShown;
 
-    // True while a result card stands in for Home's action: after Use automatic DNS
+    // True while a result card stands in for Home's action: after Use Windows Defaults
     // was kept, and after a change was put back. The person has just chosen or just
     // been through this, so the action is not pressed on them again until the card
     // is closed (docs/ux-brief.md, section 6, decision 36).
@@ -556,7 +556,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Opens the window from the tray menu's <c>Use automatic DNS…</c> and asks the
+    /// Opens the window from the tray menu's <c>Use Windows Defaults…</c> and asks the
     /// question that the DNS options page asks, with Cancel as the default. From there on it is the
     /// same flow: nothing changes unless the person confirms here and then approves the
     /// Windows prompt.
@@ -1392,7 +1392,7 @@ public sealed partial class MainWindow : Window
         // The offer is made the first time Home has no action to offer and no other
         // card to show, and only while the switch is off and can be turned on here: not
         // when it is on already, and not when Windows or an organization decides it.
-        // It never sits beside Use Quad9 or Use automatic DNS. Until it is made it
+        // It never sits beside Use Quad9 or Use Windows Defaults. Until it is made it
         // waits, and is not counted as made.
         bool isHomeOfferingAnAction = homeSummaryShown is null or { OffersUseQuad9: true } or { OffersUseAutomaticDns: true };
         // Nor while a change runs: Home then shows the state the change led to, which
@@ -1807,7 +1807,7 @@ public sealed partial class MainWindow : Window
             ShowOneHomeCard();
         }
 
-        // The dialog before Use automatic DNS, drawn without its button being chosen.
+        // The dialog before Use Windows Defaults, drawn without its button being chosen.
         // Whatever is answered, nothing follows.
         if (screenshotExtra == "AutomaticDnsDialog" && !isScreenshotDialogShown)
         {
@@ -1971,7 +1971,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        // On Home this sentence is the reason on the card with Use automatic DNS, so it is not said twice.
+        // On Home this sentence is the reason on the card with Use Windows Defaults, so it is not said twice.
         bool isSecondaryLineOnDetails = homeSummary.SecondaryLine.Length > 0 && !homeSummary.OffersUseAutomaticDns;
         SecondaryLineText.Text = isSecondaryLineOnDetails ? homeSummary.SecondaryLine : string.Empty;
         SecondaryLineText.Visibility = isSecondaryLineOnDetails ? Visibility.Visible : Visibility.Collapsed;
@@ -4352,14 +4352,14 @@ public sealed partial class MainWindow : Window
         return new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
-            Title = "Use automatic DNS?",
+            Title = "Use Windows Defaults?",
             Content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = true,
                 Text = "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted. Your current settings are saved first.",
             },
-            PrimaryButtonText = "Use automatic DNS",
+            PrimaryButtonText = "Use Windows Defaults",
             CloseButtonText = "Cancel",
         };
     }
@@ -4923,6 +4923,10 @@ public sealed partial class MainWindow : Window
         }
 
         MalwareBlockingValueText.Text = malwareBlocking.Value;
+        MalwareBlockingOnCheckMark.Visibility = malwareBlocking.IsOn ? Visibility.Visible : Visibility.Collapsed;
+
+        // A style, not a brush: a style's color follows the theme (App.xaml).
+        MalwareBlockingValueText.Style = (Style)Application.Current.Resources[malwareBlocking.IsOn ? "DnsGuardianValueInUseTextBlockStyle" : "DnsGuardianValueNotInUseTextBlockStyle"];
         MalwareBlockingSentenceText.Text = malwareBlocking.Sentence;
 
         // Set each time, with the value of this reading: a screen reader reads the

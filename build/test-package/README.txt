@@ -13,7 +13,7 @@ this build on it can change DNS settings, but only when you ask it to:
   - Your current settings are saved before a change and put back
     automatically if Windows stops reporting Internet access right
     after the change.
-  - "Restore previous settings" and "Use automatic DNS" undo a change.
+  - "Restore previous settings" and "Use Windows Defaults" undo a change.
   - DNS Guardian sets Quad9 and no other provider. If you prefer another,
     set it in Windows Settings; DNS Guardian still reports on it.
   - The settings you apply are Windows settings. They stay when the app
@@ -57,7 +57,7 @@ Run from an elevated PowerShell in this folder:
 This removes the app and the test certificate. DNS settings you applied with
 the app are Windows settings and stay in place, as does the folder
 C:\ProgramData\AppThrive DNS Guardian (saved previous settings), which an administrator can delete. To return to automatic DNS,
-choose "Use automatic DNS" in the app before uninstalling, or afterwards go to
+choose "Use Windows Defaults" in the app before uninstalling, or afterwards go to
 Windows Settings > Network & internet > your connection > DNS server
 assignment > Edit > Automatic.
 

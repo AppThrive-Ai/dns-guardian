@@ -31,7 +31,7 @@ DNS Guardian puts your previous settings back by itself when Windows stops repor
 Internet access right after a change (it watches for less than a minute). If browsing still does not work, try these in order:
 
 1. In DNS Guardian, open `DNS options` and choose `Restore` on the row `Your previous settings`.
-2. If that does not help, choose `Use automatic DNS`. Your connections then take their DNS
+2. If that does not help, choose `Use Windows Defaults`. Your connections then take their DNS
    servers from the network, as a new PC does.
 3. Without DNS Guardian: Windows Settings > Network & internet > your connection (Wi-Fi or
    Ethernet) > DNS server assignment > Edit > Automatic (DHCP) > Save.
@@ -63,7 +63,7 @@ Builds before the redesign had a choice, `Keep my DNS settings when DNS Guardian
 closed`. Turned off, the app asked on exit whether to go back to automatic DNS, and
 offered your provider again at the next start. That choice is gone. The settings you
 apply are Windows settings and stay when DNS Guardian is closed or uninstalled. To go back
-to automatic DNS, open `DNS options` and choose `Use` on the row `Automatic`.
+to automatic DNS, open `DNS options` and choose `Use Windows Defaults` on the row `Windows default`.
 
 ## DNS Guardian asks me to confirm every time I set a provider
 
@@ -81,14 +81,14 @@ found. Common causes on a personal PC:
 
 On a personal PC these are usually harmless and you can choose `Change anyway`.
 Lookups that go through the VPN keep using the VPN's DNS. On a PC your employer or school
-runs, ask your IT support first. `Restore previous settings` and `Use automatic DNS` are
+runs, ask your IT support first. `Restore previous settings` and `Use Windows Defaults` are
 never questioned this way.
 
 ## Work websites or file shares stopped working after changing DNS
 
 An organization often uses its own DNS servers so that internal names resolve. A public
 provider does not know those names. Open DNS Guardian, then `DNS options`, and choose
-`Restore` on the row `Your previous settings`. If that is not available, choose `Use automatic DNS`. If the
+`Restore` on the row `Your previous settings`. If that is not available, choose `Use Windows Defaults`. If the
 PC is run by your organization, tell your IT support what was changed.
 
 ## No notification appeared
@@ -144,11 +144,11 @@ delete the folder, and try again. DNS Guardian then creates it correctly.
 After you set a provider, DNS Guardian has Windows look up one name through the new servers.
 When nothing answers within a few seconds, it puts your previous settings back, so that you
 are not left without working lookups. Try again later. A network that blocks encrypted DNS
-to Quad9 has the same effect; on such a network `Use automatic DNS` keeps working.
+to Quad9 has the same effect; on such a network `Use Windows Defaults` keeps working.
 
 ## Registry entries for a provider stay after going back to automatic DNS
 
-After `Use automatic DNS` or `Restore previous settings`, Windows keeps the DNS over HTTPS
+After `Use Windows Defaults` or `Restore previous settings`, Windows keeps the DNS over HTTPS
 entry for each server address the provider had, under
 `HKLM\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\{adapter}\DohInterfaceSettings`.
 They are not in use, because those servers are no longer set, and Windows Settings does not

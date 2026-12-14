@@ -237,7 +237,7 @@ public sealed class HomeDescriberTests
         Assert.False(withManualServers.OffersUseQuad9);
         Assert.True(withManualServers.OffersUseAutomaticDns);
         Assert.Equal(
-            "If the sign-in page will not open, Use automatic DNS takes DNS servers from this network. Windows asks for your approval first.",
+            "If the sign-in page will not open, Use Windows Defaults takes DNS servers from this network. Windows asks for your approval first.",
             withManualServers.SecondaryLine);
 
         HomeEvidenceRow row = Assert.Single(withManualServers.EvidenceRows);

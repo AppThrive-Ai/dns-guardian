@@ -244,7 +244,7 @@ It sets a provider only from the two profiles compiled into it (`docs/security-m
 From this milestone DNS Guardian can change DNS settings, only when the user chooses an
 action on the page `DNS options` (named `DNS setting` until decision 150, and `Change DNS` until request 17) or on Home's card: `Use Quad9`, Quad9 without malware blocking
 (the button `Turn off` in the Quad9 card's row `Malware blocking`, shown while Quad9 is in use; `Turn on` there applies Quad9 again),
-`Restore previous settings`, or `Use automatic DNS`. The security rules are in `docs/security-model.md`, "How a DNS change
+`Restore previous settings`, or `Use Windows Defaults`. The security rules are in `docs/security-model.md`, "How a DNS change
 works". The pieces:
 
 In `DnsGuardian.Core` (no Windows calls, runs unelevated):
@@ -309,7 +309,7 @@ In `DnsGuardian.ElevatedHelper` (the only elevated code):
 
 One change, in order:
 
-1. The user chooses an action. For `Use automatic DNS` the app asks for confirmation.
+1. The user chooses an action. For `Use Windows Defaults` the app asks for confirmation.
 2. For a profile, the coordinator checks that Windows reports normal Internet access, and
    stops otherwise without any prompt.
 3. The launcher shows the Windows elevation prompt and starts the helper.
@@ -318,7 +318,7 @@ One change, in order:
    reads them back; on any failure it puts back what it touched.
 6. The helper answers that the change is applied and waits for the decision.
 7. The coordinator watches Windows connectivity: 3 to 30 seconds for a provider (owner
-   decision 127), 8 to 30 for `Use automatic DNS`. For a provider it then has
+   decision 127), 8 to 30 for `Use Windows Defaults`. For a provider it then has
    Windows make one test lookup of the provider's own name (up to 8 seconds). It sends keep
    or roll back no later than 36 seconds after the change was applied.
 8. The helper keeps the change, or puts the snapshot back and confirms it, and exits.
@@ -615,7 +615,7 @@ Rules the window keeps:
   page on Back.
 - **`Use Quad9` is on Home only when it would change the state**, and is the accent action
   only when no sign of an organization or a VPN was found. No other button on Home
-  changes DNS, except `Use automatic DNS` without Internet access when servers are set
+  changes DNS, except `Use Windows Defaults` without Internet access when servers are set
   by hand.
 - **There is no Exit in the window.** The notification-area menu is the one way to exit.
 - **A change shows its progress and its result on Home**, next to the state Windows

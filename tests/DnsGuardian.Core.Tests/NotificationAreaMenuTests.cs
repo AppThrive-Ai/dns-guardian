@@ -91,7 +91,7 @@ public sealed class NotificationAreaMenuTests
     public void EachItemSaysThatMoreStepsFollow_AndItsTooltipThatNothingChangesYet()
     {
         Assert.Equal("Use &Quad9…", NotificationAreaMenu.DescribeLabel(NotificationAreaMenuAction.UseQuad9));
-        Assert.Equal("Use &automatic DNS…", NotificationAreaMenu.DescribeLabel(NotificationAreaMenuAction.UseAutomaticDns));
+        Assert.Equal("Use &Windows Defaults…", NotificationAreaMenu.DescribeLabel(NotificationAreaMenuAction.UseAutomaticDns));
         Assert.Null(NotificationAreaMenu.DescribeLabel(NotificationAreaMenuAction.None));
 
         Assert.Equal(

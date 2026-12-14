@@ -230,7 +230,7 @@
                         when the change is confirmed first (signs of an organization or a
                         VPN, a rule for every name), and in DNS via VPN and DNS via Rule,
                         where the card comes after the strip, it is an ordinary button and
-                        there is no tag. Use automatic DNS shows without Internet access,
+                        there is no tag. Use Windows Defaults shows without Internet access,
                         only when DNS servers are set by hand: a network's sign-in page
                         often needs the network's own DNS.
 
@@ -258,10 +258,10 @@
                                     <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use automatic DNS" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed">
+                            <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed">
                                 <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
                                     <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Use automatic DNS" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="Use Windows Defaults" AutomationProperties.AccessibilityView="Raw" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -527,8 +527,9 @@
                             Quad9 choices is in use it is one row with the page's only filled
                             button, Use Quad9, unless that change is confirmed first (ShowHome).
                             While one of them is in use it has a second row, Malware blocking,
-                            with the value On or Off and a button that applies the other
-                            choice: Turn off applies Quad9 without malware blocking after its
+                            with a button that applies the other choice and, to its right, the
+                            value On (with a check mark) or Off:
+                            Turn off applies Quad9 without malware blocking after its
                             confirmation, Turn on applies Quad9. Buttons and not a switch: a
                             switch would show the new value at once, also when the Windows
                             prompt is then declined, and the value here is only ever what was
@@ -581,7 +582,6 @@
                                 <TextBlock x:Name="MalwareBlockingSentenceText" TextWrapping="Wrap" />
                             </toolkit:SettingsCard.Description>
                             <StackPanel x:Name="MalwareBlockingValueAndButton" Orientation="Horizontal" Spacing="12" AutomationProperties.Name="Malware blocking">
-                                <TextBlock x:Name="MalwareBlockingValueText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <Button x:Name="TurnOffMalwareBlockingButton" AutomationProperties.Name="Turn off malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
                                         <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
@@ -594,6 +594,16 @@
                                         <TextBlock Text="Turn on" AutomationProperties.AccessibilityView="Raw" />
                                     </StackPanel>
                                 </Button>
+                                <!--
+                                    The value, to the right of the button (owner, 2026-12-14,
+                                    decision 151): "On" with the check mark of a choice in use,
+                                    "Off" in plain words without one. It was to the left of the
+                                    button, without a mark.
+                                -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <FontIcon x:Name="MalwareBlockingOnCheckMark" Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock x:Name="MalwareBlockingValueText" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
                             </StackPanel>
                         </toolkit:SettingsCard>
 
@@ -606,15 +616,20 @@
                             screen reader is the full one, because "Use" alone says
                             nothing out of its row.
                         -->
-                        <toolkit:SettingsCard x:Name="UseAutomaticDnsRow" Header="Automatic">
+                        <!--
+                            Named Windows default, with the owner's sentence and button
+                            label (2026-12-14, decision 151). It was Automatic, "From your
+                            network. Usually not encrypted", with a button Use.
+                        -->
+                        <toolkit:SettingsCard x:Name="UseAutomaticDnsRow" Header="Windows default">
                             <toolkit:SettingsCard.Description>
-                                <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="From your network. Usually not encrypted" />
+                                <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="DNS is assigned automatically by your network." />
                             </toolkit:SettingsCard.Description>
                             <Grid>
-                                <Button x:Name="UseAutomaticDnsButton" AutomationProperties.Name="Use automatic DNS" Click="OnUseAutomaticDnsClicked" VerticalAlignment="Center">
+                                <Button x:Name="UseAutomaticDnsButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
                                     <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Use" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="Use Windows Defaults" AutomationProperties.AccessibilityView="Raw" />
                                 </StackPanel>
                                 </Button>
                                 <StackPanel x:Name="UseAutomaticDnsInUseMark" Style="{StaticResource DnsGuardianInUseMarkStyle}" Visibility="Collapsed">
@@ -761,7 +776,7 @@
                         <controls:PageLinkCard
                             x:Name="DnsSettingsStayCard"
                             Header="Your DNS settings stay in Windows"
-                            Description="They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use automatic DNS."
+                            Description="They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use Windows Defaults."
                             
                             Tag="ChangeDns"
                             Chosen="OnPageLinkClicked">

@@ -318,7 +318,7 @@ public static class DnsExplainer
 
         if (canUserImproveOwnConnection)
         {
-            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open DNS options and choose Automatic, sign in, and check again.");
+            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open DNS options and choose Use Windows Defaults, sign in, and check again.");
         }
 
         if (isVpnWithoutEncryptionSettingActive)
