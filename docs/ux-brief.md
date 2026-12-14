@@ -2666,10 +2666,18 @@ section holds.
 
 100. **A breadcrumb that does not fit is drawn smaller (owner, 2026-12-14).**
     - In the size of a page title (28 units) where all its steps fit.
-    - Where they do not: the whole breadcrumb smaller, just enough to fit, down to half
-      (the size of body text) and no further.
-    - Only at half size are the earlier steps folded into "...". The last step, the
+    - Where they do not: the whole breadcrumb smaller, just enough to fit, down to the
+      size of body text and no further. That is half its size at Text size 100% and
+      about seven tenths at 200%, because Windows enlarges large text less.
+    - Only at that size are the earlier steps folded into "...". The last step, the
       page's name, is never cut.
+
+101. **From the pre-check on build 0.1.1202.0 (2026-12-14).**
+    - After a change of Text size the page has the window's new size, as after every
+      resize the app makes.
+    - A question's words scroll where the question is taller than the window allows;
+      none is cut.
+    - Between the middle dot and `History`: one space.
 
 ### Wording from the mock-ups
 
