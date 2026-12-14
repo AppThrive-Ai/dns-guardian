@@ -1046,11 +1046,12 @@ public sealed partial class MainWindow : Window
     /// the last input to have been the keyboard, which it does at start, before any
     /// input at all. So the kind of focus is chosen here.
     /// </remarks>
-    /// <returns>True when the control took the focus.</returns>
-    private bool MoveFocusTo(Control control)
+    private void MoveFocusTo(Control control)
     {
-        return control.XamlRoot is not null
-            && control.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
+        if (control.XamlRoot is not null)
+        {
+            control.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
+        }
     }
 
     private void OnPageLinkClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -1465,9 +1466,16 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void FocusCheckAgainWhenHomeIsShown()
     {
-        if (isFocusOwedToCheckAgain && currentPage == AppPage.Home && CheckAgainButton.IsLoaded && CheckAgainButton.IsEnabled)
+        if (isFocusOwedToCheckAgain
+            && currentPage == AppPage.Home
+            && CheckAgainButton.IsLoaded
+            && CheckAgainButton.IsEnabled
+            && CheckAgainButton.XamlRoot is not null)
         {
-            isFocusOwedToCheckAgain = !MoveFocusTo(CheckAgainButton);
+            // Owed no longer from the moment it is asked for, whatever Windows answers:
+            // a later load of the button must never move the focus again.
+            isFocusOwedToCheckAgain = false;
+            MoveFocusTo(CheckAgainButton);
         }
     }
 
