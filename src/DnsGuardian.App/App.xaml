@@ -68,6 +68,7 @@
                     <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                     <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
+                    <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <!--
@@ -99,6 +100,7 @@
                     <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                     <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
+                    <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <StaticResource x:Key="DnsGuardianStateSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
@@ -115,6 +117,14 @@
                         Recommended and the words In use still mark them.
                     -->
                     <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                    <!--
+                        A card the app frames itself takes the frame Windows' own card
+                        control has in a contrast theme, the color of a button's text.
+                        With Windows' color for a card's stroke, Home's card with the
+                        path was framed white beside yellow cards (Night sky, acceptance
+                        run on build 0.1.1197.0, draft 42).
+                    -->
+                    <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -149,7 +159,7 @@
             <!-- A card: a block that belongs together, set off from the page by a quiet surface. -->
             <Style x:Key="DnsGuardianCardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianCardBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
                 <Setter Property="Padding" Value="{StaticResource DnsGuardianCardPadding}" />
@@ -181,12 +191,34 @@
                 an explanation; it never changes a setting. The underline stays because
                 color alone must not be what marks a link.
             -->
-            <Style TargetType="HyperlinkButton" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}">
+            <Style x:Key="DnsGuardianLinkStyle" TargetType="HyperlinkButton" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}">
                 <Setter Property="ContentTemplate">
                     <Setter.Value>
                         <DataTemplate>
                             <!-- The link itself carries the name; its text is not a second item for a screen reader. -->
                             <TextBlock Text="{Binding}" TextDecorations="Underline" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--
+                Every link takes it without asking. It also has a name, for links made
+                in code that stand inside a card's description: the card control has a
+                style of its own for links there, which would take this one's place.
+            -->
+            <Style TargetType="HyperlinkButton" BasedOn="{StaticResource DnsGuardianLinkStyle}" />
+
+            <!--
+                The button of a question the app asks ("Use Windows Defaults"): its name
+                wraps where the button is narrower than the name, at a large Text size in
+                a narrow window. Given by MainWindow.ShowQuestionAsync.
+            -->
+            <Style x:Key="DnsGuardianQuestionButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <!-- The button itself carries the name; its text is not a second item for a screen reader. -->
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>

@@ -371,17 +371,33 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="HeaderSmallLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Top" Margin="0,4,0,0" />
-                                    <Button x:Name="CheckAgainButton" Grid.Column="1" Click="OnCheckAgainClicked" AccessKey="C" KeyTipPlacementMode="Right" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-4" VerticalAlignment="Top" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button>
+                                    <!--
+                                        The button's middle stays on the middle of the first line's
+                                        letters at every Text size: the text that is not drawn has
+                                        that line's height, and the button is centered on it. Set
+                                        at the top instead, the button stood 7.5 pixels above the
+                                        middle at Text size 200% (acceptance run on build 0.1.1197.0).
+                                    -->
+                                    <Grid Grid.Column="1" VerticalAlignment="Top">
+                                        <TextBlock Text="X" FontSize="12" Margin="0,4,0,0" Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+                                        <Button x:Name="CheckAgainButton" Click="OnCheckAgainClicked" AccessKey="C" KeyTipPlacementMode="Right" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-4" VerticalAlignment="Center" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button>
+                                    </Grid>
                                 </Grid>
-                                <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Bottom" />
-                                    <!-- The space after the middle dot is the link's margin: a space at the end of a text takes no room. -->
-                                    <HyperlinkButton x:Name="HistoryLink" Grid.Column="1" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" Margin="4,0,0,0" MinHeight="0" MinWidth="0" BorderThickness="0" VerticalAlignment="Bottom" AllowFocusOnInteraction="False" />
-                                </Grid>
+                                <!--
+                                    The latest change wraps and is centered as text, and History
+                                    stands at its end (Controls/TextWithLinkAtItsEndPanel): the
+                                    text's last run keeps the link's room, in no color, after a
+                                    space that does not break. The contrast themes would draw
+                                    that run in the theme's text color, whatever it asks for;
+                                    HighContrastAdjustment="None" leaves it undrawn, and the
+                                    line's own color is the theme's there in any case. The
+                                    words and the room are set in code (ShowCheckedAndLastChange),
+                                    which also names the line for a screen reader without the room.
+                                -->
+                                <controls:TextWithLinkAtItsEndPanel x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
+                                    <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
+                                    <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" />
+                                </controls:TextWithLinkAtItsEndPanel>
                             </StackPanel>
                         </StackPanel>
                     </Border>

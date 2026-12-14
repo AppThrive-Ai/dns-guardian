@@ -500,6 +500,16 @@ public static class LookupPathDescriber
             });
         }
 
+        // Without Internet access and without one connection to draw, there is no
+        // path, and nothing to say of one: Home then shows its card Details in the
+        // path's place. The sentence "Not checked without Internet access." stood
+        // there alone under an empty drawing, with every adapter off (acceptance run
+        // on build 0.1.1197.0, draft 43).
+        if (lines.Count == 0 && !hasInternetAccess)
+        {
+            return new LookupPathStrip([], 0, [], string.Empty);
+        }
+
         List<LookupPathLine> linesShown = lines.Take(LookupPathStrip.MostLinesShown).ToList();
         List<string> explainer;
         string spokenExplainer;

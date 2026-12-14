@@ -413,9 +413,22 @@ public sealed partial class MainWindow : Window
         // name and its Tab stop away (seen on build 0.1.1196.0 after a return to
         // Home: the page had the focus, unnamed). What counts is where the focus is
         // when the event arrives.
-        Content.GotFocus += (_, _) =>
+        //
+        // The content is held here and the window is not asked for it again: one
+        // more GotFocus arrives after the window has closed for Exit, and a closed
+        // window answers every question about itself with an error (0x800710DD,
+        // as in decision 123). That ended the app as a crash on Exit from the
+        // notification area's menu (acceptance run on build 0.1.1197.0, 2 guests;
+        // 6 of 6 on the developer's PC).
+        UIElement contentThatHearsOfTheFocus = Content;
+        contentThatHearsOfTheFocus.GotFocus += (_, _) =>
         {
-            if (Content.XamlRoot is XamlRoot xamlRoot && !ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), PageScrollViewer))
+            if (isExiting)
+            {
+                return;
+            }
+
+            if (contentThatHearsOfTheFocus.XamlRoot is XamlRoot xamlRoot && !ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), PageScrollViewer))
             {
                 PageScrollViewer.IsTabStop = false;
 
@@ -424,6 +437,9 @@ public sealed partial class MainWindow : Window
             }
         };
         Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
+
+        // An ordinary handler: it hears only a press that no control took for itself.
+        PageScrollViewer.PointerPressed += OnPointerPressedOnNoControlOfThePage;
 
         // A screen reader reads each action's sentence with its button.
         AutomationProperties.GetDescribedBy(UseQuad9Button).Add(UseQuad9SentenceText);
@@ -1141,6 +1157,45 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
+    /// A press on a part of the page that is no control, such as a margin or the room
+    /// under the last card: the page itself takes the keyboard focus, so that no
+    /// control keeps it and its rectangle.
+    /// </summary>
+    /// <remarks>
+    /// Windows does this by itself for a scrolling area that is a Tab stop. The page
+    /// is one only while it holds the focus (see the window's GotFocus handler), so
+    /// with a control focused such a press left the focus and its rectangle on that
+    /// control (acceptance run on build 0.1.1197.0, draft 40; on build 0.1.1190.0
+    /// the page took it). A text that can be selected, and a text with a link in
+    /// it, deal with a press themselves and are left alone.
+    /// </remarks>
+    private void OnPointerPressedOnNoControlOfThePage(object sender, PointerRoutedEventArgs pointerEventArguments)
+    {
+        if (isExiting
+            || PageScrollViewer.XamlRoot is not XamlRoot xamlRoot
+            || !pointerEventArguments.GetCurrentPoint(PageScrollViewer).Properties.IsLeftButtonPressed
+            || ReferenceEquals(FocusManager.GetFocusedElement(xamlRoot), PageScrollViewer))
+        {
+            return;
+        }
+
+        for (DependencyObject? element = pointerEventArguments.OriginalSource as DependencyObject;
+            element is not null && !ReferenceEquals(element, PageScrollViewer);
+            element = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element))
+        {
+            bool doesItDealWithThePressItself = element is TextBlock { IsTextSelectionEnabled: true }
+                or RichTextBlock { IsTextSelectionEnabled: true }
+                || (element is TextBlock textWithInlines && textWithInlines.Inlines.Any(inline => inline is Microsoft.UI.Xaml.Documents.Hyperlink));
+            if (doesItDealWithThePressItself)
+            {
+                return;
+            }
+        }
+
+        RestFocusOnThePage(isHomeShown: currentPage == AppPage.Home);
+    }
+
+    /// <summary>
     /// Moves the keyboard focus to a control. The focus rectangle is drawn only when the
     /// person last used the keyboard; otherwise the control has the focus without it.
     /// </summary>
@@ -1778,14 +1833,28 @@ public sealed partial class MainWindow : Window
         const int MostCharactersShownOpen = 600;
         bool isLong = blocks.Sum(block => block.Text.Length) > MostCharactersShownOpen;
         return isLong
-            ? new Expander
-            {
-                Header = title,
-                Content = CreateNoticesText(blocks, isSecondary: false),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-            }
+            ? CreateNoticesCardThatOpens(title, blocks)
             : new CommunityToolkit.WinUI.Controls.SettingsCard { Header = title, Description = CreateNoticesText(blocks, isSecondary: true) };
+    }
+
+    private static Expander CreateNoticesCardThatOpens(string title, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    {
+        // The title is a text that wraps. Given as plain words it stood on one line
+        // and was cut where the card ended: five titles at Text size 200% in the
+        // smallest window (acceptance runs on builds 0.1.1189.0 and 0.1.1197.0, draft
+        // 38). The card is then named in so many words, and the text is not a second
+        // item for a screen reader.
+        TextBlock titleText = new() { Text = title, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAccessibilityView(titleText, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Expander card = new()
+        {
+            Header = titleText,
+            Content = CreateNoticesText(blocks, isSecondary: false),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+        AutomationProperties.SetName(card, title);
+        return card;
     }
 
     /// <summary>
@@ -1813,8 +1882,13 @@ public sealed partial class MainWindow : Window
                 Controls.WrappingRowPanel links = new() { Spacing = 16 };
                 foreach (DnsGuardian.Core.About.NoticesSpan span in spansOfBlock.Where(span => span.LinkAddress is not null))
                 {
+                    // The app's link style by name. Inside a card's description the
+                    // card's own style for links took its place: there the links were
+                    // not underlined, and a long one was cut where the card ended
+                    // instead of wrapping (acceptance run on build 0.1.1197.0, draft 45).
                     HyperlinkButton link = new()
                     {
+                        Style = (Style)Application.Current.Resources["DnsGuardianLinkStyle"],
                         Content = span.Text,
                         NavigateUri = span.LinkAddress,
                         Padding = new Thickness(0),
@@ -2283,7 +2357,14 @@ public sealed partial class MainWindow : Window
         DetailsHomeCard.Visibility = Visibility.Collapsed;
         if (strip.Lines.Count == 0 && strip.Explainer.Count == 0)
         {
-            // Before the first reading there is no path to draw; Details is still reached.
+            // Before the first reading, and with every adapter off, there is no path
+            // to draw; Details is still reached. The card with the path goes: when it
+            // has the keyboard focus the page takes it first (decision 158 b).
+            if (homeStripCard is not null)
+            {
+                RestFocusOnThePageIfItIsIn(homeStripCard);
+            }
+
             HomeConnectionCardsPanel.Children.Clear();
             DetailsHomeCard.Visibility = Visibility.Visible;
             return;
@@ -3763,7 +3844,15 @@ public sealed partial class MainWindow : Window
         // the words before it when the line wraps.
         const char spaceThatDoesNotBreak = (char)0x00A0;
         const char middleDot = (char)0x00B7;
-        HeaderLastChangeLine.Text = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}";
+        string latestChangeWords = $"{HomeDescriber.DescribeLastChangeOnHome(latestChange, now, CultureInfo.CurrentCulture)}{spaceThatDoesNotBreak}{middleDot}";
+        HeaderLastChangeWords.Text = latestChangeWords;
+
+        // The line's last run only keeps room for the link, which stands over it
+        // (MainWindow.xaml): the link's own words after a space that does not break,
+        // so the link is never alone at the start of a line. A screen reader is given
+        // the line's words without it, as before.
+        HeaderLastChangeRoomForTheLink.Text = $"{spaceThatDoesNotBreak}{HistoryLink.Content}";
+        AutomationProperties.SetName(HeaderLastChangeLine, latestChangeWords);
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }
 
@@ -4639,6 +4728,11 @@ public sealed partial class MainWindow : Window
     {
         dialog.DefaultButton = ContentDialogButton.Close;
         dialog.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("ms-appx:///DialogButtonResources.xaml") });
+
+        // The question's own button wraps its name where the button is narrower than
+        // the name: at Text size 200% in the smallest window "Use Windows Defaults"
+        // was cut to "Use Windows D" (acceptance run on build 0.1.1189.0, draft 39).
+        dialog.PrimaryButtonStyle = (Style)Application.Current.Resources["DnsGuardianQuestionButtonStyle"];
         if (Content is FrameworkElement windowContent)
         {
             dialog.RequestedTheme = windowContent.ActualTheme;

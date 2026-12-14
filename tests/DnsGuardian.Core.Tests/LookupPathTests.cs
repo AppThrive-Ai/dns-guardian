@@ -176,6 +176,17 @@ public sealed class LookupPathTests
         Assert.Equal("Not checked without Internet access.", strip.Sentence);
     }
 
+    [Fact]
+    public void WithoutInternetAccessAndWithoutAConnection_ThereIsNoPathAndNoSentence()
+    {
+        // Every adapter off. Home shows its card Details where the path would be.
+        LookupPathStrip strip = Describe([], testReport: null, connectivityLevel: WindowsConnectivityLevel.None);
+
+        Assert.Empty(strip.Lines);
+        Assert.Empty(strip.Explainer);
+        Assert.Equal(string.Empty, strip.SpokenSentence);
+    }
+
     // ---- Several paths: numbered rows (request 16) -----------------------------------------
 
     [Fact]
