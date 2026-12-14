@@ -2639,6 +2639,21 @@ section holds.
       itself holds the focus; with a control focused it has no name.
     - Home's cards `DNS options`, `Preferences` and `About` stay cards.
 
+98. **From the pre-check on build 0.1.1197.0 (2026-12-14).**
+    - The line of the latest change wraps as text and each of its lines is centered;
+      `History` follows the middle dot and a space on the last line and is never alone
+      at the start of a line. `Check again` stays on the middle of the first line of
+      "Checked today at …" at every Text size.
+    - A click on a part of a page that is no control gives the page the focus: no
+      control keeps it or its rectangle.
+    - In a contrast theme every card has the same frame, the color of a button's text.
+    - Without Internet access and without a connection, the card `Details` stands in
+      the path's place, inside the same frame, with the two lines under it.
+    - Third-party licenses: every link is underlined and wraps where it is wider than
+      its card; the titles of the cards that open wrap.
+    - The app's questions: the button that carries the choice wraps its name where it
+      is narrower than the name.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

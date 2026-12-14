@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- From the pre-check on build 0.1.1197.0 (decision 164): `Exit` in the notification area's menu no longer ends the app as a crash (it did on that build whenever the window was open); a click on an empty part of a page takes the focus off a control again; a long "Last change" line wraps centered, with `History` at its end; in a contrast theme the card with the path has the frame of the other cards; with every adapter off Home shows its card `Details` where the path was; on Third-party licenses every link is underlined and a long one wraps, and the titles of the cards that open wrap; in the app's questions a button's name wraps where it does not fit; `Check again` stays on the middle of its line at a large Text size.
 - Details has a `DNS options` card, so the choices are one step from the explanation; with a screen reader, "Dashboard" is said only when the page of Home itself has the focus (owner decision 163).
 - **Home regrouped (owner decision 161).** The header is the state's mark, the state and one sentence. "Checked today at …" with `Check again`, and the latest change with the link `History`, now stand centered in the card with the path, under the drawing. Tab reaches them after the path.
 - The page of Home is a Tab stop only while it holds the focus, so that Tab from Home's last card goes on to the first control (decision 160).
