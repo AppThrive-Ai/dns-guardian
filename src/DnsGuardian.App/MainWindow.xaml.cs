@@ -844,7 +844,13 @@ public sealed partial class MainWindow : Window
         // Home is shown with no control holding the keyboard focus (owner, 2026-12-14,
         // decision 146). Before Back is hidden: Windows moves the focus by itself when
         // the control that has it goes, and then chooses a control.
-        if (isHome)
+        //
+        // The same when a page is opened from Home. Back is not shown yet, and the
+        // card that was chosen goes with Home. For the moment until Back is there the
+        // focus rests on the page, as it did while the page was always a Tab stop
+        // (one focus event on the page, then Back: pre-check of build 0.1.1192.0);
+        // left to Windows it would now fall on the first control of the page that opens.
+        if (isHome || pageLeft == AppPage.Home)
         {
             RestFocusOnThePage();
         }
