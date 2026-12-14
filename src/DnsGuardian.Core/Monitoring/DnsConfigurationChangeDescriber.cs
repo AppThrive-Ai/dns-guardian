@@ -132,7 +132,14 @@ public sealed record DnsChangeListRow(
                 ? string.Empty
                 : EndWithOneFullStop($" From {SayServers(ServersBefore, AddressesBefore)}, {SayWithCommas(SettingsBefore ?? string.Empty)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesBefore)}");
             string whatHappened = WhatHappened is null ? string.Empty : $" {WhatHappened}";
-            return summary + before + EndWithOneFullStop($" To {SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}") + whatHappened;
+
+            // A connection first seen changed from nothing, so its servers are listed
+            // plainly: "To IPv4 DNS servers: …" said "to" of nothing (acceptance run on
+            // build 0.1.1169.0, point FU). Every other row tells of a change, and keeps
+            // "To", also where what was there before is not listed.
+            bool isConnectionFirstSeen = Headline is null && AddressesBefore is null;
+            string to = isConnectionFirstSeen ? string.Empty : "To ";
+            return summary + before + EndWithOneFullStop($" {to}{SayServers(ServersAfter, AddressesAfter)}, {SayWithCommas(SettingsAfter)}{SayDnsOverHttpsAddresses(DnsOverHttpsAddressesAfter)}") + whatHappened;
         }
     }
 

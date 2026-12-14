@@ -2370,6 +2370,26 @@ section holds.
     line it can be selected and copied, and it is read from the package, not typed.
     The same words begin the build line on Technical details, which is unchanged.
 
+78. **The keyboard focus is not moved while Home is open (2026-12-13; point FS of the
+    run on build 0.1.1169.0).** Home puts the focus on `Check again` when Home is
+    shown: at start, on coming back from a page, when the window is opened. After that
+    a new reading leaves the focus where the person put it, whatever caused the
+    reading. Before, every reading moved it to `Check again`.
+    - The card with the path is one control for as long as there is a path to draw; a
+      reading replaces its drawing and what a screen reader is told of it
+      (`FullDescription`). A screen reader does not say the card anew when its words
+      change; the state's name and sentence are still announced once per change of
+      state, and the card can be read again at any time.
+    - When the control that has the focus is itself taken away by a reading (the card
+      with `Use Quad9` once DNS is secured), Windows moves the focus to the next
+      control, as it does anywhere.
+    - A click in the empty part of the line "Last change … · History" does nothing; only
+      the word `History` is the link (point FX a). The same for `Try another browser`.
+    - History, a connection first seen, for a screen reader: "Ethernet 2, first seen:
+      Your router. IPv4 DNS servers: <address>, provided by the network, No
+      encryption." without "To" before the servers (point FU). A change still says
+      "From … To …".
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

@@ -161,7 +161,11 @@
                                 and under it the latest change DNS Guardian saw, short, with the
                                 link to the History page. Check again is where the keyboard focus
                                 starts, never on a button that changes DNS; the link is reached
-                                after it. The texts are set in code (ShowCheckedAndLastChange);
+                                after it. The second line is only as wide as its words, and a
+                                piece of text of no width follows the link: Windows takes a
+                                click in the empty part of a line for a click on the text
+                                nearest to it, so a click far to the right of "History" opened
+                                History (acceptance run on build 0.1.1169.0, point FX a). The texts are set in code (ShowCheckedAndLastChange);
                                 spaces that do not break keep the link with the words before it.
                                 The button's lower margin lowers it to the middle of the text:
                                 Windows sets an element in a line of text on the line's baseline.
@@ -175,7 +179,7 @@
                                 (on build 0.1.1141.0 Alt+C did nothing). The line passes it on.
                             -->
                             <RichTextBlock x:Name="HeaderSmallLine" AccessKey="C" AccessKeyInvoked="OnCheckAgainAccessKeyInvoked" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,2,0,0"><Paragraph><Run x:Name="CheckedRun" /><InlineUIContainer><Button x:Name="CheckAgainButton" Click="OnCheckAgainClicked" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-7" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button></InlineUIContainer></Paragraph></RichTextBlock>
-                            <RichTextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,5,0,0"><Paragraph><Run x:Name="LastChangeRun" /><Hyperlink x:Name="HistoryLink" Click="OnHistoryLinkClicked" AutomationProperties.Name="History">History</Hyperlink></Paragraph></RichTextBlock>
+                            <RichTextBlock x:Name="HeaderLastChangeLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,5,0,0" HorizontalAlignment="Left"><Paragraph><Run x:Name="LastChangeRun" /><Hyperlink x:Name="HistoryLink" Click="OnHistoryLinkClicked" AutomationProperties.Name="History">History</Hyperlink><Run Text="&#x200B;" /></Paragraph></RichTextBlock>
                         </StackPanel>
 
                         <StackPanel x:Name="HomeActionLinesPanel" Grid.Row="1" Grid.Column="1">
@@ -447,7 +451,7 @@
                                     <TextBlock TextWrapping="Wrap"><Hyperlink x:Name="Quad9CheckPageLink" Click="OnQuad9CheckPageLinkClicked" AutomationProperties.Name="See Quad9's own check page">See Quad9's own check page</Hyperlink><Run x:Name="Quad9CheckPageOpensInRun" /></TextBlock>
                                     <TextBlock x:Name="Quad9CheckPageCautionText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" />
                                     <!-- The same address through Windows' own Open with chooser, so that browsers set up differently can each be tried. -->
-                                    <TextBlock x:Name="TryAnotherBrowserText" TextWrapping="Wrap"><Hyperlink x:Name="TryAnotherBrowserLink" Click="OnTryAnotherBrowserLinkClicked" AutomationProperties.Name="Try another browser">Try another browser</Hyperlink></TextBlock>
+                                    <TextBlock x:Name="TryAnotherBrowserText" TextWrapping="Wrap" HorizontalAlignment="Left"><Hyperlink x:Name="TryAnotherBrowserLink" Click="OnTryAnotherBrowserLinkClicked" AutomationProperties.Name="Try another browser">Try another browser</Hyperlink><Run Text="&#x200B;" /></TextBlock>
                                     <TextBlock x:Name="Quad9CheckPageWhatANoMeansText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" />
                                 </StackPanel>
                             </StackPanel>

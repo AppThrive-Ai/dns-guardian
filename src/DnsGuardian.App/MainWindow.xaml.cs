@@ -863,9 +863,10 @@ public sealed partial class MainWindow : Window
 
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
 
+        isFocusOwedToCheckAgain = isHome;
         if (isHome)
         {
-            MoveFocusTo(CheckAgainButton);
+            FocusCheckAgainWhenHomeIsShown();
         }
         else
         {
@@ -1045,12 +1046,11 @@ public sealed partial class MainWindow : Window
     /// the last input to have been the keyboard, which it does at start, before any
     /// input at all. So the kind of focus is chosen here.
     /// </remarks>
-    private void MoveFocusTo(Control control)
+    /// <returns>True when the control took the focus.</returns>
+    private bool MoveFocusTo(Control control)
     {
-        if (control.XamlRoot is not null)
-        {
-            control.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
-        }
+        return control.XamlRoot is not null
+            && control.Focus(wasLastInputFromKeyboard ? FocusState.Keyboard : FocusState.Pointer);
     }
 
     private void OnPageLinkClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -1444,15 +1444,30 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts the keyboard focus on Check again when Home is the page shown. At start the
+    /// True from the moment Home is shown until Check again has taken the keyboard
+    /// focus for that showing. Home is the page shown at start.
+    /// </summary>
+    private bool isFocusOwedToCheckAgain = true;
+
+    /// <summary>
+    /// Puts the keyboard focus on Check again when Home has just been shown. At start the
     /// button may not be loaded yet, or not yet available; this is called again when it is
     /// (on build 0.1.1078.0 focus was left on the first link of the page instead).
     /// </summary>
+    /// <remarks>
+    /// Once per showing of Home, and never after that. The button stands inside a line
+    /// of text, and Windows loads it again whenever the words of that line change,
+    /// which they do at every reading. Without the limit every reading made while Home
+    /// was open took the keyboard focus from wherever the person had put it: a screen
+    /// reader's user on the card with the path was moved to Check again when DNS was
+    /// changed in Windows Settings or a VPN connected (acceptance run on build
+    /// 0.1.1169.0, point FS).
+    /// </remarks>
     private void FocusCheckAgainWhenHomeIsShown()
     {
-        if (currentPage == AppPage.Home && CheckAgainButton.IsLoaded && CheckAgainButton.IsEnabled)
+        if (isFocusOwedToCheckAgain && currentPage == AppPage.Home && CheckAgainButton.IsLoaded && CheckAgainButton.IsEnabled)
         {
-            MoveFocusTo(CheckAgainButton);
+            isFocusOwedToCheckAgain = !MoveFocusTo(CheckAgainButton);
         }
     }
 
@@ -1871,12 +1886,12 @@ public sealed partial class MainWindow : Window
         string testedAt = quad9TestedAt?.ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
         LookupPathStrip strip = LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestRunning);
 
-        HomeConnectionCardsPanel.Children.Clear();
         HomeConnectionCardsPanel.Margin = new Thickness(0);
         DetailsHomeCard.Visibility = Visibility.Collapsed;
         if (strip.Lines.Count == 0 && strip.Explainer.Count == 0)
         {
             // Before the first reading there is no path to draw; Details is still reached.
+            HomeConnectionCardsPanel.Children.Clear();
             DetailsHomeCard.Visibility = Visibility.Visible;
             return;
         }
@@ -1933,22 +1948,33 @@ public sealed partial class MainWindow : Window
             }
         };
 
-        Controls.PageLinkCard stripCard = new()
+        // The card itself is made once and kept; a reading replaces what it shows and
+        // what a screen reader is told of it. Made anew at every reading, the card
+        // that had the keyboard focus was taken away with it, and the focus went
+        // elsewhere on the page (acceptance run on build 0.1.1169.0, point FS).
+        if (homeStripCard is null)
         {
-            Header = stripContent,
-            Tag = nameof(AppPage.Details),
-        };
-        stripCard.Chosen += OnPageLinkClicked;
-        // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
-        AutomationProperties.SetName(stripCard, "Details: the path a lookup takes");
-        AutomationProperties.SetFullDescription(stripCard, strip.SpokenSentence);
+            homeStripCard = new Controls.PageLinkCard { Tag = nameof(AppPage.Details) };
+            homeStripCard.Chosen += OnPageLinkClicked;
+            // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
+            AutomationProperties.SetName(homeStripCard, "Details: the path a lookup takes");
+        }
 
         // One element for a screen reader: every text inside is hidden from it, and
         // the card's description says all of them (seen in build 0.1.1121.0: the
         // stops' names were read as texts of their own).
         HideTextsFromScreenReader(stripContent);
-        HomeConnectionCardsPanel.Children.Add(stripCard);
+        homeStripCard.Header = stripContent;
+        AutomationProperties.SetFullDescription(homeStripCard, strip.SpokenSentence);
+        if (!HomeConnectionCardsPanel.Children.Contains(homeStripCard))
+        {
+            HomeConnectionCardsPanel.Children.Clear();
+            HomeConnectionCardsPanel.Children.Add(homeStripCard);
+        }
     }
+
+    /// <summary>Home's card with the path a lookup takes, once there has been a path to draw.</summary>
+    private Controls.PageLinkCard? homeStripCard;
 
     /// <summary>Hides every text under an element from a screen reader, which is given the same words another way.</summary>
     private static void HideTextsFromScreenReader(DependencyObject parent)
