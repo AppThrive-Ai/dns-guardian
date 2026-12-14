@@ -395,9 +395,24 @@ public sealed partial class MainWindow : Window
             if (keyEventArguments.Key == global::Windows.System.VirtualKey.Tab)
             {
                 tabKeyWentDownAtTick = Environment.TickCount64;
-                wasShiftDownWithTab = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(global::Windows.System.VirtualKey.Shift).HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
             }
         }), handledEventsToo: true);
+
+        // The page is a Tab stop only while it holds the focus (RestFocusOnThePage).
+        // As soon as anything else in the window has the focus it is none, so that
+        // Tab can never arrive on it: the Tab that goes round from the window's last
+        // control is given back by Windows at the first Tab stop, and that was the
+        // page (drafts 32; 3 of 3 on builds 0.1.1179.0, 0.1.1189.0 and 0.1.1192.0).
+        // Windows' giving back could not be sent on from there: two builds tried.
+        // GotFocus comes up to the window's content from every control in it, the
+        // title bar's Back included; nothing can mark it as handled on the way.
+        Content.GotFocus += (_, routedEventArguments) =>
+        {
+            if (!ReferenceEquals(routedEventArguments.OriginalSource, PageScrollViewer))
+            {
+                PageScrollViewer.IsTabStop = false;
+            }
+        };
         Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
 
         // A screen reader reads each action's sentence with its button.
@@ -974,22 +989,25 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        // The control a Tab is being passed on to (OnPageScrollViewerGettingFocus) was
-        // chosen by the person's key, not by Windows. Handing the focus on is a new
-        // move, which comes here from no device and in no direction, as Windows' own
-        // choice does: on build 0.1.1189.0 it was sent back to the page, and the Tab
-        // that goes round Home still stopped there (draft 32, 3 of 3).
-        bool isTabBeingPassedOn = ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, elementTabIsBeingPassedOnTo)
-            || Environment.TickCount64 - tabKeyWentDownAtTick < LongestTimeFromTabKeyToItsMoveInMilliseconds;
+        // A move that follows the Tab key at once is the person's, also where Windows
+        // carries it out: the Tab that goes round from Home's last control arrives on
+        // Check again with nothing that tells it from Windows' own choice but the key.
+        bool wasTheMoveMadeWithTab = Environment.TickCount64 - tabKeyWentDownAtTick < LongestTimeFromTabKeyToItsMoveInMilliseconds;
         bool isWindowsChoosingByItself = currentPage == AppPage.Home
-            && !isTabBeingPassedOn
+            && !wasTheMoveMadeWithTab
             && gettingFocusEventArguments.InputDevice == FocusInputDeviceKind.None
             && gettingFocusEventArguments.Direction == FocusNavigationDirection.None
             && !IsShownAndAvailable(gettingFocusEventArguments.OldFocusedElement)
             && !ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, lastElementFocusedInThePages);
         if (isWindowsChoosingByItself)
         {
-            gettingFocusEventArguments.TrySetNewFocusedElement(PageScrollViewer);
+            // The page can take the focus only as a Tab stop. If Windows does not
+            // let the move be sent there, the page is none again at once.
+            PageScrollViewer.IsTabStop = true;
+            if (!gettingFocusEventArguments.TrySetNewFocusedElement(PageScrollViewer))
+            {
+                PageScrollViewer.IsTabStop = false;
+            }
         }
     }
 
@@ -1541,77 +1559,32 @@ public sealed partial class MainWindow : Window
     /// The focus has to be somewhere. Left to itself, Windows puts it on the first
     /// control of the page, which on Home is Check again (seen on build 0.1.1175.0),
     /// whenever a window opens or the control that had the focus goes. The page's
-    /// scroll viewer can take the focus for this reason only; Tab and Shift+Tab pass
-    /// over it (<see cref="OnPageScrollViewerGettingFocus"/>).
+    /// scroll viewer can take the focus for this reason only. It is a Tab stop while
+    /// it holds the focus and at no other time (see the window's GotFocus handler),
+    /// so Tab leaves it for the first control and never arrives on it.
     /// </remarks>
     private void RestFocusOnThePage()
     {
         if (PageScrollViewer.XamlRoot is not null)
         {
+            PageScrollViewer.IsTabStop = true;
             PageScrollViewer.Focus(FocusState.Programmatic);
         }
     }
 
-    /// <summary>
-    /// Tab and Shift+Tab do not stop on the page itself: where one would, the focus
-    /// goes on to the control the person would have reached without that stop.
-    /// </summary>
-    /// <remarks>
-    /// Only for a move made with Tab. A move Windows makes by itself, and
-    /// <see cref="RestFocusOnThePage"/>, stay on the page. A Tab from one control to the
-    /// next comes with the keyboard as its device and a direction. The Tab that goes
-    /// round from the window's last control comes with neither: the focus leaves the
-    /// window's content and Windows gives it back at the start (on build 0.1.1179.0 it
-    /// stopped on the page there, draft 32). It is known by the Tab key having gone
-    /// down a moment before.
-    /// </remarks>
-    private void OnPageScrollViewerGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
-    {
-        // A direction alone is enough: only Tab and Shift+Tab move the focus "next" or
-        // "previous", whatever device Windows names for the move.
-        bool isOneTabStepWithItsDirection = gettingFocusEventArguments.Direction is FocusNavigationDirection.Next or FocusNavigationDirection.Previous;
-        bool didTheTabKeyJustGoDown = Environment.TickCount64 - tabKeyWentDownAtTick < LongestTimeFromTabKeyToItsMoveInMilliseconds;
-        if (!ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, PageScrollViewer) || !(isOneTabStepWithItsDirection || didTheTabKeyJustGoDown))
-        {
-            return;
-        }
-
-        bool isGoingForwards = isOneTabStepWithItsDirection
-            ? gettingFocusEventArguments.Direction == FocusNavigationDirection.Next
-            : !wasShiftDownWithTab;
-
-        // Forwards: into the page. Backwards: to what stands before the page, which is
-        // Back in the title bar where it is shown, and otherwise round to the page's end.
-        DependencyObject? whereTabGoesOn = isGoingForwards
-            ? FocusManager.FindFirstFocusableElement(PagesPanel)
-            : FocusManager.FindLastFocusableElement(AppTitleBar) ?? FocusManager.FindLastFocusableElement(PagesPanel);
-        if (whereTabGoesOn is not null)
-        {
-            // Noted first: the move to that control passes OnPagesGettingFocus.
-            elementTabIsBeingPassedOnTo = whereTabGoesOn;
-            gettingFocusEventArguments.TrySetNewFocusedElement(whereTabGoesOn);
-        }
-    }
-
-    // When the Tab key last went down, and whether Shift was down with it: for the Tab
-    // that goes round the window (OnPageScrollViewerGettingFocus). The focus moves
-    // while the key is being handled; half a second is far longer than that takes and
-    // far shorter than the time to a move the person did not make with that key.
+    // When the Tab key last went down. A move of the focus that follows it within
+    // half a second was made with that key, and is never taken for a choice Windows
+    // made by itself (OnPagesGettingFocus): half a second is far longer than the move
+    // takes and far shorter than the time to a move the person did not make with it.
     private const long LongestTimeFromTabKeyToItsMoveInMilliseconds = 500;
     private long tabKeyWentDownAtTick = long.MinValue / 2;
-    private bool wasShiftDownWithTab;
 
     // The control in the pages that last took the keyboard focus, by whatever means.
     private DependencyObject? lastElementFocusedInThePages;
 
-    // The control a Tab that would have stopped on the page is being passed on to,
-    // until the focus has arrived somewhere (OnPageScrollViewerGettingFocus).
-    private DependencyObject? elementTabIsBeingPassedOnTo;
-
     private void OnPagesGotFocus(object sender, RoutedEventArgs routedEventArguments)
     {
         lastElementFocusedInThePages = routedEventArguments.OriginalSource as DependencyObject;
-        elementTabIsBeingPassedOnTo = null;
     }
 
     /// <summary>
@@ -1624,7 +1597,6 @@ public sealed partial class MainWindow : Window
         if (ReferenceEquals(routedEventArguments.OriginalSource, PageScrollViewer))
         {
             lastElementFocusedInThePages = null;
-            elementTabIsBeingPassedOnTo = null;
         }
     }
 

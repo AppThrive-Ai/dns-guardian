@@ -43,13 +43,13 @@
 
             The scroll viewer can hold the keyboard focus, and holds it when Home is
             shown, so that no control does (owner, 2026-12-14, decision 146). Nothing is
-            drawn for it, and Tab and Shift+Tab pass over it
-            (OnPageScrollViewerGettingFocus). On Home it is named "Dashboard", so
+            drawn for it. It is a Tab stop only while it holds the focus (set in
+            code), so that Tab never arrives on it. On Home it is named "Dashboard", so
             that a screen reader says that and not a bare "pane" when the focus rests
             there (owner, 2026-12-14, decision 156); on the other pages it has no
             name (ShowPage).
         -->
-        <ScrollViewer x:Name="PageScrollViewer" AutomationProperties.Name="Dashboard" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GettingFocus="OnPageScrollViewerGettingFocus" GotFocus="OnPageScrollViewerGotFocus">
+        <ScrollViewer x:Name="PageScrollViewer" AutomationProperties.Name="Dashboard" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GotFocus="OnPageScrollViewerGotFocus">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
                 <!-- Backspace goes back a page, as it does in Windows Settings; never while text is being typed (owner, 2026-12-12). -->
