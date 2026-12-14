@@ -385,7 +385,8 @@
                             <FontIcon Glyph="&#xE8AB;" />
                         </controls:PageLinkCard.HeaderIcon>
                     </controls:PageLinkCard>
-                    <controls:PageLinkCard Header="Settings" Description="Notifications, Start with Windows, About"  Tag="Settings" Chosen="OnPageLinkClicked">
+                    <!-- Named Preferences (owner, 2026-12-14, decision 152); it was Settings, which is also what Windows calls its own. The page it opens has the same name. -->
+                    <controls:PageLinkCard Header="Preferences" Description="Start with Windows, Notifications, About"  Tag="Settings" Chosen="OnPageLinkClicked">
                         <controls:PageLinkCard.HeaderIcon>
                             <FontIcon Glyph="&#xE713;" />
                         </controls:PageLinkCard.HeaderIcon>
@@ -707,30 +708,7 @@
                 <StackPanel x:Name="SettingsPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed">
                         <InfoBar x:Name="PreferencesProblemInfoBar" IsOpen="False" Visibility="{x:Bind PreferencesProblemInfoBar.IsOpen, Mode=OneWay}" Severity="Warning" IsClosable="False" Message="Your choice could not be saved, so it lasts only until DNS Guardian is closed." />
 
-                        <toolkit:SettingsExpander
-                            x:Name="NotificationsExpander"
-                            Header="Notifications"
-                            Description="Tells you when DNS stops being secured, becomes secured again, or changes provider.">
-                            <toolkit:SettingsExpander.HeaderIcon>
-                                <FontIcon Glyph="&#xEA8F;" />
-                            </toolkit:SettingsExpander.HeaderIcon>
-                            <ToggleSwitch
-                                x:Name="ShowNotificationsSwitch"
-                                AutomationProperties.Name="Notifications"
-                                AutomationProperties.FullDescription="Tells you when DNS stops being secured, becomes secured again, or changes provider."
-                                OnContent="On"
-                                OffContent="Off"
-                                Toggled="OnShowNotificationsChanged" />
-                            <toolkit:SettingsExpander.Items>
-                                <toolkit:SettingsCard ContentAlignment="Left">
-                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, when a VPN or virtual network starts or stops being asked first, when one starts to be asked for some names, and when one with its own DNS connects for the first time. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
-                                </toolkit:SettingsCard>
-                                <toolkit:SettingsCard Header="Show a test notification">
-                                    <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />
-                                </toolkit:SettingsCard>
-                            </toolkit:SettingsExpander.Items>
-                        </toolkit:SettingsExpander>
-
+                        <!-- Start with Windows stands first on the page (owner, 2026-12-14, decision 152); it stood after Notifications. -->
                         <!--
                             The description is the ordinary sentence, or, when Windows or an
                             organization decides the switch, where to change it or why it
@@ -767,6 +745,30 @@
                                 <FontIcon Glyph="&#xE8A7;" />
                             </controls:PageLinkCard.ActionIcon>
                         </controls:PageLinkCard>
+
+                        <toolkit:SettingsExpander
+                            x:Name="NotificationsExpander"
+                            Header="Notifications"
+                            Description="Tells you when DNS stops being secured, becomes secured again, or changes provider.">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xEA8F;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <ToggleSwitch
+                                x:Name="ShowNotificationsSwitch"
+                                AutomationProperties.Name="Notifications"
+                                AutomationProperties.FullDescription="Tells you when DNS stops being secured, becomes secured again, or changes provider."
+                                OnContent="On"
+                                OffContent="Off"
+                                Toggled="OnShowNotificationsChanged" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, when a VPN or virtual network starts or stops being asked first, when one starts to be asked for some names, and when one with its own DNS connects for the first time. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="Show a test notification">
+                                    <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
 
                         <!--
                             Two things a person should know without opening anything: what is

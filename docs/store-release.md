@@ -124,7 +124,7 @@ submission. The owner sends it; a draft follows.
 >    a button and approves the Windows prompt; the previous settings are saved and can be
 >    restored from the app. Is that sufficient?
 > 4. An MSIX package cannot run code at uninstall, so DNS settings the user applied stay in
->    place after uninstalling. The app says so when a setting is applied and on its Settings page, and offers
+>    place after uninstalling. The app says so when a setting is applied and on its Preferences page, and offers
 >    `Restore previous settings` and `Use Windows Defaults`. Is that sufficient under policy
 >    10.2.7, or do you expect something further?
 >

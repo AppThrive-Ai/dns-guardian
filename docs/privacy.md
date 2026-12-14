@@ -359,7 +359,7 @@ What was found that could look like one, and is not:
   as text. They are compared with what Windows reports and, for a provider being set,
   handed to Windows as a setting. DNS Guardian does not connect to them.
 - Quad9's documentation address is stored with the built-in profiles as text.
-- The About block on the Settings page names four documents: the privacy policy, the terms
+- The About block on the Preferences page names four documents: the privacy policy, the terms
   of use, the license agreement and the source code. Their addresses are fixed values
   compiled into the app (`PublishedAddresses`); none is read from a file, a setting or
   anything a user can type. Today all four are empty, and the app shows "(not published

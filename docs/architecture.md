@@ -406,7 +406,7 @@ In `DnsGuardian.App`:
   menu does. It can do nothing else.
 - The window subscribes to the Windows App SDK `PowerManager.SystemSuspendStatusChanged`
   event and asks for an observation when the PC wakes.
-- `Settings` has `Notify me when DNS protection changes` (on by default, kept as
+- `Preferences` (named `Settings` until decision 152) has `Notify me when DNS protection changes` (on by default, kept as
   `ShowNotifications` in `preferences.json`) and `Show a test notification`.
 
 ### What counts as a change
@@ -569,7 +569,7 @@ as the sections above describe.
 
 One window, `MainWindow`, with Home and five pages. Each is reached through a card,
 but for History from Home: `Details` through the strip's card on Home, `DNS options`
-and `Settings` through their cards on Home, `History` through the link in Home's
+and `Preferences` through their cards on Home, `History` through the link in Home's
 header and through its card on Details, `Technical details` through its card on Details. There is no
 navigation pane and no footer: a page is left with Back in the title bar or Alt+Left,
 which returns to the page it was opened from. Only one is visible

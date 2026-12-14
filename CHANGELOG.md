@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- The card and page `Settings` are now `Preferences`, and `Start with Windows` is the first card on that page (owner decision 152). "Settings" in the app now always means Windows' own.
 - On `DNS options` (owner decision 151): `Malware blocking` shows its value to the right of the button, "On" with a check mark. The row `Automatic` is `Windows default`, "DNS is assigned automatically by your network. Usually not encrypted.", with the button `Use Windows Defaults`; the same action has that name everywhere, where it was `Use automatic DNS`.
 - The card and page `DNS setting` are now `DNS options` (owner decision 150). The card on Home reads "Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS." It no longer says what is in use; the page still marks that.
 - The `Check administrator helper` button on Technical details is gone (owner decision 149). It made Windows ask for an approval that changed nothing. The `Build` card now says in one line how administrator rights are used: only by the helper, for one change, after you approve the Windows prompt.

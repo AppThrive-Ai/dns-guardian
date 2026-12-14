@@ -717,7 +717,7 @@ public sealed partial class MainWindow : Window
         {
             AppPage.ChangeDns => "DNS options",
             AppPage.History => "History",
-            AppPage.Settings => "Settings",
+            AppPage.Settings => "Preferences",
             AppPage.Details => "Details",
             AppPage.TechnicalDetails => "Technical details",
             _ => "Home",
@@ -1298,7 +1298,7 @@ public sealed partial class MainWindow : Window
         // uses for that state (turned off in Task Manager, or decided by an organization).
         string result = startupTaskStateShown switch
         {
-            StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy => "Start with Windows is on. You can turn it off in Settings.",
+            StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy => "Start with Windows is on. You can turn it off in Preferences.",
             _ when startupTaskStateDescription.Length > 0 => startupTaskStateDescription,
             _ => "Start with Windows is still off. Windows did not turn it on.",
         };

@@ -2525,6 +2525,14 @@ section holds.
       "Use Windows Defaults?" with `Use Windows Defaults` and `Cancel`; the
       notification area's `Use Windows Defaults…`; and the sentences that name it.
       (Decision 87's "choose Automatic" is "choose Use Windows Defaults".)
+89. **`Preferences` (owner, 2026-12-14).** Home's card that was `Settings` reads
+    `Preferences`, with "Start with Windows, Notifications, About" under it. The page
+    is named `Preferences` wherever it was named `Settings`: the breadcrumb, what a
+    screen reader is told when it opens, "Back to Preferences", and "Start with
+    Windows is on. You can turn it off in Preferences." On the page the card `Start
+    with Windows` comes first, then `Notifications`, then "Good to know" and "About".
+    "Settings" by itself is no longer a name in the app; Windows Settings keeps its
+    name.
 
 ### Wording from the mock-ups
 

@@ -95,13 +95,13 @@ PC is run by your organization, tell your IT support what was changed.
 
 Check these in order:
 
-1. Open `Settings` in DNS Guardian and choose `Show a test notification`. If the test
+1. Open `Preferences` in DNS Guardian and choose `Show a test notification`. If the test
    appears, notifications work on this PC and the rest of this list explains why a
    particular change was not announced.
 2. If the test does not appear, look in Windows: Settings > System > Notifications. Do Not
    Disturb must be off, and notifications must be allowed for DNS Guardian.
    A notification you missed is kept in the Windows notification center (Win+N).
-3. `Notify me when DNS protection changes` must be ticked under `Settings` in DNS Guardian.
+3. `Notify me when DNS protection changes` must be ticked under `Preferences` in DNS Guardian.
 4. DNS Guardian must be running, in its window or in the notification area. A change made
    while it was not running is announced when it next starts.
 5. Some changes are not announced on purpose: a change you made through DNS Guardian;
