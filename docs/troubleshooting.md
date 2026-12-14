@@ -125,8 +125,8 @@ yourself changing DNS all appear as "not known".
 
 ## "This build of the helper will refuse to change DNS settings"
 
-Shown by `Check administrator helper`, or as the technical detail of a change that could not
-be made. The part of DNS Guardian that changes settings only does so when it was built the
+Shown as the technical detail of a change that could not be made. (Until build 0.1.1180.0
+also by the button `Check administrator helper`, which is gone.) The part of DNS Guardian that changes settings only does so when it was built the
 protected way (compiled to native code) and is running from the installed app's folder. The
 message says which of the two is missing. The usual cause is a package built on a PC
 without the C++ build tools. Install the package built by CI instead.

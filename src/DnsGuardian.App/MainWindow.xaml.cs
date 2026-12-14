@@ -5090,36 +5090,6 @@ public sealed partial class MainWindow : Window
         global::Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(copiedText);
     }
 
-    private async void OnCheckElevatedHelperClicked(object sender, RoutedEventArgs routedEventArguments)
-    {
-        CheckElevatedHelperButton.IsEnabled = false;
-        ElevatedHelperResultText.Text = "Waiting for Windows approval and the helper's answer...";
-
-        try
-        {
-            ElevatedHelperRequest request = new(
-                ElevatedHelperProtocolConstants.CurrentProtocolVersion,
-                Guid.NewGuid(),
-                ElevatedHelperOperation.ReportHelperStatus);
-
-            ElevatedHelperLaunchResult launchResult = await elevatedHelperLauncher.RunAsync(request, decideWhetherToKeepAsync: null);
-
-            ElevatedHelperResultText.Text = launchResult.Response is null
-                ? $"{launchResult.Status}: {launchResult.Detail}"
-                : $"{launchResult.Response.Detail} Technical detail: {launchResult.Status}, outcome {launchResult.Response.Outcome}, helper elevated: {(launchResult.Response.IsHelperProcessElevated ? "yes" : "no")}.";
-        }
-        catch (Exception unexpectedException) when (unexpectedException is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-        {
-            // An event handler must not let an exception escape: it would end the app.
-            ElevatedHelperResultText.Text = $"The check could not be completed: {unexpectedException.GetType().Name}.";
-        }
-        finally
-        {
-            CheckElevatedHelperButton.IsEnabled = true;
-            CheckElevatedHelperButton.Focus(FocusState.Programmatic);
-        }
-    }
-
     private async void OnWindowActivated(object sender, WindowActivatedEventArgs windowActivatedEventArguments)
     {
         // A window that closes while it is the active one is told once more that it was

@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- The `Check administrator helper` button on Technical details is gone (owner decision 149). It made Windows ask for an approval that changed nothing. The `Build` card now says in one line how administrator rights are used: only by the helper, for one change, after you approve the Windows prompt.
 - **Third-party notices (owner decision 147).** The app now carries the notices and licence texts of the software in it that others wrote, and the `DNS Guardian` card under `About` on Settings opens to show them.
 - A VPN that is asked first also shows "Asking Quad9…" at the end of its row until Quad9's test has answered (owner decision 148). It showed "Its own DNS" and could change a few seconds later.
 - **Home shows what it is still asking (owner decision 145).** After a change, as when a VPN disconnects, the end of the path showed "Not known" and the sentence added "and possibly your Internet provider" for some seconds, sometimes for most of a minute, until Quad9's test had answered. Now the end of the path turns, with "Asking Quad9…" under it, until the answer is there, and the sentence says only what is certain. "Not known" is shown only when the test has answered and left it open. The test is now made by itself only while the window is open, and at most once in ten seconds where it was once a minute; with the window closed the app looks nothing up.

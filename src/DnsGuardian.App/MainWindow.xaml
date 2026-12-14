@@ -898,18 +898,19 @@
                             <TextBlock x:Name="ChangeNotificationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
-                    <toolkit:SettingsCard Header="Administrator helper check">
-                        <toolkit:SettingsCard.Description>
-                            <StackPanel Spacing="4">
-                                <TextBlock TextWrapping="Wrap" Text="This check starts the helper that makes DNS changes, so Windows asks for approval. The check itself changes nothing. It reports whether this build of the helper is able to change DNS settings." />
-                                <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                            </StackPanel>
-                        </toolkit:SettingsCard.Description>
-                        <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
-                    </toolkit:SettingsCard>
+                    <!--
+                        The last line says how administrator rights are used, in place of
+                        the card "Administrator helper check", whose button made Windows
+                        ask for an approval that did nothing (owner, 2026-12-14, decision
+                        149). The first line is worked out when the app starts and says
+                        so if the app itself was ever started with those rights.
+                    -->
                     <toolkit:SettingsCard Header="Build">
                         <toolkit:SettingsCard.Description>
-                            <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                            <StackPanel>
+                                <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="Only the helper that changes DNS settings runs with administrator rights: Windows starts it for one change, after you approve its prompt, and it ends when that change is done." />
+                            </StackPanel>
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
                 </StackPanel>

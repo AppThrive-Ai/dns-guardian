@@ -409,7 +409,7 @@ Use two privilege zones.
 Runs unelevated and owns UI, tray interaction, monitoring, evaluation, diagnostics, provider metadata, explanations, preferences, and orchestration.
 
 ### Elevated configuration helper
-Runs only when a DNS mutation is required, or when the user asks for the administrator helper check, which changes nothing (owner's revision, 2026-12-08: the check is added here), and exposes only validated operations such as:
+Runs only when a DNS mutation is required (owner's revision, 2026-12-14, decision 149 in `docs/product-decisions.md`: the administrator helper check, added here on 2026-12-08, is taken out of the app; the helper still answers the status question, which changes nothing, and nothing in the app asks it), and exposes only validated operations such as:
 
 - `ApplyApprovedDnsProfile`
 - `RestorePreviousDnsConfiguration`

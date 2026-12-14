@@ -2498,6 +2498,13 @@ section holds.
     - For a screen reader: "Asked first, WireGuard Tunnel: encrypted inside the VPN to
       a DNS service that is being checked. … Asking Quad9…".
     - After the answer, as before: "Quad9" where it answered, "Its own DNS" otherwise.
+86. **No helper check on Technical details; one line about administrator rights
+    (owner, 2026-12-14).** The card `Administrator helper check` and its button
+    `Check administrator helper` are gone. The card `Build` has three lines: the build
+    line, "Components in use: …", and "Only the helper that changes DNS settings runs
+    with administrator rights: Windows starts it for one change, after you approve its
+    prompt, and it ends when that change is done." No button on Technical details
+    leads to a Windows prompt.
 
 ### Wording from the mock-ups
 
