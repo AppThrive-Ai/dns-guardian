@@ -405,41 +405,12 @@
                         </controls:PageLinkCard.HeaderIcon>
                     </controls:PageLinkCard>
 
-                    <!-- About stands at the end of Home (owner, 2026-12-14, decision 153); it stood on the page Preferences. -->
-                    <!--
-                        Which version is installed, who publishes the app, and its
-                        documents. The version and the publisher's name are the
-                        package's own. A document is a link once it has an
-                        address (PublishedAddresses); until then it is named, with
-                        "(not published yet)". Filled in code.
-
-                        The card opens to show the third-party notices: the software in
-                        the package that others wrote, with each licence (owner,
-                        2026-12-14, decision 147). They are the package's own file
-                        THIRD-PARTY-NOTICES.md, read when the card is first opened: a row
-                        for each component with links to where it is published, and the
-                        long texts folded away (decision 153).
-                    -->
-                    <TextBlock Text="About" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
-                    <toolkit:SettingsExpander x:Name="AboutExpander" Header="DNS Guardian">
-                        <toolkit:SettingsExpander.HeaderIcon>
-                            <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
-                        </toolkit:SettingsExpander.HeaderIcon>
-                        <toolkit:SettingsExpander.Description>
-                            <StackPanel>
-                                <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                                <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
-                                <TextBlock Text="Third-party notices are inside this card." TextWrapping="Wrap" />
-                            </StackPanel>
-                        </toolkit:SettingsExpander.Description>
-                        <!-- One row, filled in code with the third-party notices when the card is first opened (ShowThirdPartyNoticesWhenTheCardIsFirstOpened). -->
-                        <toolkit:SettingsExpander.Items>
-                            <toolkit:SettingsCard ContentAlignment="Left">
-                                <ContentControl x:Name="ThirdPartyNoticesPlace" IsTabStop="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
-                            </toolkit:SettingsCard>
-                        </toolkit:SettingsExpander.Items>
-                    </toolkit:SettingsExpander>
+                    <!-- About is a page of its own, reached from here (owner, 2026-12-14, decision 155). -->
+                    <controls:PageLinkCard Header="About" Description="Version, publisher and third-party licenses"  Tag="About" Chosen="OnPageLinkClicked">
+                        <controls:PageLinkCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE946;" />
+                        </controls:PageLinkCard.HeaderIcon>
+                    </controls:PageLinkCard>
                 </StackPanel>
 
                 <!--
@@ -959,6 +930,43 @@
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
                 </StackPanel>
+
+                <!--
+                    About: which version is installed, who publishes the app, and its
+                    documents, in one card; and a card that leads to the third-party
+                    licenses (owner, 2026-12-14, decision 155). The version and the
+                    publisher's name are the package's own. A document is a link once
+                    it has an address (PublishedAddresses); until then it is named, with
+                    "(not published yet)". Filled in code.
+                -->
+                <StackPanel x:Name="AboutPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed">
+                    <toolkit:SettingsCard Header="DNS Guardian">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel>
+                                <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <controls:PageLinkCard Header="Third-party licenses" Description="The software in DNS Guardian that others wrote, each with its license"  Tag="ThirdPartyLicenses" Chosen="OnPageLinkClicked">
+                        <controls:PageLinkCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8A5;" />
+                        </controls:PageLinkCard.HeaderIcon>
+                    </controls:PageLinkCard>
+                </StackPanel>
+
+                <!--
+                    The third-party licenses: a card for each component in the app, with
+                    links to where it is published, and the long texts each in a card
+                    that opens. Filled in code, from the package's own file
+                    THIRD-PARTY-NOTICES.md, the first time the page is shown
+                    (ShowThirdPartyLicensesOnce).
+                -->
+                <StackPanel x:Name="ThirdPartyLicensesPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed" />
 
             </StackPanel>
             </Grid>

@@ -1,52 +1,52 @@
 # Third-party notices
 
-DNS Guardian is licensed under the GNU General Public License, version 3 only. That licence covers the code AppThrive.Ai LLC wrote. The components below were written by others and keep their own licences.
+DNS Guardian is licensed under the GNU General Public License, version 3 only. That license covers the code AppThrive.Ai LLC wrote. The components below were written by others and keep their own licenses.
 
 ## In this app
 
 ### .NET runtime
 
-Runs the app, and is compiled into the helper that changes DNS settings. Licence: MIT. Copyright (c) .NET Foundation and Contributors.
+Runs the app, and is compiled into the helper that changes DNS settings. License: MIT. Copyright (c) .NET Foundation and Contributors.
 
-[Package on nuget.org](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/11.0.0) · [Licence](https://licenses.nuget.org/MIT) · [Project](https://dot.net/) · [Source](https://github.com/dotnet/dotnet)
+[Package on nuget.org](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/11.0.0) · [License](https://licenses.nuget.org/MIT) · [Project](https://dot.net/) · [Source](https://github.com/dotnet/dotnet)
 
 ### Windows App SDK 2.7.0
 
-The window and its controls. Licence: Microsoft's own terms, "MICROSOFT SOFTWARE LICENSE TERMS, MICROSOFT WINDOWS APP SDK"; not an open-source licence.
+The window and its controls. License: Microsoft's own terms, "MICROSOFT SOFTWARE LICENSE TERMS, MICROSOFT WINDOWS APP SDK"; not an open-source license.
 
-[Package on nuget.org](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0) · [Licence terms](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0/License) · [Project](https://github.com/microsoft/windowsappsdk)
+[Package on nuget.org](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0) · [License terms](https://www.nuget.org/packages/Microsoft.WindowsAppSDK/2.7.0/License) · [Project](https://github.com/microsoft/windowsappsdk)
 
 ### Windows ML runtime 2.5.96
 
-Comes with the Windows App SDK; DNS Guardian does not use it. Licence: Microsoft's own terms, "MICROSOFT SOFTWARE LICENSE TERMS, Microsoft Windows ML Runtime". It includes open-source code of others, among them ONNX and Eigen.
+Comes with the Windows App SDK; DNS Guardian does not use it. License: Microsoft's own terms, "MICROSOFT SOFTWARE LICENSE TERMS, Microsoft Windows ML Runtime". It includes open-source code of others, among them ONNX and Eigen.
 
-[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96) · [Licence terms](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96/License) · [Project](https://github.com/microsoft/windowsml)
+[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96) · [License terms](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96/License) · [Project](https://github.com/microsoft/windowsml)
 
 ### WebView2 loader 1.0.3719.77
 
-Comes with the Windows App SDK; DNS Guardian shows no web content. Licence: a three-clause licence in Microsoft's name, printed below. Copyright (C) Microsoft Corporation.
+Comes with the Windows App SDK; DNS Guardian shows no web content. License: a three-clause license in Microsoft's name, printed below. Copyright (C) Microsoft Corporation.
 
-[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77) · [Licence](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77/License) · [Project](https://aka.ms/webview)
+[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77) · [License](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3719.77/License) · [Project](https://aka.ms/webview)
 
 ### Windows SDK projection for .NET
 
-Lets .NET call Windows. Its package gives its licence only as an address; the text behind it was not read for this list.
+Lets .NET call Windows. Its package gives its license only as an address; the text behind it was not read for this list.
 
-[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.26100.87) · [The licence address its package gives](https://aka.ms/WinSDKLicenseURL)
+[Package on nuget.org](https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.26100.87) · [The license address its package gives](https://aka.ms/WinSDKLicenseURL)
 
 ### System.Numerics.Tensors 9.0.0
 
-Comes with the Windows App SDK. Licence: MIT, with the same text and copyright as the .NET runtime.
+Comes with the Windows App SDK. License: MIT, with the same text and copyright as the .NET runtime.
 
-[Package on nuget.org](https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0) · [Licence](https://licenses.nuget.org/MIT) · [Project](https://dot.net/)
+[Package on nuget.org](https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0) · [License](https://licenses.nuget.org/MIT) · [Project](https://dot.net/)
 
 ### Windows Community Toolkit 8.3.261208
 
-Draws the cards of the pages. Licence: MIT. Copyright © .NET Foundation and Contributors.
+Draws the cards of the pages. License: MIT. Copyright © .NET Foundation and Contributors.
 
-[Package on nuget.org](https://www.nuget.org/packages/CommunityToolkit.WinUI.Controls.SettingsControls/8.3.261208) · [Licence](https://licenses.nuget.org/MIT) · [Project](https://github.com/CommunityToolkit/Windows)
+[Package on nuget.org](https://www.nuget.org/packages/CommunityToolkit.WinUI.Controls.SettingsControls/8.3.261208) · [License](https://licenses.nuget.org/MIT) · [Project](https://github.com/CommunityToolkit/Windows)
 
-## Licence texts
+## License texts
 
 ### The MIT License, as the .NET runtime's package gives it
 
@@ -74,7 +74,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-### The licence of the Windows Community Toolkit, as its package gives it
+### The license of the Windows Community Toolkit, as its package gives it
 
 Windows Community Toolkit
 
@@ -90,7 +90,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-### The licence of WebView2, as its package gives it
+### The license of WebView2, as its package gives it
 
 Copyright (C) Microsoft Corporation. All rights reserved.
 
@@ -120,31 +120,31 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## Licence files that ship with the app
+## License files that ship with the app
 
-A copy of each licence file, as its package has it, is in the folder ThirdPartyLicenses of the installed app and in the folder third-party-licenses of the source.
+A copy of each license file, as its package has it, is in the folder ThirdPartyLicenses of the installed app and in the folder third-party-licenses of the source.
 
 - dotnet-runtime-LICENSE.txt: the MIT License printed above.
-- dotnet-runtime-THIRD-PARTY-NOTICES.txt: the .NET runtime's own list of the code of others that it includes, each with its licence.
+- dotnet-runtime-THIRD-PARTY-NOTICES.txt: the .NET runtime's own list of the code of others that it includes, each with its license.
 - windows-app-sdk-license.txt: Microsoft's terms for the Windows App SDK.
 - windows-ml-runtime-license.txt: Microsoft's terms for the Windows ML runtime.
-- windows-ml-runtime-ThirdPartyNotices.txt: the Windows ML runtime's list of the open-source code inside it, each with its licence.
-- webview2-LICENSE.txt: the WebView2 licence printed above.
-- windows-community-toolkit-License.md: the Windows Community Toolkit's licence printed above.
+- windows-ml-runtime-ThirdPartyNotices.txt: the Windows ML runtime's list of the open-source code inside it, each with its license.
+- webview2-LICENSE.txt: the WebView2 license printed above.
+- windows-community-toolkit-License.md: the Windows Community Toolkit's license printed above.
 
 ## Used to build or to test, not in the app
 
 - Microsoft.Windows.CsWin32 0.3.371, which generates the declarations of Windows functions at build time: MIT.
 - Microsoft.DotNet.ILCompiler 11.0.0 and Microsoft.NET.ILLink.Tasks 11.0.0, the ahead-of-time compiler for the helper: MIT.
-- Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview, Microsoft.Windows.WDK.Win32Metadata 0.13.25-experimental and Microsoft.Windows.SDK.BuildTools.MSIX 1.7.251221100: each names a licence file sdk_license.txt in its package. The text was not read.
-- Microsoft.Windows.SDK.BuildTools 10.0.28000.3231 and Microsoft.Windows.SDK.Win32Docs 0.1.42-alpha: licence given only as the address aka.ms/WinSDKLicenseURL. The text behind it was not read.
+- Microsoft.Windows.SDK.Win32Metadata 71.0.45-preview, Microsoft.Windows.WDK.Win32Metadata 0.13.25-experimental and Microsoft.Windows.SDK.BuildTools.MSIX 1.7.251221100: each names a license file sdk_license.txt in its package. The text was not read.
+- Microsoft.Windows.SDK.BuildTools 10.0.28000.3231 and Microsoft.Windows.SDK.Win32Docs 0.1.42-alpha: license given only as the address aka.ms/WinSDKLicenseURL. The text behind it was not read.
 - xunit.v3 4.0.4 with its parts, and xunit.analyzers 2.4.0, for the tests: Apache-2.0.
 - Microsoft.Testing.Platform 2.5.3 with its MSBuild, TrxReport and Telemetry packages, for the tests: MIT.
 - Microsoft.Extensions.TimeProvider.Testing 11.0.1, Microsoft.ApplicationInsights 2.23.0, Microsoft.Bcl.AsyncInterfaces 6.0.0, Microsoft.Win32.Registry 5.0.0 and System.Security.AccessControl 6.0.1, for the tests: MIT.
 
 ## How this list was made
 
-The components were found by listing the files of the test packages of builds 0.1.1095.0 and 0.1.1179.0 (x64) and tracing each to the package it comes from. Each licence was read from the component's own package on 2026-12-08, in the version this repository pins (Directory.Packages.props, global.json). The texts printed here and the licence files were copied from those packages on 2026-12-13, and the links were checked on 2026-12-14. Nothing here was written from memory.
+The components were found by listing the files of the test packages of builds 0.1.1095.0 and 0.1.1179.0 (x64) and tracing each to the package it comes from. Each license was read from the component's own package on 2026-12-08, in the version this repository pins (Directory.Packages.props, global.json). The texts printed here and the license files were copied from those packages on 2026-12-13, and the links were checked on 2026-12-14. Nothing here was written from memory.
 
 The .NET runtime is the one part whose exact version depends on where a build is made: a build can carry a later servicing version of .NET 11 than the one these texts were copied from (11.0.0). The version in use is named in the app, on Technical details, in the card Build.
 

@@ -76,4 +76,4 @@ Copyright (C) 2026 AppThrive.Ai LLC.
 
 The licence covers the code. It gives no rights in the name "DNS Guardian" or in its logo; a changed version that is distributed must use another name and logo.
 
-Components from others that ship with the app are listed, each with its own licence, in `THIRD-PARTY-NOTICES.md`. That file ships in the package with the licence texts in `third-party-licenses`, and the app shows it in the About card on Home, with links to where each component is published.
+Components from others that ship with the app are listed, each with its own licence, in `THIRD-PARTY-NOTICES.md`. That file ships in the package with the licence texts in `third-party-licenses`, and the app shows it on the page Third-party licenses, reached from About, with links to where each component is published.

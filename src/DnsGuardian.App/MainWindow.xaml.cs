@@ -423,7 +423,6 @@ public sealed partial class MainWindow : Window
         BuildInformationText.Text = DescribeBuild() + Environment.NewLine + DescribeComponentsInUse();
 
         ShowAbout();
-        AboutExpander.RegisterPropertyChangedCallback(CommunityToolkit.WinUI.Controls.SettingsExpander.IsExpandedProperty, (_, _) => ShowThirdPartyNoticesWhenTheCardIsFirstOpened());
 
         // The path is the helper's own, so the text cannot name a folder the helper does not use.
         SavedSettingsFolderText.Text = $"Your saved previous settings are kept in {DnsGuardian.Windows.Security.AdministratorOnlySnapshotFile.DataFolderPath} until an administrator deletes that folder.";
@@ -717,6 +716,8 @@ public sealed partial class MainWindow : Window
         Settings,
         Details,
         TechnicalDetails,
+        About,
+        ThirdPartyLicenses,
     }
 
     private static string DescribePageTitle(AppPage page)
@@ -728,6 +729,8 @@ public sealed partial class MainWindow : Window
             AppPage.Settings => "Preferences",
             AppPage.Details => "Details",
             AppPage.TechnicalDetails => "Technical details",
+            AppPage.About => "About",
+            AppPage.ThirdPartyLicenses => "Third-party licenses",
             _ => "Home",
         };
     }
@@ -826,6 +829,12 @@ public sealed partial class MainWindow : Window
         SettingsPage.Visibility = page == AppPage.Settings ? Visibility.Visible : Visibility.Collapsed;
         DetailsPage.Visibility = page == AppPage.Details ? Visibility.Visible : Visibility.Collapsed;
         TechnicalDetailsPage.Visibility = page == AppPage.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
+        AboutPage.Visibility = page == AppPage.About ? Visibility.Visible : Visibility.Collapsed;
+        ThirdPartyLicensesPage.Visibility = page == AppPage.ThirdPartyLicenses ? Visibility.Visible : Visibility.Collapsed;
+        if (page == AppPage.ThirdPartyLicenses)
+        {
+            ShowThirdPartyLicensesOnce();
+        }
 
         CloseSectionsOfEveryPage();
 
@@ -1126,7 +1135,7 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void CloseSectionsOfEveryPage()
     {
-        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander, AboutExpander])
+        foreach (CommunityToolkit.WinUI.Controls.SettingsExpander section in (CommunityToolkit.WinUI.Controls.SettingsExpander[])[WhatThisMeansExpander, WhatYouCanDoExpander, WhenSettingsChangeExpander, WhyOnlyQuad9Expander, NotificationsExpander, AdaptersExpander])
         {
             section.IsExpanded = false;
         }
@@ -1137,6 +1146,11 @@ public sealed partial class MainWindow : Window
         foreach (Expander changeRow in RecentChangesPanel.Children.OfType<Expander>())
         {
             changeRow.IsExpanded = false;
+        }
+
+        foreach (Expander licenseText in ThirdPartyLicensesPage.Children.OfType<Expander>())
+        {
+            licenseText.IsExpanded = false;
         }
     }
 
@@ -1591,27 +1605,30 @@ public sealed partial class MainWindow : Window
         return true;
     }
 
-    // True once the third-party notices have been read into the About card.
-    private bool areThirdPartyNoticesShown;
+    // True once the third-party licenses have been read into their page.
+    private bool areThirdPartyLicensesShown;
 
     /// <summary>
-    /// Fills the About card with the third-party notices the first time it is opened:
-    /// the software in the package that others wrote, with each licence (owner decision
-    /// 147). Changes nothing.
+    /// Fills the page Third-party licenses the first time it is shown: the software in
+    /// the package that others wrote, each with its license (owner decisions 147 and
+    /// 155). Changes nothing.
     /// </summary>
     /// <remarks>
     /// The text is the package's own file, at a fixed place in the app's folder; no
-    /// path comes from input. It is shown as headings, paragraphs and list items
-    /// (<see cref="DnsGuardian.Core.About.NoticesDocument"/>) and can be selected and copied.
+    /// path comes from input. It is shown by its headings
+    /// (<see cref="DnsGuardian.Core.About.NoticesDocument"/>): the opening words, a card
+    /// for each component with its links, and each long part, such as a license text,
+    /// in a card that opens. Ordinary cards on an ordinary page: as rows of one card's
+    /// list, on builds 0.1.1186.0 and 0.1.1187.0, they were drawn wrongly.
     /// </remarks>
-    private void ShowThirdPartyNoticesWhenTheCardIsFirstOpened()
+    private void ShowThirdPartyLicensesOnce()
     {
-        if (areThirdPartyNoticesShown || !AboutExpander.IsExpanded)
+        if (areThirdPartyLicensesShown)
         {
             return;
         }
 
-        areThirdPartyNoticesShown = true;
+        areThirdPartyLicensesShown = true;
         string noticesText;
         try
         {
@@ -1620,103 +1637,76 @@ public sealed partial class MainWindow : Window
         catch (Exception unexpectedException) when (unexpectedException is IOException or UnauthorizedAccessException)
         {
             // An event handler must not let an exception escape: it would end the app.
-            noticesText = "The third-party notices could not be read from the app's folder.";
+            noticesText = "The third-party licenses could not be read from the app's folder.";
         }
 
-        // One part for what stands before the first heading, one for each component,
-        // and the long parts (licence texts, how the list was made) folded, each under
-        // its title: opened, the card is a short list and not a wall of text.
-        //
-        // All in one row of the card, as parts of one panel, with a hairline between
-        // them. As rows of the card's own list they were drawn wrongly: that list
-        // draws only the rows it takes to be in view, and inside this card it took the
-        // wrong ones (on builds 0.1.1186.0 and 0.1.1187.0 titles were not drawn, the
-        // first rows were blank and the folded parts were missing).
         DnsGuardian.Core.About.NoticesOutline outline = DnsGuardian.Core.About.NoticesDocument.ReadOutline(noticesText);
-        StackPanel parts = new() { Spacing = 12 };
-        parts.Children.Add(CreateNoticesPart(outline.Title.Length > 0 ? outline.Title : "Third-party notices", AutomationHeadingLevel.Level3, outline.Introduction));
+        if (outline.Introduction.Count > 0)
+        {
+            ThirdPartyLicensesPage.Children.Add(CreateNoticesText(outline.Introduction, isSecondary: false));
+        }
+
         foreach (DnsGuardian.Core.About.NoticesSection section in outline.Sections)
         {
-            parts.Children.Add(CreatePathHairline());
             if (section.Subsections.Count == 0)
             {
-                parts.Children.Add(IsLongForARow(section.Blocks)
-                    ? CreateNoticesFoldedPart(section.Title, section.Blocks)
-                    : CreateNoticesPart(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+                ThirdPartyLicensesPage.Children.Add(CreateNoticesCard(section.Title, section.Blocks));
                 continue;
             }
 
-            parts.Children.Add(CreateNoticesPart(section.Title, AutomationHeadingLevel.Level4, section.Blocks));
+            // A style, not a brush: a style's color follows the theme (App.xaml).
+            ThirdPartyLicensesPage.Children.Add(new TextBlock { Text = section.Title, Style = (Style)Application.Current.Resources["DnsGuardianCardGroupHeadingStyle"] });
+            if (section.Blocks.Count > 0)
+            {
+                ThirdPartyLicensesPage.Children.Add(CreateNoticesText(section.Blocks, isSecondary: false));
+            }
+
             foreach (DnsGuardian.Core.About.NoticesSubsection subsection in section.Subsections)
             {
-                parts.Children.Add(IsLongForARow(subsection.Blocks)
-                    ? CreateNoticesFoldedPart(subsection.Title, subsection.Blocks)
-                    : CreateNoticesPart(subsection.Title, AutomationHeadingLevel.Level5, subsection.Blocks));
+                ThirdPartyLicensesPage.Children.Add(CreateNoticesCard(subsection.Title, subsection.Blocks));
             }
         }
-
-        ThirdPartyNoticesPlace.Content = parts;
-    }
-
-    /// <summary>True when a part of the notices is too long to stand open in the card: a licence text, not a component's few lines.</summary>
-    private static bool IsLongForARow(IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
-    {
-        const int MostCharactersShownOpen = 600;
-        return blocks.Sum(block => block.Text.Length) > MostCharactersShownOpen;
-    }
-
-    /// <summary>A part of the notices with its title above its text: the opening words, a component, a short section.</summary>
-    private static StackPanel CreateNoticesPart(string title, AutomationHeadingLevel headingLevel, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
-    {
-        // A style, not a brush: a style's color follows the theme (App.xaml).
-        TextBlock titleText = new()
-        {
-            Text = title,
-            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
-            TextWrapping = TextWrapping.Wrap,
-            IsTextSelectionEnabled = true,
-        };
-        AutomationProperties.SetHeadingLevel(titleText, headingLevel);
-        StackPanel part = new() { Spacing = 4 };
-        part.Children.Add(titleText);
-        if (blocks.Count > 0)
-        {
-            part.Children.Add(CreateNoticesText(blocks));
-        }
-
-        return part;
-    }
-
-    /// <summary>A long part of the notices, closed until the person opens it, under its title.</summary>
-    private static Expander CreateNoticesFoldedPart(string title, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
-    {
-        return new Expander
-        {
-            Header = title,
-            Content = CreateNoticesText(blocks),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-        };
     }
 
     /// <summary>
-    /// The paragraphs and list items of one part of the notices. The text can be
+    /// A card for one part of the licenses: its title with its text under it, or,
+    /// for a long part such as a license text, a card that opens under its title.
+    /// </summary>
+    private static FrameworkElement CreateNoticesCard(string title, IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    {
+        const int MostCharactersShownOpen = 600;
+        bool isLong = blocks.Sum(block => block.Text.Length) > MostCharactersShownOpen;
+        return isLong
+            ? new Expander
+            {
+                Header = title,
+                Content = CreateNoticesText(blocks, isSecondary: false),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+            }
+            : new CommunityToolkit.WinUI.Controls.SettingsCard { Header = title, Description = CreateNoticesText(blocks, isSecondary: true) };
+    }
+
+    /// <summary>
+    /// The paragraphs and list items of one part of the licenses. The text can be
     /// selected and copied. A link opens its address in the person's browser: the
     /// address is one the notices file names, always over https (NoticesDocument),
     /// and DNS Guardian itself contacts nothing.
     /// </summary>
-    private static StackPanel CreateNoticesText(IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks)
+    private static StackPanel CreateNoticesText(IReadOnlyList<DnsGuardian.Core.About.NoticesBlock> blocks, bool isSecondary)
     {
         StackPanel text = new() { Spacing = 6 };
         foreach (DnsGuardian.Core.About.NoticesBlock block in blocks)
         {
-            // A style, not a brush: a style's color follows the theme (App.xaml).
-            TextBlock blockText = new()
+            // Under a card's title the text is small and in the color of secondary
+            // text, as every card's description is. A style, not a brush: a style's
+            // color follows the theme (App.xaml).
+            TextBlock blockText = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            if (isSecondary)
             {
-                TextWrapping = TextWrapping.Wrap,
-                IsTextSelectionEnabled = true,
-                Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"],
-            };
+                blockText.Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
+            }
+
             if (block.Kind == DnsGuardian.Core.About.NoticesBlockKind.ListItem)
             {
                 blockText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u2022 " });
@@ -3088,10 +3078,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnLayoutUpdatedFitWindowToHome(object? sender, object eventArguments)
     {
-        // Not while the About card is open: its notices are many rows, and the window
-        // grew to the height of the screen to hold them (seen on build 0.1.1186.0).
-        // Home scrolls then, and the window is fitted again when the card is closed.
-        if (currentPage != AppPage.Home || hasPersonResizedTheWindow || AboutExpander.IsExpanded || PageScrollViewer.Content is not FrameworkElement content)
+        if (currentPage != AppPage.Home || hasPersonResizedTheWindow || PageScrollViewer.Content is not FrameworkElement content)
         {
             return;
         }
@@ -3115,7 +3102,6 @@ public sealed partial class MainWindow : Window
         if (hasPersonResizedTheWindow
             || isExiting
             || currentPage != AppPage.Home
-            || AboutExpander.IsExpanded
             || !AppWindow.IsVisible
             || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }
             || PageScrollViewer.Content is not FrameworkElement content

@@ -2561,6 +2561,25 @@ section holds.
       already answered for: the answer held stays until the new one is there.
     - "Asking Quad9…" is on one line. With Windows' animation effects off the rings
       are still.
+92. **About as a page, Third-party licenses as a page under it (owner, 2026-12-14).**
+    This replaces decision 90's first, third and fourth points and decision 84.
+    - Home ends with the card `About`, "Version, publisher and third-party licenses",
+      below `Preferences`; no heading "About" and no card that opens on Home.
+    - Page `About` ("Home > About"): the card `DNS Guardian` with "Version <number>",
+      "Published by <publisher>." and the line of documents; the card `Third-party
+      licenses`, "The software in DNS Guardian that others wrote, each with its
+      license".
+    - Page `Third-party licenses` ("Home > About > Third-party licenses"; Back is "Back
+      to About"): one paragraph of opening words; the heading "In this app" and a card
+      for each of the seven components (name; what it is and its license; links such
+      as `Package on nuget.org`, `License`, `Project`); the heading "License texts"
+      and three cards that open, one for each text; cards that open "License files
+      that ship with the app", "Used to build or to test, not in the app" and "How
+      this list was made"; a card "Not a component".
+    - A card that opens does so by a click on its title, or Enter or Space, and is
+      closed whenever the page is shown. A link opens its address in the browser.
+    - If the file cannot be read, the page says: "The third-party licenses could not
+      be read from the app's folder."
 
 ### Wording from the mock-ups
 
