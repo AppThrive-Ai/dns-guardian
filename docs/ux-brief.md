@@ -2654,6 +2654,16 @@ section holds.
     - The app's questions: the button that carries the choice wraps its name where it
       is narrower than the name.
 
+99. **The first Home fits a laptop's screen; the path's highlight (owner, 2026-12-14).**
+    - The introduction never stands beside a card with `Use Quad9` or `Use Windows
+      Defaults`. It comes the first time Home has no action to offer, before the offer
+      "Start with Windows?". Home's one card from the app is, in this order of
+      precedence: a result, the organization's card, the introduction, the offer.
+    - The window is as tall as Home needs, up to the work area's whole height. The
+      margin above and below is kept only while Home fits inside it.
+    - Under the pointer the path's part of its card is highlighted as the cards
+      `DNS options`, `Preferences` and `About` are. The two lines under it are not.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
