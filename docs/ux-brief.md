@@ -2580,6 +2580,17 @@ section holds.
       closed whenever the page is shown. A link opens its address in the browser.
     - If the file cannot be read, the page says: "The third-party licenses could not
       be read from the app's folder."
+93. **Draft 34 accepted, `Build` on About, Home's area named "Dashboard" (owner,
+    2026-12-14).**
+    - A click on the title bar to come back leaves nothing with the focus: accepted as
+      it is (decision 91's fourth point).
+    - Page `About`, from the top: the card `DNS Guardian`; the card `Build`, with the
+      three lines of decision 86; the card `Third-party licenses`. Technical details
+      has no card `Build` and ends with `Change notifications`. This changes decision
+      92's second point and where decisions 79 and 86 put the card.
+    - For a screen reader, the scrolling area of Home, which holds the focus when Home
+      is shown, is named "Dashboard"; on the other pages it has no name. The word is
+      not shown on screen: the page is "Home" in the title, the breadcrumb and Back.
 
 ### Wording from the mock-ups
 

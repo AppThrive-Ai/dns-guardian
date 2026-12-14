@@ -682,8 +682,8 @@ recorded or notified about. Nothing in it reads or changes Windows.
 Three guards (owner decision 90):
 
 - While anything is simulated, the title bar says "Simulated" where it otherwise says
-  "Preview", and the Technical details page of such a build carries a warning in its Build
-  line.
+  "Preview", and the About page of such a build carries a warning in the first line of
+  its `Build` card.
 - CI refuses it twice: the app project fails to compile when the variable is set in CI,
   and `build/New-TestPackage.ps1` looks inside the package it built and fails when
   `ScreenshotStates` is in it, however it got there.

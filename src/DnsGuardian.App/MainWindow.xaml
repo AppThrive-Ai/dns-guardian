@@ -44,9 +44,12 @@
             The scroll viewer can hold the keyboard focus, and holds it when Home is
             shown, so that no control does (owner, 2026-12-14, decision 146). Nothing is
             drawn for it, and Tab and Shift+Tab pass over it
-            (OnPageScrollViewerGettingFocus).
+            (OnPageScrollViewerGettingFocus). On Home it is named "Dashboard", so
+            that a screen reader says that and not a bare "pane" when the focus rests
+            there (owner, 2026-12-14, decision 156); on the other pages it has no
+            name (ShowPage).
         -->
-        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GettingFocus="OnPageScrollViewerGettingFocus" GotFocus="OnPageScrollViewerGotFocus">
+        <ScrollViewer x:Name="PageScrollViewer" AutomationProperties.Name="Dashboard" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GettingFocus="OnPageScrollViewerGettingFocus" GotFocus="OnPageScrollViewerGotFocus">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
                 <!-- Backspace goes back a page, as it does in Windows Settings; never while text is being typed (owner, 2026-12-12). -->
@@ -914,27 +917,13 @@
                             <TextBlock x:Name="ChangeNotificationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
-                    <!--
-                        The last line says how administrator rights are used, in place of
-                        the card "Administrator helper check", whose button made Windows
-                        ask for an approval that did nothing (owner, 2026-12-14, decision
-                        149). The first line is worked out when the app starts and says
-                        so if the app itself was ever started with those rights.
-                    -->
-                    <toolkit:SettingsCard Header="Build">
-                        <toolkit:SettingsCard.Description>
-                            <StackPanel>
-                                <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                                <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="Only the helper that changes DNS settings runs with administrator rights: Windows starts it for one change, after you approve its prompt, and it ends when that change is done." />
-                            </StackPanel>
-                        </toolkit:SettingsCard.Description>
-                    </toolkit:SettingsCard>
                 </StackPanel>
 
                 <!--
                     About: which version is installed, who publishes the app, and its
-                    documents, in one card; and a card that leads to the third-party
-                    licenses (owner, 2026-12-14, decision 155). The version and the
+                    documents, in one card; the build in a second; and a card that
+                    leads to the third-party licenses (owner, 2026-12-14, decisions 155
+                    and 156). The version and the
                     publisher's name are the package's own. A document is a link once
                     it has an address (PublishedAddresses); until then it is named, with
                     "(not published yet)". Filled in code.
@@ -949,6 +938,25 @@
                                 <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                 <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                                 <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <!--
+                        The build: the package's full name, whether the app runs with
+                        administrator rights, and the components in use with their
+                        versions. It stood on Technical details and is here with the
+                        rest of what says which app this is (owner, 2026-12-14, decision
+                        156). The last line says how administrator rights are used, in
+                        place of the card "Administrator helper check", whose button
+                        made Windows ask for an approval that did nothing (decision
+                        149). The first line is worked out when the app starts and says
+                        so if the app itself was ever started with those rights.
+                    -->
+                    <toolkit:SettingsCard Header="Build">
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel>
+                                <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="Only the helper that changes DNS settings runs with administrator rights: Windows starts it for one change, after you approve its prompt, and it ends when that change is done." />
                             </StackPanel>
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>

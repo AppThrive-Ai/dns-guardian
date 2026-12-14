@@ -146,7 +146,7 @@ A copy of each license file, as its package has it, is in the folder ThirdPartyL
 
 The components were found by listing the files of the test packages of builds 0.1.1095.0 and 0.1.1179.0 (x64) and tracing each to the package it comes from. Each license was read from the component's own package on 2026-12-08, in the version this repository pins (Directory.Packages.props, global.json). The texts printed here and the license files were copied from those packages on 2026-12-13, and the links were checked on 2026-12-14. Nothing here was written from memory.
 
-The .NET runtime is the one part whose exact version depends on where a build is made: a build can carry a later servicing version of .NET 11 than the one these texts were copied from (11.0.0). The version in use is named in the app, on Technical details, in the card Build.
+The .NET runtime is the one part whose exact version depends on where a build is made: a build can carry a later servicing version of .NET 11 than the one these texts were copied from (11.0.0). The version in use is named in the app, on About, in the card Build.
 
 The packages read: Microsoft.NETCore.App.Runtime.win-x64 11.0.0; Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 11.0.0 and runtime.win-x64.Microsoft.DotNet.ILCompiler 11.0.0, for the helper; Microsoft.WindowsAppSDK 2.7.0 with its component packages Base, Foundation, InteractiveExperiences, WinUI, Runtime, DWrite, Widgets, Search, AI and ML; Microsoft.Windows.AI.MachineLearning 2.5.96; Microsoft.Web.WebView2 1.0.3719.77; Microsoft.Windows.SDK.NET.Ref 10.0.26100.87; System.Numerics.Tensors 9.0.0; CommunityToolkit.WinUI.Controls.SettingsControls 8.3.261208 with CommunityToolkit.WinUI.Triggers, Helpers and Extensions 8.3.261208 and CommunityToolkit.Common 8.2.1.
 

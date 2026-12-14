@@ -21,7 +21,7 @@ This uses GitHub's private vulnerability reporting. Only the maintainers see the
 
 Please include:
 
-- the build you tested (in the app: `Details`, `Technical details`, `Build`; or `BUILD-INFO.txt` in the
+- the build you tested (in the app: `About`, `Build`; or `BUILD-INFO.txt` in the
   test package);
 - the Windows version, and whether you are an administrator, a standard user, or have
   Windows Administrator Protection turned on;

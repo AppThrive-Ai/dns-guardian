@@ -40,6 +40,14 @@ public sealed partial class MainWindow : Window
 {
     private const string StartupTaskIdentifier = "DnsGuardianStartup";
 
+    /// <summary>
+    /// What a screen reader calls the scrolling area of Home, which holds the keyboard
+    /// focus when Home is shown (owner, 2026-12-14, decision 156). Not shown on
+    /// screen: the page is "Home" there. MainWindow.xaml gives the same name for the
+    /// moment before the first page is shown.
+    /// </summary>
+    private const string NameOfHomeForScreenReaders = "Dashboard";
+
     private readonly WindowsConnectivityMonitor windowsConnectivityMonitor = new();
     private readonly WindowsDnsConfigurationChangeNotifier dnsConfigurationChangeNotifier = new();
     private readonly ElevatedHelperLauncher elevatedHelperLauncher = new();
@@ -802,6 +810,20 @@ public sealed partial class MainWindow : Window
         if (page != pageLeft)
         {
             AnnouncePageToScreenReader(page, whereBackLeadsWhenItIsNotRead: doesAScreenReaderReadBackByItself ? null : backButtonName);
+        }
+
+        // The page's scrolling area holds the focus on Home, and a screen reader then
+        // reads it: named, it says "Dashboard" and not a bare "pane" (owner,
+        // 2026-12-14, decision 156). On the other pages the focus is on Back, and the
+        // area has no name, so that nothing calls another page by Home's word. Set
+        // before the area takes the focus, or a screen reader would read it unnamed.
+        if (isHome)
+        {
+            AutomationProperties.SetName(PageScrollViewer, NameOfHomeForScreenReaders);
+        }
+        else
+        {
+            PageScrollViewer.ClearValue(AutomationProperties.NameProperty);
         }
 
         // Home is shown with no control holding the keyboard focus (owner, 2026-12-14,
@@ -4272,8 +4294,8 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Names the components from others that this process runs on, each with the
-    /// version loaded now, for the Build card on Technical details (owner's request,
-    /// 2026-12-13). Read from the components themselves; nothing is contacted and
+    /// version loaded now, for the Build card on About (owner's request,
+    /// 2026-12-13; the card came from Technical details with decision 156). Read from the components themselves; nothing is contacted and
     /// nothing is typed here, so the line cannot name a version that is not in use.
     /// </summary>
     /// <remarks>
