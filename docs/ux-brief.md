@@ -2416,14 +2416,20 @@ section holds.
       place of the card with the button pressed; the focus is on `Check again` from
       then on, before the Windows prompt too.
     - Where the text wraps, the button stands beside its first line.
-81. **The app never puts the keyboard focus on `Check again` (owner, 2026-12-13).**
-    This replaces the first sentence of decision 78 and the first, second and fourth
-    points of decision 80. Home is shown without the app moving the focus: it stays
-    where the person put it, and where the control that had it is gone (Back, on
-    returning to Home; a card that gives way) it is where Windows puts it. `Check
-    again` is the first control Tab reaches on Home. When the person puts the focus
-    on `Check again` and presses it, the focus stays on it. On every other page the
-    focus goes to Back when the page opens, as before.
+81. **Home puts the keyboard focus on the card with the path, never on `Check again`
+    (owner, 2026-12-13).** This replaces the first sentence of decision 78 and the
+    first, second and fourth points of decision 80.
+    - When Home is shown (at start, on coming back from a page, when the window is
+      opened, when a DNS change shows Home, when the introduction or the Start with
+      Windows offer is closed) the focus goes to the card "Details: the path a lookup
+      takes". Narrator says "Home", then the card with its sentences.
+    - Not to the card with `Use Quad9`, also where it stands above: the focus never
+      starts on a button that changes DNS.
+    - It is given once per showing, and not at all after the person has pressed a key
+      or a pointer button. A reading never moves the focus.
+    - `Check again` is the first control Tab reaches on Home. When the person puts the
+      focus on it and presses it, the focus stays on it.
+    - On every other page the focus goes to Back when the page opens, as before.
 
 ### Wording from the mock-ups
 

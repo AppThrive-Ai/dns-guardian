@@ -379,7 +379,11 @@ public sealed partial class MainWindow : Window
         AppTitleBar.LayoutUpdated += (_, _) => TrimTitleBarText();
 
         // Handled events too: a button marks its own key and pointer events as handled.
-        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) => wasLastInputFromKeyboard = true), handledEventsToo: true);
+        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) =>
+        {
+            wasLastInputFromKeyboard = true;
+            isFocusOwedToCardWithThePath = false;
+        }), handledEventsToo: true);
         Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
 
         // A screen reader reads each action's sentence with its button.
@@ -858,10 +862,14 @@ public sealed partial class MainWindow : Window
 
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
 
-        // On Home the app puts the keyboard focus nowhere: it is where the person put it,
-        // or where Windows puts it when the control that had it is gone (owner,
-        // 2026-12-13, decision 144). On a page it goes to Back.
-        if (!isHome)
+        // Home puts the keyboard focus on the card with the path, never on Check again
+        // (owner, 2026-12-13, decision 144). A page puts it on Back.
+        isFocusOwedToCardWithThePath = isHome;
+        if (isHome)
+        {
+            FocusCardWithThePathWhenHomeIsShown();
+        }
+        else
         {
             // The title bar shows its Back button a moment after it is asked to, so the
             // focus is moved once that has happened.
@@ -1022,6 +1030,7 @@ public sealed partial class MainWindow : Window
     private void OnPointerPressedAnywhere(object sender, PointerRoutedEventArgs pointerEventArguments)
     {
         wasLastInputFromKeyboard = false;
+        isFocusOwedToCardWithThePath = false;
         if (currentPage != AppPage.Home
             && sender is UIElement content
             && pointerEventArguments.GetCurrentPoint(content).Properties.IsXButton1Pressed)
@@ -1223,6 +1232,10 @@ public sealed partial class MainWindow : Window
     {
         isIntroductionOpen = false;
         ShowOneHomeCard();
+
+        // The X that had the focus is gone with its card.
+        isFocusOwedToCardWithThePath = true;
+        FocusCardWithThePathWhenHomeIsShown();
     }
 
     private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
@@ -1230,6 +1243,10 @@ public sealed partial class MainWindow : Window
         isStartWithWindowsOfferOpen = false;
         isStartWithWindowsResultShown = false;
         ShowOneHomeCard();
+
+        // The X that had the focus is gone with its card.
+        isFocusOwedToCardWithThePath = true;
+        FocusCardWithThePathWhenHomeIsShown();
     }
 
     /// <summary>
@@ -1418,6 +1435,44 @@ public sealed partial class MainWindow : Window
         if (!isExiting)
         {
             observationMonitor.ObserveNow(trigger);
+        }
+    }
+
+    /// <summary>
+    /// True from the moment Home is shown until the card with the path has been given
+    /// the keyboard focus for that showing, or the person has pressed a key or a
+    /// pointer button. Home is the page shown at start.
+    /// </summary>
+    private bool isFocusOwedToCardWithThePath = true;
+
+    /// <summary>
+    /// Puts the keyboard focus on the card with the path when Home has just been shown:
+    /// at start, on coming back from a page, when the window is opened, and when a DNS
+    /// change shows Home. At start the card is not there until the first reading has a
+    /// path to draw; this is called again when the card is loaded.
+    /// </summary>
+    /// <remarks>
+    /// Not on Check again (owner, 2026-12-13, decision 144), and not left to Windows,
+    /// which puts the focus on the first control of the page, and that is Check again
+    /// (seen on build 0.1.1175.0, where the app gave the focus to nothing). Not on the
+    /// card with Use Quad9 either, which can stand above this one: the focus never
+    /// starts on a button that changes DNS. Enter on this card opens Details and
+    /// changes nothing.
+    /// Once per showing of Home, and not at all once the person has pressed a key or a
+    /// pointer button: from then on the focus is where they put it, and a reading
+    /// made while Home is open never moves it (acceptance run on build 0.1.1169.0,
+    /// point FS).
+    /// </remarks>
+    private void FocusCardWithThePathWhenHomeIsShown()
+    {
+        if (isFocusOwedToCardWithThePath
+            && currentPage == AppPage.Home
+            && homeStripCard is { IsLoaded: true, XamlRoot: not null }
+            && HomeConnectionCardsPanel.Children.Contains(homeStripCard))
+        {
+            // Owed no longer from the moment it is asked for, whatever Windows answers.
+            isFocusOwedToCardWithThePath = false;
+            MoveFocusTo(homeStripCard);
         }
     }
 
@@ -1757,8 +1812,8 @@ public sealed partial class MainWindow : Window
         UseQuad9Button.Style = useQuad9ButtonStyle;
         TurnOnMalwareBlockingButton.Style = useQuad9ButtonStyle;
 
-        // Unavailable until the first check. The app never gives it the keyboard focus
-        // (decision 144).
+        // Unavailable until the first check. The app never gives it the keyboard focus:
+        // Home puts the focus on the card with the path (decision 144).
         CheckAgainButton.IsEnabled = true;
 
         // Details carries what Home does not spell out.
@@ -1900,6 +1955,7 @@ public sealed partial class MainWindow : Window
         {
             homeStripCard = new Controls.PageLinkCard { Tag = nameof(AppPage.Details) };
             homeStripCard.Chosen += OnPageLinkClicked;
+            homeStripCard.Loaded += (_, _) => FocusCardWithThePathWhenHomeIsShown();
             // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
             AutomationProperties.SetName(homeStripCard, "Details: the path a lookup takes");
         }

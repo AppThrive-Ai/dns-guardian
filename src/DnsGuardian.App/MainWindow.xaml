@@ -161,7 +161,8 @@
                                 and under it the latest change DNS Guardian saw, short, with the
                                 link to the History page. Check again is the first control Tab
                                 reaches, and the link is reached after it; the app itself
-                                never puts the keyboard focus on either (owner, 2026-12-13,
+                                never puts the keyboard focus on either: when Home is shown
+                                the focus goes to the card with the path (owner, 2026-12-13,
                                 decision 144). The second line is only as wide as its words, and a
                                 piece of text of no width follows the link: Windows takes a
                                 click in the empty part of a line for a click on the text
