@@ -2401,6 +2401,21 @@ section holds.
     (decision 77): these are for someone who reports a problem. The Windows App SDK
     runtime is a package of its own, which Windows can update without the app, so its
     version in use can be newer than the one the app was built with.
+80. **`Check again` stands beside its text, not inside it (2026-12-13; drafts 29 and 30
+    of the run on build 0.1.1173.0).** The line "Checked today at <time>" and the
+    button `Check again` are a text and a button side by side, in that order, the
+    button where it was. Inside the line of text, the button was taken out of the page
+    and put back by Windows at every reading, and lost the keyboard focus each time.
+    - When Home is shown (at start, on coming back from a page, when the window is
+      opened, after a DNS change) the focus is on `Check again` and stays there: the
+      rectangle is drawn for a keyboard user, Narrator says "Home", then "Check again,
+      button", and Tab goes on to `History`.
+    - After `Check again` is chosen the focus is still on it.
+    - A reading never moves the focus, the first after a start included (decision 78).
+    - A change started from Home or from `DNS setting` shows Home with its progress in
+      place of the card with the button pressed; the focus is on `Check again` from
+      then on, before the Windows prompt too.
+    - Where the text wraps, the button stands beside its first line.
 
 ### Wording from the mock-ups
 
