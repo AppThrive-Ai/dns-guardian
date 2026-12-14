@@ -2518,7 +2518,8 @@ section holds.
       `Turn off`, a check mark, "On", mark and word in the accent color. Off: `Turn
       on`, "Off" in secondary text, no mark.
     - The row that was `Automatic`: title `Windows default`; under it "DNS is assigned
-      automatically by your network."; button `Use Windows Defaults`, with the shield.
+      automatically by your network. Usually not encrypted."; button `Use Windows
+      Defaults`, with the shield.
       In use: "In use" with its check mark in place of the button.
     - The same action everywhere: Home's button `Use Windows Defaults`; the question
       "Use Windows Defaults?" with `Use Windows Defaults` and `Cancel`; the

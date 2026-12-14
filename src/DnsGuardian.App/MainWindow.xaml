@@ -619,11 +619,14 @@
                         <!--
                             Named Windows default, with the owner's sentence and button
                             label (2026-12-14, decision 151). It was Automatic, "From your
-                            network. Usually not encrypted", with a button Use.
+                            network. Usually not encrypted", with a button Use. "Usually
+                            not encrypted." follows the owner's sentence: the owner wanted
+                            it back the same day, so that the row still says what choosing
+                            it gives up.
                         -->
                         <toolkit:SettingsCard x:Name="UseAutomaticDnsRow" Header="Windows default">
                             <toolkit:SettingsCard.Description>
-                                <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="DNS is assigned automatically by your network." />
+                                <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="DNS is assigned automatically by your network. Usually not encrypted." />
                             </toolkit:SettingsCard.Description>
                             <Grid>
                                 <Button x:Name="UseAutomaticDnsButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" VerticalAlignment="Center">
