@@ -2592,6 +2592,19 @@ section holds.
       is shown, is named "Dashboard"; on the other pages it has no name. The word is
       not shown on screen: the page is "Home" in the title, the breadcrumb and Back.
 
+94. **Two sentences brought up to date (2026-12-14).**
+    - DNS options, "Why DNS Guardian sets only Quad9", third paragraph, last sentence:
+      "That second lookup is also made when you choose Check again, and by itself when
+      this window is opened or a network or DNS change is seen while it is open: at
+      most once in ten seconds, and never on a timer." It said "when the app starts"
+      and "at most once a minute by itself".
+    - Preferences, under `Notifications`: "A notification is shown when DNS stops being
+      secured, when it becomes secured again, when something other than DNS Guardian
+      changes your DNS provider while DNS is secured or partly secured, when a VPN or
+      virtual network starts or stops being asked first, and when one with its own DNS
+      connects for the first time. …" It also said "when one starts to be asked for
+      some names", a notification removed with decision 54.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

@@ -119,8 +119,8 @@ What these tests cannot cover:
   drift history are not built, so the state, notification, and drift tests listed earlier in
   this document do not exist yet.
 
-The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 1 read-only
-build".
+The owner checks are in `docs/owner-acceptance-testing.md`: the lists "Technical details",
+"Details" and "Preferences".
 
 ## Milestone 2 tests (state evaluation)
 
@@ -262,8 +262,8 @@ Not covered by automated tests, and so part of the owner checklist:
 - That an observation made while DNS Guardian's own change is running is not compared.
   That rule is in the window's code, not in the tested core.
 
-The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 6 monitoring
-build".
+The owner checks are in `docs/owner-acceptance-testing.md`: the lists "Notifications" and
+"History".
 
 ## Milestone 7 tests (organization and VPN safety)
 
@@ -296,4 +296,4 @@ Not tested automatically, and checked by hand or not at all so far:
 - `ElevatedHelperRequestValidatorTests`: `TheProfilesTheHelperCanSet_AreExactlyTheTwoQuad9Services` lists every profile the helper can set and fails if that list grows; one test lists every helper operation and fails when an operation is added without the tables above it being extended.
 - `DnsProtectionDescriberTests`: a recognized provider that DNS Guardian does not set (Cloudflare, Google Public DNS, AdGuard) gets the sentence "<name> was not set by DNS Guardian, which sets only Quad9."; Quad9 gets none.
 
-Not covered by automated tests: every accessibility behavior (announcements, focus, scaling, contrast), the dialogs, and the tray menu. These are in `docs/owner-acceptance-testing.md`, "Milestone 9".
+Not covered by automated tests: every accessibility behavior (announcements, focus, scaling, contrast), the dialogs, and the tray menu. These are in `docs/owner-acceptance-testing.md`, in the steps marked `Narrator` and `Display` and in the list "The notification area".

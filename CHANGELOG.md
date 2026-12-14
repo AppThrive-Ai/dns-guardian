@@ -4,6 +4,8 @@
 
 ### After Milestone 9
 
+- Two sentences in the app said what is no longer so and are corrected (decision 157): on DNS options, Quad9's test lookup is made by itself only while the window is open and at most once in ten seconds, not "once a minute"; on Preferences, the list of notifications no longer names one that was removed.
+- `docs/owner-acceptance-testing.md` is rewritten as one checklist per page (decision 157).
 - The `Build` card is on About, below `DNS Guardian`; it was on Technical details. With a screen reader, the area of Home that holds the focus is named "Dashboard", where Narrator said only "pane" (owner decision 156).
 - **About is a page of its own (owner decisions 153 and 155).** Home has an `About` card below `Preferences`. The page shows the version, the publisher and the documents, and leads to `Third-party licenses`: a card for each component in the app, with its license and links to its package, license and project page, and the license texts in cards that open. `Technical details` is now reached from the end of `Preferences`.
 - From the pre-check on build 0.1.1179.0 (decision 154): Tab no longer stops on an invisible place when it goes round Home; closing a result card with its X no longer puts the focus on the card with the path; with Narrator, Enter on `History` opens History (it pressed `Check again`), and scan mode reaches the link; `Check again` no longer makes the end of the path flicker; "Asking Quad9…" stays on one line, so the cards under it do not jump; the rings are still when Windows' animation effects are off.

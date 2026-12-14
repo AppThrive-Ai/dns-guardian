@@ -63,4 +63,5 @@ assignment > Edit > Automatic.
 
 What to check
 -------------
-See docs/owner-acceptance-testing.md, the section for the newest milestone.
+See docs/owner-acceptance-testing.md: one list per page of the app, and the lists
+for the notification area, notifications, changing DNS and ending the app.
