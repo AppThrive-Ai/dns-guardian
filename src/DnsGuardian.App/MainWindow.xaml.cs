@@ -381,11 +381,7 @@ public sealed partial class MainWindow : Window
         AppTitleBar.LayoutUpdated += (_, _) => TrimTitleBarText();
 
         // Handled events too: a button marks its own key and pointer events as handled.
-        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) =>
-        {
-            wasLastInputFromKeyboard = true;
-            isFocusOwedToCardWithThePath = false;
-        }), handledEventsToo: true);
+        Content.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler((_, _) => wasLastInputFromKeyboard = true), handledEventsToo: true);
         Content.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressedAnywhere), handledEventsToo: true);
 
         // A screen reader reads each action's sentence with its button.
@@ -796,6 +792,14 @@ public sealed partial class MainWindow : Window
             AnnouncePageToScreenReader(page, whereBackLeadsWhenItIsNotRead: doesAScreenReaderReadBackByItself ? null : backButtonName);
         }
 
+        // Home is shown with no control holding the keyboard focus (owner, 2026-12-14,
+        // decision 146). Before Back is hidden: Windows moves the focus by itself when
+        // the control that has it goes, and then chooses a control.
+        if (isHome)
+        {
+            RestFocusOnThePage();
+        }
+
         isFocusHeldOnBackWhileThePageChanges = false;
         if (isBackShownOnBothPages && titleBarBackButton is not null)
         {
@@ -864,14 +868,9 @@ public sealed partial class MainWindow : Window
 
         PageScrollViewer.ChangeView(horizontalOffset: null, verticalOffset: scrollOffset, zoomFactor: null, disableAnimation: true);
 
-        // Home puts the keyboard focus on the card with the path, never on Check again
-        // (owner, 2026-12-13, decision 144). A page puts it on Back.
-        isFocusOwedToCardWithThePath = isHome;
-        if (isHome)
-        {
-            FocusCardWithThePathWhenHomeIsShown();
-        }
-        else
+        // A page puts the keyboard focus on Back. Home puts it on no control: the page
+        // itself was given it above, before Back was hidden (decision 146).
+        if (!isHome)
         {
             // The title bar shows its Back button a moment after it is asked to, so the
             // focus is moved once that has happened.
@@ -910,14 +909,37 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Refuses a move of the keyboard focus into the page while one page gives way to
-    /// another and Back holds the focus (see <see cref="ShowPage"/>). Changes nothing
-    /// at any other time: Tab, a click and a screen reader move the focus as always.
+    /// another and Back holds the focus (see <see cref="ShowPage"/>). And on Home,
+    /// where Windows chooses a control by itself, puts the focus on the page instead
+    /// (decision 146). Changes nothing at any other time: Tab, a click and a screen
+    /// reader move the focus as always.
     /// </summary>
+    /// <remarks>
+    /// Windows chooses by itself when the window first opens and when the control that
+    /// had the focus goes (a card that gives way, a button made unavailable). Such a
+    /// move comes from no input device, in no direction, from nothing that is still
+    /// shown, and goes to the first control of the page. All four must hold. A screen
+    /// reader's or a test tool's own request also comes from no input device, but
+    /// from the page or a control that is still there; and where Windows gives the
+    /// focus back to the control a question was asked from, that control is not the
+    /// first of the page. Both are left alone.
+    /// </remarks>
     private void OnPagesGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
     {
         if (isFocusHeldOnBackWhileThePageChanges)
         {
             gettingFocusEventArguments.TryCancel();
+            return;
+        }
+
+        bool isWindowsChoosingByItself = currentPage == AppPage.Home
+            && gettingFocusEventArguments.InputDevice == FocusInputDeviceKind.None
+            && gettingFocusEventArguments.Direction == FocusNavigationDirection.None
+            && !IsShownAndAvailable(gettingFocusEventArguments.OldFocusedElement)
+            && ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, FocusManager.FindFirstFocusableElement(PagesPanel));
+        if (isWindowsChoosingByItself)
+        {
+            gettingFocusEventArguments.TrySetNewFocusedElement(PageScrollViewer);
         }
     }
 
@@ -1032,7 +1054,6 @@ public sealed partial class MainWindow : Window
     private void OnPointerPressedAnywhere(object sender, PointerRoutedEventArgs pointerEventArguments)
     {
         wasLastInputFromKeyboard = false;
-        isFocusOwedToCardWithThePath = false;
         if (currentPage != AppPage.Home
             && sender is UIElement content
             && pointerEventArguments.GetCurrentPoint(content).Properties.IsXButton1Pressed)
@@ -1232,23 +1253,19 @@ public sealed partial class MainWindow : Window
 
     private void OnCloseIntroductionClicked(object sender, RoutedEventArgs routedEventArguments)
     {
+        // The X that has the focus goes with its card.
+        RestFocusOnThePage();
         isIntroductionOpen = false;
         ShowOneHomeCard();
-
-        // The X that had the focus is gone with its card.
-        isFocusOwedToCardWithThePath = true;
-        FocusCardWithThePathWhenHomeIsShown();
     }
 
     private void OnCloseStartWithWindowsOfferClicked(object sender, RoutedEventArgs routedEventArguments)
     {
+        // The X that has the focus goes with its card.
+        RestFocusOnThePage();
         isStartWithWindowsOfferOpen = false;
         isStartWithWindowsResultShown = false;
         ShowOneHomeCard();
-
-        // The X that had the focus is gone with its card.
-        isFocusOwedToCardWithThePath = true;
-        FocusCardWithThePathWhenHomeIsShown();
     }
 
     /// <summary>
@@ -1441,43 +1458,75 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// True from the moment Home is shown until the card with the path has been given
-    /// the keyboard focus for that showing, or the person has pressed a key or a
-    /// pointer button. Home is the page shown at start.
-    /// </summary>
-    private bool isFocusOwedToCardWithThePath = true;
-
-    /// <summary>
-    /// Puts the keyboard focus on the card with the path when Home has just been shown:
-    /// at start, on coming back from a page, when the window is opened, and when a DNS
-    /// change shows Home. At start the card is not there until the first reading has a
-    /// path to draw; this is called again when the card is loaded.
+    /// Puts the keyboard focus on the page itself, so that no control has it: nothing
+    /// is drawn, Enter and Space do nothing, and the first Tab goes to the first
+    /// control. Home is shown this way (owner, 2026-12-14, decision 146: "i am fine
+    /// with no focus on the home page. in fact i prefer it").
     /// </summary>
     /// <remarks>
-    /// Not on Check again (owner, 2026-12-13, decision 144), and not left to Windows,
-    /// which puts the focus on the first control of the page, and that is Check again
-    /// (seen on build 0.1.1175.0, where the app gave the focus to nothing). Not on the
-    /// card with Use Quad9 either, which can stand above this one: the focus never
-    /// starts on a button that changes DNS. Enter on this card opens Details and
-    /// changes nothing.
-    /// Once per showing of Home, and not at all once the person has pressed a key or a
-    /// pointer button: from then on the focus is where they put it, and a reading
-    /// made while Home is open never moves it (acceptance run on build 0.1.1169.0,
-    /// point FS). Called when Home is shown, when the card is loaded, and when the
-    /// window becomes the active one.
+    /// The focus has to be somewhere. Left to itself, Windows puts it on the first
+    /// control of the page, which on Home is Check again (seen on build 0.1.1175.0),
+    /// whenever a window opens or the control that had the focus goes. The page's
+    /// scroll viewer can take the focus for this reason only; Tab and Shift+Tab pass
+    /// over it (<see cref="OnPageScrollViewerGettingFocus"/>).
     /// </remarks>
-    private void FocusCardWithThePathWhenHomeIsShown()
+    private void RestFocusOnThePage()
     {
-        if (isFocusOwedToCardWithThePath
-            && currentPage == AppPage.Home
-            && homeStripCard is { IsLoaded: true, XamlRoot: not null }
-            && HomeConnectionCardsPanel.Children.Contains(homeStripCard))
+        if (PageScrollViewer.XamlRoot is not null)
         {
-            // Still owed when Windows refuses, as it can before the window is the active
-            // one; it is asked again when the window becomes active. It cannot be taken
-            // from the person later: the first key or pointer button ends the debt.
-            isFocusOwedToCardWithThePath = !homeStripCard.TakeFocus(isFocusRectangleWanted: wasLastInputFromKeyboard);
+            PageScrollViewer.Focus(FocusState.Programmatic);
         }
+    }
+
+    /// <summary>
+    /// Tab and Shift+Tab do not stop on the page itself: where one would, the focus
+    /// goes on to the control the person would have reached without that stop.
+    /// </summary>
+    /// <remarks>
+    /// Only for a move made with the keyboard in the order of Tab. A move Windows
+    /// makes by itself, and <see cref="RestFocusOnThePage"/>, carry no input device
+    /// and stay on the page.
+    /// </remarks>
+    private void OnPageScrollViewerGettingFocus(UIElement sender, GettingFocusEventArgs gettingFocusEventArguments)
+    {
+        bool isTheMoveMadeWithTab = gettingFocusEventArguments.InputDevice is FocusInputDeviceKind.Keyboard or FocusInputDeviceKind.GameController
+            && gettingFocusEventArguments.Direction is FocusNavigationDirection.Next or FocusNavigationDirection.Previous;
+        if (!ReferenceEquals(gettingFocusEventArguments.NewFocusedElement, PageScrollViewer) || !isTheMoveMadeWithTab)
+        {
+            return;
+        }
+
+        // Forwards: into the page. Backwards: to what stands before the page, which is
+        // Back in the title bar where it is shown, and otherwise round to the page's end.
+        DependencyObject? whereTabGoesOn = gettingFocusEventArguments.Direction == FocusNavigationDirection.Next
+            ? FocusManager.FindFirstFocusableElement(PagesPanel)
+            : FocusManager.FindLastFocusableElement(AppTitleBar) ?? FocusManager.FindLastFocusableElement(PagesPanel);
+        if (whereTabGoesOn is not null)
+        {
+            gettingFocusEventArguments.TrySetNewFocusedElement(whereTabGoesOn);
+        }
+    }
+
+    /// <summary>
+    /// True for an element that is in the window and shown: neither it nor anything
+    /// around it is collapsed, and a control is available.
+    /// </summary>
+    private static bool IsShownAndAvailable(DependencyObject? element)
+    {
+        if (element is not FrameworkElement { IsLoaded: true } frameworkElement || element is Control { IsEnabled: false })
+        {
+            return false;
+        }
+
+        for (DependencyObject? ancestor = frameworkElement; ancestor is not null; ancestor = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(ancestor))
+        {
+            if (ancestor is UIElement { Visibility: Visibility.Collapsed })
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The name the files of a state's mark begin with, such as "StateSecured".</summary>
@@ -1817,8 +1866,8 @@ public sealed partial class MainWindow : Window
         UseQuad9Button.Style = useQuad9ButtonStyle;
         TurnOnMalwareBlockingButton.Style = useQuad9ButtonStyle;
 
-        // Unavailable until the first check. The app never gives it the keyboard focus:
-        // Home puts the focus on the card with the path (decision 144).
+        // Unavailable until the first check. The app never gives it the keyboard focus
+        // (decisions 144 and 146).
         CheckAgainButton.IsEnabled = true;
 
         // Details carries what Home does not spell out.
@@ -1960,7 +2009,6 @@ public sealed partial class MainWindow : Window
         {
             homeStripCard = new Controls.PageLinkCard { Tag = nameof(AppPage.Details) };
             homeStripCard.Chosen += OnPageLinkClicked;
-            homeStripCard.Loaded += (_, _) => FocusCardWithThePathWhenHomeIsShown();
             // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
             AutomationProperties.SetName(homeStripCard, "Details: the path a lookup takes");
         }
@@ -5026,9 +5074,6 @@ public sealed partial class MainWindow : Window
 
         if (windowActivatedEventArguments.WindowActivationState != WindowActivationState.Deactivated)
         {
-            // After Windows has given the window its own first focus, which goes to the
-            // first control of the page.
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, FocusCardWithThePathWhenHomeIsShown);
             ApplyWindowTitle();
             await RefreshStartupTaskStateAsync();
         }

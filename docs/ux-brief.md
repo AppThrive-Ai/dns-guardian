@@ -2457,6 +2457,22 @@ section holds.
       the test and nothing says "Asking Quad9…".
     - The test is made by itself only while the window is open, and at most once in
       ten seconds.
+83. **Home is shown with no control holding the keyboard focus (owner, 2026-12-14).**
+    This replaces decision 81's first two points.
+    - When Home is shown (at start, on coming back from a page, when the window is
+      opened, when a DNS change shows Home, when the introduction or the Start with
+      Windows offer is closed) the page itself has the focus. No rectangle is drawn
+      anywhere. Enter and Space do nothing. The arrow keys, Page Up and Page Down
+      scroll the page.
+    - The first Tab goes to `Check again`; Shift+Tab goes to the last control. Tab and
+      Shift+Tab never stop on the page itself.
+    - Home is not scrolled when it is shown.
+    - A screen reader says "Home" where Home is shown again, and the window's title
+      ("DNS Guardian - <state>") when the window opens; no control is read by itself.
+    - A click on an empty part of a page leaves no control with the focus.
+    - A reading never moves the focus (decision 78). When the person puts the focus on
+      `Check again` and presses it, it stays there (decision 80).
+    - On every other page the focus goes to Back when the page opens, as before.
 
 ### Wording from the mock-ups
 

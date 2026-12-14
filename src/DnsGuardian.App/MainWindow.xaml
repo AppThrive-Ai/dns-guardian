@@ -40,8 +40,13 @@
             The Back shortcut works from anywhere on a page, so it is declared here.
             Its tooltip is hidden: shown, it appeared wherever the pointer rested in
             the window, also on Home, which has no Back (issue 23).
+
+            The scroll viewer can hold the keyboard focus, and holds it when Home is
+            shown, so that no control does (owner, 2026-12-14, decision 146). Nothing is
+            drawn for it, and Tab and Shift+Tab pass over it
+            (OnPageScrollViewerGettingFocus).
         -->
-        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden">
+        <ScrollViewer x:Name="PageScrollViewer" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GettingFocus="OnPageScrollViewerGettingFocus">
             <ScrollViewer.KeyboardAccelerators>
                 <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
                 <!-- Backspace goes back a page, as it does in Windows Settings; never while text is being typed (owner, 2026-12-12). -->
@@ -162,8 +167,7 @@
                                 link to the History page. Check again is the first control Tab
                                 reaches, and the link is reached after it; the app itself
                                 never puts the keyboard focus on either: when Home is shown
-                                the focus goes to the card with the path (owner, 2026-12-13,
-                                decision 144). The second line is only as wide as its words, and a
+                                no control has it (owner, decisions 144 and 146). The second line is only as wide as its words, and a
                                 piece of text of no width follows the link: Windows takes a
                                 click in the empty part of a line for a click on the text
                                 nearest to it, so a click far to the right of "History" opened

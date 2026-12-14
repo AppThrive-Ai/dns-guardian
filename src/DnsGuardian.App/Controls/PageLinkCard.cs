@@ -41,40 +41,6 @@ public sealed partial class PageLinkCard : SettingsCard
     /// </summary>
     public event RoutedEventHandler? Chosen;
 
-    /// <summary>
-    /// Gives the card the keyboard focus from the window's own code, as when a page is
-    /// shown.
-    /// </summary>
-    /// <param name="isFocusRectangleWanted">
-    /// True when the person last used the keyboard: the focus rectangle is then drawn.
-    /// Otherwise the card has the focus without it.
-    /// </param>
-    /// <returns>True when the card has the focus afterwards.</returns>
-    /// <remarks>
-    /// Focus without the rectangle is focus "from the pointer" to Windows, and the card
-    /// refuses that while <see cref="UIElement.AllowFocusOnInteraction"/> is off, which
-    /// it is so that a click does not move the focus (see the constructor). On build
-    /// 0.1.1176.0 the card asked this way did not take the focus, and took it when UI
-    /// Automation asked. The setting is lifted for this one call.
-    /// </remarks>
-    public bool TakeFocus(bool isFocusRectangleWanted)
-    {
-        if (isFocusRectangleWanted)
-        {
-            return Focus(FocusState.Keyboard);
-        }
-
-        AllowFocusOnInteraction = true;
-        try
-        {
-            return Focus(FocusState.Pointer);
-        }
-        finally
-        {
-            AllowFocusOnInteraction = false;
-        }
-    }
-
     /// <inheritdoc />
     protected override AutomationPeer OnCreateAutomationPeer()
     {
