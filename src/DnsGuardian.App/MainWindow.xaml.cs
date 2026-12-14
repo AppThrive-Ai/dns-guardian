@@ -3850,8 +3850,11 @@ public sealed partial class MainWindow : Window
         // The drawn text's last run only keeps room for the link, which stands over
         // it (MainWindow.xaml): the link's own words after a space that does not
         // break, so the link is never alone at the start of a line. A screen reader
-        // is given the words alone, by the text that is not drawn.
-        HeaderLastChangeRoomForTheLink.Text = $"{spaceThatDoesNotBreak}{HistoryLink.Content}";
+        // is given the words alone, by the text that is not drawn. Two spaces: the
+        // link's focus rectangle reaches 3 units beyond the word, and with one space
+        // its left edge lay over the middle dot (developer's pre-check on build
+        // 0.1.1198.0).
+        HeaderLastChangeRoomForTheLink.Text = $"{spaceThatDoesNotBreak}{spaceThatDoesNotBreak}{HistoryLink.Content}";
         HeaderLastChangeLine.Text = latestChangeWords;
         HistoryDetailsCard.Description = HomeDescriber.DescribeLastChange(latestChange, now, CultureInfo.CurrentCulture);
     }

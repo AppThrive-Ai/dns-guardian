@@ -404,8 +404,7 @@
                                     <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" Opacity="0" IsHitTestVisible="False" />
                                     <controls:TextWithLinkAtItsEndPanel>
                                         <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None" AutomationProperties.AccessibilityView="Raw"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
-                                        <!-- The focus rectangle stands close round the word, clear of the middle dot before it. -->
-                                        <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" FocusVisualMargin="-1" />
+                                        <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" />
                                     </controls:TextWithLinkAtItsEndPanel>
                                 </Grid>
                             </StackPanel>
