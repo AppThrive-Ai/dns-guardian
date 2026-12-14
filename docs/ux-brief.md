@@ -2512,6 +2512,18 @@ section holds.
     is told when it opens, and the explanation's "…open DNS options and choose
     Automatic…". The card no longer says what is in use; the page
     marks it, as before.
+88. **The DNS options page: the value of Malware blocking, and `Windows default`
+    (owner, 2026-12-14).**
+    - Quad9 card, row `Malware blocking`: the button, then the value to its right. On:
+      `Turn off`, a check mark, "On", mark and word in the accent color. Off: `Turn
+      on`, "Off" in secondary text, no mark.
+    - The row that was `Automatic`: title `Windows default`; under it "DNS is assigned
+      automatically by your network."; button `Use Windows Defaults`, with the shield.
+      In use: "In use" with its check mark in place of the button.
+    - The same action everywhere: Home's button `Use Windows Defaults`; the question
+      "Use Windows Defaults?" with `Use Windows Defaults` and `Cancel`; the
+      notification area's `Use Windows Defaults…`; and the sentences that name it.
+      (Decision 87's "choose Automatic" is "choose Use Windows Defaults".)
 
 ### Wording from the mock-ups
 
