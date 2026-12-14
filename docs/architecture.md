@@ -271,8 +271,9 @@ In `DnsGuardian.Core` (no Windows calls, runs unelevated):
 - The helper protocol (`ElevatedHelperProtocol`): the closed list of operations and
   outcomes, and the validator that holds the approved profile table.
 - `AppPreferences` and `AppPreferencesStore` (`Preferences`): whether to show
-  notifications; whether the introduction, the offer to start with Windows and the
-  notice that the app keeps running have been shown; the note of a kept change; and the
+  notifications; whether the introduction and the notice that the app keeps running
+  have been shown; whether Start with Windows has been turned on once, at the first
+  start (and whether an earlier build showed its offer); the note of a kept change; and the
   note of a change that waits for its check.
 - `DnsChangeAwaitingItsCheck`: the app's own note that a change has been applied and
   waits for its check, written when the wait begins and removed when the change has
@@ -584,8 +585,9 @@ status row holds the state mark, the state, one sentence, who answers lookups fo
 connection that decides the state, when that was checked, `Check again`, and the one
 action. Under it is one card slot, then one card per connection, then the cards that lead
 on. The slot shows one card: the result of a change, else
-the organization or VPN card, else the introduction, else the offer to start with Windows
-(`MainWindow.ShowOneHomeCard`).
+the organization or VPN card, else the introduction
+(`MainWindow.ShowOneHomeCard`). Start with Windows is turned on once, at the first start
+(`MainWindow.TurnOnStartWithWindowsOnceAsync`); Home makes no offer of it.
 
 Where the words come from. Text that depends on what was observed is composed in
 `DnsGuardian.Core`, so that it is unit-tested, and the window only places it:
