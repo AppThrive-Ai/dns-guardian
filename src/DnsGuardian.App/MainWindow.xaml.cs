@@ -930,6 +930,13 @@ public sealed partial class MainWindow : Window
         TechnicalDetailsPage.Visibility = page == AppPage.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
         AboutPage.Visibility = page == AppPage.About ? Visibility.Visible : Visibility.Collapsed;
         ThirdPartyLicensesPage.Visibility = page == AppPage.ThirdPartyLicenses ? Visibility.Visible : Visibility.Collapsed;
+        if (isHome && pageLeft != AppPage.Home)
+        {
+            // Home is shown again: its path draws itself in once more (option C).
+            pathRevealStartedAtTick = Environment.TickCount64;
+            PlayPathReveal(TimeSpan.Zero);
+        }
+
         if (page == AppPage.ThirdPartyLicenses)
         {
             ShowThirdPartyLicensesOnce();
@@ -2327,7 +2334,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds);
+        FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesToReveal);
         StackPanel stripContent = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         stripContent.Children.Add(drawing);
         Border hairlineAboveTheExplainer = CreatePathHairline();
@@ -2411,10 +2418,130 @@ public sealed partial class MainWindow : Window
             HomeConnectionCardsPanel.Children.Clear();
             HomeConnectionCardsPanel.Children.Add(homeStripCard);
         }
+
+        // The path draws itself in (option C) when the drawing is a new one or a
+        // reading has just ended; never while "Asking Quad9…" turns, which is no
+        // reading yet. A drawing made again for the same reading, as at another
+        // Text size, carries on a reveal still under way and is otherwise shown whole.
+        string drawingKey = string.Join('|', strip.Lines.Select(line => line.SpokenSentence + line.EndMark));
+        bool isReadingStillToCome = strip.Lines.Any(line => line.EndMark == PathEndMark.BeingChecked);
+        pathStretchesToReveal = stretchesToReveal;
+        if (!isReadingStillToCome)
+        {
+            // A reading makes the drawing several times in a few moments (the state,
+            // then Quad9's test). A drawing made again for the same reading carries
+            // on the reveal that is under way (stretches already begun are left drawn), so that the
+            // later one does not show the whole path at once in the middle of it.
+            long millisecondsRevealed = pathRevealStartedAtTick is long startedAtTick ? Environment.TickCount64 - startedAtTick : long.MaxValue;
+            if (isPathRevealDue || drawingKey != pathDrawingKeyShown)
+            {
+                isPathRevealDue = false;
+                pathRevealStartedAtTick = Environment.TickCount64;
+                PlayPathReveal(TimeSpan.Zero);
+            }
+            else if (millisecondsRevealed < (PathRevealTimePerStretch * stretchesToReveal.Count).TotalMilliseconds)
+            {
+                PlayPathReveal(TimeSpan.FromMilliseconds(millisecondsRevealed));
+            }
+        }
+
+        pathDrawingKeyShown = isReadingStillToCome ? pathDrawingKeyShown : drawingKey;
     }
 
     /// <summary>Home's card with the path a lookup takes, once there has been a path to draw.</summary>
     private Controls.PageLinkCard? homeStripCard;
+
+    /// <summary>The stretches of the drawing now shown, with their place in the order they are revealed across the drawing.</summary>
+    private List<(FrameworkElement Stretch, int Position)> pathStretchesToReveal = [];
+
+    /// <summary>What the drawing last revealed was a drawing of, so that a drawing made again for the same reading is not revealed again.</summary>
+    private string? pathDrawingKeyShown;
+
+    /// <summary>True from the end of a reading (Check again's, or one made by itself) until the next drawing, which is then revealed even if it is the same.</summary>
+    private bool isPathRevealDue;
+
+    /// <summary>
+    /// When the reveal now under way, or last made, began, in <see cref="Environment.TickCount64"/> milliseconds, or null before
+    /// any reveal: a step of the system clock must not make a reveal's age negative.
+    /// </summary>
+    private long? pathRevealStartedAtTick;
+
+    /// <summary>How long one stretch takes to be revealed, and how long the next waits for it.</summary>
+    private static readonly TimeSpan PathRevealTimePerStretch = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>
+    /// Reveals each stretch of the path from its start to its end, one after the other
+    /// across the whole drawing, row 1 first, as the reading has just been made (option C). Only a clip over the
+    /// stretch, with its mark and token, moves: the stops, their labels, the end mark
+    /// and the state mark are not touched. Once, never looped. With Windows' animation
+    /// effects off nothing is done, and the drawing is shown at once. Focus and what a
+    /// screen reader is told do not change.
+    /// </summary>
+    /// <param name="alreadyRevealed">How long the reveal has been under way, for a drawing made again in the middle of it.</param>
+    private void PlayPathReveal(TimeSpan alreadyRevealed)
+    {
+        if (!WindowsUiSettings.AnimationsEnabled)
+        {
+            return;
+        }
+
+        foreach ((FrameworkElement stretch, int position) in pathStretchesToReveal)
+        {
+            RevealStretch(stretch, position, alreadyRevealed);
+        }
+    }
+
+    /// <summary>
+    /// Hides a stretch with a clip and takes the clip away from its start to its end
+    /// after the stretches before it in the drawing (none if it is already under way), with Windows' decelerate curve. The
+    /// clip is removed when it ends, so that nothing stays cut (the glow's round ends
+    /// reach past the stretch).
+    /// </summary>
+    private static void RevealStretch(FrameworkElement stretch, int position, TimeSpan alreadyRevealed)
+    {
+        TimeSpan start = (PathRevealTimePerStretch * position) - alreadyRevealed;
+        // A stretch already under way is left as it is, drawn: the reveal's curve is not
+        // linear in time, so starting it again part-way would pull it back and redraw it.
+        if (start < TimeSpan.Zero)
+        {
+            return;
+        }
+
+        void StartTheClip()
+        {
+            Microsoft.UI.Composition.Visual visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(stretch);
+            Microsoft.UI.Composition.Compositor compositor = visual.Compositor;
+            Microsoft.UI.Composition.InsetClip clip = compositor.CreateInsetClip();
+            clip.RightInset = (float)stretch.ActualWidth;
+            visual.Clip = clip;
+
+            Microsoft.UI.Composition.ScalarKeyFrameAnimation uncover = compositor.CreateScalarKeyFrameAnimation();
+            uncover.InsertKeyFrame(1f, 0f, compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.1f, 0.9f), new System.Numerics.Vector2(0.2f, 1f)));
+            uncover.Duration = PathRevealTimePerStretch;
+            uncover.DelayTime = start;
+            uncover.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
+
+            Microsoft.UI.Composition.CompositionScopedBatch batch = compositor.CreateScopedBatch(Microsoft.UI.Composition.CompositionBatchTypes.Animation);
+            clip.StartAnimation("RightInset", uncover);
+            batch.End();
+            batch.Completed += (_, _) => visual.Clip = null;
+        }
+
+        // A drawing just made, or a page just shown, has no size until it is laid out.
+        if (stretch.ActualWidth > 0)
+        {
+            StartTheClip();
+            return;
+        }
+
+        void StartAtFirstSize(object sender, SizeChangedEventArgs sizeChange)
+        {
+            stretch.SizeChanged -= StartAtFirstSize;
+            StartTheClip();
+        }
+
+        stretch.SizeChanged += StartAtFirstSize;
+    }
 
     /// <summary>Hides every text under an element from a screen reader, which is given the same words another way.</summary>
     private static void HideTextsFromScreenReader(DependencyObject parent)
@@ -2493,8 +2620,9 @@ public sealed partial class MainWindow : Window
     /// screen reader: the card's sentences say it all.
     /// </summary>
     /// <param name="strip">What to draw.</param>
-    /// <param name="widthTheDrawingNeeds">The narrowest the drawing can be shown without cutting anything, at the Text size in use.</param>
-    private static StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds)
+    /// <param name="widthTheDrawingNeeds">The narrowest the drawing can be shown without cutting anything, at the Text size in use. It counts the widest token over a stretch.</param>
+    /// <param name="stretchesInTheOrderTheyAreRevealed">Each stretch with its place in the order of the reveal after a reading: across the whole drawing, so row 1 goes before row 2.</param>
+    private static StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesInTheOrderTheyAreRevealed)
     {
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
@@ -2508,6 +2636,30 @@ public sealed partial class MainWindow : Window
         double stopWidth = StopWidth * textScale;
         double orderMarkWidth = OrderMarkWidth * textScale;
         double shortestStretch = ShortestStretch * textScale;
+
+        // The tokens over the path (PathTokens). The widest over a stretch sets how
+        // short a stretch may be: it is the room of its token, with a margin so that
+        // no two tokens, with those over the stops beside it, come closer than 8 units.
+        // A row's height for tokens is the height of one.
+        global::Windows.Foundation.Size sampleNameTokenSize = MeasurePathToken(new PathToken(PathTokenKind.NameAsked, string.Empty));
+        double widestStretchToken = strip.Lines.SelectMany(line => line.Stretches)
+            .Select(PathTokens.ForStretch)
+            .Where(token => token.Kind != PathTokenKind.None)
+            .Select(token => MeasurePathToken(token).Width)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        // The sample name over a row's start and end is wider than a stop at Text size
+        // 100%; the stops are made as wide, so that the drawing's narrowest width counts
+        // them and every row's columns line up.
+        stopWidth = Math.Max(stopWidth, sampleNameTokenSize.Width);
+        if (widestStretchToken > 0)
+        {
+            shortestStretch = Math.Max(shortestStretch, widestStretchToken + (24 * textScale));
+        }
+
+        double tokenRowHeight = sampleNameTokenSize.Height + (6 * textScale);
+        stretchesInTheOrderTheyAreRevealed = [];
 
         // The place for the order mark is kept in every row when any row has one, so
         // that the rows line up. A single path has no mark and needs no place.
@@ -2525,12 +2677,20 @@ public sealed partial class MainWindow : Window
                 rows.Children.Add(CreatePathHairline());
             }
 
+            // The tokens stand in a row above the pictures.
+            PathToken startToken = PathTokens.ForStart(line);
+            PathToken endToken = PathTokens.ForEnd(line);
+
             Grid row = new();
+            row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(tokenRowHeight) });
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(hasOrderMarks ? orderMarkWidth : 0) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (line.OrderNumber is int orderNumber)
             {
-                row.Children.Add(CreatePathOrderMark(orderNumber, textScale));
+                Border orderMark = CreatePathOrderMark(orderNumber, textScale);
+                Grid.SetRow(orderMark, 1);
+                row.Children.Add(orderMark);
             }
 
             // What the row starts with: the connection it belongs to. A rule for every
@@ -2538,16 +2698,20 @@ public sealed partial class MainWindow : Window
             string startGlyph = line.StartCategory is DnsGuardian.Core.Adapters.AdapterCategory category ? GetConnectionKindGlyph(category) : "";
             FrameworkElement start = CreatePathStop(line.StartLabel, CreatePathGlyph(startGlyph, PathIconSize * textScale), stopWidth, textScale, line.StartHoverText);
             Grid.SetColumn(start, 1);
+            Grid.SetRow(start, 1);
             row.Children.Add(start);
+            AddPathTokenOverColumn(row, startToken, 1);
 
             for (int index = 0; index < line.Stops.Count; index++)
             {
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = shortestStretch });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale);
+                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale, tokenRowHeight);
                 Grid.SetColumn(stretch, (index * 2) + 2);
+                Grid.SetRowSpan(stretch, 2);
                 row.Children.Add(stretch);
+                stretchesInTheOrderTheyAreRevealed.Add((stretch, stretchesInTheOrderTheyAreRevealed.Count));
 
                 // The last stop is the DNS service, with the mark its lookups earn; the
                 // stop before it is the first stop on the network, with a picture for
@@ -2562,7 +2726,12 @@ public sealed partial class MainWindow : Window
                 double labelReach = stop.Kind == PathStopKind.BeingChecked ? 10 * textScale : 0;
                 FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale, stop.HoverText, labelReach);
                 Grid.SetColumn(stopElement, (index * 2) + 3);
+                Grid.SetRow(stopElement, 1);
                 row.Children.Add(stopElement);
+                if (isTheDnsService)
+                {
+                    AddPathTokenOverColumn(row, endToken, (index * 2) + 3);
+                }
             }
 
             rows.Children.Add(row);
@@ -2590,9 +2759,11 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// The height of the line of icons in a row at Text size 100%, which a stretch shares
-    /// so that its line meets their middle. Both are multiplied by Text size alike.
+    /// so that its line meets their middle. Both are multiplied by Text size alike. It
+    /// is the size of the mark at the end of a row, the tallest thing in the line
+    /// (40, where decision 54 had 36: decision 172).
     /// </summary>
-    private const double PathRowHeight = 36;
+    private const double PathRowHeight = 40;
 
     /// <summary>The size of an icon that stands by itself in a row, at Text size 100%: half as large again as when it stood in a circle.</summary>
     private const double PathIconSize = 24;
@@ -2717,7 +2888,7 @@ public sealed partial class MainWindow : Window
         if (stateName is not null)
         {
             // Smaller than the state at the top, which stays the headline.
-            return new BitmapIcon
+            BitmapIcon lockMark = new()
             {
                 UriSource = new Uri($"ms-appx:///Assets/State{stateName}Mark.png"),
                 ShowAsMonochrome = true,
@@ -2725,6 +2896,28 @@ public sealed partial class MainWindow : Window
                 Height = PathRowHeight * textScale,
                 Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"],
             };
+            if (endMark != PathEndMark.Encrypted)
+            {
+                return lockMark;
+            }
+
+            // The halo shows behind the DNS Secured lock only. Its negative margin
+            // leaves the lock's own size as the layout's, so the halo takes no room
+            // and nothing in the row moves.
+            double halo = 64 * textScale;
+            double haloOverhang = (halo - lockMark.Width) / 2;
+            Microsoft.UI.Xaml.Shapes.Ellipse haloShape = new()
+            {
+                Width = halo,
+                Height = halo,
+                Margin = new Thickness(-haloOverhang),
+                Style = (Style)Application.Current.Resources["DnsGuardianPathHaloStyle"],
+                IsHitTestVisible = false,
+            };
+            Grid lockWithHalo = new() { Width = lockMark.Width, Height = lockMark.Height };
+            lockWithHalo.Children.Add(haloShape);
+            lockWithHalo.Children.Add(lockMark);
+            return lockWithHalo;
         }
 
         // Not known: a plate with the letters DNS as a dashed outline.
@@ -2797,7 +2990,9 @@ public sealed partial class MainWindow : Window
     /// </summary>
     /// <param name="mark">What the stretch is.</param>
     /// <param name="textScale">Windows' Text size, as a factor: the mark and the row's height grow with it.</param>
-    private static Grid CreatePathStretch(PathStretchMark mark, double textScale)
+    /// <param name="tokenRowHeight">The height above the line kept for the stretch's token.</param>
+    /// <returns>The token over the line, and the line with its mark under it: one element, which the reveal after a reading shows as one.</returns>
+    private static Grid CreatePathStretch(PathStretchMark mark, double textScale, double tokenRowHeight)
     {
         string lineStyleName = mark switch
         {
@@ -2825,8 +3020,24 @@ public sealed partial class MainWindow : Window
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         stretch.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bool hasGlow = mark is PathStretchMark.Encrypted or PathStretchMark.InsideEncryptingVpn;
         foreach (int column in (int[])[0, 2])
         {
+            if (hasGlow)
+            {
+                // Under the line, wider and soft: where the lookup is encrypted the path is lit.
+                Microsoft.UI.Xaml.Shapes.Line glowHalf = new()
+                {
+                    X1 = 0,
+                    X2 = 1,
+                    Stretch = Microsoft.UI.Xaml.Media.Stretch.Fill,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Style = (Style)Application.Current.Resources["DnsGuardianPathGlowLineStyle"],
+                };
+                Grid.SetColumn(glowHalf, column);
+                stretch.Children.Add(glowHalf);
+            }
+
             // Stretched to its column: a line from 0 to 1 that fills the width.
             Microsoft.UI.Xaml.Shapes.Line lineHalf = new()
             {
@@ -2864,7 +3075,108 @@ public sealed partial class MainWindow : Window
         markElement.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(markElement, 1);
         stretch.Children.Add(markElement);
-        return stretch;
+
+        Grid stretchWithToken = new() { VerticalAlignment = VerticalAlignment.Top };
+        stretchWithToken.RowDefinitions.Add(new RowDefinition { Height = new GridLength(tokenRowHeight) });
+        stretchWithToken.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        PathToken token = PathTokens.ForStretch(mark);
+        if (token.Kind != PathTokenKind.None)
+        {
+            FrameworkElement tokenElement = CreatePathToken(token);
+            tokenElement.VerticalAlignment = VerticalAlignment.Top;
+            stretchWithToken.Children.Add(tokenElement);
+        }
+
+        Grid.SetRow(stretch, 1);
+        stretchWithToken.Children.Add(stretch);
+        return stretchWithToken;
+    }
+
+    /// <summary>Puts a token in the row above the pictures, over one column of the row.</summary>
+    private static void AddPathTokenOverColumn(Grid row, PathToken token, int column)
+    {
+        if (token.Kind == PathTokenKind.None)
+        {
+            return;
+        }
+
+        FrameworkElement tokenElement = CreatePathToken(token);
+        tokenElement.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(tokenElement, column);
+        row.Children.Add(tokenElement);
+    }
+
+    /// <summary>The size a token takes, which sets how narrow the drawing may be and how tall its row of tokens is.</summary>
+    private static global::Windows.Foundation.Size MeasurePathToken(PathToken token)
+    {
+        FrameworkElement tokenElement = CreatePathToken(token);
+        tokenElement.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        return tokenElement.DesiredSize;
+    }
+
+    /// <summary>
+    /// A token over the path (option B): what someone on this stretch could read of a
+    /// lookup, drawn as caption-size text in an outline. Dots in the outline's color
+    /// for a name that cannot be read, the sample name for one that can. What the
+    /// token is does not depend on color: the dots or the name, and a solid, dashed
+    /// or dotted outline. It grows with Text size, and a screen reader skips it: the
+    /// row's spoken sentence already says encrypted or readable.
+    /// </summary>
+    private static Grid CreatePathToken(PathToken token)
+    {
+        (string text, string outlineStyleName, string textStyleName, double[]? outlinePattern) = token.Kind switch
+        {
+            PathTokenKind.NameHidden => (PathTokens.HiddenName, "DnsGuardianPathTokenSecuredOutlineStyle", "DnsGuardianPathTokenSecuredTextStyle", (double[]?)null),
+            PathTokenKind.NameHiddenUnlessFallback => (PathTokens.HiddenName, "DnsGuardianPathTokenPartlySecuredOutlineStyle", "DnsGuardianPathTokenPartlySecuredTextStyle", new double[] { 3, 2 }),
+            PathTokenKind.NameReadable => (PathTokens.SampleName, "DnsGuardianPathTokenNotSecuredOutlineStyle", "CaptionTextBlockStyle", new double[] { 1, 2 }),
+            _ => (PathTokens.SampleName, "DnsGuardianPathTokenPlainOutlineStyle", "CaptionTextBlockStyle", null),
+        };
+
+        Microsoft.UI.Xaml.Shapes.Rectangle outline = new()
+        {
+            Style = (Style)Application.Current.Resources[outlineStyleName],
+            RadiusX = 4,
+            RadiusY = 4,
+        };
+        if (outlinePattern is not null)
+        {
+            // Set here, not in the style: Windows cannot share one pattern between several shapes.
+            Microsoft.UI.Xaml.Media.DoubleCollection dashes = [];
+            foreach (double length in outlinePattern)
+            {
+                dashes.Add(length);
+            }
+
+            outline.StrokeDashArray = dashes;
+        }
+
+        TextBlock words = new()
+        {
+            Text = text,
+            Style = (Style)Application.Current.Resources[textStyleName],
+            Margin = new Thickness(6, 1, 6, 2),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        AutomationProperties.SetAccessibilityView(words, AccessibilityView.Raw);
+
+        // The transparent ground lets the whole token answer to the pointer.
+        Grid tokenElement = new()
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        tokenElement.Children.Add(outline);
+        tokenElement.Children.Add(words);
+        if (!string.IsNullOrEmpty(token.HoverText))
+        {
+            ToolTipService.SetToolTip(tokenElement, new ToolTip
+            {
+                Content = new TextBlock { Text = token.HoverText, TextWrapping = TextWrapping.Wrap },
+            });
+        }
+
+        return tokenElement;
     }
 
     /// <summary>
@@ -5202,6 +5514,8 @@ public sealed partial class MainWindow : Window
             quad9TestedAt = DateTimeOffset.Now;
         }
 
+        // A reading has ended: the path is drawn in again, also when it reads as before.
+        isPathRevealDue = true;
         ShowQuad9TestResult();
         return report;
     }

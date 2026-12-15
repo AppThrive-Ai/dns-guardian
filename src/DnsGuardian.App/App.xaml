@@ -69,6 +69,13 @@
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                     <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
                     <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+                    <!-- Option A of the path (decision 172): a soft glow under an encrypted stretch and a halo behind the DNS Secured lock. -->
+                    <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="{StaticResource DnsGuardianTeal600}" Opacity="0.16" />
+                    <RadialGradientBrush x:Key="DnsGuardianPathHaloBrush">
+                        <GradientStop Color="#380B7880" Offset="0" />
+                        <GradientStop Color="#000B7880" Offset="1" />
+                    </RadialGradientBrush>
+                    <StaticResource x:Key="DnsGuardianPathTokenPlainOutlineBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <!--
@@ -101,6 +108,12 @@
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                     <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
                     <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="#00CCCC" Opacity="0.25" />
+                    <RadialGradientBrush x:Key="DnsGuardianPathHaloBrush">
+                        <GradientStop Color="#5700CCCC" Offset="0" />
+                        <GradientStop Color="#0000CCCC" Offset="1" />
+                    </RadialGradientBrush>
+                    <StaticResource x:Key="DnsGuardianPathTokenPlainOutlineBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="HighContrast">
                     <StaticResource x:Key="DnsGuardianStateSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
@@ -125,6 +138,10 @@
                         run on build 0.1.1197.0, draft 42).
                     -->
                     <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                    <!-- No glow or halo in a contrast theme: a soft edge would only lower the contrast of the line. -->
+                    <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="DnsGuardianPathHaloBrush" Color="Transparent" />
+                    <StaticResource x:Key="DnsGuardianPathTokenPlainOutlineBrush" ResourceKey="SystemColorWindowTextColorBrush" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -314,23 +331,23 @@
             -->
             <Style x:Key="DnsGuardianPathSecuredLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeThickness" Value="3" />
             </Style>
             <Style x:Key="DnsGuardianPathPartlySecuredLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeThickness" Value="3" />
             </Style>
             <Style x:Key="DnsGuardianPathNotSecuredLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeThickness" Value="3" />
             </Style>
             <Style x:Key="DnsGuardianPathNotKnownLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeThickness" Value="3" />
             </Style>
             <Style x:Key="DnsGuardianPathNeutralLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
-                <Setter Property="StrokeThickness" Value="2" />
+                <Setter Property="StrokeThickness" Value="3" />
             </Style>
             <Style x:Key="DnsGuardianPathPillStyle" TargetType="Border">
                 <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
@@ -371,6 +388,45 @@
             <Style x:Key="DnsGuardianPathUnknownPlateTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
                 <Setter Property="FontWeight" Value="Bold" />
+            </Style>
+
+            <!-- The soft glow under an encrypted stretch (decision 172, option A): wider than the line, round ends. -->
+            <Style x:Key="DnsGuardianPathGlowLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianPathGlowBrush}" />
+                <Setter Property="StrokeThickness" Value="10" />
+                <Setter Property="StrokeStartLineCap" Value="Round" />
+                <Setter Property="StrokeEndLineCap" Value="Round" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+            <Style x:Key="DnsGuardianPathHaloStyle" TargetType="Ellipse">
+                <Setter Property="Fill" Value="{ThemeResource DnsGuardianPathHaloBrush}" />
+            </Style>
+            <!--
+                The tokens over the path (decision 172, option B). The outline says what the
+                token is without color: solid, dashed or dotted (the patterns are set
+                in code). The text of the name is in text color.
+            -->
+            <Style x:Key="DnsGuardianPathTokenSecuredOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenPartlySecuredOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenNotSecuredOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenPlainOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianPathTokenPlainOutlineBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenSecuredTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenPartlySecuredTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
             </Style>
 
             <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">
