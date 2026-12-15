@@ -26,7 +26,7 @@ public sealed record PublishedAddress(string Name, string Address);
 public static class PublishedAddresses
 {
     /// <summary>The privacy policy. The Store requires one for a desktop app.</summary>
-    public static string PrivacyPolicy { get; } = "";
+    public static string PrivacyPolicy { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/privacy-policy.md";
 
     /// <summary>The terms of use.</summary>
     public static string TermsOfUse { get; } = "";
