@@ -107,16 +107,16 @@ if ($Stage -ne 'All' -and -not $Release) {
 
 if ($Release -and $Stage -eq 'Sign') {
     # Builds nothing: the folder is the output of the Build stage, handed over by a job that
-    # has no signing access and is not trusted to sign. Anything beyond the three files the
+    # has no signing access and is not trusted to sign. Anything beyond the two files the
     # Build stage writes is refused, and everything this stage unpacks or runs lives in a new
     # folder outside it, so handed-over files can never stand in for the signing tools.
     $handedOverNames = @(Get-ChildItem -Path $OutputDirectory -Force | ForEach-Object { $_.Name })
     $packagesToSign = @(Get-ChildItem -Path $OutputDirectory -Force -File -Filter 'DnsGuardian_*.msix')
     $unexpectedNames = @($handedOverNames | Where-Object {
-            $_ -ne 'BUILD-INFO.txt' -and $_ -ne 'Microsoft.WindowsAppRuntime.2.msix' -and $_ -notlike 'DnsGuardian_*.msix' })
-    if ($packagesToSign.Count -ne 1 -or $handedOverNames.Count -ne 3 -or $unexpectedNames.Count -ne 0 -or
-        'BUILD-INFO.txt' -notin $handedOverNames -or 'Microsoft.WindowsAppRuntime.2.msix' -notin $handedOverNames) {
-        throw "$OutputDirectory must hold exactly one DnsGuardian_*.msix, Microsoft.WindowsAppRuntime.2.msix and BUILD-INFO.txt, and nothing else. Found: $($handedOverNames -join ', ')."
+            $_ -ne 'BUILD-INFO.txt' -and $_ -notlike 'DnsGuardian_*.msix' })
+    if ($packagesToSign.Count -ne 1 -or $handedOverNames.Count -ne 2 -or $unexpectedNames.Count -ne 0 -or
+        'BUILD-INFO.txt' -notin $handedOverNames) {
+        throw "$OutputDirectory must hold exactly one DnsGuardian_*.msix and BUILD-INFO.txt, and nothing else. Found: $($handedOverNames -join ', ')."
     }
     $packagePath = $packagesToSign[0].FullName
     $signingWorkDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "dnsguardian-signing-$([guid]::NewGuid().ToString('N'))"

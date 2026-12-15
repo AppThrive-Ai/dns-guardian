@@ -151,9 +151,6 @@ jobs:
           $packageVersion = "0.1.$env:DNSGUARDIAN_BUILD_NUMBER.0"
           $packageName = "DnsGuardian_${packageVersion}_x64.msix"
           Copy-Item "artifacts/test-package/$packageName" $packageName
-          # Until the runtime is carried inside the package, the package cannot be installed on a PC without it.
-          $runtimeName = 'Microsoft.WindowsAppRuntime.2.msix'
-          Copy-Item "artifacts/test-package/$runtimeName" $runtimeName
           $packageHash = (Get-FileHash $packageName -Algorithm SHA256).Hash
           $hashFile = "$packageName.sha256"
           "$packageHash  $packageName" | Set-Content -Path $hashFile -Encoding ascii
@@ -163,7 +160,7 @@ jobs:
               "",
               "The package is signed by APPTHRIVE.AI LLC through Azure Artifact Signing. Windows trusts it without installing any certificate.",
               "",
-              "Install Microsoft.WindowsAppRuntime.2.msix first (the package depends on it), then the DNS Guardian package. Uninstall a test package first: it has another publisher and would otherwise stay installed beside this one.",
+              "Uninstall a test package first: it has another publisher and would otherwise stay installed beside this one.",
               "",
               "SHA-256 of ${packageName}: ``$packageHash``",
               "",
@@ -171,4 +168,4 @@ jobs:
           ) -join "`n"
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
 
-          gh release create $env:TAG_NAME $packageName $hashFile $runtimeName --draft --prerelease --title "DNS Guardian $packageVersion (preview)" --notes-file release-notes.md
+          gh release create $env:TAG_NAME $packageName $hashFile --draft --prerelease --title "DNS Guardian $packageVersion (preview)" --notes-file release-notes.md

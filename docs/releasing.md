@@ -91,7 +91,7 @@ and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to i
 - Signing (`-Release` with `-Stage All` or `Sign`) works only where the PC holds an Azure
   login that has the signer role (for example `az login`); it never opens a browser sign-in
   and fails instead. `-Stage Build` signs nothing and needs no login. `-Stage Sign` refuses a
-  folder that holds anything beyond the package, the runtime package and `BUILD-INFO.txt`,
+  folder that holds anything beyond the package and `BUILD-INFO.txt`,
   and unpacks its tools in a new folder outside it.
 - **Set-up in Azure and GitHub (done once).** One user-assigned managed identity with a
   federated credential for subject `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids, not names), and the
@@ -120,8 +120,7 @@ process:
    an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
    in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
    pinned package) and attaches the signed `.msix` itself, a `.sha256` file with its SHA-256 (no archive),
-   and, until the runtime is carried inside the package, `Microsoft.WindowsAppRuntime.2.msix`
-   (install it first), to a **draft** pre-release on GitHub. Release build numbers start at
+   to a **draft** pre-release on GitHub. Release build numbers start at
    5000, so a later release installs over an earlier one. A release has another Publisher
    than a test or CI package, so it installs **beside** one, never over it: uninstall a test
    package (with its uninstall script) before installing a release. The draft's notes say so.
