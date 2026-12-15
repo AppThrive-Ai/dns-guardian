@@ -376,8 +376,7 @@ What was found that could look like one, and is not:
   `ms-settings:startupapps` on this PC. The link "Set it in Windows Settings" on the page
   DNS options opens `ms-settings:network` in the same way.
 - **The link to Quad9's own check page (added 2026-12-11).** When DNS Guardian's own test
-  says Quad9 answered, the card "Checked with Quad9" on the Details page, and the result
-  card after `Use Quad9`, show a link, "See Quad9's own check page". Only when you press
+  says Quad9 answered, the card "Checked with Quad9" on the Details page shows a link, "See Quad9's own check page". Only when you press
   it, DNS Guardian hands the fixed address `https://on.quad9.net/` to Windows, which opens
   it in your browser. DNS Guardian makes no request to that page and never reads its
   answer. Your browser makes the request, so Quad9's web server sees it as it sees any

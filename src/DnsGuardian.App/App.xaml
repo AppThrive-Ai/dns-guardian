@@ -225,19 +225,16 @@
             </Style>
 
             <!--
-                A small outlined tag beside a card's title: "Recommended" on Home and on the DNS options page,
+                A small outlined tag beside a card's title: "Recommended" on the DNS options page,
                 "Asked first" and "Asked for some names" on a VPN's card. A style, so
                 that its outline follows the theme also where the tag is made in code.
             -->
             <!--
-                A card that stands out by an accent border: the recommended action on Home,
-                and the choice in use on the DNS options page (request 17). Only the border
+                A card that stands out by an accent border: the choice in use on the DNS options page
+                (request 17). Only the border
                 is set; the card's own style from the toolkit stays underneath. Styles, so
                 that the color follows the theme.
             -->
-            <Style x:Key="DnsGuardianRecommendedCardStyle" TargetType="toolkit:SettingsCard">
-                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
-            </Style>
             <Style x:Key="DnsGuardianInUseCardStyle" TargetType="toolkit:SettingsCard">
                 <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
             </Style>

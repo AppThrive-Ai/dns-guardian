@@ -591,7 +591,7 @@ public sealed class LookupPathTests
         HomeSummary onRouter = Summarize([EthernetOnRouter]);
 
         Assert.Equal(
-            "Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted.",
+            "Encrypts lookups as they leave this PC, even if the router changes. Windows asks you first, and you can undo it.",
             LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(onRouter, Test(Quad9TestOutcome.AnsweredOverDnsOverHttps)));
         Assert.True(onRouter.OffersUseQuad9);
 

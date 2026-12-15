@@ -651,7 +651,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
         Assert.Equal("Quad9 is set on your Wi-Fi and Ethernet connections", result.Title);
-        Assert.Equal("Windows reported Internet access after the change. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", result.Message);
+        Assert.Equal("Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.", result.Message);
     }
 
     [Fact]
@@ -741,7 +741,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
         Assert.Equal("The change was made, but could not be confirmed", result.Title);
-        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state above is what Windows reports now.", result.Message);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state on Home is what Windows reports now.", result.Message);
         Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
     }
 
@@ -769,7 +769,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
         Assert.Equal("Nothing was changed, but Quad9 could not be confirmed", result.Title);
-        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state above is what Windows reports now.", result.Message);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state on Home is what Windows reports now.", result.Message);
         Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
     }
 

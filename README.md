@@ -15,12 +15,17 @@ DNS Guardian is an independent, open-source Windows utility that tells users who
 
 ## Primary user states
 
-DNS Guardian intentionally exposes only four top-level consumer states:
+DNS Guardian shows one of six top-level states, each named in the window's title. Four say how Windows is set up:
 
 1. **DNS Secured** - Windows reports Internet access and every DNS server in use is set up for encrypted lookups with no unencrypted fallback. The provider is named when recognized.
 2. **DNS Partly Secured** - lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS, which is not private.
 3. **DNS Not Secured** - Windows reports Internet access, but some DNS lookups are not set up to be encrypted, or that could not be confirmed.
 4. **No Internet** - Windows does not report normal Internet access.
+
+Two more say what DNS Guardian cannot judge, and are not verdicts:
+
+5. **DNS via VPN** - Windows asks a VPN or virtual network first for lookups. DNS Guardian cannot see inside it, so it says what Windows holds and nothing more.
+6. **DNS via Rule** - a Windows rule sends every lookup to the DNS servers it names, before any connection's own settings. DNS Guardian says what Windows holds and does not say who made the rule.
 
 Technical causes remain available in diagnostics without expanding the simple top-level model.
 

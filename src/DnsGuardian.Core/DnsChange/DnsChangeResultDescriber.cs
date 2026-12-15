@@ -1,5 +1,6 @@
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
+using DnsGuardian.Core.Quad9Test;
 
 namespace DnsGuardian.Core.DnsChange;
 
@@ -19,7 +20,7 @@ public static class DnsChangeResultDescriber
     public const string AllManagedConnections = "your Wi-Fi and Ethernet connections";
 
     /// <summary>Said whenever a result cannot vouch for the settings itself.</summary>
-    public const string StateAboveIsWhatWindowsReports = "The state above is what Windows reports now.";
+    public const string StateAboveIsWhatWindowsReports = "The state on Home is what Windows reports now.";
 
     /// <summary>Shown from the moment a change is asked for until the helper has applied it.</summary>
     public static DnsChangeProgress WaitingForApproval { get; } = new(
@@ -79,6 +80,45 @@ public static class DnsChangeResultDescriber
                 Title = "The change was made, but could not be confirmed",
                 Message = verificationProblem,
             };
+    }
+
+    /// <summary>The two sentences that end every kept change's words, before and after Quad9's test.</summary>
+    private const string KeptChangeSettingsAreSaved = "Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.";
+
+    /// <summary>
+    /// What a kept change says until Quad9's own test has answered (decision 171). The
+    /// coordinator returns it as the result's message.
+    /// </summary>
+    public const string KeptChangeWords = "Internet access works. " + KeptChangeSettingsAreSaved;
+
+    /// <summary>
+    /// What a kept change says once Quad9's test found that Quad9 received the lookup
+    /// encrypted, by whichever protocol: Home does not name it, Details does.
+    /// </summary>
+    public const string KeptChangeWordsWhenQuad9ReceivedItEncrypted = "Quad9 answered, encrypted, and Internet access works. " + KeptChangeSettingsAreSaved;
+
+    /// <summary>
+    /// The words of a kept change once Quad9's test has answered. When Quad9 received
+    /// the lookup encrypted they are <see cref="KeptChangeWordsWhenQuad9ReceivedItEncrypted"/>, with
+    /// the sentence that says a device on the way encrypted it when the test added one;
+    /// any other answer is added after <see cref="KeptChangeWords"/> as the test words it.
+    /// </summary>
+    /// <param name="quad9Report">What Quad9's test found.</param>
+    public static string DescribeKeptChangeAfterQuad9Test(Quad9TestReport quad9Report)
+    {
+        ArgumentNullException.ThrowIfNull(quad9Report);
+
+        bool didQuad9ReceiveItEncrypted = quad9Report.Outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
+            or Quad9TestOutcome.AnsweredOverDnsOverTls
+            or Quad9TestOutcome.AnsweredOverDnsCrypt;
+        if (!didQuad9ReceiveItEncrypted)
+        {
+            return $"{KeptChangeWords} {quad9Report.Sentence}";
+        }
+
+        return quad9Report.Sentence.Contains(Quad9ProtocolTest.EncryptedOnTheWaySentence, StringComparison.Ordinal)
+            ? $"{KeptChangeWordsWhenQuad9ReceivedItEncrypted} {Quad9ProtocolTest.EncryptedOnTheWaySentence}"
+            : KeptChangeWordsWhenQuad9ReceivedItEncrypted;
     }
 
     /// <summary>

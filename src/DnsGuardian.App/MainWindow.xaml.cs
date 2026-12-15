@@ -1440,16 +1440,17 @@ public sealed partial class MainWindow : Window
 
     private void OnChangeResultClosed(InfoBar sender, InfoBarClosedEventArgs closedEventArguments)
     {
+        ShowLastChangeOnDetails(null);
         isActionHeldBackByResult = false;
         ShowHomeActions();
         ShowOneHomeCard();
     }
 
     /// <summary>
-    /// Shows or hides Home's card with the action and its reason (request 17, part
-    /// B), and fills it. It is hidden while a change runs, when the change's progress
-    /// is shown, and while a result card stands in for it. In DNS via VPN and DNS via
-    /// Rule the card comes after the strip. Changes nothing in Windows.
+    /// Shows or hides the part of Home's one card that holds the action and its
+    /// reason, under the path, and fills it. It is hidden while a change runs, when
+    /// the change's progress is shown, and while a result card stands in for it.
+    /// Changes nothing in Windows.
     /// </summary>
     private void ShowHomeActions()
     {
@@ -1468,22 +1469,10 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        RecommendationTitleText.Text = recommendation.Title;
         RecommendationDescriptionText.Text = recommendation.Description;
-        RecommendationTag.Visibility = recommendation.IsRecommended ? Visibility.Visible : Visibility.Collapsed;
 
-        // The filled button, the tag and the accent border mark the one action the
-        // app recommends, and it does not recommend a change it will first question.
-        // A style, not a brush: a style's color follows the theme (App.xaml).
-        if (recommendation.IsRecommended)
-        {
-            RecommendationCard.Style = (Style)Application.Current.Resources["DnsGuardianRecommendedCardStyle"];
-        }
-        else
-        {
-            // Cleared, not set to nothing: the card then has its ordinary look again.
-            RecommendationCard.ClearValue(FrameworkElement.StyleProperty);
-        }
+        // The filled button marks the one action the app recommends, and it does not
+        // recommend a change it will first question.
         UseQuad9HomeButton.Style = (Style)Application.Current.Resources[recommendation.IsRecommended ? "AccentButtonStyle" : "DefaultButtonStyle"];
 
         bool isUseQuad9 = recommendation.Action == HomeRecommendationAction.UseQuad9;
@@ -1494,21 +1483,10 @@ public sealed partial class MainWindow : Window
         string reason = $"{recommendation.Title}. {recommendation.Description}";
         AutomationProperties.SetHelpText(UseQuad9HomeButton, isUseQuad9 ? reason : string.Empty);
         AutomationProperties.SetHelpText(UseAutomaticDnsHomeButton, isUseQuad9 ? string.Empty : reason);
-
-        // Directly under the status row, or after the strip. Moved only when its
-        // place changes, so that keyboard focus inside it is not lost at each reading.
-        int placeNow = HomePage.Children.IndexOf(RecommendationCard);
-        int placeWanted = recommendation.IsAfterTheStrip
-            ? HomePage.Children.IndexOf(PathCardFrame) + (placeNow < HomePage.Children.IndexOf(PathCardFrame) ? 0 : 1)
-            : HomePage.Children.IndexOf(HomeStatusRow) + 1;
-        if (placeNow != placeWanted)
-        {
-            HomePage.Children.Move((uint)placeNow, (uint)placeWanted);
-        }
     }
 
     /// <summary>
-    /// Home shows one card under its status row. When several apply, the one that
+    /// Home shows one card above its own card. When several apply, the one that
     /// matters most now is shown: the result of a change, then the organization
     /// card, then the introduction. The next shows when the one before it is closed
     /// or no longer applies.
@@ -1957,7 +1935,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Shows on Home, under the status row's text, where a running change stands, and
-    /// has a screen reader say it. The card with the action is not shown meanwhile.
+    /// has a screen reader say it. The action is not shown meanwhile.
     /// </summary>
     private void ShowDnsChangeProgress(DnsChangeProgress progress)
     {
@@ -1997,9 +1975,13 @@ public sealed partial class MainWindow : Window
             DnsChangeResultSeverity.Warning => InfoBarSeverity.Warning,
             _ => InfoBarSeverity.Informational,
         };
-        ChangeResultInfoBar.Title = changeResult.Title;
-        ChangeResultInfoBar.Message = changeResult.Message;
+        // A change that was made and kept is one line with its undo on Home. What else
+        // it said stands on Details (decision 171); every other result keeps its card.
+        bool isKeptChange = offersRestore && changeResult.Severity == DnsChangeResultSeverity.Informational;
+        ChangeResultInfoBar.Title = isKeptChange ? changeResult.Title + "." : changeResult.Title;
+        ChangeResultInfoBar.Message = isKeptChange ? string.Empty : changeResult.Message;
         changeResultsShown++;
+        ShowLastChangeOnDetails(isKeptChange && changeResult.Outcome == DnsChangeOutcome.Completed ? changeResult.Message : null);
 
         // The helper's own words are shown only when something needs attention. On a
         // result that needs none they add nothing the title has not said.
@@ -2011,10 +1993,6 @@ public sealed partial class MainWindow : Window
         ChangeResultDetailText.Text = isDetailShown ? "Technical detail: " + changeResult.TechnicalDetail : string.Empty;
         ChangeResultDetailText.Visibility = isDetailShown ? Visibility.Visible : Visibility.Collapsed;
         RestoreFromResultButton.Visibility = offersRestore ? Visibility.Visible : Visibility.Collapsed;
-
-        // The link to Quad9's own check page is added only after Quad9's test, made
-        // for this change, says Quad9 answered (AddQuad9TestToResultCardAsync).
-        ChangeResultCheckPageText.Visibility = Visibility.Collapsed;
 
         // A result that needs no attention is a plain card, as drawn; a warning or an
         // error keeps Windows' sign for it.
@@ -2113,7 +2091,7 @@ public sealed partial class MainWindow : Window
         {
             ShowDnsChangeResult(
                 DnsChangeResultDescriber.DescribeProfileAfterChange(
-                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Windows reported Internet access after the change. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", null),
+                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", DnsChangeResultDescriber.KeptChangeWords, null),
                     DnsProfile.Quad9Secure,
                     lastObservationShown ?? observation),
                 offersRestore: true);
@@ -2410,12 +2388,12 @@ public sealed partial class MainWindow : Window
             // The frame round it is the card's (PathCardFrame in MainWindow.xaml): it
             // also holds the two lines under the path, so this part has no frame of
             // its own. It keeps a card's ordinary fill, and so a card's ordinary
-            // highlight under the pointer, rounded at the top as the frame is.
+            // highlight under the pointer. Square: the card's head is above it.
             homeStripCard = new Controls.PageLinkCard
             {
                 Tag = nameof(AppPage.Details),
                 BorderThickness = new Thickness(0),
-                CornerRadius = new CornerRadius(3, 3, 0, 0),
+                CornerRadius = new CornerRadius(0),
             };
             homeStripCard.Chosen += OnPageLinkClicked;
             // The name says where the card leads: it opens the page Details (owner, 2026-12-12).
@@ -4096,6 +4074,7 @@ public sealed partial class MainWindow : Window
                 observation.ManagementCandidates.Select(connection => connection.Configuration.AdapterId).ToHashSet()))
         {
             ChangeResultInfoBar.IsOpen = false;
+            ShowLastChangeOnDetails(null);
             ShowOneHomeCard();
         }
 
@@ -4952,6 +4931,7 @@ public sealed partial class MainWindow : Window
 
         SetDnsChangeButtonsEnabled(false);
         ChangeResultInfoBar.IsOpen = false;
+        ShowLastChangeOnDetails(null);
         profileOfRunningChange = profileBeingApplied;
         ShowDnsChangeProgress(DnsChangeResultDescriber.WaitingForApproval);
 
@@ -5041,24 +5021,26 @@ public sealed partial class MainWindow : Window
         }
 
         // After Quad9 was set and kept, Quad9 is asked once whether it answers and how
-        // the lookup arrived, and the result card gains that sentence. This is a
-        // second lookup, made after the change was kept: the lookup the keep-or-put-back
-        // rule uses, and the rule, are untouched (request 11, part B2, second way).
+        // the lookup arrived, and the result says it: on Details after a kept change,
+        // on the card of a result that needs attention. This is a second lookup, made
+        // after the change was kept: the lookup the keep-or-put-back rule uses, and the
+        // rule, are untouched (request 11, part B2, second way).
         if (changeKind == DnsChangeKind.SetProvider && changeResult?.Outcome == DnsChangeOutcome.Completed)
         {
-            _ = AddQuad9TestToResultCardAsync(resultToShow);
+            _ = ShowQuad9TestWithTheResultAsync(resultToShow);
         }
 
         return changeResult;
     }
 
     /// <summary>
-    /// After Quad9 was set and kept, adds what Quad9's test found as the last sentence
-    /// of the result card, if that card is still the one shown. The test is the one
-    /// made by itself for the settings as they now are; when that one waits for its
-    /// ten seconds to end, one is made here.
+    /// After Quad9 was set and kept, says what Quad9's test found, if the result is
+    /// still the one shown: after a kept change as the words on Details, after a result
+    /// that needs attention as the last sentence of its card. The test is the one made
+    /// by itself for the settings as they now are; when that one waits for its ten
+    /// seconds to end, one is made here.
     /// </summary>
-    private async Task AddQuad9TestToResultCardAsync(DnsChangeResult resultShown)
+    private async Task ShowQuad9TestWithTheResultAsync(DnsChangeResult resultShown)
     {
         int resultCard = changeResultsShown;
         DnsGuardian.Core.Quad9Test.Quad9TestReport? report = quad9TestRunning is not null
@@ -5069,15 +5051,25 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        ChangeResultInfoBar.Message = $"{resultShown.Message} {report.Sentence}".Trim();
-
-        // Quad9's own page is offered only when the app's own test says Quad9
-        // answered: otherwise the page would only say "No", which is known already.
-        if (DnsGuardian.Core.Quad9Test.Quad9CheckPage.IsLinkShown(report))
+        if (resultShown.Severity == DnsChangeResultSeverity.Informational)
         {
-            ChangeResultCheckPageOpensInRun.Text = " " + DnsGuardian.Core.Quad9Test.Quad9CheckPage.DescribeWhereItOpens(DefaultBrowserName.Read());
-            ChangeResultCheckPageText.Visibility = Visibility.Visible;
+            ShowLastChangeOnDetails(DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(report));
         }
+        else
+        {
+            ChangeResultInfoBar.Message = $"{resultShown.Message} {report.Sentence}".Trim();
+        }
+    }
+
+    /// <summary>
+    /// What a kept change said besides its one line on Home, shown on Details until the
+    /// line is closed, outdated or another change starts. Null hides it. Quad9's own
+    /// check page is linked from the card "Checked with Quad9" on that page.
+    /// </summary>
+    private void ShowLastChangeOnDetails(string? message)
+    {
+        LastChangeResultText.Text = message ?? string.Empty;
+        LastChangeResultText.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>
@@ -5310,7 +5302,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The link "See Quad9's own check page", on Details and on the result card. It
+    /// The link "See Quad9's own check page", on Details. It
     /// hands the page's address to the Windows launcher, which opens it in the
     /// person's browser. The address is fixed; DNS Guardian makes no request to the
     /// page itself, and nothing in Windows is changed.
