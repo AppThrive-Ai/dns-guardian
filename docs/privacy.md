@@ -362,8 +362,8 @@ What was found that could look like one, and is not:
 - The page About names four documents: the privacy policy, the terms
   of use, the license agreement and the source code. Their addresses are fixed values
   compiled into the app (`PublishedAddresses`); none is read from a file, a setting or
-  anything a user can type. Today all four are empty, and the app shows "(not published
-  yet)". Once one is set, it is a link: Windows opens it in your default browser when you
+  anything a user can type. Today only the terms of use has one; the app shows "(not
+  published yet)" after each of the others. Once one is set, it is a link: Windows opens it in your default browser when you
   select it. DNS Guardian itself contacts none of them.
 - **Links on the page Third-party licenses (added 2026-12-14).** The page, reached from
   About, shows the third-party notices, read from a file in the app's own folder. Each component has
