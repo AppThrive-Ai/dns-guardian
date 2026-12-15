@@ -29,7 +29,7 @@ public static class PublishedAddresses
     public static string PrivacyPolicy { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/privacy-policy.md";
 
     /// <summary>The terms of use.</summary>
-    public static string TermsOfUse { get; } = "";
+    public static string TermsOfUse { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/terms-of-use.md";
 
     /// <summary>The license agreement.</summary>
     public static string LicenseAgreement { get; } = "";
