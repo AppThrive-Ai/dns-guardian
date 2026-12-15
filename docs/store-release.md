@@ -151,7 +151,7 @@ Owner actions unless marked otherwise.
 - [ ] Sign the executables inside the package, not only the package. Engineering; not done
       yet.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
-- [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
+- [ ] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Publish it on the owner's website, then set the address in `PublishedAddresses.cs` and in Partner Center. Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
 - [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block.
 - [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
