@@ -2410,8 +2410,9 @@ section holds.
     toolkit's assembly. A version that cannot be read is "(version not reported)" and
     is never guessed. The About card on Settings keeps to the app's own version
     (decision 77): these are for someone who reports a problem. The Windows App SDK
-    runtime is a package of its own, which Windows can update without the app, so its
-    version in use can be newer than the one the app was built with.
+    runtime travels inside the app's own package (decision 174), so its version in
+    use is the one the app was built with; it is read from the loaded runtime file and
+    shown as major.minor.
 80. **`Check again` stands beside its text, not inside it (2026-12-13; drafts 29 and 30
     of the run on build 0.1.1173.0).** The line "Checked today at <time>" and the
     button `Check again` are a text and a button side by side, in that order, the
