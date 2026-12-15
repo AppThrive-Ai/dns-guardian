@@ -933,7 +933,8 @@ public sealed partial class MainWindow : Window
         if (isHome && pageLeft != AppPage.Home)
         {
             // Home is shown again: its path draws itself in once more (option C).
-            PlayPathReveal();
+            pathRevealStartedAt = DateTimeOffset.Now;
+            PlayPathReveal(TimeSpan.Zero);
         }
 
         if (page == AppPage.ThirdPartyLicenses)
@@ -2425,10 +2426,23 @@ public sealed partial class MainWindow : Window
         string drawingKey = string.Join('|', strip.Lines.Select(line => line.SpokenSentence + line.EndMark));
         bool isReadingStillToCome = strip.Lines.Any(line => line.EndMark == PathEndMark.BeingChecked);
         pathStretchesToReveal = stretchesToReveal;
-        if (!isReadingStillToCome && (isPathRevealDue || drawingKey != pathDrawingKeyShown))
+        if (!isReadingStillToCome)
         {
-            isPathRevealDue = false;
-            PlayPathReveal();
+            // A reading makes the drawing several times in a few moments (the state,
+            // then Quad9's test). A drawing made again for the same reading carries
+            // on the reveal that is under way, from where it has got to, so that the
+            // later one does not show the whole path at once in the middle of it.
+            TimeSpan alreadyRevealed = DateTimeOffset.Now - pathRevealStartedAt;
+            if (isPathRevealDue || drawingKey != pathDrawingKeyShown)
+            {
+                isPathRevealDue = false;
+                pathRevealStartedAt = DateTimeOffset.Now;
+                PlayPathReveal(TimeSpan.Zero);
+            }
+            else if (alreadyRevealed < PathRevealTimePerStretch * stretchesToReveal.Count)
+            {
+                PlayPathReveal(alreadyRevealed);
+            }
         }
 
         pathDrawingKeyShown = isReadingStillToCome ? pathDrawingKeyShown : drawingKey;
@@ -2446,6 +2460,9 @@ public sealed partial class MainWindow : Window
     /// <summary>True from the end of a reading (Check again's, or one made by itself) until the next drawing, which is then revealed even if it is the same.</summary>
     private bool isPathRevealDue;
 
+    /// <summary>When the reveal now under way, or last made, began.</summary>
+    private DateTimeOffset pathRevealStartedAt = DateTimeOffset.MinValue;
+
     /// <summary>How long one stretch takes to be revealed, and how long the next waits for it.</summary>
     private static readonly TimeSpan PathRevealTimePerStretch = TimeSpan.FromMilliseconds(250);
 
@@ -2457,7 +2474,8 @@ public sealed partial class MainWindow : Window
     /// effects off nothing is done, and the drawing is shown at once. Focus and what a
     /// screen reader is told do not change.
     /// </summary>
-    private void PlayPathReveal()
+    /// <param name="alreadyRevealed">How long the reveal has been under way, for a drawing made again in the middle of it.</param>
+    private void PlayPathReveal(TimeSpan alreadyRevealed)
     {
         if (!WindowsUiSettings.AnimationsEnabled)
         {
@@ -2466,7 +2484,7 @@ public sealed partial class MainWindow : Window
 
         foreach ((FrameworkElement stretch, int position) in pathStretchesToReveal)
         {
-            RevealStretch(stretch, position);
+            RevealStretch(stretch, position, alreadyRevealed);
         }
     }
 
@@ -2476,20 +2494,29 @@ public sealed partial class MainWindow : Window
     /// clip is removed when it ends, so that nothing stays cut (the glow's round ends
     /// reach past the stretch).
     /// </summary>
-    private static void RevealStretch(FrameworkElement stretch, int position)
+    private static void RevealStretch(FrameworkElement stretch, int position, TimeSpan alreadyRevealed)
     {
-        void Start()
+        TimeSpan start = (PathRevealTimePerStretch * position) - alreadyRevealed;
+        TimeSpan end = start + PathRevealTimePerStretch;
+        if (end <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        void StartTheClip()
         {
             Microsoft.UI.Composition.Visual visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(stretch);
             Microsoft.UI.Composition.Compositor compositor = visual.Compositor;
             Microsoft.UI.Composition.InsetClip clip = compositor.CreateInsetClip();
-            clip.RightInset = (float)stretch.ActualWidth;
+            // A stretch already partly revealed starts from about as far as it had got.
+            double fractionRevealed = start < TimeSpan.Zero ? -start / PathRevealTimePerStretch : 0;
+            clip.RightInset = (float)(stretch.ActualWidth * (1 - fractionRevealed));
             visual.Clip = clip;
 
             Microsoft.UI.Composition.ScalarKeyFrameAnimation uncover = compositor.CreateScalarKeyFrameAnimation();
             uncover.InsertKeyFrame(1f, 0f, compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.1f, 0.9f), new System.Numerics.Vector2(0.2f, 1f)));
-            uncover.Duration = PathRevealTimePerStretch;
-            uncover.DelayTime = PathRevealTimePerStretch * position;
+            uncover.Duration = end < PathRevealTimePerStretch ? end : PathRevealTimePerStretch;
+            uncover.DelayTime = start > TimeSpan.Zero ? start : TimeSpan.Zero;
             uncover.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
 
             Microsoft.UI.Composition.CompositionScopedBatch batch = compositor.CreateScopedBatch(Microsoft.UI.Composition.CompositionBatchTypes.Animation);
@@ -2501,14 +2528,14 @@ public sealed partial class MainWindow : Window
         // A drawing just made, or a page just shown, has no size until it is laid out.
         if (stretch.ActualWidth > 0)
         {
-            Start();
+            StartTheClip();
             return;
         }
 
         void StartAtFirstSize(object sender, SizeChangedEventArgs sizeChange)
         {
             stretch.SizeChanged -= StartAtFirstSize;
-            Start();
+            StartTheClip();
         }
 
         stretch.SizeChanged += StartAtFirstSize;
