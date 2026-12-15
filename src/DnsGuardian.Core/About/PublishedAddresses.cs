@@ -17,8 +17,10 @@ public sealed record PublishedAddress(string Name, string Address);
 /// when the user selects its link, and contacts none of them by itself.
 /// </para>
 /// <para>
-/// Each is empty until its document is published; the app then shows the name followed
-/// by "(not published yet)" in place of a link. A Store release must not ship with one
+/// Each is empty until an address is chosen for its document, and the app shows the name
+/// followed by "(not published yet)" in place of a link until then. The privacy policy and terms of use are set
+/// ahead of their pages being reachable (the repository is private and the page is not yet on
+/// main), so a set address does not prove a page opens. A Store release must not ship with one
 /// empty: <c>build/Assert-PublishedAddresses.ps1</c> reads this file and refuses.
 /// Keep each value on one line, as the script reads them.
 /// </para>
@@ -29,7 +31,7 @@ public static class PublishedAddresses
     public static string PrivacyPolicy { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/privacy-policy.md";
 
     /// <summary>The terms of use.</summary>
-    public static string TermsOfUse { get; } = "";
+    public static string TermsOfUse { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/terms-of-use.md";
 
     /// <summary>The license agreement.</summary>
     public static string LicenseAgreement { get; } = "";

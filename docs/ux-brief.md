@@ -1024,7 +1024,7 @@ section holds.
       documents "Privacy policy", "Terms of use", "License agreement", "Source code",
       separated by a middle dot. A document with an address is a link that opens in the
       default browser; one without is followed by "(not published yet)". While none
-      has an address, which is so today, the line is one sentence instead (owner,
+      has an address, the line is one sentence instead (owner,
       2026-12-08): "Privacy policy, Terms of use, License agreement and Source code:
       not published yet." The addresses are fixed values in `PublishedAddresses`; only an
       https address counts as one.
