@@ -2437,7 +2437,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Home's card with the path a lookup takes, once there has been a path to draw.</summary>
     private Controls.PageLinkCard? homeStripCard;
 
-    /// <summary>The stretches of the drawing now shown, with their place in their row.</summary>
+    /// <summary>The stretches of the drawing now shown, with their place in the order they are revealed across the drawing.</summary>
     private List<(FrameworkElement Stretch, int Position)> pathStretchesToReveal = [];
 
     /// <summary>What the drawing last revealed was a drawing of, so that a drawing made again for the same reading is not revealed again.</summary>
