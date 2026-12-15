@@ -235,14 +235,28 @@ if ($containsScreenshotStates) {
     Write-Warning 'This package contains ScreenshotStates and can show simulated states. It is for taking screenshots on this PC only. Do not give it to anyone.'
 }
 
-# The Windows App Runtime the app depends on. Windows installs it from the Store
-# automatically for Store apps; a sideloaded test package brings its own copy.
-$runtimeDependency = Join-Path $builtPackage.Directory.FullName "Dependencies\$Platform\Microsoft.WindowsAppRuntime.2.msix"
-if (-not (Test-Path $runtimeDependency)) {
-    throw "The Windows App Runtime dependency package was not found at $runtimeDependency."
+# --- 2c: the package must not depend on the Windows App Runtime ------------------------------
+# The app is built with the Windows App SDK self-contained (WindowsAppSDKSelfContained), so the
+# runtime travels inside the package. A package that still declares the framework dependency
+# could not be installed by winget (it installs without administrator rights and its validation
+# cannot install that framework package), so this refuses to produce one.
+$packageArchive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
+try {
+    $manifestEntry = $packageArchive.Entries | Where-Object { $_.FullName -eq 'AppxManifest.xml' } | Select-Object -First 1
+    if (-not $manifestEntry) {
+        throw 'AppxManifest.xml was not found in the package.'
+    }
+    $manifestReader = New-Object System.IO.StreamReader($manifestEntry.Open())
+    $builtManifestText = $manifestReader.ReadToEnd()
+    $manifestReader.Dispose()
 }
-Copy-Item $runtimeDependency (Join-Path $OutputDirectory 'Microsoft.WindowsAppRuntime.2.msix')
-
+finally {
+    $packageArchive.Dispose()
+}
+if ($builtManifestText -match 'WindowsAppRuntime') {
+    Remove-Item $packagePath
+    throw 'The package declares a dependency on the Windows App Runtime. It must be built with WindowsAppSDKSelfContained.'
+}
 # --- 3: sign with a throwaway certificate ---------------------------------------------------
 $signToolPath = Find-SignTool
 $publicCertificatePath = Join-Path $OutputDirectory 'DnsGuardian-TestSigning.cer'

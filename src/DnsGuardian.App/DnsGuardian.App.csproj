@@ -18,6 +18,12 @@
     <!-- The app carries its own .NET runtime; the Microsoft Store does not supply one. -->
     <SelfContained>true</SelfContained>
     <!--
+      The Windows App SDK runtime is carried inside the package, so the package declares no
+      Microsoft.WindowsAppRuntime dependency. winget installs without administrator rights
+      and cannot install that framework package during validation (winget-pkgs issue 432656).
+    -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!--
       Trimming is off because the trimmer only analyzes this app's own code paths. In an
       ordinary (non-package) build the managed elevated helper runs from the same folder
       and would break if the trimmer removed runtime code that only the helper uses.
