@@ -109,8 +109,12 @@ Residual risk and not yet tested:
 
 - Setting the environment variables against the installed native helper and observing that
   nothing loads has not been done by hand.
-- **The executables inside the package are not individually signed.** Only the package is.
-  It needs the owner's release certificate (`docs/releasing.md`, "Before a public release").
+- Release packages (`build/New-TestPackage.ps1 -Release`, built only by the release
+  workflow) have the five programs and the package signed through Azure Artifact Signing
+  as `APPTHRIVE.AI LLC` (`docs/releasing.md`, "Release signing"). Developer and CI test
+  packages are signed only with a throwaway test certificate and prove nothing about who
+  built them. **The release signing path has had one test run only; the first public release
+  is its real exercise.**
 
 ### 4. Another user or the network reaches the pipe (attackers B and C)
 
@@ -259,10 +263,42 @@ These must be closed, or accepted by the owner, before a public release.
 |---|---|
 | Windows Administrator Protection turned on | Designed for (caller check through `QueryFullProcessImageName`, nothing kept in the user's profile, pipe access through the Administrators group). **Not tested on any machine.** |
 | A standard user elevating with another administrator's credentials | Same design. **Not tested on any machine.** |
-| Executables inside the package signed individually | **Not done.** Only the package is signed, and test packages use a throwaway test certificate. |
+| Executables inside the package signed individually | Done for release packages: five programs and the package, by `APPTHRIVE.AI LLC` through Artifact Signing. Test packages use a throwaway test certificate and are not signed this way. |
+| Someone other than the owner signs as `APPTHRIVE.AI LLC` | See "Who can sign, and how to revoke" below. |
 | Environment-variable injection against the installed native helper | Prevented by design (native code). Not observed by hand. |
 | The helper's real 60-second decision timeout | Rules tested against a simulated system; the timeout itself is not waited for in tests. |
 | A real domain-joined, Entra-joined or device-managed PC | Not tested. |
 | The DNS write path on real Wi-Fi hardware | Exercised on the CI virtual machine and in the owner's acceptance rounds only. |
 | An independent security review of Milestones 6 to 8 | Done in Milestone 9; findings above. The changes made after it (the test lookup, and the removal of user-added providers under decision 80) were not reviewed independently. |
 | The test lookup with servers that do not answer, on a real PC | Rules tested against a simulated system. The lookup itself was run once by hand; the rollback it causes was not. |
+
+## Who can sign, and how to revoke
+
+Release signing (`docs/releasing.md`, "Release signing") is the one place where a stolen
+credential would let someone publish a package that Windows and winget accept as made by
+AppThrive.AI LLC.
+
+- **Who can sign.** Only a run of `.github/workflows/release.yml`, job `sign`, in the GitHub
+  environment `release`, started by a `v*` tag. Azure issues that job a short-lived token
+  because of one federated credential whose subject is
+  `repo:bogdano2/dns-guardian:environment:release`; a run from any other branch, tag,
+  environment or repository gets no token. The token belongs to one user-assigned managed
+  identity that holds `Artifact Signing Certificate Profile Signer` on the certificate profile
+  `livetech-public` only. No key or secret exists in the repository or on a developer PC; the
+  certificate's private key never leaves Azure.
+- **What an attacker needs.** Push access to the repository that lets them create a `v*` tag
+  and approve or bypass the `release` environment's rules, or control of the Azure identity.
+  The workflow file in the tagged commit decides what the job runs, so anyone who can push a
+  `v*` tag can run code in the signing job. Keep tag creation limited to the owner.
+- **How to revoke, fastest first.**
+  1. In Azure, delete the federated credential on the managed identity (or remove the role
+     assignment on the profile): signing stops at once and every other credential keeps working.
+  2. In GitHub, disable the `release` environment's deployment tags or delete the
+     environment, and disable the workflow.
+  3. A package that was already signed stays valid until its certificate is revoked. In Azure
+     Artifact Signing, revoke the certificate that signed it (the certificate profile's
+     certificates list). A revoked certificate makes Windows refuse that package from then on.
+  4. Withdraw the release and the winget manifest that pointed to the package.
+- **Not tested.** Revocation has not been practised, and nothing checks that a package's
+  signing certificate was not revoked later.
+
