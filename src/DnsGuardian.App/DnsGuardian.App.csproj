@@ -31,6 +31,12 @@
       PC; CI never sets it, so no package given to anyone contains that code.
     -->
     <DefineConstants Condition="'$(DNSGUARDIAN_SCREENSHOT_STATES)' == 'true'">$(DefineConstants);DNSGUARDIAN_SCREENSHOT_STATES</DefineConstants>
+    <!--
+      Off by default, so test builds keep the "Preview" subtitle in the title bar. The Store
+      package script turns it on (-p:DnsGuardianStoreBuild=true), because Store policy 10.1.2
+      asks for a finished-looking product.
+    -->
+    <DefineConstants Condition="'$(DnsGuardianStoreBuild)' == 'true'">$(DefineConstants);DNSGUARDIAN_STORE_BUILD</DefineConstants>
     <!-- Required by the CsWin32-generated P/Invoke declarations used for the tray icon. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

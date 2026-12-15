@@ -18,8 +18,9 @@ the `runas` verb. Nothing elevates when the app starts, at sign-in, on a timer o
 update. Without the prompt the app still shows everything it shows; only that feature does
 not run.
 
-**Changing the DNS setting** (`Use Quad9`, `Quad9 without malware blocking`,
-`Use automatic DNS`, `Restore previous settings`). Windows lets only administrators
+**Changing the DNS setting** (the buttons `Use Quad9`, `Turn off malware blocking`,
+`Turn on malware blocking`, `Use Windows Defaults` and `Restore previous settings`; the
+last one is labelled `Restore` on the DNS options page). Windows lets only administrators
 change a connection's DNS servers. The helper uses the documented function
 `SetInterfaceDnsSettings`, on the active Wi-Fi and Ethernet connections, with values
 compiled into it. It saves the earlier settings first and puts them back if Windows
@@ -32,10 +33,19 @@ stops reporting Internet access.
 2. Choose `Use Quad9`. Approve the Windows prompt.
 3. Home shows `DNS Secured`. Windows Settings > Network & internet > your connection shows
    Quad9's servers with DNS over HTTPS.
-4. Choose `DNS setting`, then `Your previous settings` or `Use automatic DNS`, and approve
-   the prompt, to put things back.
+4. To put things back, choose the link `DNS options` on Home. On that page choose `Restore`
+   in the row `Your previous settings` (its name for a screen reader is
+   `Restore previous settings`), or `Use Windows Defaults` in the row `Windows default`.
+   Approve the prompt. `Turn off malware blocking`, in the row `Malware blocking`, is on the
+   same page and shows the same prompt.
 
 Declining the prompt changes nothing; the app says in one line that it was declined.
+
+**Starts with Windows.** DNS Guardian turns `Start with Windows` on once, the first time it
+starts, and its introduction on Home says so. It then only observes, in the notification
+area; it changes no DNS setting and shows no prompt. The person turns it off with the switch
+`Start with Windows` under `Preferences` (the link on Home), or in Windows Settings > Apps >
+Startup. The app never turns it back on after the person turned it off.
 
 **What stays after uninstalling.** DNS settings applied through the app are Windows
 settings and stay; the app says so and offers to put the earlier ones back. A small file
@@ -49,7 +59,7 @@ own. The privacy statement lists every file it writes and every lookup it causes
 ## What a reviewer needs explained (for the owner, not for the field)
 
 - **Elevation at all.** Microsoft's packaging guidance says an app that needs elevation
-  for any part of its functionality is not accepted. Changing the DNS setting is an optional
+  for any part of its functionality is not accepted. Changing the DNS setting (the five buttons above) is an optional
   part of an app that is useful without it, each prompt follows a click, and nothing
   auto-elevates.
   Whether that is acceptable is the question in `partner-center-question.md`.
