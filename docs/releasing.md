@@ -174,19 +174,18 @@ Done as far as it can be without a person at the PC:
   deferred finding, that another program could cover the helper's confirmation window
   (decision 69), was closed by removing that window (decision 80).
 - Privacy review (`docs/privacy.md`, "Privacy review").
+- The repository `bogdano2/dns-guardian` is public (the license was chosen on 2026-12-08), and private vulnerability reporting is on
+  (repository Settings, Security), as `SECURITY.md` tells people. The history was read first for
+  secrets, keys, tokens and personal details, across every branch and pull request ref, and none
+  was found. GitHub releases of this repository are the public, version-specific HTTPS download
+  address that winget needs. The About block's source code and license addresses are the
+  repository page and its `LICENSE` (GPL-3.0-only).
 
 Not complete:
 
 - Accessibility: built, and not yet checked by a person with the keyboard, a screen reader,
   a contrast theme, large text, and the light and dark themes
   (`docs/owner-acceptance-testing.md`, the steps marked `Narrator` and `Display`).
-- The license, chosen by the owner.
-- Done: the repository `bogdano2/dns-guardian` is public, and private vulnerability reporting is on
-  (repository Settings, Security), as `SECURITY.md` tells people. The history was read first for
-  secrets, keys, tokens and personal details, across every branch and pull request ref, and none
-  was found. GitHub releases of this repository are the public, version-specific HTTPS download
-  address that winget needs. The About block's source code and license addresses are the
-  repository page and its `LICENSE` (GPL-3.0-only).
 - Signing for release, and the executables inside the package signed.
 - Windows Administrator Protection and standard-user testing.
 - Upgrade and uninstall testing of the release package.

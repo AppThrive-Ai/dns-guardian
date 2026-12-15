@@ -55,11 +55,8 @@ public sealed class PublishedAddressesTests
     }
 
     [Fact]
-    public void TheSourceCodeAndLicenseAgreement_AreLinksToThePublicRepository()
+    public void EveryAddressTheAppShips_IsAnHttpsLink()
     {
-        Dictionary<string, PublishedAddress> byName = PublishedAddresses.All.ToDictionary(publishedAddress => publishedAddress.Name);
-
-        Assert.Equal(new Uri("https://github.com/bogdano2/dns-guardian"), PublishedAddresses.FindLink(byName["Source code"]));
-        Assert.Equal(new Uri("https://github.com/bogdano2/dns-guardian/blob/main/LICENSE"), PublishedAddresses.FindLink(byName["License agreement"]));
+        Assert.Empty(PublishedAddresses.FindNotPublished(PublishedAddresses.All));
     }
 }

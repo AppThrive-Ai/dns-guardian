@@ -18,9 +18,9 @@ public sealed record PublishedAddress(string Name, string Address);
 /// </para>
 /// <para>
 /// Each is empty until an address is chosen for its document, and the app shows the name
-/// followed by "(not published yet)" in place of a link until then. The privacy policy and terms of use are set
-/// ahead of their pages being reachable (the repository is private and the page is not yet on
-/// main), so a set address does not prove a page opens. A Store release must not ship with one
+/// followed by "(not published yet)" in place of a link until then. The terms of use is set
+/// ahead of its page being reachable (the page is not yet on main), so a set address does
+/// not prove a page opens. A Store release must not ship with one
 /// empty: <c>build/Assert-PublishedAddresses.ps1</c> reads this file and refuses.
 /// Keep each value on one line, as the script reads them.
 /// </para>
