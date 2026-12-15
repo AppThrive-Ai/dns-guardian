@@ -246,9 +246,8 @@
                             -->
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3,3,0,0" Padding="16,16,16,8">
                                 <StackPanel x:Name="HomeStatusRow" Spacing="4" HorizontalAlignment="Center">
-                                    <Grid Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" HorizontalAlignment="Center">
-                                        <BitmapIcon x:Name="StateMarkIcon" ShowAsMonochrome="True" AutomationProperties.AccessibilityView="Raw" />
-                                    </Grid>
+                                    <!-- Holds one mark per state, made with the window; only the state's own is shown (ShowHome). -->
+                                    <Grid x:Name="StateMarkPlace" Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" HorizontalAlignment="Center" />
                                     <TextBlock
                                         x:Name="StateTitleText"
                                         Text="Checking"
