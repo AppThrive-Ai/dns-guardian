@@ -1,11 +1,13 @@
 <#
 .SYNOPSIS
-    Builds an installable, test-signed DNS Guardian MSIX package.
+    Builds an installable DNS Guardian MSIX package: test-signed by default, release-signed
+    with -Release.
 
 .DESCRIPTION
     Used both by developers and by CI so that there is exactly one way a test package is made.
 
-    Steps:
+    Steps (3 and 4 are the test path; with -Release step 3 signs the five programs and the
+    package through Azure Artifact Signing instead, and step 4 writes only BUILD-INFO.txt):
       0. Publish the elevated helper as native code (ahead-of-time compiled).
       1. Stamp the package version (0.1.<BuildNumber>.0) into the manifest for this build only.
       2. Publish the app as an unsigned MSIX that contains the native helper.
@@ -19,7 +21,8 @@
     the repository, and is deleted before the script ends. The script fails if it cannot
     confirm the deletion.
     Only the public certificate is exported. This is test signing: it proves nothing about
-    who built the package and must never be used for a public release.
+    who built the package and must never be used for a public release. With -Release no key
+    exists on this PC at all (see the Release parameter).
 
 .PARAMETER Release
     Release signing instead of test signing. The five programs in the package

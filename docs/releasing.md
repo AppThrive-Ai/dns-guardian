@@ -110,9 +110,12 @@ process:
 5. A tag `v<version>` is made on that commit of `main`.
 6. The release workflow's job `test` builds and tests from the tag. Its job `sign`, in the
    GitHub environment `release`, logs in to Azure by OIDC, builds the package with `-Release`
-   and attaches the signed `.msix` itself, and a `.sha256` file with its SHA-256 (no archive),
-   to a **draft** pre-release on GitHub. Release build numbers start at 5000, so a release
-   installs over any CI or developer build.
+   and attaches the signed `.msix` itself, a `.sha256` file with its SHA-256 (no archive),
+   and, until the runtime is carried inside the package, `Microsoft.WindowsAppRuntime.2.msix`
+   (install it first), to a **draft** pre-release on GitHub. Release build numbers start at
+   5000, so a later release installs over an earlier one. A release has another Publisher
+   than a test or CI package, so it installs **beside** one, never over it: uninstall a test
+   package (with its uninstall script) before installing a release. The draft's notes say so.
 7. The draft's notes say that the package is signed by APPTHRIVE.AI LLC and point to
    `CHANGELOG.md`. The
    owner adds the `CHANGELOG.md` section for that version, the known limitations, and the
@@ -149,8 +152,8 @@ from one of them leaves `user-dns-providers.json` in the app's data folder and m
 - Windows refuses a downgrade. To go back to an older build, uninstall first. The app's
   data is then removed.
 - A test package can be installed over another test package only because the package
-  identity is the same. A Store build will have a different identity and will not upgrade a
-  test package: uninstall the test package first.
+  identity is the same. A release package and a Store build have a different identity and
+  will not upgrade a test package: uninstall the test package first.
 
 **Not done:** an upgrade test of the release package on a clean PC, from
 the previous released version.
