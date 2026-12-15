@@ -3,7 +3,8 @@
     x:Class="DnsGuardian.App.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls">
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:controls="using:DnsGuardian.App.Controls">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -236,6 +237,27 @@
                         <DataTemplate>
                             <!-- The button itself carries the name; its text is not a second item for a screen reader. -->
                             <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!--
+                The confirming button of a question that leads to Windows' prompt for approval
+                ("Use without blocking", "Use Windows Defaults", "Change anyway"): the same
+                as the style above, with Windows' shield before the name. Each of those
+                dialogs sets it on its own PrimaryButtonStyle; other questions keep the one above.
+                The adjustment is off so that, in a contrast theme, the shield and the name
+                stand on the button's own ground (as on the window's buttons).
+            -->
+            <Style x:Key="DnsGuardianQuestionShieldButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                <controls:UacShield />
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
                         </DataTemplate>
                     </Setter.Value>
                 </Setter>

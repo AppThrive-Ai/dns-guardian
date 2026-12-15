@@ -4972,6 +4972,7 @@ public sealed partial class MainWindow : Window
             Title = "Use Quad9 without malware blocking?",
             Content = CreateQuestionWords("Your lookups are still set to be encrypted, but Quad9 no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe."),
             PrimaryButtonText = "Use without blocking",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DnsGuardianQuestionShieldButtonStyle"],
             CloseButtonText = "Cancel",
         };
 
@@ -5052,6 +5053,7 @@ public sealed partial class MainWindow : Window
             Title = $"Change DNS to {profile.DisplayName} on this PC?",
             Content = CreateQuestionWords(warning),
             PrimaryButtonText = "Change anyway",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DnsGuardianQuestionShieldButtonStyle"],
             CloseButtonText = "Cancel",
         };
 
@@ -5158,7 +5160,7 @@ public sealed partial class MainWindow : Window
         // The question's own button wraps its name where the button is narrower than
         // the name: at Text size 200% in the smallest window "Use Windows Defaults"
         // was cut to "Use Windows D" (acceptance run on build 0.1.1189.0, draft 39).
-        dialog.PrimaryButtonStyle = (Style)Application.Current.Resources["DnsGuardianQuestionButtonStyle"];
+        dialog.PrimaryButtonStyle ??= (Style)Application.Current.Resources["DnsGuardianQuestionButtonStyle"];
         if (Content is FrameworkElement windowContent)
         {
             dialog.RequestedTheme = windowContent.ActualTheme;
@@ -5179,6 +5181,7 @@ public sealed partial class MainWindow : Window
             Title = "Use Windows Defaults?",
             Content = CreateQuestionWords("Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted. Your current settings are saved first."),
             PrimaryButtonText = "Use Windows Defaults",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["DnsGuardianQuestionShieldButtonStyle"],
             CloseButtonText = "Cancel",
         };
     }

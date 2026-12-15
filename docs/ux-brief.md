@@ -834,10 +834,18 @@ section holds.
     - **The shield.** Every button that raises the Windows prompt carries a shield
       before its label: `Use Quad9` (Home, Change DNS), the three buttons under "Other
       options", `Restore previous settings` on a result card, `Use automatic DNS` on
-      Home. Accessible names are unchanged. Engineering note: the glyph is the plain
-      outline shield of the Windows icon font (EA18), as drawn in the mock-up, not the
-      multicolored shield image; the font's "Admin" glyph (E7EF) was tried first and
-      reads as a window with a badge.
+      Home. Accessible names are unchanged. Engineering note: the shield is Windows' own
+      colored one, the stock icon SIID_SHIELD, read at run time (`UacShield`, in
+      `Controls`: SHGetStockIconInfo, then SHDefExtractIcon at 16 times the window's display
+      scale, shown at 16 by 16 and read again when the scale changes); no copy of it ships.
+      It stays colored in a contrast theme, as Windows draws it on its own buttons, and a
+      screen reader does not see it. Where Windows gives no icon, the control shows the
+      plain outline shield of the Windows icon font (EA18), which was the first version,
+      drawn as in the mock-up; the font's "Admin" glyph (E7EF) had been tried before it
+      and reads as a window with a badge. The confirming buttons of the three questions
+      that lead to the prompt (`Use without blocking`, `Use Windows Defaults`, `Change
+      anyway`) carry the shield too, through a button style each of those dialogs sets;
+      the other questions do not (decision 173).
     - **Undo on the result card.** After a `Use Quad9`, `Use Quad9 without malware
       blocking` or `Use automatic DNS` that was made and kept, the card has `Restore
       previous settings` at the right, also when the change was made but could not be
