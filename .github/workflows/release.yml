@@ -18,7 +18,7 @@ name: Draft a signed release
 #             programs and the package, and checks all six signatures.
 # What the unsigned package contains is what gets signed, so the build job's code is still
 # trusted for what it ships, never for who may sign it.
-# The repository variables AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID are
+# The repository variables AZURE_CLIENT_ID and AZURE_TENANT_ID are
 # identifiers, not secrets. Actions are pinned by commit, so a moved tag cannot run other code
 # in the signing job. Who can sign and how to revoke: docs/releasing.md and docs/threat-model.md.
 on:
@@ -130,8 +130,9 @@ jobs:
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          # The identity holds a role on one certificate profile only, so it sees no subscription.
+          # The identity holds a role on one certificate profile only, so it sees no subscription;
+          # no subscription-id is given, because azure/login would then fail trying to select it.
+          # Signing needs only a tenant-level token for the signing service.
           allow-no-subscriptions: true
 
       # Signs five programs, packs, signs the package, and fails unless all six signatures

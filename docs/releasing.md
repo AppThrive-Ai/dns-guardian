@@ -97,8 +97,9 @@ and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to i
   federated credential for subject `repo:bogdano2/dns-guardian:environment:release`, and the
   role `Artifact Signing Certificate Profile Signer` assigned to it at the scope of the
   profile `livetech-public` only. In GitHub: the environment `release`, with deployment
-  limited to the tag pattern `v*`, and the repository variables `AZURE_CLIENT_ID`,
-  `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` (identifiers, not secrets).
+  limited to the tag pattern `v*`, and the repository variables `AZURE_CLIENT_ID`
+  and `AZURE_TENANT_ID` (identifiers, not secrets). No subscription id is used: the identity
+  sees no subscription and the login does not need one.
 - Who can sign and how to revoke: `docs/threat-model.md`, "Who can sign, and how to revoke".
 
 ## A tagged GitHub release
