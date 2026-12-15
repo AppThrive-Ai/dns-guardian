@@ -1733,7 +1733,7 @@ section holds.
     - **Nothing in a circle** but a row's number. Icons are 24 units (16 before);
       the lock, eye and question mark stand on the line; the `VPN` and `Rule` pills
       keep their outline.
-    - **The mark at the end of a row** is the app's DNS lock, 36 units, earned by
+    - **The mark at the end of a row** is the app's DNS lock, 36 units (40 since decision 103), earned by
       how the lookup arrives, for any provider: the `DNS Secured` mark (encrypted),
       the `DNS Partly Secured` mark (Windows may fall back), the `DNS Not Secured`
       mark (plain DNS). Inside a VPN or behind a rule: a plate with the letters DNS,
@@ -2692,6 +2692,37 @@ section holds.
       checks again by itself." (draft, to be settled on pictures of the variants: no
       connection; connected without Internet; limited; and each with DNS servers set
       by hand, which adds the card "Use this network's own DNS").
+
+103. **A more striking path on Home (owner choice on the options of DNG-11: A, B and C).**
+    The path keeps every shape, word, state and color of decisions 52 to 56, 76 and 82
+    (`LookupPath.cs` is unchanged); only how it is drawn changes. Sizes of decision 54
+    change: a stretch's line is 3 units (was 2; dash patterns are in multiples of the
+    thickness, so they keep their proportions), the mark at the end of a row is 40
+    (was 36), and the icons stay 24.
+    - **A. Lit where encrypted.** Under a stretch marked encrypted, and under one inside
+      a tunnel that always encrypts, a 10-unit line with round ends in the Secured
+      color at 25% (dark) or 16% (light). Behind the DNS Secured lock at the end, and no
+      other, a 64-unit radial halo in the Secured color, 34% (dark) or 22% (light) at
+      its middle, fading to none. In a contrast theme there is neither glow nor halo.
+    - **B. What others can read.** A caption-size token over each stretch: encrypted or
+      inside a tunnel that always encrypts, seven dots in the Secured color in a solid
+      outline; encrypted with fallback allowed, the same dots in the Partly Secured color
+      in a dashed outline; readable, `example.com` in text color in a dotted outline in
+      the Not Secured color. None where the app cannot say: not known, inside a VPN,
+      by a rule, being checked. `example.com` with a plain outline stands over the
+      start of a row, unless its first stretch is readable, and over an end that is a
+      named DNS service or a VPN's own DNS (none over Not known). The name is a sample,
+      and each hover text says so: "example.com is an example, not a name you looked
+      up." The hover texts are in `PathTokens` (Core), which a test owns. Tokens are
+      hidden from a screen reader, whose sentence already says encrypted or readable;
+      they grow with Text size, and the drawing's narrowest width counts the widest
+      one. They add about 26 units to a row's height.
+    - **C. Drawn in after each check.** When Home is shown, after a reading ends, and
+      when a reading changes the drawing, each stretch (with its mark and token) is
+      revealed from its start to its end in turn, 250 ms each, with Windows' decelerate
+      curve. Stops, labels, the end mark and the state mark never move. Once, never
+      looped, and not while "Asking Quad9…" shows. With Windows' animation effects off
+      the drawing appears at once, as the rings are still then.
 
 ### Wording from the mock-ups
 
