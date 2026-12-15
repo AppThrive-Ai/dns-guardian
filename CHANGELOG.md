@@ -4,6 +4,7 @@
 
 ### After Milestone 9
 
+- From the pre-check on build 0.1.1206.0 (decision 170): after Text size is made smaller on a page other than Home, the page takes the window's size there too, and Home fits again when it is shown; the words of a question can be scrolled with the keyboard as well as the wheel.
 - **Start with Windows is on by default (owner decision 169).** DNS Guardian turns it on once, at its first start, and no longer offers it on Home; turn it off in Preferences or in Windows. In `No Internet` Home says that DNS Guardian waits for Internet access and then checks again by itself.
 - From the pre-check on build 0.1.1202.0 (decision 168): after Windows' Text size is changed while the window is open, the page takes the window's new size (it could stay at the old one, cut or with an empty band, until the window was reopened); a question's words scroll where they do not fit, so none is cut; one space stands between the middle dot and `History`.
 - A page's breadcrumb is drawn smaller where it does not fit, never smaller than body text, before its earlier steps are folded into "..." (owner decision 167). The page's name is no longer cut at a large Text size in a narrow window.
