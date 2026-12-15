@@ -131,6 +131,8 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          # The identity holds a role on one certificate profile only, so it sees no subscription.
+          allow-no-subscriptions: true
 
       # Signs five programs, packs, signs the package, and fails unless all six signatures
       # are valid, timestamped and by APPTHRIVE.AI LLC. The .NET runtime the signing plug-in
