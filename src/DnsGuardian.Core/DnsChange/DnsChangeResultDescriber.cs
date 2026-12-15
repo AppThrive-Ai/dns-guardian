@@ -1,5 +1,6 @@
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
+using DnsGuardian.Core.Quad9Test;
 
 namespace DnsGuardian.Core.DnsChange;
 
@@ -79,6 +80,36 @@ public static class DnsChangeResultDescriber
                 Title = "The change was made, but could not be confirmed",
                 Message = verificationProblem,
             };
+    }
+
+    /// <summary>What a kept change's card says before Quad9's own test has answered.</summary>
+    public const string KeptChangeStartsWith = "Internet access works.";
+
+    /// <summary>
+    /// The words of a kept change's card once Quad9's test has answered (docs/product-decisions.md,
+    /// plain words on Home). Home does not name the protocol: when Quad9 received the
+    /// lookup encrypted, whichever way, the first sentence says so in plain words and
+    /// the protocol stays on Details. Any other answer is added as the test words it.
+    /// </summary>
+    /// <param name="keptMessage">The card's words before the test answered.</param>
+    /// <param name="quad9Report">What Quad9's test found.</param>
+    public static string DescribeKeptChangeAfterQuad9Test(string keptMessage, Quad9TestReport quad9Report)
+    {
+        ArgumentNullException.ThrowIfNull(keptMessage);
+        ArgumentNullException.ThrowIfNull(quad9Report);
+
+        bool didQuad9ReceiveItEncrypted = quad9Report.Outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
+            or Quad9TestOutcome.AnsweredOverDnsOverTls
+            or Quad9TestOutcome.AnsweredOverDnsCrypt;
+        if (!didQuad9ReceiveItEncrypted || !keptMessage.StartsWith(KeptChangeStartsWith, StringComparison.Ordinal))
+        {
+            return $"{keptMessage} {quad9Report.Sentence}".Trim();
+        }
+
+        string message = "Quad9 answered, encrypted, and Internet access works." + keptMessage[KeptChangeStartsWith.Length..];
+        return quad9Report.Sentence.Contains(Quad9ProtocolTest.EncryptedOnTheWaySentence, StringComparison.Ordinal)
+            ? $"{message} {Quad9ProtocolTest.EncryptedOnTheWaySentence}"
+            : message;
     }
 
     /// <summary>

@@ -68,7 +68,7 @@ Deliberately not declared:
   network connection of its own; its network contacts are lookups that Windows makes for
   it: one of Quad9's own name right after the user sets Quad9; one of Quad9's test name
   then, at the start of the app, on `Check again`, after a network or DNS change (only
-  while the window is open, at most once in ten seconds, never on a timer) and when the user presses `Test`; and with it, only
+  while the window is open, at most once in ten seconds, never on a timer); and with it, only
   when Quad9 did not answer and the router is asked first, one that asks the DNS service
   in use to name itself (RFC 9462). No third party is contacted (`docs/privacy.md`,
   "Every network contact DNS Guardian makes"; revised 2026-12-10).
@@ -95,7 +95,7 @@ submission. The owner sends it; a draft follows.
 > no account, no telemetry, no driver, no service and no background task. Its only network
 > contacts are DNS lookups made by Windows: of Quad9's own name right after the user sets
 > Quad9; of Quad9's documented test name then, when the app starts, when the user chooses
-> Check again or presses Test, and after a network or DNS change, only while its window is open, at most once
+> Check again, and after a network or DNS change, only while its window is open, at most once
 > in ten seconds and never on a timer; and with it, only if Quad9 did not answer and the router is asked
 > first, one lookup that asks the DNS service already in use to name itself (RFC 9462).
 > No third party is contacted.
@@ -163,7 +163,8 @@ Owner actions unless marked otherwise.
 - [ ] `build/Assert-PublishedAddresses.ps1` passes. It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. No script builds the Store package yet; when one is written, this is its first step. Test packages do not run it.
 - [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
       communication between users and no advertising.
-- [ ] Screenshots: the main window in each of the four states where practical, `Details`,
+- [ ] Screenshots: the main window in each of the six states (DNS Secured, DNS Partly Secured, DNS
+      Not Secured, No Internet, DNS via VPN, DNS via Rule) where practical, `Details`,
       `DNS options`, and the notification-area menu, in light and dark themes.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
@@ -187,8 +188,8 @@ Short description:
 Description:
 
 > DNS Guardian shows, in plain words, whether Windows is set up to encrypt your DNS
-> lookups, and which provider answers them. It has four states: DNS Secured, DNS Partly
-> Secured, DNS Not Secured, and No Internet.
+> lookups, and which provider answers them. It shows one of six states: DNS Secured, DNS
+> Partly Secured, DNS Not Secured, No Internet, DNS via VPN, or DNS via Rule.
 >
 > If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
 > required. DNS Guardian is not connected with Quad9. Your previous settings are saved first. If Windows loses Internet access right
@@ -200,7 +201,7 @@ Description:
 > filter, and your lookups never pass through it. It has no account, no ads and no
 > telemetry. It makes no network connection of its own. Windows makes a test lookup for it
 > right after you set Quad9, when it starts, after a network change, and when you choose
-> Check again or press Test.
+> Check again.
 >
 > It never changes your settings without being asked. It tells you when they change, and
 > it never applies a setting again by itself. On guest Wi-Fi that needs sign-in, required

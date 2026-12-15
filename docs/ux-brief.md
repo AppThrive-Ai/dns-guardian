@@ -1,7 +1,10 @@
 # UX brief and visual system
 
-Status: approved by the owner on 2026-12-07 for implementation. Implemented so far: the
-four tray icons (`build/New-StateIcons.ps1`). Everything else is still to be built.
+Status: approved by the owner on 2026-12-07 for implementation. This brief describes the
+app as built on branch `ux/implementation` at build 0.1.1208.0, with the changes of
+decision 171 (Home as one card, in plainer words) on top; where a section below says Home has
+a status row, a card for the action, and cards for DNS options and About, decision 171 is the
+later word. The sections on pages other than Home are as built.
 This work changes presentation and flow only. It adds no feature, no network contact, no
 telemetry, and no change to when DNS is modified. (Revised 2026-12-10 by the owner:
 requests 9 to 11 added features, and request 11 added network contacts, the lookups of

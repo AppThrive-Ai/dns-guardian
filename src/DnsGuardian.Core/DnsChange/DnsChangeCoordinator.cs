@@ -279,7 +279,7 @@ public sealed class DnsChangeCoordinator
         return DescribeResult(
             launchResult,
             completedTitle: $"{profile.DisplayName} is set on {DnsChangeResultDescriber.AllManagedConnections}",
-            completedMessage: "Windows reported Internet access after the change. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.",
+            completedMessage: "Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.",
             noChangeNeededMessage: $"Your Wi-Fi and Ethernet connections were already set to {profile.DisplayName}.",
             rolledBackMessage: $"Windows stopped reporting Internet access after {profile.DisplayName} was set, so your previous settings were put back.");
     }

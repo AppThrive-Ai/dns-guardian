@@ -171,7 +171,7 @@ public sealed class HomeReviewedTests
 
         Assert.Equal("Set Quad9 on this PC too", card?.Title);
         Assert.Equal(
-            "Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted.",
+            "Encrypts lookups as they leave this PC, even if the router changes. Windows asks you first, and you can undo it.",
             card?.Description);
         Assert.True(card?.IsRecommended);
     }

@@ -136,106 +136,6 @@
                 -->
                 <StackPanel x:Name="HomePage" Spacing="{StaticResource DnsGuardianCardSpacing}">
 
-                    <!--
-                        The status row, in one reading order (request 17, part A): the
-                        mark, the state and its sentence. When DNS was checked and the
-                        latest change stand in the card with the path (decision 161). The
-                        action and its reason are in a card of their own under the row
-                        (RecommendationCard). While a change runs, its progress stands
-                        under the row's text.
-                    -->
-                    <Grid x:Name="HomeStatusRow" ColumnSpacing="16" Margin="0,4,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <Grid Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" VerticalAlignment="Top">
-                            <BitmapIcon x:Name="StateMarkIcon" ShowAsMonochrome="True" AutomationProperties.AccessibilityView="Raw" />
-                        </Grid>
-
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock
-                                x:Name="StateTitleText"
-                                Text="Checking"
-                                Style="{StaticResource SubtitleTextBlockStyle}"
-                                TextWrapping="Wrap"
-                                AutomationProperties.HeadingLevel="Level1"
-                                AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock x:Name="StateSentenceText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                        </StackPanel>
-
-                        <StackPanel x:Name="HomeActionLinesPanel" Grid.Row="1" Grid.Column="1">
-                            <!--
-                                While a DNS change runs, this says where it stands, and the
-                                card with the action is not shown: the window stays on Home
-                                from the Windows prompt to the result. A screen reader is told
-                                each step when it begins.
-                            -->
-                            <Grid x:Name="HomeChangeProgressArea" ColumnSpacing="12" Margin="0,12,0,0" Visibility="Collapsed">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <ProgressRing x:Name="ChangeProgressRing" IsActive="False" Width="24" Height="24" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
-                                <StackPanel Grid.Column="1" Spacing="2">
-                                    <TextBlock x:Name="ChangeProgressTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="ChangeProgressMessageText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-
-                    <!--
-                        The one action with its reason, in one card (request 17, part B):
-                        a title, the tag Recommended, the reason, and the button at the
-                        right. Shown only when the action would change the state. Windows
-                        asks for approval before anything changes. Use Quad9 is the filled
-                        button, with the tag and the accent border, when it is recommended;
-                        when the change is confirmed first (signs of an organization or a
-                        VPN, a rule for every name), and in DNS via VPN and DNS via Rule,
-                        where the card comes after the strip, it is an ordinary button and
-                        there is no tag. Use Windows Defaults shows without Internet access,
-                        only when DNS servers are set by hand: a network's sign-in page
-                        often needs the network's own DNS.
-
-                        The shield is Windows' sign that a prompt for approval follows. It is on every button that leads to one.
-                        In a contrast theme Windows draws a box of the window's ground behind each piece of text, which
-                        put the shield and the label in two separate boxes inside the button. With the adjustment off
-                        for the button's content, both stand on the button's own ground, in the button's own text color.
-                    -->
-                    <toolkit:SettingsCard x:Name="RecommendationCard" Visibility="Collapsed">
-                        <toolkit:SettingsCard.Header>
-                            <controls:WrappingRowPanel>
-                                <TextBlock x:Name="RecommendationTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-                                <Border x:Name="RecommendationTag" Style="{StaticResource DnsGuardianTagStyle}">
-                                    <TextBlock Text="Recommended" Style="{StaticResource CaptionTextBlockStyle}" />
-                                </Border>
-                            </controls:WrappingRowPanel>
-                        </toolkit:SettingsCard.Header>
-                        <toolkit:SettingsCard.Description>
-                            <TextBlock x:Name="RecommendationDescriptionText" TextWrapping="Wrap" />
-                        </toolkit:SettingsCard.Description>
-                        <Grid>
-                            <Button x:Name="UseQuad9HomeButton" AutomationProperties.Name="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
-                                    <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
-                                    <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock Text="Use Windows Defaults" AutomationProperties.AccessibilityView="Raw" />
-                                </StackPanel>
-                            </Button>
-                        </Grid>
-                    </toolkit:SettingsCard>
-
             <!--
                 One card under the status row, never more: the result of a change, the
                 organization card, the introduction, or the offer to start with
@@ -251,13 +151,6 @@
                         <InfoBar x:Name="ChangeResultInfoBar" IsOpen="False" IsClosable="True" CloseButtonClick="OnChangeResultCloseButtonClicked" Closed="OnChangeResultClosed" HorizontalContentAlignment="Stretch">
                             <StackPanel>
                                 <TextBlock x:Name="ChangeResultDetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
-                                <!--
-                                    After Quad9 was set and the app's own test says Quad9 answered:
-                                    the link to Quad9's own check page, and where it opens (request
-                                    17, parts F and H). The page opens in the person's browser when
-                                    the link is pressed; the app makes no request itself.
-                                -->
-                                <TextBlock x:Name="ChangeResultCheckPageText" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"><Hyperlink x:Name="ChangeResultCheckPageLink" Click="OnQuad9CheckPageLinkClicked" AutomationProperties.Name="See Quad9's own check page">See Quad9's own check page</Hyperlink><Run x:Name="ChangeResultCheckPageOpensInRun" /></TextBlock>
                                 <!--
                                     The undo, on the result of a change that was made and kept. Not
                                     on the result of a restore, and not when nothing was changed.
@@ -342,12 +235,91 @@
                     -->
                     <Border x:Name="PathCardFrame" Style="{StaticResource DnsGuardianCardStyle}" Background="Transparent" Padding="0">
                         <StackPanel>
+                            <!--
+                                The head of Home's one card (DNG-3, one card): the state's mark
+                                centered above its name and its sentence. The path, the action
+                                with its reason, and when DNS was checked follow in the same card
+                                (decision 161 and this one). While a change runs, its progress
+                                stands under the sentence, and the action is not shown.
+                            -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3,3,0,0" Padding="16,16,16,8">
+                                <StackPanel x:Name="HomeStatusRow" Spacing="4" HorizontalAlignment="Center">
+                                    <Grid Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" HorizontalAlignment="Center">
+                                        <BitmapIcon x:Name="StateMarkIcon" ShowAsMonochrome="True" AutomationProperties.AccessibilityView="Raw" />
+                                    </Grid>
+                                    <TextBlock
+                                        x:Name="StateTitleText"
+                                        Text="Checking"
+                                        Style="{StaticResource SubtitleTextBlockStyle}"
+                                        TextWrapping="Wrap"
+                                        TextAlignment="Center"
+                                        AutomationProperties.HeadingLevel="Level1"
+                                        AutomationProperties.LiveSetting="Polite" />
+                                    <TextBlock x:Name="StateSentenceText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="True" />
+                                    <StackPanel x:Name="HomeActionLinesPanel">
+                                        <!--
+                                            While a DNS change runs, this says where it stands, and the
+                                            action is not shown: the window stays on Home from the
+                                            Windows prompt to the result. A screen reader is told each
+                                            step when it begins.
+                                        -->
+                                        <Grid x:Name="HomeChangeProgressArea" ColumnSpacing="12" Margin="0,12,0,0" Visibility="Collapsed">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ProgressRing x:Name="ChangeProgressRing" IsActive="False" Width="24" Height="24" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                <TextBlock x:Name="ChangeProgressTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="ChangeProgressMessageText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                             <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
-                            <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" BorderThickness="0" CornerRadius="3,3,0,0" Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
+                            <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" BorderThickness="0" CornerRadius="0" Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
                                 <controls:PageLinkCard.HeaderIcon>
                                     <FontIcon Glyph="&#xE946;" />
                                 </controls:PageLinkCard.HeaderIcon>
                             </controls:PageLinkCard>
+                    <!--
+                        The one action with its reason, the part of Home's one card under the
+                        path (DNG-3, one card; it stood in a card of its own above the path
+                        until build 0.1.1208.0): the reason in one line and the button under it. Shown only when the action would change the state. Windows
+                        asks for approval before anything changes. Use Quad9 is the filled
+                        button, with the tag and the accent border, when it is recommended;
+                        when the change is confirmed first (signs of an organization or a
+                        VPN, a rule for every name), and in DNS via VPN and DNS via Rule,
+                        where the card comes after the strip, it is an ordinary button and
+                        there is no tag. Use Windows Defaults shows without Internet access,
+                        only when DNS servers are set by hand: a network's sign-in page
+                        often needs the network's own DNS.
+
+                        The shield is Windows' sign that a prompt for approval follows. It is on every button that leads to one.
+                        In a contrast theme Windows draws a box of the window's ground behind each piece of text, which
+                        put the shield and the label in two separate boxes inside the button. With the adjustment off
+                        for the button's content, both stand on the button's own ground, in the button's own text color.
+                    -->
+                            <Border x:Name="RecommendationCard" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="16,4,16,16" Visibility="Collapsed">
+                                <StackPanel Spacing="12" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="RecommendationDescriptionText" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Grid HorizontalAlignment="Center">
+                                        <Button x:Name="UseQuad9HomeButton" AutomationProperties.Name="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                                <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+                                                <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                                <FontIcon Glyph="&#xEA18;" FontSize="14" AutomationProperties.AccessibilityView="Raw" />
+                                                <TextBlock Text="Use Windows Defaults" AutomationProperties.AccessibilityView="Raw" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="0,0,3,3">
                             <StackPanel>
                             <Border Style="{StaticResource DnsGuardianPathHairlineStyle}" Margin="16,0" />
@@ -407,29 +379,16 @@
                     </Border>
 
                     <!--
-                        The cards that lead on. The first is named DNS options, with the
-                        owner's own sentence under it (2026-12-14, decision 150); it was
-                        DNS setting and said what is in use, which the page it opens
-                        still shows.
+                        One line of links under the card (DNG-3, one card). DNS options
+                        was a card with the owner's sentence (decision 150); the sentence
+                        is the link's tooltip and help text, and stays on Details. About
+                        is on Preferences now (it was a card here, decisions 153, 155).
                     -->
-                    <controls:PageLinkCard x:Name="DnsOptionsHomeCard" Header="DNS options" Description="Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS."  Tag="ChangeDns" Chosen="OnPageLinkClicked">
-                        <controls:PageLinkCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE8AB;" />
-                        </controls:PageLinkCard.HeaderIcon>
-                    </controls:PageLinkCard>
-                    <!-- Named Preferences (owner, 2026-12-14, decision 152); it was Settings, which is also what Windows calls its own. The page it opens has the same name. -->
-                    <controls:PageLinkCard Header="Preferences" Description="Start with Windows, Notifications, Technical details"  Tag="Settings" Chosen="OnPageLinkClicked">
-                        <controls:PageLinkCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE713;" />
-                        </controls:PageLinkCard.HeaderIcon>
-                    </controls:PageLinkCard>
-
-                    <!-- About is a page of its own, reached from here (owner, 2026-12-14, decision 155). -->
-                    <controls:PageLinkCard Header="About" Description="Version, publisher and third-party licenses"  Tag="About" Chosen="OnPageLinkClicked">
-                        <controls:PageLinkCard.HeaderIcon>
-                            <FontIcon Glyph="&#xE946;" />
-                        </controls:PageLinkCard.HeaderIcon>
-                    </controls:PageLinkCard>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                        <HyperlinkButton x:Name="DnsOptionsHomeLink" Content="DNS options" Tag="ChangeDns" Click="OnPageLinkClicked" ToolTipService.ToolTip="Quad9 with or without malware blocking, or back to Windows defaults." AutomationProperties.HelpText="Quad9 with or without malware blocking, or back to Windows defaults." />
+                        <TextBlock Text="·" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <HyperlinkButton x:Name="PreferencesHomeLink" Content="Preferences" Tag="Settings" Click="OnPageLinkClicked" ToolTipService.ToolTip="Start with Windows, Notifications, Technical details, About" AutomationProperties.HelpText="Start with Windows, Notifications, Technical details, About" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!--
@@ -440,6 +399,8 @@
                 -->
                 <StackPanel x:Name="DetailsPage" Spacing="12" Visibility="Collapsed">
                     <TextBlock x:Name="WhySentenceText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <!-- What the card after a kept change said besides its one line on Home (DNG-3, one card). Filled in code. -->
+                    <TextBlock x:Name="LastChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
                     <!-- One card per connection, filled in code from HomeDescriber. -->
                     <StackPanel x:Name="ConnectionCardsPanel" Spacing="8" />
                     <TextBlock x:Name="SecondaryLineText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
@@ -531,7 +492,7 @@
                         The History card says what the latest change was, or that none was seen.
                     -->
                     <StackPanel Spacing="{StaticResource DnsGuardianCardSpacing}">
-                        <controls:PageLinkCard x:Name="DnsOptionsDetailsCard" Header="DNS options" Description="Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS." Tag="ChangeDns" Chosen="OnPageLinkClicked">
+                        <controls:PageLinkCard x:Name="DnsOptionsDetailsCard" Header="DNS options" Description="Quad9 with or without malware blocking, or back to Windows defaults." Tag="ChangeDns" Chosen="OnPageLinkClicked">
                             <controls:PageLinkCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE8AB;" />
                             </controls:PageLinkCard.HeaderIcon>
@@ -846,6 +807,13 @@
                         <controls:PageLinkCard Header="Technical details" Description="Addresses, encryption settings and what stays on this PC"  Tag="TechnicalDetails" Chosen="OnPageLinkClicked">
                             <controls:PageLinkCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE90F;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
+
+                        <!-- About is reached from here (DNG-3, one card); its card stood on Home (decisions 153 and 155). -->
+                        <controls:PageLinkCard Header="About" Description="Version, publisher and third-party licenses"  Tag="About" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE946;" />
                             </controls:PageLinkCard.HeaderIcon>
                         </controls:PageLinkCard>
                 </StackPanel>

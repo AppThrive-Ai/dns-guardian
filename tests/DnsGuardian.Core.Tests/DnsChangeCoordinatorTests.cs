@@ -651,7 +651,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
         Assert.Equal("Quad9 is set on your Wi-Fi and Ethernet connections", result.Title);
-        Assert.Equal("Windows reported Internet access after the change. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", result.Message);
+        Assert.Equal("Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.", result.Message);
     }
 
     [Fact]
