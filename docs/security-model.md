@@ -318,7 +318,7 @@ A release package is signed so that Windows and winget accept it as published by
   sends a digest and receives a signature. There is no signing secret to leak from GitHub:
   the signing job logs in to Azure with a short-lived OIDC token.
 - **Only one job can get that token.** The federated credential's subject is
-  `repo:bogdano2/dns-guardian:environment:release`, so only a job of this repository that runs
+  `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids), so only a job of this repository that runs
   in the GitHub environment `release` (limited to `v*` tags) is accepted. The identity holds
   the signer role on the one profile, not on the account or subscription.
 - **No build code runs in the signing job.** The package is built in a job without Azure

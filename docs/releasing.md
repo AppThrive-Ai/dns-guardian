@@ -94,7 +94,7 @@ and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to i
   folder that holds anything beyond the package, the runtime package and `BUILD-INFO.txt`,
   and unpacks its tools in a new folder outside it.
 - **Set-up in Azure and GitHub (done once).** One user-assigned managed identity with a
-  federated credential for subject `repo:bogdano2/dns-guardian:environment:release`, and the
+  federated credential for subject `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids, not names), and the
   role `Artifact Signing Certificate Profile Signer` assigned to it at the scope of the
   profile `livetech-public` only. In GitHub: the environment `release`, with deployment
   limited to the tag pattern `v*`, and the repository variables `AZURE_CLIENT_ID`
