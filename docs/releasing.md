@@ -119,7 +119,7 @@ process:
    the unsigned package (`-Release -Stage Build`) with no access to Azure and hands it over as
    an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
    in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
-   pinned package) and attaches the signed `.msix` itself, a `.sha256` file with its SHA-256 (no archive),
+   pinned package) and attaches the signed `.msix` itself and a `.sha256` file with its SHA-256 (no archive)
    to a **draft** pre-release on GitHub. Release build numbers start at
    5000, so a later release installs over an earlier one. A release has another Publisher
    than a test or CI package, so it installs **beside** one, never over it: uninstall a test
