@@ -2422,7 +2422,7 @@ public sealed partial class MainWindow : Window
         // The path draws itself in (option C) when the drawing is a new one or a
         // reading has just ended; never while "Asking Quad9…" turns, which is no
         // reading yet. A drawing made again for the same reading, as at another
-        // Text size, is shown whole.
+        // Text size, carries on a reveal still under way and is otherwise shown whole.
         string drawingKey = string.Join('|', strip.Lines.Select(line => line.SpokenSentence + line.EndMark));
         bool isReadingStillToCome = strip.Lines.Any(line => line.EndMark == PathEndMark.BeingChecked);
         pathStretchesToReveal = stretchesToReveal;
@@ -2432,16 +2432,16 @@ public sealed partial class MainWindow : Window
             // then Quad9's test). A drawing made again for the same reading carries
             // on the reveal that is under way (stretches already begun are left drawn), so that the
             // later one does not show the whole path at once in the middle of it.
-            TimeSpan alreadyRevealed = TimeSpan.FromMilliseconds(Environment.TickCount64 - pathRevealStartedAtTick);
+            long millisecondsRevealed = pathRevealStartedAtTick is long startedAtTick ? Environment.TickCount64 - startedAtTick : long.MaxValue;
             if (isPathRevealDue || drawingKey != pathDrawingKeyShown)
             {
                 isPathRevealDue = false;
                 pathRevealStartedAtTick = Environment.TickCount64;
                 PlayPathReveal(TimeSpan.Zero);
             }
-            else if (alreadyRevealed < PathRevealTimePerStretch * stretchesToReveal.Count)
+            else if (millisecondsRevealed < (PathRevealTimePerStretch * stretchesToReveal.Count).TotalMilliseconds)
             {
-                PlayPathReveal(alreadyRevealed);
+                PlayPathReveal(TimeSpan.FromMilliseconds(millisecondsRevealed));
             }
         }
 
@@ -2461,10 +2461,10 @@ public sealed partial class MainWindow : Window
     private bool isPathRevealDue;
 
     /// <summary>
-    /// When the reveal now under way, or last made, began, in <see cref="Environment.TickCount64"/> milliseconds:
-    /// a step of the system clock must not make a reveal's age negative.
+    /// When the reveal now under way, or last made, began, in <see cref="Environment.TickCount64"/> milliseconds, or null before
+    /// any reveal: a step of the system clock must not make a reveal's age negative.
     /// </summary>
-    private long pathRevealStartedAtTick = long.MinValue / 2;
+    private long? pathRevealStartedAtTick;
 
     /// <summary>How long one stretch takes to be revealed, and how long the next waits for it.</summary>
     private static readonly TimeSpan PathRevealTimePerStretch = TimeSpan.FromMilliseconds(250);
