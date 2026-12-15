@@ -74,14 +74,46 @@ public sealed class ProtectionNotificationPolicyTests
     }
 
     [Fact]
-    public void WhenDnsIsNoLongerSecured_TheMessageNamesTheConnectionThatChanged_AndOffersToOpenTheApp()
+    public void WhenDnsIsNoLongerSecured_TheMessageNamesTheConnectionThatChanged_AndGivesOneFact()
     {
         ProtectionNotification? notification = ProtectionNotificationPolicy.Decide(
             DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured), ["Wi-Fi"], haveDnsServersChanged: true);
 
         Assert.NotNull(notification);
-        Assert.Contains("The DNS settings of Wi-Fi changed.", notification.Message, StringComparison.Ordinal);
-        Assert.Contains("open DNS Guardian", notification.Message, StringComparison.Ordinal);
+        Assert.Equal("DNS Not Secured", notification.Title);
+        Assert.Equal("The DNS settings of Wi-Fi changed. DNS was secured before.", notification.Message);
+    }
+
+    [Theory]
+    [InlineData(DnsProtectionState.DnsSecured, DnsProtectionState.DnsPartlySecured, "DNS Partly Secured", "Windows may now fall back to unencrypted DNS.")]
+    [InlineData(DnsProtectionState.DnsNotSecured, DnsProtectionState.DnsPartlySecured, "DNS Partly Secured", "DNS is provided by Quad9, but Windows may fall back to unencrypted DNS.")]
+    [InlineData(DnsProtectionState.DnsNotSecured, DnsProtectionState.DnsSecured, "DNS Secured", "DNS is provided by Quad9.")]
+    [InlineData(DnsProtectionState.DnsPartlySecured, DnsProtectionState.DnsSecured, "DNS Secured", "DNS is provided by Quad9.")]
+    public void EveryRowOfTheTable_HasTheStateAsItsTitle_AndOneFact_LedByTheCauseWhenAConnectionIsNamed(
+        DnsProtectionState before, DnsProtectionState after, string expectedTitle, string expectedFact)
+    {
+        ProtectionNotification? withoutCause = DecideForTransition(before, after);
+        ProtectionNotification? withCause = ProtectionNotificationPolicy.Decide(
+            before, "Quad9||", "Quad9", CreateEvaluation(after, "Quad9"), ["Wi-Fi", "Ethernet"], haveDnsServersChanged: true);
+
+        Assert.Equal(expectedTitle, withoutCause?.Title);
+        Assert.Equal(expectedFact, withoutCause?.Message);
+        Assert.Equal($"The DNS settings of Wi-Fi and Ethernet changed. {expectedFact}", withCause?.Message);
+    }
+
+    [Fact]
+    public void NoNotification_AsksTheReaderToDoAnything()
+    {
+        // The notification's own button opens the app; its words only report.
+        foreach ((DnsProtectionState before, DnsProtectionState after) in new[]
+        {
+            (DnsProtectionState.DnsSecured, DnsProtectionState.DnsNotSecured),
+            (DnsProtectionState.DnsSecured, DnsProtectionState.DnsPartlySecured),
+            (DnsProtectionState.DnsNotSecured, DnsProtectionState.DnsSecured),
+        })
+        {
+            Assert.DoesNotContain("Select this message", DecideForTransition(before, after)!.Message, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -90,7 +122,7 @@ public sealed class ProtectionNotificationPolicyTests
         ProtectionNotification? notification = DecideForTransition(DnsProtectionState.DnsPartlySecured, DnsProtectionState.DnsNotSecured);
 
         Assert.NotNull(notification);
-        Assert.Contains("DNS was partly secured before and is not secured now.", notification.Message, StringComparison.Ordinal);
+        Assert.Contains("DNS was partly secured before.", notification.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -189,5 +221,17 @@ public sealed class ProtectionNotificationPolicyTests
         Assert.NotNull(notification);
         Assert.InRange(notification.Title.Length, 1, LongestTitleWindowsShows);
         Assert.InRange(notification.Message.Length, 1, LongestMessageWindowsShows);
+    }
+
+    [Fact]
+    public void ConnectionsSeenForTheFirstTime_AreSaidToBeNew_AfterThoseThatChanged()
+    {
+        ProtectionNotification? oneNew = ProtectionNotificationPolicy.Decide(
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured, "Quad9"), NoAdaptersChanged, haveDnsServersChanged: true, ["Ethernet 2"]);
+        ProtectionNotification? twoNewAndOneChanged = ProtectionNotificationPolicy.Decide(
+            DnsProtectionState.DnsSecured, "Quad9||", "Quad9", CreateEvaluation(DnsProtectionState.DnsNotSecured, "Quad9"), ["Wi-Fi"], haveDnsServersChanged: true, ["Ethernet 2", "Ethernet 3"]);
+
+        Assert.Equal("Ethernet 2 is a new connection. DNS was secured before.", oneNew?.Message);
+        Assert.Equal("The DNS settings of Wi-Fi changed. Ethernet 2 and Ethernet 3 are new connections. DNS was secured before.", twoNewAndOneChanged?.Message);
     }
 }

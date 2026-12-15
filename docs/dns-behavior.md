@@ -24,15 +24,15 @@ DNS Guardian lets Windows own connectivity detection. DNS Guardian owns interpre
 
 A provider switch is transactional: baseline, snapshot, apply, observe, verify, commit or rollback.
 
-As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; the change is kept once Windows has reported Internet access after at least 8 seconds, and the previous settings are put back if it has not by 30 seconds. `Restore previous settings` and `Use automatic DNS` are separate actions.
+As built in Milestone 5: the user chooses `Use Quad9`; the app requires that Windows reports normal Internet access; the previous settings are saved; Quad9 is set on the active Wi-Fi and Ethernet connections with encryption required; Windows must report Internet access after at least 1 second (8 until owner decision 127 of 2026-12-12, 3 until decision 132 of 2026-12-13, and still 8 for `Use automatic DNS`, which has no test lookup), and the previous settings are put back if it has not by 30 seconds; then Windows is asked to look up one name, Quad9's own, and the change is kept when a DNS server answers within 8 seconds and put back when none does. A change that goes well is decided about 1 to 2 seconds after it was applied. The decision comes no later than 36 seconds after the change. `Restore previous settings` and `Use automatic DNS` are separate actions.
 
-`Use Quad9 without malware blocking` works the same way, after a confirmation in the app. DNS Guardian sets no other provider (owner decision 80). A provider set in Windows by other means is reported on, never changed.
+Quad9 without malware blocking works the same way, after a confirmation in the app. It is offered only while Quad9 is in use, as `Turn off` in the row `Malware blocking` of the Quad9 card on the page `DNS setting`; `Turn on` there sets Quad9 again, as `Use Quad9` does. DNS Guardian sets no other provider (owner decision 80). A provider set in Windows by other means is reported on, never changed.
 
 ## Between runs
 
-By default, settings applied through DNS Guardian are Windows settings: they stay in place when the app is closed, across restarts, and after uninstalling, and the app does not ask about them.
+Settings applied through DNS Guardian are Windows settings: they stay in place when the app is closed, across restarts, and after uninstalling. The app does not ask about them at exit and offers nothing at start (owner's revision of 2026-12-08; before it, a user could choose to be asked on exit whether to go back to automatic DNS). Starting or exiting the app never changes DNS. If the app crashes or the PC shuts down, nothing changes.
 
-The user can turn off `Keep my DNS settings when DNS Guardian is closed`. Then the app asks on exit whether to go back to automatic DNS, and after the next start it offers to set the last provider again. These are offers. Starting or exiting the app never changes DNS by itself, and each accepted offer shows a Windows approval prompt. If the app crashes or the PC shuts down, nothing changes. The provider is offered only while Windows reports normal Internet access.
+The window does not offer a change that would change nothing: on the DNS setting page a choice that is already set on every connection DNS Guardian changes says "In use", and `Restore previous settings` is offered exactly while the app's own note says that DNS Guardian made a change that was kept, has not put those settings back since, and nothing else has changed the DNS settings of the same connections since. On a fresh PC, after a declined prompt, after a change that was put back with no kept change before it, there is no such offer. A change on another adapter, or a new adapter such as a VPN, does not take it away. The note does not depend on the History page's list, which can be cleared. This only decides what is offered. The helper reads the settings itself and decides for itself.
 
 ## Automatic behavior
 
@@ -64,8 +64,8 @@ A notification is shown when, with Internet access:
 - DNS was secured or partly secured and is now not secured;
 - DNS was secured and Windows is now allowed to fall back to unencrypted DNS;
 - DNS becomes secured, or partly secured, after being less than that;
-- DNS is still secured, but something other than DNS Guardian changed the settings and a
-  different provider now answers.
+- DNS is still secured or partly secured, but something other than DNS Guardian changed the
+  settings and a different provider now answers.
 
 No notification is shown:
 
@@ -82,7 +82,7 @@ No notification is shown:
 Selecting a notification opens DNS Guardian. A notification never changes DNS, and neither
 does a change that was noticed: DNS Guardian does not put settings back by itself.
 
-`Recent DNS changes` in the window lists the changes of DNS settings that were seen,
+The History page in the window lists the changes of DNS settings that were seen,
 newest first: the connection, the servers and encryption settings before and after, the
 time, and what is known about who made the change. There are three answers to that:
 

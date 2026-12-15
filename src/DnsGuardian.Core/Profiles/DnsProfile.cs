@@ -32,7 +32,7 @@ public enum ProfileEncryptionBehavior
 /// <param name="Ipv6Resolvers">The provider's IPv6 DNS server addresses.</param>
 /// <param name="DnsOverHttpsTemplate">The https address lookups are sent through.</param>
 /// <param name="EncryptionBehavior">What the profile asks of encryption.</param>
-/// <param name="FilteringDescription">What the provider blocks, if anything, in plain language.</param>
+/// <param name="FilteringDescription">What the provider states about itself, as one statement: what it keeps, and what it blocks, if anything.</param>
 /// <param name="VerificationDescription">What DNS Guardian can and cannot verify about this provider.</param>
 /// <param name="DocumentationUrl">The provider's own documentation, or null when none is known.</param>
 public sealed record DnsProfile(
@@ -53,12 +53,12 @@ public sealed record DnsProfile(
     public static DnsProfile Quad9Secure { get; } = new(
         ProfileId: "quad9-secure",
         DisplayName: "Quad9",
-        Description: "A free, non-profit DNS service based in Switzerland. It does not keep a record of your IP address.",
+        Description: "A free DNS service run by a non-profit based in Switzerland.",
         Ipv4Resolvers: DnsProvider.Quad9.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList(),
         Ipv6Resolvers: DnsProvider.Quad9.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
         DnsOverHttpsTemplate: DnsProvider.Quad9.DnsOverHttpsTemplate,
         EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
-        FilteringDescription: "Blocks websites known to spread malware or steal passwords. Checks that answers have not been tampered with (DNSSEC).",
+        FilteringDescription: "Quad9 states that it does not keep a record of your IP address, that it blocks websites known to spread malware or steal passwords, and that it checks signed answers for tampering (DNSSEC).",
         VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
         DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/");
 
@@ -71,12 +71,12 @@ public sealed record DnsProfile(
     public static DnsProfile Quad9WithoutMalwareBlocking { get; } = new(
         ProfileId: "quad9-unfiltered",
         DisplayName: DnsProvider.Quad9WithoutMalwareBlocking.ProviderName,
-        Description: "The same free, non-profit DNS service as Quad9, with the same privacy: it does not keep a record of your IP address.",
+        Description: "The same service from Quad9.",
         Ipv4Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).ToList(),
         Ipv6Resolvers: DnsProvider.Quad9WithoutMalwareBlocking.ServerAddresses.Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6).ToList(),
         DnsOverHttpsTemplate: DnsProvider.Quad9WithoutMalwareBlocking.DnsOverHttpsTemplate,
         EncryptionBehavior: ProfileEncryptionBehavior.EncryptionRequired,
-        FilteringDescription: "Does not block any websites, including ones known to spread malware or steal passwords. Still checks that answers have not been tampered with (DNSSEC).",
+        FilteringDescription: "Quad9 states that it does not keep a record of your IP address, that this service does not block any websites, including ones known to spread malware or steal passwords, and that it still checks signed answers for tampering (DNSSEC).",
         VerificationDescription: "DNS Guardian verifies that Windows is set to use these servers with encryption. It does not test what the provider blocks.",
         DocumentationUrl: "https://quad9.net/service/service-addresses-and-features/");
 

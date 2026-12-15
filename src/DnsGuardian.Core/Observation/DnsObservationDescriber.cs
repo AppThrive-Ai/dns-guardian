@@ -38,10 +38,13 @@ public static class DnsObservationDescriber
         return trigger switch
         {
             ObservationTrigger.Startup => "made when DNS Guardian started",
-            ObservationTrigger.UserRequested => "requested with Verify now",
+            ObservationTrigger.UserRequested => "requested with Check again",
             ObservationTrigger.WindowsNetworkStatusChanged => "made because Windows reported a network change",
             ObservationTrigger.DnsConfigurationChangeSignal => "made because DNS settings may have changed",
             ObservationTrigger.SystemResumed => "made because the PC woke from sleep",
+            ObservationTrigger.HeldNotificationDue => "made after a notification was held back",
+            ObservationTrigger.OwnDnsChange => "made for a DNS change you chose in DNS Guardian",
+            ObservationTrigger.WindowShownAgain => "made when the window was opened again",
             _ => "made for an unknown reason",
         };
     }
@@ -89,13 +92,15 @@ public static class DnsObservationDescriber
     {
         ArgumentNullException.ThrowIfNull(observation);
 
+        // An adapter can carry any name, also a provider's. In a sentence it is introduced
+        // by its kind and set in quotation marks, so that it is not read as anything else.
         List<string> adapterNames = observation.ActiveVpnOrVirtualAdaptersWithDns
-            .Select(adapter => adapter.Configuration.AdapterDisplayName)
+            .Select(adapter => $"\"{adapter.Configuration.AdapterDisplayName}\"")
             .ToList();
 
         return adapterNames.Count == 0
             ? "No VPN or virtual network adapter with its own DNS servers was found. A VPN that directs DNS another way is not detected in this version."
-            : $"Possibly in use: {string.Join(", ", adapterNames)}. A VPN or virtual network with its own DNS servers is active, so some DNS may be handled by it rather than by the connections above.";
+            : $"Possibly in use: the VPN or virtual network {string.Join(" and ", adapterNames)}. A VPN or virtual network with its own DNS servers is active, so some DNS may be handled by it rather than by the connections above.";
     }
 
     /// <summary>Describes every adapter Windows reported, for the diagnostics section.</summary>
@@ -105,13 +110,7 @@ public static class DnsObservationDescriber
 
         StringBuilder description = new();
 
-        // Candidates first, then other active adapters, then the rest: the order a reader cares about.
-        IOrderedEnumerable<ObservedNetworkAdapter> orderedAdapters = observation.Adapters
-            .OrderByDescending(adapter => adapter.Assessment.IsManagementCandidate)
-            .ThenByDescending(adapter => adapter.Configuration.IsOperational)
-            .ThenBy(adapter => adapter.Configuration.AdapterDisplayName, StringComparer.CurrentCultureIgnoreCase);
-
-        foreach (ObservedNetworkAdapter adapter in orderedAdapters)
+        foreach (ObservedNetworkAdapter adapter in OrderForReading(observation))
         {
             NetworkAdapterDnsConfiguration configuration = adapter.Configuration;
 
@@ -125,6 +124,11 @@ public static class DnsObservationDescriber
 
             description.AppendLine(CultureInfo.CurrentCulture, $"{configuration.AdapterDisplayName}  [{DescribeCategory(adapter)}, {(configuration.IsOperational ? "active" : "not active")}]");
             description.AppendLine(CultureInfo.CurrentCulture, $"  {adapter.Assessment.Reason}");
+            if (HasSource(adapter))
+            {
+                description.AppendLine(CultureInfo.CurrentCulture, $"  From: {Adapters.AdapterSourceDescriber.Describe(configuration)}");
+            }
+
             description.AppendLine(CultureInfo.CurrentCulture, $"  Device: {configuration.AdapterDescription}");
             description.AppendLine(CultureInfo.CurrentCulture, $"  Adapter ID: {configuration.AdapterId}");
             description.AppendLine(CultureInfo.CurrentCulture, $"  IPv4 DNS: {DescribeAdapterDnsServers(adapter, AddressFamily.InterNetwork)}");
@@ -133,6 +137,75 @@ public static class DnsObservationDescriber
         }
 
         return description.ToString().TrimEnd();
+    }
+
+    /// <summary>
+    /// The same facts as <see cref="DescribeAllAdapters"/>, adapter by adapter and fact by
+    /// fact, for a page that shows each as a label and a value. The adapters come in the
+    /// same order.
+    /// </summary>
+    public static IReadOnlyList<AdapterFacts> DescribeAdapterFacts(DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+
+        List<AdapterFacts> adapters = [];
+        foreach (ObservedNetworkAdapter adapter in OrderForReading(observation))
+        {
+            NetworkAdapterDnsConfiguration configuration = adapter.Configuration;
+            List<AdapterFact> facts =
+            [
+                new("Kind", $"{DescribeCategory(adapter)}, {(configuration.IsOperational ? "active" : "not active")}"),
+            ];
+
+            // An adapter that is not active gets its kind and its device, as it gets one
+            // line in the text.
+            if (configuration.IsOperational)
+            {
+                // The reason reads "Included: ..." or "Not included: ...": its first
+                // words are the label.
+                string reason = adapter.Assessment.Reason;
+                int endOfLabel = reason.IndexOf(": ", StringComparison.Ordinal);
+                facts.Add(endOfLabel > 0
+                    ? new AdapterFact(reason[..endOfLabel], reason[(endOfLabel + 2)..])
+                    : new AdapterFact("Reason", reason));
+            }
+
+            if (HasSource(adapter))
+            {
+                facts.Add(new AdapterFact("From", Adapters.AdapterSourceDescriber.Describe(configuration)));
+            }
+
+            facts.Add(new AdapterFact("Device", configuration.AdapterDescription));
+            if (configuration.IsOperational)
+            {
+                facts.Add(new AdapterFact("Adapter ID", configuration.AdapterId.ToString()));
+                facts.Add(new AdapterFact("IPv4 DNS", DescribeAdapterDnsServers(adapter, AddressFamily.InterNetwork)));
+                facts.Add(new AdapterFact("IPv6 DNS", DescribeAdapterDnsServers(adapter, AddressFamily.InterNetworkV6)));
+            }
+
+            adapters.Add(new AdapterFacts(configuration.AdapterDisplayName, facts));
+        }
+
+        return adapters;
+    }
+
+    /// <summary>
+    /// Where an adapter comes from is said for an active VPN or virtual network: for a
+    /// hardware adapter the question does not arise.
+    /// </summary>
+    private static bool HasSource(ObservedNetworkAdapter adapter)
+    {
+        return adapter.Configuration.IsOperational
+            && adapter.Assessment.Category is Adapters.AdapterCategory.VpnOrTunnel or Adapters.AdapterCategory.Virtual;
+    }
+
+    // Candidates first, then other active adapters, then the rest: the order a reader cares about.
+    private static IOrderedEnumerable<ObservedNetworkAdapter> OrderForReading(DnsObservation observation)
+    {
+        return observation.Adapters
+            .OrderByDescending(adapter => adapter.Assessment.IsManagementCandidate)
+            .ThenByDescending(adapter => adapter.Configuration.IsOperational)
+            .ThenBy(adapter => adapter.Configuration.AdapterDisplayName, StringComparer.CurrentCultureIgnoreCase);
     }
 
     private static string DescribeAdapterDnsServers(ObservedNetworkAdapter adapter, AddressFamily addressFamily)
@@ -164,11 +237,12 @@ public static class DnsObservationDescriber
         {
             DnsServerEncryptionConfiguration.DnsOverHttpsRequired => "DNS over HTTPS required",
             DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback => "DNS over HTTPS, unencrypted fallback allowed",
-            _ => "no encryption configured",
+            DnsServerEncryptionConfiguration.NotConfigured => "no encryption",
+            _ => "encryption not confirmed",
         };
     }
 
-    private static string DescribeSource(DnsServerSource serverSource)
+    internal static string DescribeSource(DnsServerSource serverSource)
     {
         return serverSource switch
         {
@@ -178,7 +252,7 @@ public static class DnsObservationDescriber
         };
     }
 
-    private static string DescribeCategory(ObservedNetworkAdapter adapter)
+    internal static string DescribeCategory(ObservedNetworkAdapter adapter)
     {
         return adapter.Assessment.Category switch
         {
@@ -193,3 +267,13 @@ public static class DnsObservationDescriber
         };
     }
 }
+
+/// <summary>One fact about a network adapter, as a label and a value.</summary>
+/// <param name="Label">What the fact is, for example "Device".</param>
+/// <param name="Value">The fact.</param>
+public sealed record AdapterFact(string Label, string Value);
+
+/// <summary>Everything the Technical details page says about one network adapter.</summary>
+/// <param name="AdapterName">The adapter's name in Windows.</param>
+/// <param name="Facts">Its facts, in the order they are read.</param>
+public sealed record AdapterFacts(string AdapterName, IReadOnlyList<AdapterFact> Facts);

@@ -36,6 +36,29 @@ Failure must be visible. Never convert uncertainty into `DNS Secured`. A rollbac
 
 No DNS queries, browsing history, or domain activity are collected by DNS Guardian. Connectivity determination must not depend on AppThrive infrastructure.
 
+The app reads the address of each connection's default gateway from Windows, with the connection's DNS servers and without administrator rights, to tell whether a DNS server is the router (owner, 2026-12-13). It is read by the unelevated app for display only: it decides no state, authorizes no change, and is never sent anywhere or used to contact the gateway. It is not stored; the elevated helper neither receives nor uses it. Nothing is sent on the network to find out what the first stop is.
+
+### Links that open something outside the app (added 2026-12-11, request 17)
+
+The app opens three things outside itself, each only when its link or button is pressed,
+each through the Windows launcher, and each a fixed address compiled into the app: the
+Windows Settings pages `ms-settings:startupapps` and `ms-settings:network`, and Quad9's
+check page `https://on.quad9.net/`. Nothing typed, nothing read from the PC and nothing
+received from the network goes into an address. The app starts no program by a path
+except its own elevated helper. "Try another browser" passes the same fixed address with
+the request for Windows' own "Open with" chooser; Windows shows the chooser and starts
+what the person picks. None of this runs elevated, and none of it is a step of a DNS
+change.
+
+To name the browser beside the link, the unelevated app asks Windows which app opens
+web addresses (`AssocQueryString` for `https`, friendly app name). The name is shown and
+used to choose between two fixed cautions; it is never used to judge DNS, never kept,
+and never passed to the helper. The app must never read a file in a browser's profile
+or installation, read a browser's settings or policies, list installed browsers, or
+start a browser by the path of its program. In Chrome and Edge the file that holds the
+secure DNS setting also holds the key that protects saved passwords; reading it is what
+password-stealing malware does.
+
 ## External DNS changes
 
 Treat externally observed DNS changes as facts to evaluate, not commands to reverse. DNS Guardian must not enter a configuration tug-of-war with VPNs, DHCP, corporate policy, other security software, or the user. Reevaluate protection, record non-sensitive configuration history, notify on meaningful degradation, and require explicit action before changing DNS.
@@ -73,7 +96,7 @@ Consequences for every DNS-changing operation:
   and stores it where only administrators can write. A restore request carries nothing:
   the helper restores the one snapshot it made. It can never carry snapshot contents. Otherwise "restore" would mean "set any
   DNS servers an unelevated program chooses".
-- "Use automatic DNS" lowers protection. The app must confirm it with the user, and the
+- "Use Windows Defaults" lowers protection. The app must confirm it with the user, and the
   helper must still be safe if a hostile caller requests it: the worst outcome is the DNS the
   network would have supplied anyway.
 - The app never reports success because the helper said so. It re-reads the configuration
@@ -154,10 +177,19 @@ The order of one change:
    API, and reads each write back. If a write fails or does not read back as written, every
    adapter touched so far is put back before the helper answers.
 5. The helper answers "change applied, awaiting decision" and waits up to 60 seconds.
-6. The app watches the connectivity Windows reports. It keeps the change once at least
-   8 seconds have passed and Windows reports normal Internet access. If Windows has not
-   reported Internet access by 30 seconds, it asks for a rollback. The app must decide
-   within 40 seconds, which is always inside the helper's 60.
+6. The app watches the connectivity Windows reports. Once the minimum time has passed
+   and Windows reports normal Internet access, the connectivity watch is satisfied; if
+   Windows has not reported Internet access by 30 seconds, the app asks for a rollback.
+   The minimum is 8 seconds for `Use Windows Defaults`, where the watch is the whole check.
+   For `Use Quad9` (either service) it is 1 second (owner decision 132; 3 since
+   decision 127, 8 before), and
+   one more step follows a satisfied watch: the app has Windows look up one name,
+   Quad9's own, and waits up to 8 seconds for an answer. An answer keeps the change; no
+   answer asks for a rollback. The lookup, not the watch, is what shows that DNS works:
+   Windows can report Internet access for minutes while no DNS server answers. What the
+   shorter watch gives up: a connection that drops after the answered lookup and before
+   the eighth second after the change no longer leads to a rollback. The app decides no later than
+   36 seconds after the change was applied, which is always inside the helper's 60.
 7. Only a valid "keep" that arrives in time keeps the change. A rollback request, silence,
    a closed pipe (for example because the app ended), a malformed message, or any other
    message makes the helper put the saved settings back, read them back to confirm, and
@@ -170,7 +202,7 @@ Further rules:
 
 - Applying a profile is refused by the app, before any prompt, unless Windows reports
   normal Internet access. Secure DNS is never applied on a network that still needs sign-in.
-- "Use automatic DNS" is allowed without Internet access, because it is the way out when a
+- "Use Windows Defaults" is allowed without Internet access, because it is the way out when a
   sign-in page cannot open. The app asks the user to confirm it first, because it lowers
   protection. With no working connection to lose, the change is kept without watching.
 - Once the helper has started writing, nothing cancels it part-way: every adapter ends up
@@ -179,33 +211,19 @@ Further rules:
   the snapshot is kept so `Restore previous settings` can try again.
 - The snapshot holds, per adapter, only the settings from before the most recent change.
 
-### Offers at start and at exit
+### Nothing at start, nothing at exit
 
-By default, settings applied through DNS Guardian stay in place when the app is closed.
-A user can turn off `Keep my DNS settings when DNS Guardian is closed` (owner decision,
-2026-12-06). Then:
+Settings applied through DNS Guardian stay in place when the app is closed. Starting or
+exiting never changes DNS, and the app neither asks at exit nor offers a provider at
+start. The choice that allowed both (owner decision of 2026-12-06) was removed by the
+owner on 2026-12-08, and with it one path that could lead to a DNS change. The app may
+offer once, on Home, to turn on Start with Windows; that starts the observer and nothing
+else.
 
-- On exit, if the provider last set through DNS Guardian is in use, the app asks whether
-  to go back to automatic DNS first. The choices are to do that and exit, to exit and keep
-  the provider, or not to exit.
-- After the next start, if Windows reports normal Internet access and that provider is not
-  in use, the app shows an offer with a `Use <name>` button. It can be closed.
-
-Both are questions. Starting or exiting never changes DNS by itself. An accepted offer is
-an ordinary change: the same helper, the same Windows approval prompt, the same snapshot,
-watch and rollback. The offer is worked out again after every observation, so a network
-change can make it appear (for example once a network's sign-in is complete) or go away,
-but a network change never accepts it. The offer to set a provider is not shown while
-Windows reports anything other than normal Internet access, so secure DNS is not offered
-on a network that still needs sign-in.
-
-The choice and the identifier of the last provider are kept in `preferences.json` in the
-app's own data folder. Any program running as the user can edit that file. It only decides
-what the app offers; nothing privileged reads it, and it cannot cause a change without the
-user's click and the Windows prompt. Nothing changes if the app crashes, is ended by
-Windows, or the PC shuts down: the settings then stay as they were. A permanently running
-administrator service that would make these changes without prompts was declined by the
-owner.
+What the window offers is decided from the last observation (`DnsChangeOffers`): a choice
+that is already set is not offered, so that Windows is not asked to approve a change of
+nothing. That is a matter of presentation. It is not a check the change relies on: the
+helper reads the settings itself, and decides for itself whether anything is changed.
 
 ## Monitoring, the change history and notifications (Milestone 6)
 
@@ -218,12 +236,27 @@ owner.
 - `dns-change-history.json` is in the app's own data folder, so any program running as the
   user can edit it. It is only compared and shown. Nothing sets DNS from it. It is read
   strictly: unknown or missing members, an invalid address, an undefined value, overlong
-  text, or more entries than DNS Guardian keeps make the whole file unusable, and
-  monitoring starts afresh. The worst a tampered file can cause is a wrong history entry, a
-  wrong notification, or a missing one.
-- A notification carries text and one button, `Open DNS Guardian`. Selecting the
-  notification or the button opens the DNS Guardian window, exactly as `Open DNS Guardian`
-  in the tray menu does. It offers no action that changes DNS.
+  text, or more entries or more names than DNS Guardian keeps make the whole file
+  unusable, and monitoring starts afresh. The worst a tampered file can cause is a wrong
+  history entry, a wrong notification, or a missing one.
+- Risk decision (owner, 2026-12-11): the history keeps the names and DNS servers of
+  name-resolution rules for particular names that lead to no VPN, when such a rule appears
+  or goes. Any program running as the user can read the file, as it can read the rules
+  themselves in the registry while they exist; what the file adds is that the names stay
+  after the rule is gone, and that a copy of the user's profile carries them. Rules that
+  lead to a VPN or virtual network, which most often hold an organization's names, are
+  kept as a count and a one-way digest only. The entry is a record and nothing else: no
+  notification, no state and no change follows from it, nothing sets a rule or DNS from
+  it, and it never says who made a rule. The names are bounded (2,000 for one reading's
+  rules, 20,000 in the whole list, the oldest entries going first) so that rules with very
+  many names cannot make the file too large to be read again.
+- A notification carries text, the state mark as an image from the app's own package, and
+  one button, `Open DNS Guardian`. Selecting the notification or the button opens the DNS
+  Guardian window, exactly as the first item of the tray menu does. It offers no action
+  that changes DNS. Nor does the tray icon or its menu: a click opens the window, and the
+  menu's items open the window (`Use Quad9…` on Home, `Use Windows Defaults…` at the
+  question the window asks before that change) or exit. Every change is still confirmed
+  in the window and approved in the Windows prompt.
 - Notifications are Windows app notifications, so that one that was missed stays in the
   Windows notification center. For a notification selected while the app is not running,
   the package registers the app's own executable as the program Windows starts
@@ -258,6 +291,21 @@ owner.
   changes does so by not giving users administrator rights, not through DNS Guardian.
 - A signal that cannot be read is unknown and counts for nothing, so a failed read can hide
   a sign but can never invent one.
+- Risk decision (owner, 2026-12-11): a name-resolution rule stored on this PC under a name
+  that starts with `DNS_RESILIENCY_` is not counted as a sign, when it is for particular
+  names. Windows 11 was seen to store such a rule for one of Windows Update's hosts on a PC
+  where nobody had set a rule, and the question before `Use Quad9` then spoke of a VPN the
+  PC did not have. On that PC the rule was written while Windows Update's healing client
+  (`SIHClient.exe`, the one program file of Windows that holds this name) was running,
+  before the app was installed, and it was gone after a restart. This is why the label is
+  believed to be Windows' own; the app does not read which program wrote a rule and does
+  not check it. The name is a label, not proof: a program with administrator rights
+  can store its rule under such a name, and the question is then not asked for that rule
+  alone. That program could change DNS itself, and the question is advice, not
+  enforcement, so nothing is lost that was protected. The app never says Windows made the
+  rule; Details says what the rule is named and "Set by: Not identified". A rule for every
+  name and a rule set by policy count whatever they are named, and the label never
+  decides the state or who is said to have changed DNS.
 
 ## Release gates for changing DNS: status
 
@@ -271,6 +319,15 @@ These gates were set in Milestone 0. This is where each stands at the end of Mil
 | 4. Tighten the pipe | Access for Administrators only; the current user's access removed; network access denied. | A test reads the pipe's access rules. | A real elevated helper connecting through the Administrators entry, until the owner's acceptance round. |
 | 5. Administrator Protection and standard users | The caller check uses `QueryFullProcessImageName`; the helper keeps nothing in the user's profile; the pipe relies on the Administrators group. This follows the documented design. | **Not tested on any machine.** | Windows Administrator Protection turned on, and a standard user elevating with another administrator's credentials. Both must be tested before a public release. They are optional steps in the owner checklist. |
 | 6. Separate deadlines | The helper waits 60 seconds for the decision; the app decides within 40; writing is never cancelled part-way; no decision means rollback. | Tests of the decision rules and of the "app goes away" case. The real 60-second timeout is not waited for in tests. | The timeout itself in a real run. |
+
+A limit of gate 6, found in the acceptance run on build 0.1.1158.0 (step af3): "no decision
+means rollback" holds only while the helper runs. When the session ends during the check
+(sign-out, restart, shutdown) or the PC loses power, Windows ends the helper together with
+the app, and the change stays in place without having been checked. The settings from
+before it are saved, and the app offers them at its next start as `Your previous settings`;
+it does not put them back by itself, because that needs the Windows prompt. Putting the
+change back at a sign-out would mean holding the sign-out up for some seconds; the owner
+decided against it on 2026-12-12 (`docs/product-decisions.md`, 126).
 
 One more limit that is not a gate: the code that writes DNS settings through Windows is
 exercised only on the CI virtual machine, where two tests set and restore a real adapter's

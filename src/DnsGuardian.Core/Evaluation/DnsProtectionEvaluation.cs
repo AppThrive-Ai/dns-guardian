@@ -2,8 +2,15 @@ using System.Net;
 
 namespace DnsGuardian.Core.Evaluation;
 
-/// <summary>The four states the product shows (PRD section 4). There are exactly four.</summary>
-/// <remarks>The numeric order is the order of protection, lowest first.</remarks>
+/// <summary>
+/// The states the product shows (PRD section 4): four that judge the person's own
+/// connections, and <see cref="DnsViaVpn"/>, which judges nothing.
+/// </summary>
+/// <remarks>
+/// The numeric order of the first four is the order of protection, lowest first.
+/// <see cref="DnsViaVpn"/> has no place in that order and is never compared with them:
+/// it is only ever <see cref="DnsProtectionEvaluation.StateAtTheTop"/>.
+/// </remarks>
 public enum DnsProtectionState
 {
     /// <summary>Windows does not report normal Internet access. Shown gray.</summary>
@@ -26,6 +33,22 @@ public enum DnsProtectionState
     /// lookups with no unencrypted fallback. Shown green.
     /// </summary>
     DnsSecured = 3,
+
+    /// <summary>
+    /// Windows asks a VPN or virtual network first for lookups (owner, 2026-12-10,
+    /// request 10). Not a verdict: DNS Guardian cannot see inside it. The state of the
+    /// person's own connections is still worked out, and shown on their cards. Shown in
+    /// a neutral color, with a mark that is not a lock.
+    /// </summary>
+    DnsViaVpn = 4,
+
+    /// <summary>
+    /// A name-resolution rule for every name sends lookups to DNS servers that are not
+    /// reached through a VPN or virtual network (owner, 2026-12-10, request 12). Not a
+    /// verdict: DNS Guardian cannot see how lookups are handled there. Shown with the
+    /// same neutral mark as <see cref="DnsViaVpn"/>, which comes before it.
+    /// </summary>
+    DnsViaRule = 5,
 }
 
 /// <summary>One reason the state is not <see cref="DnsProtectionState.DnsSecured"/>.</summary>
@@ -52,7 +75,10 @@ public enum ProtectionFindingKind
     /// <summary>Encryption is configured for a DNS server, but Windows may fall back to unencrypted DNS.</summary>
     PlaintextFallbackAllowed = 6,
 
-    /// <summary>An active VPN or virtual network adapter uses DNS servers that are not set up for encryption.</summary>
+    /// <summary>
+    /// An active VPN or virtual network adapter uses DNS servers for which Windows holds no
+    /// encryption setting. Reported for that adapter only; it does not lower the state.
+    /// </summary>
     VpnOrVirtualAdapterUsesUnencryptedDns = 7,
 
     /// <summary>
@@ -110,8 +136,9 @@ public sealed record ProtectionFinding(
 /// </summary>
 /// <param name="State">The state to show.</param>
 /// <param name="ProviderNames">
-/// The recognized providers of the DNS servers on every active adapter that has its own
-/// DNS servers (the user's connections and any VPN or other adapter), without duplicates.
+/// The recognized providers of the DNS servers on the user's connections and on any other
+/// active adapter that counts towards the state, without duplicates. A VPN or virtual
+/// network is not among them: see <see cref="VpnOrVirtualAdapterProviderNames"/>.
 /// Empty when none was recognized or when DNS was not evaluated.
 /// </param>
 /// <param name="UnrecognizedServerAddresses">DNS servers on those adapters that belong to no recognized provider.</param>
@@ -122,4 +149,48 @@ public sealed record DnsProtectionEvaluation(
     IReadOnlyList<string> ProviderNames,
     IReadOnlyList<IPAddress> UnrecognizedServerAddresses,
     IReadOnlyList<ProtectionFinding> Findings,
-    DateTimeOffset EvaluatedAtUtc);
+    DateTimeOffset EvaluatedAtUtc)
+{
+    /// <summary>
+    /// What was found about each active VPN or virtual network with its own DNS servers,
+    /// at most one finding per adapter. Information for that adapter's card: these do not
+    /// lower <see cref="State"/> (owner's decision of 2026-12-09). An adapter with required
+    /// encryption has no entry.
+    /// </summary>
+    public IReadOnlyList<ProtectionFinding> VpnOrVirtualAdapterFindings { get; init; } = [];
+
+    /// <summary>The recognized providers of the DNS servers on those adapters, without duplicates.</summary>
+    public IReadOnlyList<string> VpnOrVirtualAdapterProviderNames { get; init; } = [];
+
+    /// <summary>
+    /// The name of the VPN or virtual network Windows asks first for lookups
+    /// (<see cref="Observation.DnsObservation.VpnOrVirtualNetworkAskedFirst"/>), or null
+    /// when there is none.
+    /// </summary>
+    public string? NameOfVpnAskedFirst { get; init; }
+
+    /// <summary>
+    /// The state shown at the top of Home, in the notification area and in the window's
+    /// title: <see cref="DnsProtectionState.DnsViaVpn"/> while a VPN or virtual network
+    /// is asked first, whatever the state of the person's own connections;
+    /// <see cref="DnsProtectionState.DnsViaRule"/> while a rule for every name sends
+    /// lookups elsewhere; and otherwise <see cref="State"/>. No Internet comes first.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="State"/> stays the verdict on the person's own connections. Everything
+    /// that decides something from the state (what is offered, what is compared and
+    /// notified) goes by <see cref="State"/>; this one only names what is shown.
+    /// </remarks>
+    public DnsProtectionState StateAtTheTop =>
+        State == DnsProtectionState.NoInternet ? State
+        : NameOfVpnAskedFirst is not null ? DnsProtectionState.DnsViaVpn
+        : RuleForEveryName is not null ? DnsProtectionState.DnsViaRule
+        : State;
+
+    /// <summary>
+    /// The name-resolution rule for every name that does not lead to a VPN or virtual
+    /// network (<see cref="Observation.DnsObservation.RuleForEveryNameNotThroughAVpn"/>),
+    /// or null when there is none.
+    /// </summary>
+    public Observation.NameResolutionRule? RuleForEveryName { get; init; }
+}

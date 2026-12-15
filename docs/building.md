@@ -61,9 +61,28 @@ harmless for test packages.
 
 ## Continuous integration
 
-`.github/workflows/build.yml` restores, builds, tests, and runs the same packaging script on
-every push to `main` and every pull request. The installable package is uploaded as a
-workflow artifact named with its version. The workflow has no secrets. CI always builds
+Documents-only changes need no run: the Markdown files at the root of the repository,
+everything under `docs`, and `LICENSE`. Two things keep them from starting one.
+
+- The workflow's path filter. It skips a push to `main` that changes only such files, and
+  a pull request whose whole difference from its base is only such files. It does not skip
+  a documents-only commit pushed to a pull request that also holds code: GitHub applies
+  the filter to everything the pull request changes, not to the newest commit (seen on
+  pull request 20, 2026-12-09).
+- `[skip ci]` in the commit message, for a documents-only commit on such a pull request.
+  Use it only when every file of the commit is in the list above.
+
+A commit that starts no run has no package of its own; the package to use is the one from
+the newest run before it. A run can always be started by hand from the Actions page.
+`build/test-package/README.txt` is not counted as a document, because it ships inside the
+package.
+
+`.github/workflows/build.yml` otherwise runs on every push to `main` and to a pull request, as two
+jobs at the same time: `build` restores, builds and tests; `package` runs the same
+packaging script. The installable package is uploaded as a workflow artifact named with
+its version, also when a test fails, so use a package only from a run in which both jobs
+succeeded. Packages and test results are kept for three days; an older package is made
+again by re-running its run, with the same version. The workflow has no secrets. CI always builds
 the native helper, so the CI package is the one to install for testing DNS changes.
 
 ## Versioning

@@ -3,6 +3,8 @@
     x:Class="DnsGuardian.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:controls="using:DnsGuardian.App.Controls"
     Title="DNS Guardian">
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -12,255 +14,966 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Preview" IsTabStop="False">
+        <!--
+            The title bar holds Back and the app's name, as in Windows Settings
+            (docs/ux-brief.md, section 6, decision 42). Back is the title bar control's
+            own button: shown on a page, hidden on Home. The state is not in the visible
+            title; it stays in the window's title, for the taskbar, Alt+Tab and a
+            screen reader. The three window buttons are Windows' and are not touched.
+        -->
+        <TitleBar x:Name="AppTitleBar" Title="DNS Guardian" Subtitle="Preview" IsTabStop="False" IsBackButtonVisible="False" BackRequested="OnTitleBarBackRequested">
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>
         </TitleBar>
 
         <!--
-            The state is one of exactly four, and is always given as text. The colored bar
-            is an addition to the words, never a replacement for them. Nothing on this page
-            can change DNS.
+            One window: Home, and pages reached from it and left with Back
+            (docs/ux-brief.md, section 6, decision 26). Only one of them is visible at a
+            time. There is no navigation pane and no footer.
         -->
-        <ScrollViewer Grid.Row="1" Padding="24,8,24,24">
-            <StackPanel Spacing="16" MaxWidth="900" HorizontalAlignment="Left">
+        <!--
+            The Back shortcut works from anywhere on a page, so it is declared here.
+            Its tooltip is hidden: shown, it appeared wherever the pointer rested in
+            the window, also on Home, which has no Back (issue 23).
 
-                <InfoBar
-                    x:Name="StateInfoBar"
-                    IsOpen="True"
-                    IsClosable="False"
-                    Severity="Informational"
-                    Title="Checking"
-                    AutomationProperties.LiveSetting="Polite" />
+            The scroll viewer can hold the keyboard focus, and holds it when Home is
+            shown, so that no control does (owner, 2026-12-14, decision 146). Nothing is
+            drawn for it. It is a Tab stop only while it holds the focus (set in
+            code), so that Tab never arrives on it. On Home it is named "Dashboard", so
+            that a screen reader says that and not a bare "pane" when the focus rests
+            there (owner, 2026-12-14, decision 156); on the other pages it has no
+            name (ShowPage).
+        -->
+        <ScrollViewer x:Name="PageScrollViewer" AutomationProperties.Name="Dashboard" Grid.Row="1" Padding="24,8,24,24" KeyboardAcceleratorPlacementMode="Hidden" IsTabStop="True" UseSystemFocusVisuals="False" GotFocus="OnPageScrollViewerGotFocus">
+            <ScrollViewer.KeyboardAccelerators>
+                <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackAcceleratorInvoked" />
+                <!-- Backspace goes back a page, as it does in Windows Settings; never while text is being typed (owner, 2026-12-12). -->
+                <KeyboardAccelerator Key="Back" Invoked="OnBackspaceAcceleratorInvoked" />
+            </ScrollViewer.KeyboardAccelerators>
+            <!--
+                The column is as wide as the window lets it be, up to a largest width,
+                and stays at the left, as a page of Windows Settings does. A panel that
+                is merely left-aligned is only as wide as its widest text. The largest
+                width is multiplied by Windows' Text size in code, as the window's width
+                is, so that the same words fit on a line (SetLargestPageWidth).
+            -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="PageColumn" Width="*" MaxWidth="900" />
+                </Grid.ColumnDefinitions>
+            <StackPanel x:Name="PagesPanel" Spacing="16" GettingFocus="OnPagesGettingFocus" GotFocus="OnPagesGotFocus">
 
                 <!--
-                    Directly under the state, so that it is on screen when the app opens
-                    (issue 11: it used to sit below the fold).
+                    A page's title is a breadcrumb, as in Windows Settings (owner,
+                    2026-12-12): Home, the pages taken to get here, and the page itself,
+                    which is the last step and not a link. It is the standard control in
+                    the size and weight of a page title; only those and the quieter color
+                    of the earlier steps are set (App.xaml). When the steps do not fit,
+                    the whole breadcrumb is drawn smaller, just enough to fit and never
+                    smaller than body text (Controls/ShrinkToFitPanel; owner, 2026-12-14);
+                    only then does the control fold the earlier steps into its "..." item.
+                    It follows the list of pages Back uses (PageTrail). Home has none;
+                    its heading is the state. For a screen reader the control is the
+                    page's heading and carries the page's name, which is set in code.
                 -->
-                <InfoBar x:Name="ReapplyOfferInfoBar" IsOpen="False" Severity="Informational" Title="Set your DNS provider again?" Closed="OnReapplyOfferClosed">
-                    <InfoBar.ActionButton>
-                        <Button x:Name="ReapplyOfferButton" Click="OnReapplyOfferClicked" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
+                <!--
+                    HighContrastAdjustment="None": in a contrast theme Windows otherwise draws
+                    every text of the control in the theme's text color, whatever the control
+                    asks for, so the earlier steps could not be told from the page's name and
+                    did not change under the pointer (build 0.1.1161.0, Aquatic). The contrast
+                    theme's colors below are all the theme's own.
+                -->
+                <controls:ShrinkToFitPanel x:Name="PageBreadcrumbPlace" Visibility="Collapsed">
+                <BreadcrumbBar x:Name="PageBreadcrumb" HorizontalAlignment="Stretch" HighContrastAdjustment="None" AutomationProperties.HeadingLevel="Level1" ItemClicked="OnBreadcrumbItemClicked" Visibility="Collapsed">
+                    <BreadcrumbBar.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <!--
+                                    The earlier steps are quieter than the page's own name and come
+                                    forward under the pointer. Two names for one thing: the control
+                                    takes a step's text color from the first and its chevron's from
+                                    the second.
+                                -->
+                                <ResourceDictionary x:Key="Light">
+                                    <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Dark">
+                                    <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                </ResourceDictionary>
+                                <!--
+                                    A contrast theme has no quieter text. The earlier steps take
+                                    the theme's color for links, as the links in the app's text
+                                    do; the page's name and the chevrons take its color for text.
+                                    Under the pointer and with the keyboard focus a step keeps the
+                                    control's own choice, the theme's highlight color.
+                                -->
+                                <ResourceDictionary x:Key="HighContrast">
+                                    <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="SystemColorHotlightColorBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarNormalForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                                    <StaticResource x:Key="BreadcrumbBarCurrentNormalForegroundBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </BreadcrumbBar.Resources>
+                </BreadcrumbBar>
+                </controls:ShrinkToFitPanel>
 
-                <StackPanel x:Name="FindingsPanel" Spacing="4" Visibility="Collapsed">
-                    <TextBlock Text="Why this status" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <!--
+                    Home, built as the Windows Update page of Windows Settings is
+                    (docs/ux-brief.md, section 6, decision 40), as one card since decision
+                    171: the state, the path and at most one action, then one line of links,
+                    in one column that scrolls when it has to.
+                    The state is always given in words; the mark and its color are an
+                    addition to the words, never a replacement.
+                -->
+                <StackPanel x:Name="HomePage" Spacing="{StaticResource DnsGuardianCardSpacing}">
+
+            <!--
+                One card above Home's own card, never more: the result of a change, the
+                organization card, the introduction, or the offer to start with
+                Windows, in that order of precedence (ShowOneHomeCard). The next one
+                shows when the one before it is closed.
+            -->
+                    <StackPanel x:Name="HomeCardSlot" Margin="0,0,0,8">
+                        <!--
+                            What the last DNS change came to. It stays until it is closed or the next
+                            change starts. An InfoBar is read to a screen reader when it opens. No
+                            result is drawn as a success: the state in Home's card says how things stand.
+                        -->
+                        <InfoBar x:Name="ChangeResultInfoBar" IsOpen="False" IsClosable="True" CloseButtonClick="OnChangeResultCloseButtonClicked" Closed="OnChangeResultClosed" HorizontalContentAlignment="Stretch">
+                            <StackPanel>
+                                <TextBlock x:Name="ChangeResultDetailText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" IsTextSelectionEnabled="True" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed" />
+                                <!--
+                                    The undo, on the result of a change that was made and kept. Not
+                                    on the result of a restore, and not when nothing was changed.
+                                    It is part of the card's content, not its action button, which
+                                    an InfoBar places at the left.
+                                -->
+                                <Button x:Name="RestoreFromResultButton" AutomationProperties.Name="Restore previous settings" Click="OnRestorePreviousSettingsClicked" HorizontalAlignment="Right" Margin="0,0,0,12" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                        <controls:UacShield />
+                                        <TextBlock Text="Restore previous settings" AutomationProperties.AccessibilityView="Raw" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </InfoBar>
+
+                        <Border x:Name="OrganizationCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="OrganizationCardTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                                <TextBlock x:Name="OrganizationCardMessageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <HyperlinkButton Content="See what was found" Click="OnPageLinkClicked" Tag="TechnicalDetails" Padding="0" AllowFocusOnInteraction="False" />
+                            </StackPanel>
+                        </Border>
+
+                        <!--
+                            Shown once, on the first run and to someone who upgrades. There is no
+                            welcome wizard: the first run is the ordinary Home.
+                        -->
+                        <Border x:Name="IntroductionCard" Style="{StaticResource DnsGuardianCardStyle}" Visibility="Collapsed">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="DNS Guardian checks how Windows is set up to look up website names. It changes no DNS setting unless you ask. It starts with Windows; you can turn that off in Preferences." />
+                                <Button x:Name="CloseIntroductionButton" Grid.Column="1" Click="OnCloseIntroductionClicked" VerticalAlignment="Top" AutomationProperties.Name="Close this introduction" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="8">
+                                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                    </StackPanel>
+
+                    <!--
+                        The strip that draws the path a lookup takes (request 13): this
+                        PC, the stops, the DNS service, a mark on each stretch, a line
+                        per path when a VPN or a rule is involved, and one or two
+                        sentences that say the same. One card, filled in code; its
+                        arrow opens Details, where the connection cards are. Before
+                        the first reading a card named Details stands in, so that
+                        Details and Technical details can still be reached.
+                    -->
+                    <!--
+                        The lower parts of Home's one card (decision 171 put the state above
+                        them and the action between them; owner, 2026-12-14, decision 161): the
+                        path a lookup takes, which opens Details when chosen; then, each
+                        under a hairline and centered, when DNS was checked with Check
+                        again, and the latest change with the link to History. The two
+                        lines stood in the header before. The path is a card of its own
+                        inside the frame, without a frame of its own: a button cannot
+                        hold other controls, so Check again and History stand under it
+                        and not in it.
+
+                        Check again and History are controls beside their texts, not
+                        inside them. Set inside a line of text, Windows took Check again
+                        out of the page and put it back whenever the line's words
+                        changed, and it lost the keyboard focus (builds 0.1.1169.0 and
+                        0.1.1173.0, drafts 29 and 30); and a screen reader's move onto
+                        History did not take the keyboard focus there, so Enter pressed
+                        whatever had it (build 0.1.1179.0, draft 35). The first row's
+                        text starts 4 units down and the button reaches 4 units below
+                        its row, which puts the button's middle on the middle of the
+                        letters and leaves the second line clear of the button (on build
+                        0.1.1143.0 the second line lay over its lowest pixel rows).
+                        The texts are set in code (ShowCheckedAndLastChange).
+                    -->
+                    <!--
+                        The frame has no fill of its own: each part brings the card's fill.
+                        The path's part is a card with its ordinary fill, so under the
+                        pointer it changes as every other card does. Laid over a filled
+                        frame without a fill of its own, its highlight was one level of
+                        grey and could hardly be seen (acceptance run on build 0.1.1197.0;
+                        owner, 2026-12-14: "make the hover highlight more visible").
+                    -->
+                    <Border x:Name="PathCardFrame" Style="{StaticResource DnsGuardianCardStyle}" Background="Transparent" Padding="0">
+                        <StackPanel>
+                            <!--
+                                The head of Home's one card (decision 171): the state's mark
+                                centered above its name and its sentence. The path, the action
+                                with its reason, and when DNS was checked follow in the same card
+                                (decision 161 and this one). While a change runs, its progress
+                                stands under the sentence, and the action is not shown.
+                            -->
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3,3,0,0" Padding="16,16,16,8">
+                                <StackPanel x:Name="HomeStatusRow" Spacing="4" HorizontalAlignment="Center">
+                                    <Grid Width="{StaticResource DnsGuardianStateMarkSize}" Height="{StaticResource DnsGuardianStateMarkSize}" HorizontalAlignment="Center">
+                                        <BitmapIcon x:Name="StateMarkIcon" ShowAsMonochrome="True" AutomationProperties.AccessibilityView="Raw" />
+                                    </Grid>
+                                    <TextBlock
+                                        x:Name="StateTitleText"
+                                        Text="Checking"
+                                        Style="{StaticResource SubtitleTextBlockStyle}"
+                                        TextWrapping="Wrap"
+                                        TextAlignment="Center"
+                                        AutomationProperties.HeadingLevel="Level1"
+                                        AutomationProperties.LiveSetting="Polite" />
+                                    <TextBlock x:Name="StateSentenceText" Text="Reading the DNS settings Windows holds." Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="True" />
+                                    <StackPanel x:Name="HomeActionLinesPanel">
+                                        <!--
+                                            While a DNS change runs, this says where it stands, and the
+                                            action is not shown: the window stays on Home from the
+                                            Windows prompt to the result. A screen reader is told each
+                                            step when it begins.
+                                        -->
+                                        <Grid x:Name="HomeChangeProgressArea" ColumnSpacing="12" Margin="0,12,0,0" Visibility="Collapsed">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <ProgressRing x:Name="ChangeProgressRing" IsActive="False" Width="24" Height="24" VerticalAlignment="Top" AutomationProperties.AccessibilityView="Raw" />
+                                            <StackPanel Grid.Column="1" Spacing="2">
+                                                <TextBlock x:Name="ChangeProgressTitleText" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="ChangeProgressMessageText" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
+                            <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" BorderThickness="0" CornerRadius="0" Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
+                                <controls:PageLinkCard.HeaderIcon>
+                                    <FontIcon Glyph="&#xE946;" />
+                                </controls:PageLinkCard.HeaderIcon>
+                            </controls:PageLinkCard>
+                    <!--
+                        The one action with its reason, the part of Home's one card under the
+                        path (decision 171; it stood in a card of its own above the path
+                        until build 0.1.1208.0): the reason in one line and the button under it.
+                        Shown only when the action would change the state. Windows
+                        asks for approval before anything changes. Use Quad9 is the filled
+                        button when it is recommended; when the change is confirmed first
+                        (signs of an organization or a VPN, a rule for every name), and in
+                        DNS via VPN and DNS via Rule, it is an ordinary button. Use Windows Defaults shows without Internet access,
+                        only when DNS servers are set by hand: a network's sign-in page
+                        often needs the network's own DNS.
+
+                        The shield is Windows' sign that a prompt for approval follows. It is on every button that leads to one.
+                        In a contrast theme Windows draws a box of the window's ground behind each piece of text, which
+                        put the shield and the label in two separate boxes inside the button. With the adjustment off
+                        for the button's content, both stand on the button's own ground, in the button's own text color.
+                    -->
+                            <Border x:Name="RecommendationCard" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="16,4,16,16" Visibility="Collapsed">
+                                <StackPanel Spacing="12" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="RecommendationDescriptionText" TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <Grid HorizontalAlignment="Center">
+                                        <Button x:Name="UseQuad9HomeButton" AutomationProperties.Name="Use Quad9" AccessKey="U" Click="OnUseQuad9Clicked" Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                                <controls:UacShield />
+                                                <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="UseAutomaticDnsHomeButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                                <controls:UacShield />
+                                                <TextBlock Text="Use Windows Defaults" AutomationProperties.AccessibilityView="Raw" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="0,0,3,3">
+                            <StackPanel>
+                            <Border Style="{StaticResource DnsGuardianPathHairlineStyle}" Margin="16,0" />
+                            <StackPanel x:Name="PathCardFooter" Padding="16,8,16,12">
+                                <Grid x:Name="HeaderCheckedRow" HorizontalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="HeaderSmallLine" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" IsTextSelectionEnabled="False" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                    <!--
+                                        The button's middle stays on the middle of the first line's
+                                        letters at every Text size: the text that is not drawn has
+                                        that line's height, and the button is centered on it. Set
+                                        at the top instead, the button stood 7.5 pixels above the
+                                        middle at Text size 200% (acceptance run on build 0.1.1197.0).
+                                    -->
+                                    <Grid Grid.Column="1" VerticalAlignment="Top">
+                                        <TextBlock Text="X" FontSize="12" Margin="0,4,0,0" Opacity="0" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+                                        <Button x:Name="CheckAgainButton" Click="OnCheckAgainClicked" AccessKey="C" KeyTipPlacementMode="Right" AutomationProperties.AccessKey="Alt, C" IsEnabled="False" AutomationProperties.Name="Check again" Style="{StaticResource DnsGuardianQuietButtonStyle}" Padding="5" Margin="5,0,3,-4" VerticalAlignment="Center" FocusVisualMargin="-1"><FontIcon Glyph="&#xE72C;" FontSize="12" /></Button>
+                                    </Grid>
+                                </Grid>
+                                <!--
+                                    The latest change wraps and is centered as text, and History
+                                    stands at its end (Controls/TextWithLinkAtItsEndPanel): the
+                                    drawn text's last run keeps the link's room, in no color,
+                                    after a space that does not break. The contrast themes would
+                                    draw that run in the theme's text color, whatever it asks for;
+                                    HighContrastAdjustment="None" leaves it undrawn, and the
+                                    line's own color is the theme's there in any case.
+
+                                    The space before the link is one space that does not break,
+                                    widened by a tenth of the letters' height. A plain space left
+                                    the link's focus rectangle over the middle dot (pre-check on
+                                    build 0.1.1198.0); two read as a double space (acceptance run
+                                    on build 0.1.1202.0, draft 47).
+
+                                    A screen reader is given the line by a text of its own that
+                                    is not drawn and holds the words without the room; the
+                                    drawn text is no item for it. Told the drawn text under
+                                    another name, Narrator's scan mode read the line twice, the
+                                    second time ending in "History", and then the link
+                                    (developer's pre-check on build 0.1.1198.0). The words and
+                                    the room are set in code (ShowCheckedAndLastChange).
+                                -->
+                                <Grid x:Name="HeaderLastChangeRow" HorizontalAlignment="Center" Margin="0,5,0,0">
+                                    <TextBlock x:Name="HeaderLastChangeLine" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" Opacity="0" IsHitTestVisible="False" />
+                                    <controls:TextWithLinkAtItsEndPanel>
+                                        <TextBlock FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" IsTextSelectionEnabled="False" HighContrastAdjustment="None" AutomationProperties.AccessibilityView="Raw"><Run x:Name="HeaderLastChangeWords" /><Run x:Name="HeaderLastChangeGapBeforeTheLink" CharacterSpacing="100" /><Run x:Name="HeaderLastChangeRoomForTheLink" Foreground="Transparent" /></TextBlock>
+                                        <HyperlinkButton x:Name="HistoryLink" Content="History" Click="OnHistoryLinkClicked" FontSize="12" Padding="0" MinHeight="0" MinWidth="0" BorderThickness="0" AllowFocusOnInteraction="False" />
+                                    </controls:TextWithLinkAtItsEndPanel>
+                                </Grid>
+                            </StackPanel>
+                            </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!--
+                        One line of links under the card (decision 171). DNS options
+                        was a card with the owner's sentence (decision 150); the sentence
+                        is the link's tooltip and help text, and stays on Details. About
+                        is on Preferences now (it was a card here, decisions 153, 155).
+                    -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
+                        <HyperlinkButton x:Name="DnsOptionsHomeLink" Content="DNS options" Tag="ChangeDns" Click="OnPageLinkClicked" ToolTipService.ToolTip="Quad9 with or without malware blocking, or back to Windows defaults." AutomationProperties.HelpText="Quad9 with or without malware blocking, or back to Windows defaults." />
+                        <TextBlock Text="·" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <HyperlinkButton x:Name="PreferencesHomeLink" Content="Preferences" Tag="Settings" Click="OnPageLinkClicked" ToolTipService.ToolTip="Start with Windows, Notifications, Technical details, About" AutomationProperties.HelpText="Start with Windows, Notifications, Technical details, About" />
+                    </StackPanel>
                 </StackPanel>
 
-                <TextBlock
-                    Text="DNS Guardian checks, and changes DNS settings only when you choose an action under Change DNS."
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    TextWrapping="Wrap" />
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Internet connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="ConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Active connection" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="ActiveConnectionText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="DNS servers and encryption settings" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Text="IPv4" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                    <TextBlock x:Name="Ipv4DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock Text="IPv6" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,4,0,0" />
-                    <TextBlock x:Name="Ipv6DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <!--
+                    What Home no longer spells out: why the state is what it is, every
+                    connection with its setting and addresses, and the latest change.
+                    The explanation is here too, in closed sections; the history and
+                    the technical details are pages behind it.
+                -->
+                <StackPanel x:Name="DetailsPage" Spacing="12" Visibility="Collapsed">
+                    <TextBlock x:Name="WhySentenceText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <!-- What the card after a kept change said besides its one line on Home (decision 171). Filled in code. -->
+                    <TextBlock x:Name="LastChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+                    <!-- One card per connection, filled in code from HomeDescriber. -->
+                    <StackPanel x:Name="ConnectionCardsPanel" Spacing="8" />
+                    <TextBlock x:Name="SecondaryLineText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
                     <TextBlock
-                        Text="These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."
+                        Text="These are the settings Windows holds, not proof of how each lookup travels."
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap"
-                        Margin="0,4,0,0" />
-                </StackPanel>
+                        TextWrapping="Wrap" />
 
-                <StackPanel Spacing="4">
-                    <TextBlock Text="VPN or virtual network" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                </StackPanel>
+                    <!--
+                        What the Explain my DNS page said, as three closed sections. The
+                        first two are written on this PC from what was observed, and
+                        rewritten after every check; the third is the same in every state.
+                    -->
+                    <StackPanel Spacing="{StaticResource DnsGuardianCardSpacing}">
+                        <toolkit:SettingsExpander x:Name="WhatThisMeansExpander" Header="What this means">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE946;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
+                        <toolkit:SettingsExpander x:Name="WhatYouCanDoExpander" Header="What you can do">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE82F;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
+                        <toolkit:SettingsExpander x:Name="WhenSettingsChangeExpander" Header="When settings change">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xE895;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. DNS Guardian cannot tell which program changes DNS settings, so most changes it did not make are of unknown origin." />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
+                    </StackPanel>
 
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Organization or VPN" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="OrganizationSummaryText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <TextBlock x:Name="OrganizationFindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
-                </StackPanel>
+                    <!--
+                        Quad9's documented test lookup (request 11). It is made by
+                        itself (request 13): at the first reading, on Check again and
+                        after a change, only while the window is open, at most once in ten
+                        seconds and never on a timer (decision 145).
+                        There is no button for it (request 17, part F): Check again
+                        does the same. It is information beside the state and never
+                        decides it. The result stands in the description's place for
+                        as long as the settings it was made for stay as they are.
 
-                <StackPanel Spacing="8">
-                    <TextBlock x:Name="LastCheckedText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="VerifyNowButton" Content="Verify now" Click="OnVerifyNowClicked" Style="{StaticResource AccentButtonStyle}" />
-                        <ToggleButton x:Name="ExplainMyDnsButton" Content="Explain my DNS" Click="OnExplainMyDnsClicked" />
-                    </StackPanel>
-                </StackPanel>
+                        When the test says Quad9 answered, a link opens Quad9's own
+                        check page, on.quad9.net, in the person's browser (parts F and
+                        H). The app makes no request to it. The text names the app
+                        Windows opens web addresses with, and says why that page can
+                        answer differently: it shows what the browser uses.
+                    -->
+                    <toolkit:SettingsCard x:Name="AskQuad9Card" Header="Checked with Quad9">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE9CE;" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="AskQuad9SentenceText" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite" Text="DNS Guardian sends one lookup that only Quad9 answers, to see whether Quad9 answers yours and how it arrived. If Quad9 does not answer and your router is asked first, one more lookup asks the DNS service behind it to name itself." />
+                                <TextBlock x:Name="AskQuad9CaptionText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" Visibility="Collapsed" />
+                                <StackPanel x:Name="Quad9CheckPageArea" Spacing="4" Margin="0,4,0,0" Visibility="Collapsed">
+                                    <TextBlock TextWrapping="Wrap"><Hyperlink x:Name="Quad9CheckPageLink" Click="OnQuad9CheckPageLinkClicked" AutomationProperties.Name="See Quad9's own check page">See Quad9's own check page</Hyperlink><Run x:Name="Quad9CheckPageOpensInRun" /></TextBlock>
+                                    <TextBlock x:Name="Quad9CheckPageCautionText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" />
+                                    <!-- The same address through Windows' own Open with chooser, so that browsers set up differently can each be tried. -->
+                                    <TextBlock x:Name="TryAnotherBrowserText" TextWrapping="Wrap" HorizontalAlignment="Left"><Hyperlink x:Name="TryAnotherBrowserLink" Click="OnTryAnotherBrowserLinkClicked" AutomationProperties.Name="Try another browser">Try another browser</Hyperlink><Run Text="&#x200B;" /></TextBlock>
+                                    <TextBlock x:Name="Quad9CheckPageWhatANoMeansText" TextWrapping="Wrap" Style="{StaticResource DnsGuardianSecondaryCaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
 
-                <!--
-                    The explanation is written on this PC from what was observed. It is
-                    rewritten after every check while it is open, so it never describes an
-                    older state than the one shown above.
-                -->
-                <StackPanel x:Name="ExplanationPanel" Spacing="12" Visibility="Collapsed">
-                    <TextBlock Text="Explain my DNS" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="What this means" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <TextBlock x:Name="ExplanationMeaningText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                    <!--
+                        The pages behind Details. Opening a page changes nothing in Windows.
+                        DNS options is here too, with the words of its card on Home, so
+                        that a person who has read the explanation can go on to the
+                        choices (owner, 2026-12-14, decision 163). The choices themselves
+                        stay on their own page: nothing on Details changes anything.
+                        The History card says what the latest change was, or that none was seen.
+                    -->
+                    <StackPanel Spacing="{StaticResource DnsGuardianCardSpacing}">
+                        <controls:PageLinkCard x:Name="DnsOptionsDetailsCard" Header="DNS options" Description="Quad9 with or without malware blocking, or back to Windows defaults." Tag="ChangeDns" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE8AB;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
+                        <controls:PageLinkCard x:Name="HistoryDetailsCard" Header="History" Description="No changes seen yet."  Tag="History" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE81C;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
                     </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Who answers your lookups" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <TextBlock x:Name="ExplanationProviderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel x:Name="ExplanationReasonsPanel" Spacing="4">
-                        <TextBlock Text="Why" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <TextBlock x:Name="ExplanationReasonsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="What you can do" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <TextBlock x:Name="ExplanationSuggestionsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <Expander Header="Technical details" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                        <TextBlock x:Name="ExplanationTechnicalDetailsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    </Expander>
+
                     <TextBlock
-                        Text="This explanation is written on this PC from your current settings. Nothing about your DNS is sent anywhere."
+                        Text="This explanation is written on this PC from your current settings. DNS Guardian does not send it anywhere."
                         Style="{StaticResource CaptionTextBlockStyle}"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
                 </StackPanel>
 
                 <!--
-                    Providers are data only. Nothing here changes DNS: a provider is used to
-                    name who answers lookups. Switching to one arrives with the safe-change
-                    path, which needs administrator approval.
+                    The page DNS options (it was DNS setting, and before request 17, part E, Change DNS). The
+                    only page whose buttons change DNS. Each one leads to a Windows
+                    approval prompt first; none changes anything by being shown.
+                    Choosing one moves the window to Home, where the change's progress
+                    and its result are shown. The choices are a flat list. The one that
+                    is already what Windows holds has no button: it shows a check mark
+                    and "In use", and its card has the accent border, so no prompt is
+                    raised for nothing. Quad9 is one card: once it is in use, malware
+                    blocking is a second row inside it. When what is in use is none of
+                    the choices, a last row says what it is.
                 -->
-                <Expander x:Name="ChangeDnsExpander" Header="Change DNS" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
+                <StackPanel x:Name="ChangeDnsPage" Spacing="12" Visibility="Collapsed">
                         <TextBlock TextWrapping="Wrap"
-                                   Text="Changing DNS settings needs administrator approval, so Windows will ask you first. DNS Guardian changes your active Wi-Fi and Ethernet connections only. It saves your current settings before the change, and puts them back by itself if Windows stops reporting Internet access afterwards." />
+                                   Text="Windows asks for your approval before any change. DNS Guardian changes your active Wi-Fi and Ethernet connections only, and saves your current settings first." />
 
-                        <StackPanel Spacing="4">
-                            <Button x:Name="UseQuad9Button" Content="Use Quad9 (recommended)" Click="OnUseQuad9Clicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Sets Quad9 as your DNS provider, with encryption required. Quad9 blocks websites known to spread malware or steal passwords, and does not keep a record of your IP address." />
+                        <StackPanel Spacing="{StaticResource DnsGuardianCardSpacing}">
+                        <!--
+                            One card for Quad9 (owner, 2026-12-12). While neither of the two
+                            Quad9 choices is in use it is one row with the page's only filled
+                            button, Use Quad9, unless that change is confirmed first (ShowHome).
+                            While one of them is in use it has a second row, Malware blocking,
+                            with a button that applies the other choice and, to its right, the
+                            value On (with a check mark) or Off:
+                            Turn off applies Quad9 without malware blocking after its
+                            confirmation, Turn on applies Quad9. Buttons and not a switch: a
+                            switch would show the new value at once, also when the Windows
+                            prompt is then declined, and the value here is only ever what was
+                            read from Windows (ShowWhichChangesAreOffered).
+                            The two rows are two cards drawn as one: the first has no rounding
+                            below, the second none above, and the outline over both carries the
+                            accent border of the choice in use.
+                        -->
+                        <Grid x:Name="Quad9Card">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                        <toolkit:SettingsCard x:Name="UseQuad9Row">
+                            <toolkit:SettingsCard.Header>
+                                <controls:WrappingRowPanel>
+                                    <TextBlock Text="Quad9" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                                    <Border Style="{StaticResource DnsGuardianTagStyle}">
+                                        <TextBlock Text="Recommended" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    </Border>
+                                </controls:WrappingRowPanel>
+                            </toolkit:SettingsCard.Header>
+                            <toolkit:SettingsCard.Description>
+                                <!-- The text is set in code (Quad9CardDescriber): it is shorter while Quad9 is in use, when the second row says whether blocking is on. -->
+                                <TextBlock x:Name="UseQuad9SentenceText" TextWrapping="Wrap" Text="Encryption required. Quad9 states that it blocks websites known to spread malware or steal passwords, and that it does not keep a record of your IP address." />
+                            </toolkit:SettingsCard.Description>
+                            <Grid>
+                                <Button x:Name="UseQuad9Button" AutomationProperties.Name="Use Quad9" Click="OnUseQuad9Clicked" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                            <controls:UacShield />
+                                            <TextBlock Text="Use Quad9" AutomationProperties.AccessibilityView="Raw" />
+                                        </StackPanel>
+                                </Button>
+                                <StackPanel x:Name="UseQuad9InUseMark" Style="{StaticResource DnsGuardianInUseMarkStyle}" Visibility="Collapsed">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="In use" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </toolkit:SettingsCard>
+
+                        <!--
+                            The value is not an item of its own for a screen reader: the part
+                            that holds it and the button is a group named with it, "Malware
+                            blocking, On" (set in code with the value), and each button's name
+                            is the full one, because "Turn off" alone says nothing out of its
+                            row.
+                        -->
+                        <toolkit:SettingsCard x:Name="MalwareBlockingRow" Grid.Row="1" Header="Malware blocking" Style="{StaticResource DnsGuardianCardSecondRowStyle}" Visibility="Collapsed">
+                            <toolkit:SettingsCard.Description>
+                                <TextBlock x:Name="MalwareBlockingSentenceText" TextWrapping="Wrap" />
+                            </toolkit:SettingsCard.Description>
+                            <StackPanel x:Name="MalwareBlockingValueAndButton" Orientation="Horizontal" Spacing="12" AutomationProperties.Name="Malware blocking">
+                                <Button x:Name="TurnOffMalwareBlockingButton" AutomationProperties.Name="Turn off malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                        <controls:UacShield />
+                                        <TextBlock Text="Turn off" AutomationProperties.AccessibilityView="Raw" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TurnOnMalwareBlockingButton" AutomationProperties.Name="Turn on malware blocking" Click="OnUseQuad9Clicked" Style="{StaticResource AccentButtonStyle}" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                        <controls:UacShield />
+                                        <TextBlock Text="Turn on" AutomationProperties.AccessibilityView="Raw" />
+                                    </StackPanel>
+                                </Button>
+                                <!--
+                                    The value, to the right of the button (owner, 2026-12-14,
+                                    decision 151): "On" with the check mark of a choice in use,
+                                    "Off" in plain words without one. It was to the left of the
+                                    button, without a mark.
+                                -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <FontIcon x:Name="MalwareBlockingOnCheckMark" Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock x:Name="MalwareBlockingValueText" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+
+                        <!-- Drawn over both rows and never in the way of a click or the keyboard. -->
+                        <Border x:Name="Quad9CardInUseOutline" Grid.RowSpan="2" Style="{StaticResource DnsGuardianInUseOutlineStyle}" Visibility="Collapsed" />
+                        </Grid>
+
+                        <!--
+                            The choices that are seldom wanted. Each button's name for a
+                            screen reader is the full one, because "Use" alone says
+                            nothing out of its row.
+                        -->
+                        <!--
+                            Named Windows default, with the owner's sentence and button
+                            label (2026-12-14, decision 151). It was Automatic, "From your
+                            network. Usually not encrypted", with a button Use. "Usually
+                            not encrypted." follows the owner's sentence: the owner wanted
+                            it back the same day, so that the row still says what choosing
+                            it gives up.
+                        -->
+                        <toolkit:SettingsCard x:Name="UseAutomaticDnsRow" Header="Windows default">
+                            <toolkit:SettingsCard.Description>
+                                <TextBlock x:Name="UseAutomaticDnsSentenceText" TextWrapping="Wrap" Text="DNS is assigned automatically by your network. Usually not encrypted." />
+                            </toolkit:SettingsCard.Description>
+                            <Grid>
+                                <Button x:Name="UseAutomaticDnsButton" AutomationProperties.Name="Use Windows Defaults" Click="OnUseAutomaticDnsClicked" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                    <controls:UacShield />
+                                    <TextBlock Text="Use Windows Defaults" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                                </Button>
+                                <StackPanel x:Name="UseAutomaticDnsInUseMark" Style="{StaticResource DnsGuardianInUseMarkStyle}" Visibility="Collapsed">
+                                    <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="In use" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </toolkit:SettingsCard>
+                        <!--
+                            Shown only when there may be something to restore
+                            (DnsChangeOffers.ShouldOfferRestore). The description says what
+                            the saved settings were, when the change history still holds
+                            that, and when they were saved.
+                        -->
+                        <toolkit:SettingsCard x:Name="RestorePreviousSettingsRow" Header="Your previous settings">
+                            <toolkit:SettingsCard.Description>
+                                <TextBlock x:Name="RestorePreviousSettingsSentenceText" TextWrapping="Wrap" Text="From before DNS Guardian's last change" />
+                            </toolkit:SettingsCard.Description>
+                            <Button x:Name="RestorePreviousSettingsButton" AutomationProperties.Name="Restore previous settings" Click="OnRestorePreviousSettingsClicked" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                    <controls:UacShield />
+                                    <TextBlock Text="Restore" AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                            </Button>
+                        </toolkit:SettingsCard>
+                        <!-- What is in use when it is none of the choices above, such as another provider set in Windows. No button. -->
+                        <toolkit:SettingsCard x:Name="OtherSettingInUseRow" Style="{StaticResource DnsGuardianInUseCardStyle}" Visibility="Collapsed">
+                            <StackPanel x:Name="OtherSettingInUseMark" Style="{StaticResource DnsGuardianInUseMarkStyle}">
+                                <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="In use" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                            </StackPanel>
+                        </toolkit:SettingsCard>
+
+                        <!-- Another provider is set in Windows itself; the link opens Windows Settings and changes nothing. -->
+                        <TextBlock TextWrapping="Wrap" Margin="2,8,0,8">Prefer another provider? <Hyperlink x:Name="SetItInWindowsSettingsLink" Click="OnSetItInWindowsSettingsLinkClicked" AutomationProperties.Name="Set it in Windows Settings">Set it in Windows Settings</Hyperlink>. DNS Guardian still tells you whether your DNS is encrypted.</TextBlock>
+
+                        <!-- An ordinary header that opens a section; it was drawn as a link until decision 41. -->
+                        <toolkit:SettingsExpander x:Name="WhyOnlyQuad9Expander" Header="Why DNS Guardian sets only Quad9">
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <StackPanel Spacing="12">
+                                        <StackPanel Spacing="8">
+                            <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. DNS Guardian is not connected with Quad9." />
+                            <TextBlock TextWrapping="Wrap" Text="If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
+                            <TextBlock TextWrapping="Wrap" Text="After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers, and Quad9's test name once, to say how that lookup reached Quad9. That second lookup is also made when you choose Check again, and by itself when this window is opened or a network or DNS change is seen while it is open: at most once in ten seconds, and never on a timer." />
+                                        </StackPanel>
+                                        <StackPanel x:Name="ProvidersPanel" Spacing="12" />
+                                    </StackPanel>
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
                         </StackPanel>
-
-                        <StackPanel Spacing="4">
-                            <Button x:Name="UseQuad9WithoutMalwareBlockingButton" Content="Use Quad9 without malware blocking" Click="OnUseQuad9WithoutMalwareBlockingClicked" />
-                            <TextBlock TextWrapping="Wrap" Text="The same provider, with the same encryption and the same privacy, but no website is blocked: you lose the protection against sites known to spread malware or steal passwords. Choose this only when Quad9's blocking stops a website you are sure is safe. Quad9 itself describes this service as for experts only." />
-                        </StackPanel>
-
-                        <StackPanel Spacing="4">
-                            <Button x:Name="RestorePreviousSettingsButton" Content="Restore previous settings" Click="OnRestorePreviousSettingsClicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Puts back the settings your connections had before DNS Guardian last changed them." />
-                        </StackPanel>
-
-                        <StackPanel Spacing="4">
-                            <Button x:Name="UseAutomaticDnsButton" Content="Use automatic DNS" Click="OnUseAutomaticDnsClicked" />
-                            <TextBlock TextWrapping="Wrap" Text="Takes DNS servers from the network you are connected to. Lookups are then usually not encrypted. Use this if a network's sign-in page will not open." />
-                        </StackPanel>
-
-                        <StackPanel Spacing="4">
-                            <CheckBox x:Name="KeepDnsSettingsCheckBox" Content="Keep my DNS settings when DNS Guardian is closed" Checked="OnKeepDnsSettingsChanged" Unchecked="OnKeepDnsSettingsChanged" />
-                            <TextBlock TextWrapping="Wrap" Text="On (recommended): the settings you apply here are Windows settings. They stay in place when you exit DNS Guardian, across restarts, and if you uninstall it, and you are not asked again. Off: when you exit, DNS Guardian asks whether to go back to automatic DNS, and when you start it again it offers to set your provider again. Windows asks for approval each time." />
-                        </StackPanel>
-
-                        <TextBlock x:Name="DnsChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
-                        <TextBlock x:Name="DnsChangeDetailText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                </Expander>
-
-                <Expander Header="DNS providers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network &amp; internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." />
-                        <StackPanel x:Name="ProvidersPanel" Spacing="12" />
-                    </StackPanel>
-                </Expander>
+                </StackPanel>
 
                 <!--
                     The history lists changes of DNS settings only: connection, servers,
                     encryption settings and time. It never holds lookups or websites.
                 -->
-                <Expander Header="Recent DNS changes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
-                        <TextBlock TextWrapping="Wrap" Text="Changes of DNS settings that DNS Guardian has seen on this PC, newest first, including changes made while it was not running. DNS Guardian reports a change; it never undoes one by itself. Windows does not tell apps which program changes DNS settings, so most changes DNS Guardian did not make are of unknown origin. This list holds settings only, never your lookups or the websites you visit, and stays on this PC." />
-                        <TextBlock x:Name="RecentChangesText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                <StackPanel x:Name="HistoryPage" Spacing="12" Visibility="Collapsed">
+                        <TextBlock TextWrapping="Wrap" Text="Changes to DNS settings seen on this PC. Settings only, never your lookups or the websites you visit." />
+                        <!-- A heading per day and one row per change, filled in code. A row opens to show the addresses and settings before and after. -->
+                        <StackPanel x:Name="RecentChangesPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
                         <Button x:Name="ClearChangeHistoryButton" Content="Clear this list" Click="OnClearChangeHistoryClicked" />
-                    </StackPanel>
-                </Expander>
+                </StackPanel>
 
-                <Expander Header="Settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <CheckBox x:Name="ShowNotificationsCheckBox" Content="Notify me when DNS protection changes" Checked="OnShowNotificationsChanged" Unchecked="OnShowNotificationsChanged" />
-                        <TextBlock TextWrapping="Wrap" Text="A notification is shown when DNS stops being secured, when it becomes secured again, and when something other than DNS Guardian changes who provides your secured DNS. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
-                        <Button x:Name="ShowTestNotificationButton" Content="Show a test notification" Click="OnShowTestNotificationClicked" Margin="0,0,0,12" />
+                <!--
+                    Built the way Windows Settings builds a page (docs/ux-brief.md, section 6,
+                    decision 39): a stack of cards, each with a title, a description and at
+                    most one control. The cards are the Windows Community Toolkit's, which
+                    also move the control under the text in a narrow window.
+                -->
+                <StackPanel x:Name="SettingsPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed">
+                        <InfoBar x:Name="PreferencesProblemInfoBar" IsOpen="False" Visibility="{x:Bind PreferencesProblemInfoBar.IsOpen, Mode=OneWay}" Severity="Warning" IsClosable="False" Message="Your choice could not be saved, so it lasts only until DNS Guardian is closed." />
 
-                        <TextBlock Text="Start with Windows" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                        <TextBlock TextWrapping="Wrap" Text="When this is on, DNS Guardian starts in the notification area when you sign in. It only observes; starting never changes DNS." />
+                        <!-- Start with Windows stands first on the page (owner, 2026-12-14, decision 152); it stood after Notifications. -->
                         <!--
-                            The tooltip is on this wrapper, not on the switch: a disabled control
-                            shows no tooltip, and disabled is exactly when the explanation matters.
+                            The description is the ordinary sentence, or, when Windows or an
+                            organization decides the switch, where to change it or why it
+                            cannot be changed. Filled in code.
                         -->
-                        <Grid x:Name="StartupTaskSwitchArea" Background="Transparent" HorizontalAlignment="Left">
+                        <toolkit:SettingsCard Header="Start with Windows">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE7E8;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                            <toolkit:SettingsCard.Description>
+                                <TextBlock x:Name="StartupTaskStateText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Text="Starts in the notification area when you sign in. It only observes." />
+                            </toolkit:SettingsCard.Description>
+                            <!--
+                                The tooltip is on this wrapper, not on the switch: a disabled control
+                                shows no tooltip, and disabled is exactly when the explanation matters.
+                            -->
+                            <Grid x:Name="StartupTaskSwitchArea" Background="Transparent">
+                                <ToggleSwitch
+                                    x:Name="StartupTaskSwitch"
+                                    AutomationProperties.Name="Start with Windows"
+                                    OnContent="On"
+                                    OffContent="Off"
+                                    Toggled="OnStartupTaskSwitchToggled" />
+                            </Grid>
+                        </toolkit:SettingsCard>
+                        <!-- Only when the person turned the switch off in Windows itself, which is then the one place to turn it on. -->
+                        <controls:PageLinkCard
+                            x:Name="OpenWindowsStartupSettingsButton"
+                            Header="Open Windows startup settings"
+                            
+                            Visibility="Collapsed"
+                            Chosen="OnOpenWindowsStartupSettingsClicked">
+                            <controls:PageLinkCard.ActionIcon>
+                                <FontIcon Glyph="&#xE8A7;" />
+                            </controls:PageLinkCard.ActionIcon>
+                        </controls:PageLinkCard>
+
+                        <toolkit:SettingsExpander
+                            x:Name="NotificationsExpander"
+                            Header="Notifications"
+                            Description="Tells you when DNS stops being secured, becomes secured again, or changes provider.">
+                            <toolkit:SettingsExpander.HeaderIcon>
+                                <FontIcon Glyph="&#xEA8F;" />
+                            </toolkit:SettingsExpander.HeaderIcon>
                             <ToggleSwitch
-                                x:Name="StartupTaskSwitch"
-                                AutomationProperties.Name="Start with Windows"
+                                x:Name="ShowNotificationsSwitch"
+                                AutomationProperties.Name="Notifications"
+                                AutomationProperties.FullDescription="Tells you when DNS stops being secured, becomes secured again, or changes provider."
                                 OnContent="On"
                                 OffContent="Off"
-                                Toggled="OnStartupTaskSwitchToggled" />
-                        </Grid>
-                        <TextBlock x:Name="StartupTaskStateText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                        <Button
-                            x:Name="OpenWindowsStartupSettingsButton"
-                            Content="Open Windows startup settings"
-                            Visibility="Collapsed"
-                            Click="OnOpenWindowsStartupSettingsClicked" />
+                                Toggled="OnShowNotificationsChanged" />
+                            <toolkit:SettingsExpander.Items>
+                                <toolkit:SettingsCard ContentAlignment="Left">
+                                    <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, when a VPN or virtual network starts or stops being asked first, and when one with its own DNS connects for the first time. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens." />
+                                </toolkit:SettingsCard>
+                                <toolkit:SettingsCard Header="Show a test notification">
+                                    <Button x:Name="ShowTestNotificationButton" Content="Show" AutomationProperties.Name="Show a test notification" Click="OnShowTestNotificationClicked" />
+                                </toolkit:SettingsCard>
+                            </toolkit:SettingsExpander.Items>
+                        </toolkit:SettingsExpander>
 
-                        <TextBlock Text="Exit" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" Margin="0,12,0,0" />
-                        <TextBlock TextWrapping="Wrap" Text="Closing the window keeps DNS Guardian running in the notification area. Exit ends it; your DNS settings stay as they are unless you chose otherwise under Change DNS." />
-                        <Button x:Name="ExitButton" Content="Exit DNS Guardian" Click="OnExitClicked" />
-                    </StackPanel>
-                </Expander>
+                        <!--
+                            Two things a person should know without opening anything: what is
+                            true of every setting applied through DNS Guardian (in place of the
+                            former choice to go back to automatic DNS on exit, removed by the
+                            owner's revision of 2026-12-08), and that there is no Exit in the
+                            window: the notification-area menu is the one way to exit.
+                        -->
+                        <TextBlock Text="Good to know" Style="{StaticResource DnsGuardianCardGroupHeadingStyle}" />
+                        <controls:PageLinkCard
+                            x:Name="DnsSettingsStayCard"
+                            Header="Your DNS settings stay in Windows"
+                            Description="They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use Windows Defaults."
+                            
+                            Tag="ChangeDns"
+                            Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE774;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
+                        <toolkit:SettingsCard
+                            Header="DNS Guardian keeps running when you close the window"
+                            Description="It stays in the notification area. To exit, right-click its icon there and choose Exit.">
+                            <toolkit:SettingsCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE946;" />
+                            </toolkit:SettingsCard.HeaderIcon>
+                        </toolkit:SettingsCard>
 
-                <Expander Header="Diagnostics" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left">
-                    <StackPanel Spacing="12">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="All network adapters" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock TextWrapping="Wrap" Text="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections." />
-                            <TextBlock x:Name="AdapterDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" FontFamily="Consolas" />
-                        </StackPanel>
 
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Signs of an organization" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock TextWrapping="Wrap" Text="What Windows reports about whether an organization runs this PC or sets its DNS. Read on this PC only; no names of organizations or accounts are read." />
-                            <TextBlock x:Name="ManagedEnvironmentDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                        </StackPanel>
+                        <!-- Technical details is reached from here, at the end of the page (owner, 2026-12-14, decision 153); its card stood on Details. -->
+                        <controls:PageLinkCard Header="Technical details" Description="Addresses, encryption settings and what stays on this PC"  Tag="TechnicalDetails" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE90F;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
 
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Change notifications" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
+                        <!-- About is reached from here (decision 171); its card stood on Home (decisions 153 and 155). -->
+                        <controls:PageLinkCard Header="About" Description="Version, publisher and third-party licenses"  Tag="About" Chosen="OnPageLinkClicked">
+                            <controls:PageLinkCard.HeaderIcon>
+                                <FontIcon Glyph="&#xE946;" />
+                            </controls:PageLinkCard.HeaderIcon>
+                        </controls:PageLinkCard>
+                </StackPanel>
+
+                <!--
+                    Everything DNS Guardian read, group by group, for someone who wants
+                    the full text or is asked for it when reporting a problem. Each group
+                    is a card: its name, and under it what was read, in the words it had
+                    before the page was built of cards (decision 41).
+                -->
+                <StackPanel x:Name="TechnicalDetailsPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed">
+                    <toolkit:SettingsCard x:Name="FindingsPanel" Header="Why this status" Visibility="Collapsed">
+                        <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="FindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Internet connection">
+                        <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="ConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Active connection">
+                        <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="ActiveConnectionText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+
+                    <!--
+                        Copy puts this group's text on the clipboard, as the Ethernet page
+                        of Windows Settings does. It sends nothing anywhere. The group is
+                        open when the page opens.
+                    -->
+                    <toolkit:SettingsExpander x:Name="DnsServersExpander" Header="DNS servers and encryption settings" IsExpanded="True">
+                        <Button x:Name="CopyDnsServersButton" Content="Copy" AutomationProperties.Name="Copy DNS servers and encryption settings" Click="OnCopyDnsServersClicked" />
+                        <toolkit:SettingsExpander.Items>
+                            <toolkit:SettingsCard Header="IPv4">
+                                <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="Ipv4DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                </toolkit:SettingsCard.Description>
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard Header="IPv6">
+                                <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="Ipv6DnsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                </toolkit:SettingsCard.Description>
+                            </toolkit:SettingsCard>
+                        </toolkit:SettingsExpander.Items>
+                    </toolkit:SettingsExpander>
+                    <TextBlock
+                        Text="These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap"
+                        Margin="1,4,0,8" />
+
+                    <!-- What stays on the PC after a change, also after going back and after uninstalling. The folder's path is filled in code, from the helper's own. -->
+                    <toolkit:SettingsCard Header="What stays on this PC">
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="SavedSettingsFolderText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="After you go back, Windows keeps an unused encryption entry for each Quad9 address. It does nothing unless that address is set again." />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="VPN or virtual network">
+                        <toolkit:SettingsCard.Description>
+                            <TextBlock x:Name="VpnIndicationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Organization or VPN">
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="OrganizationSummaryText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <TextBlock x:Name="OrganizationFindingsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <!--
+                        Closed until asked for. One row per adapter, filled in code: its
+                        name, and under it each fact as a label and a value. Copy puts the
+                        whole group on the clipboard as text and sends it nowhere.
+                    -->
+                    <toolkit:SettingsExpander x:Name="AdaptersExpander" Header="All network adapters" Description="Every adapter Windows reports, with the reason DNS Guardian does or does not treat it as one of your connections.">
+                        <Button x:Name="CopyAdaptersButton" Content="Copy" AutomationProperties.Name="Copy all network adapters" Click="OnCopyAdaptersClicked" />
+                    </toolkit:SettingsExpander>
+                    <toolkit:SettingsCard Header="Signs of an organization">
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock TextWrapping="Wrap" Text="What Windows reports about whether an organization runs this PC or sets its DNS. Read on this PC only; no names of organizations or accounts are kept or shown." />
+                                <TextBlock x:Name="ManagedEnvironmentDiagnosticsText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Change notifications">
+                        <toolkit:SettingsCard.Description>
                             <TextBlock x:Name="ChangeNotificationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                        </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                </StackPanel>
 
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="Build" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                        </StackPanel>
+                <!--
+                    About: which version is installed, who publishes the app, and its
+                    documents, in one card; the build in a second; and a card that
+                    leads to the third-party licenses (owner, 2026-12-14, decisions 155
+                    and 156). The version and the
+                    publisher's name are the package's own. A document is a link once
+                    it has an address (PublishedAddresses); until then it is named, with
+                    "(not published yet)". Filled in code.
+                -->
+                <StackPanel x:Name="AboutPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed">
+                    <toolkit:SettingsCard Header="DNS Guardian">
+                        <toolkit:SettingsCard.HeaderIcon>
+                            <ImageIcon Source="ms-appx:///Assets/StoreLogo.png" />
+                        </toolkit:SettingsCard.HeaderIcon>
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel>
+                                <TextBlock x:Name="InstalledVersionText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="PublisherText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock x:Name="PublishedAddressesText" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <!--
+                        The build: the package's full name, whether the app runs with
+                        administrator rights, and the components in use with their
+                        versions. It stood on Technical details and is here with the
+                        rest of what says which app this is (owner, 2026-12-14, decision
+                        156). The last line says how administrator rights are used, in
+                        place of the card "Administrator helper check", whose button
+                        made Windows ask for an approval that did nothing (decision
+                        149). The first line is worked out when the app starts and says
+                        so if the app itself was ever started with those rights.
+                    -->
+                    <toolkit:SettingsCard Header="Build">
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel>
+                                <TextBlock x:Name="BuildInformationText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="Only the helper that changes DNS settings runs with administrator rights: Windows starts it for one change, after you approve its prompt, and it ends when that change is done." />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
+                    <controls:PageLinkCard Header="Third-party licenses" Description="The software in DNS Guardian that others wrote, each with its license"  Tag="ThirdPartyLicenses" Chosen="OnPageLinkClicked">
+                        <controls:PageLinkCard.HeaderIcon>
+                            <FontIcon Glyph="&#xE8A5;" />
+                        </controls:PageLinkCard.HeaderIcon>
+                    </controls:PageLinkCard>
+                </StackPanel>
 
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="Administrator helper check" Style="{StaticResource BodyStrongTextBlockStyle}" AutomationProperties.HeadingLevel="Level3" />
-                            <TextBlock TextWrapping="Wrap"
-                                       Text="This check starts the helper that makes DNS changes, so Windows asks for approval. The check itself changes nothing. It reports whether this build of the helper is able to change DNS settings." />
-                            <Button x:Name="CheckElevatedHelperButton" Content="Check administrator helper" Click="OnCheckElevatedHelperClicked" />
-                            <TextBlock x:Name="ElevatedHelperResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                        </StackPanel>
-                    </StackPanel>
-                </Expander>
+                <!--
+                    The third-party licenses: a card for each component in the app, with
+                    links to where it is published, and the long texts each in a card
+                    that opens. Filled in code, from the package's own file
+                    THIRD-PARTY-NOTICES.md, the first time the page is shown
+                    (ShowThirdPartyLicensesOnce).
+                -->
+                <StackPanel x:Name="ThirdPartyLicensesPage" Spacing="{StaticResource DnsGuardianCardSpacing}" Visibility="Collapsed" />
 
             </StackPanel>
+            </Grid>
         </ScrollViewer>
+
     </Grid>
 </Window>

@@ -36,32 +36,39 @@ public partial class App : Application
         notificationAreaIcon = new NotificationAreaIcon("DNS Guardian");
         notificationAreaIcon.OpenRequested += (_, _) => mainWindow.ShowAndBringToFront();
 
-        // Exit is offered in the notification-area menu and in the window, and is the same
-        // either way. The window may ask whether to go back to automatic DNS first, when
-        // the user chose not to keep DNS settings between runs. "Don't exit" keeps the app
-        // running.
-        async void ExitAfterConfirmation(object? sender, EventArgs eventArguments)
+        // From the icon and its menu the window opens at the corner where the icon is.
+        // The menu's one action item is whatever the window offers at that moment, and
+        // choosing it only opens the window: no DNS change starts from the icon.
+        notificationAreaIcon.OpenAtIconRequested += (_, request) =>
+            mainWindow.ShowFromNotificationArea(notificationAreaIcon.FindIconRectangle(), request.MayBeFollowedByASecondClick);
+        notificationAreaIcon.UseAutomaticDnsQuestionRequested += (_, _) =>
+            mainWindow.AskAboutAutomaticDnsFromNotificationArea(notificationAreaIcon.FindIconRectangle());
+        notificationAreaIcon.ChooseMenuAction = mainWindow.ChooseNotificationAreaMenuAction;
+
+        // Exit is in the notification-area menu only, and it just exits: nothing is asked
+        // and nothing is changed in Windows. The one exception is while a DNS change is
+        // still running, when the window comes forward instead (MainWindow.MayExitNow).
+        void ExitUnlessAChangeIsRunning(object? sender, EventArgs eventArguments)
         {
-            if (await mainWindow.ConfirmExitAsync())
+            if (mainWindow.MayExitNow())
             {
                 ExitApplication();
             }
         }
 
-        notificationAreaIcon.ExitRequested += ExitAfterConfirmation;
-        mainWindow.ExitRequested += ExitAfterConfirmation;
+        notificationAreaIcon.ExitRequested += ExitUnlessAChangeIsRunning;
+
+        // Windows is ending the app (sign-out, shutdown, an update or removal of the
+        // package). It ends by itself, at once: nothing can be asked of the person now,
+        // and an app that stays is ended by force and recorded as hung.
+        mainWindow.WindowsIsEndingTheApp += (_, _) => ExitApplication();
 
         // The tray shows the state by icon (color and symbol) and always as tooltip text.
         mainWindow.EvaluationShown += (_, evaluation) =>
         {
             notificationAreaIcon.SetTooltipText(DnsProtectionDescriber.DescribeForTooltip(evaluation));
-            notificationAreaIcon.SetIcon(evaluation.State switch
-            {
-                DnsProtectionState.DnsSecured => "StateSecured.ico",
-                DnsProtectionState.DnsPartlySecured => "StatePartlySecured.ico",
-                DnsProtectionState.DnsNotSecured => "StateNotSecured.ico",
-                _ => "StateNoInternet.ico",
-            });
+            notificationAreaIcon.SetStateLine(DnsProtectionDescriber.DescribeStateLine(evaluation));
+            notificationAreaIcon.SetIcon(MainWindow.GetStateIconName(evaluation.StateAtTheTop));
         };
 
         // A notification only informs, and selecting it only opens the window. It is shown
@@ -70,7 +77,7 @@ public partial class App : Application
         // when Windows does not take the first kind.
         mainWindow.NotificationRequested += (_, notification) =>
         {
-            if (!appNotifier.TryShow(notification.Title, notification.Message))
+            if (!appNotifier.TryShow(notification.Title, notification.Message, notification.StateIconName))
             {
                 notificationAreaIcon.ShowNotification(notification.Title, notification.Message, notification.IsWarning);
             }

@@ -15,7 +15,11 @@ namespace DnsGuardian.Core.Monitoring;
 /// </remarks>
 public sealed class DnsMonitoringStateStore
 {
-    private const int MaximumFileSizeInBytes = 1024 * 1024;
+    // Large enough for a history at every one of its bounds, with the names of
+    // name-resolution rules it keeps since 2026-12-11 (DnsMonitoringState
+    // .MaximumNamesKeptInHistory names of at most 255 characters, about 6 MB). A file
+    // larger than this was not written by this app and is not read.
+    private const int MaximumFileSizeInBytes = 16 * 1024 * 1024;
     private const int MaximumServerCountPerFamily = 16;
     private const int MaximumProviderTextLength = 2048;
 
@@ -79,11 +83,27 @@ public sealed class DnsMonitoringStateStore
             && state.LastProviderKey is null or { Length: <= MaximumProviderTextLength }
             && state.LastProviderDescription is null or { Length: <= MaximumProviderTextLength }
             && state.LastDnsServerKey is null or { Length: <= MaximumProviderTextLength }
+            && state.LastRuleForEveryNameServers is null or { Length: <= MaximumProviderTextLength }
+            && state.LastRuleForEveryNameDescription is null or { Length: <= MaximumProviderTextLength }
+            && state.LastVpnsAskedForSomeNames is { Count: <= VpnAskedForSomeNames.MaximumCount }
+            && state.LastVpnsAskedForSomeNames.All(vpn =>
+                vpn is { NumberOfNames: >= 0, AdapterName.Length: <= RecordedAdapterDnsConfiguration.MaximumTextLength }
+                && vpn.AdapterId != Guid.Empty)
             && state.LastObservedAdapters.All(IsUsable)
+            && state.LastRulesForSomeNames is { Count: <= RememberedNameResolutionRule.MaximumCount }
+            && state.LastRulesForSomeNames.All(rule =>
+                rule is { ContentKey.Length: RememberedNameResolutionRule.ContentKeyLength }
+                && (rule.Content is null || IsUsable(rule.Content)))
+            && state.LastRulesForSomeNames.Sum(rule => rule.Content?.Names.Count ?? 0) <= RememberedNameResolutionRule.MaximumNamesKept
+            && state.RecentChanges.Sum(change => change is null ? 0 : CountNames(change.RulesThatAppeared) + CountNames(change.RulesThatAreGone)) <= DnsMonitoringState.MaximumNamesKeptInHistory
             && state.RecentChanges.All(change =>
                 change is not null
+                && AreUsable(change.RulesThatAppeared)
+                && AreUsable(change.RulesThatAreGone)
                 && Enum.IsDefined(change.Trigger)
                 && Enum.IsDefined(change.Attribution)
+                && change.RuleNote is null or { Length: <= DnsConfigurationChangeEvent.MaximumRuleNoteLength }
+                && change.NumberOfNamesAskedFor is null or >= 0
                 && (change.PreviousConfiguration is null || IsUsable(change.PreviousConfiguration))
                 && IsUsable(change.NewConfiguration));
     }
@@ -97,6 +117,27 @@ public sealed class DnsMonitoringStateStore
             && Enum.IsDefined(adapter.Ipv6DnsServerSource)
             && AreUsable(adapter.Ipv4Servers)
             && AreUsable(adapter.Ipv6Servers);
+    }
+
+    private static int CountNames(IReadOnlyList<RecordedNameResolutionRule>? rules)
+    {
+        return rules?.Sum(rule => rule?.Names?.Count ?? 0) ?? 0;
+    }
+
+    private static bool AreUsable(IReadOnlyList<RecordedNameResolutionRule>? rules)
+    {
+        return rules is { Count: <= RememberedNameResolutionRule.MaximumCount }
+            && rules.All(IsUsable)
+            && CountNames(rules) <= RememberedNameResolutionRule.MaximumNamesKept;
+    }
+
+    private static bool IsUsable(RecordedNameResolutionRule? rule)
+    {
+        return rule is { Names: not null, DnsServers: not null, NumberOfNamesNotKept: >= 0 }
+            && rule.Names.Count <= RememberedNameResolutionRule.MaximumNamesKept
+            && rule.Names.All(name => name is { Length: <= RecordedNameResolutionRule.MaximumNameLength })
+            && rule.DnsServers.Count <= RecordedNameResolutionRule.MaximumServerCount
+            && rule.DnsServers.All(serverAddress => serverAddress is { Length: <= 64 } && IPAddress.TryParse(serverAddress, out _));
     }
 
     private static bool AreUsable(IReadOnlyList<RecordedDnsServer> servers)

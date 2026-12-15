@@ -182,11 +182,16 @@ public sealed class DnsExplainerTests
 
         HashSet<DnsProtectionState> statesReached = evaluations.Select(evaluation => evaluation.State).ToHashSet();
         HashSet<ProtectionFindingKind> findingKindsReached = evaluations
-            .SelectMany(evaluation => evaluation.Findings)
+            .SelectMany(evaluation => evaluation.Findings.Concat(evaluation.VpnOrVirtualAdapterFindings))
             .Select(finding => finding.Kind)
             .ToHashSet();
 
-        Assert.Equal(Enum.GetValues<DnsProtectionState>().ToHashSet(), statesReached);
+        // DNS via VPN and DNS via Rule are never the state of the person's own
+        // connections: they are only ever the state at the top (VpnLookupsTests,
+        // RuleForEveryNameTests).
+        Assert.Equal(
+            Enum.GetValues<DnsProtectionState>().Where(state => state is not (DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule)).ToHashSet(),
+            statesReached);
         Assert.Equal(Enum.GetValues<ProtectionFindingKind>().ToHashSet(), findingKindsReached);
     }
 
@@ -207,7 +212,8 @@ public sealed class DnsExplainerTests
         Assert.Contains(
             explanation.WhatYouCanDo,
             suggestion => suggestion.Contains("Windows Settings") && suggestion.Contains("DNS over HTTPS"));
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
+        // The button is on Home whenever this advice is given (docs/ux-brief.md, decision 13).
+        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("choose Use Quad9 on Home", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -297,7 +303,7 @@ public sealed class DnsExplainerTests
     {
         DnsExplanation explanation = Explain(CreateUnreadableObservation());
 
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Verify now"));
+        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Check again"));
     }
 
     [Fact]
@@ -508,7 +514,7 @@ public sealed class DnsExplainerTests
 
             DnsExplanation explanation = Explain(CreateSecuredObservation());
 
-            Assert.Contains("Checked at 2026-03-14 09:26:53 UTC, requested with Verify now.", explanation.TechnicalDetails);
+            Assert.Contains("Checked at 2026-03-14 09:26:53 UTC, requested with Check again.", explanation.TechnicalDetails);
         }
         finally
         {
@@ -590,7 +596,7 @@ public sealed class DnsExplainerTests
         DnsExplanation explanation = Explain(CreateVpnObservation());
 
         Assert.DoesNotContain("router", explanation.WhoAnswersYourLookups, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("A VPN or other connection on this PC has its own DNS", explanation.WhoAnswersYourLookups, StringComparison.Ordinal);
+        Assert.Contains("A VPN or virtual network on this PC has its own DNS", explanation.WhoAnswersYourLookups, StringComparison.Ordinal);
         Assert.Contains(VpnDnsAddress.ToString(), explanation.WhoAnswersYourLookups, StringComparison.Ordinal);
     }
 
@@ -617,7 +623,7 @@ public sealed class DnsExplainerTests
         DnsExplanation explanation = Explain(CreateRouterObservation());
 
         Assert.Contains(explanation.WhatYouCanDo, suggestion =>
-            suggestion.Contains("sign in", StringComparison.Ordinal) && suggestion.Contains("Use automatic DNS", StringComparison.Ordinal));
+            suggestion.Contains("sign in", StringComparison.Ordinal) && suggestion.Contains("open DNS options and choose Use Windows Defaults", StringComparison.Ordinal));
     }
 
     [Fact]

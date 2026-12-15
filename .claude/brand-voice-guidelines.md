@@ -10,7 +10,7 @@ to it.
 | Source | What it gave | Weight |
 |---|---|---|
 | `PRD.md` (sections 1-5, 11, 12, 21) | North Star, what the product is and is not, the rule that truthful status beats a reassuring icon | Authoritative |
-| `README.md` | Product promises, the four states in one sentence each | Authoritative |
+| `README.md` | Product promises, the six states in one sentence each | Authoritative |
 | `src/DnsGuardian.App/MainWindow.xaml`, the describers and explainers in `src/DnsGuardian.Core` | About 200 shipped strings: status, buttons, dialogs, results, notifications | Authoritative for current practice |
 | `docs/product-decisions.md` (decisions 56, 58, 66, 75, 76, 80) | Wording decisions the owner made or approved | Authoritative |
 | `docs/store-release.md` (draft listing) | The only marketing-style text that exists | Draft |
@@ -232,8 +232,10 @@ illustration, not a quotation.
 3. **The voice is modelled on Quad9's** (section above), for register and warmth.
 4. **The Store listing must say the app makes one network contact**, the test lookup after
    Quad9 is set. Corrected in `docs/store-release.md`.
-5. **The partly-secured summary opens with "Not fully private."** "Unsafe" is not used
-   anywhere.
+5. **The partly-secured summary opens with "Not fully private."** "Safe" and "unsafe" are
+   never given as a verdict on the user's DNS, a provider or a connection. They may
+   appear where the text denies such a verdict ("That does not mean it is unsafe") or
+   speaks of the user's own judgement ("a website you are sure is safe").
 
 ## Still open
 

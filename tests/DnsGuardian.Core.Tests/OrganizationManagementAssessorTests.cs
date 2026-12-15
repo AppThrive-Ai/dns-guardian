@@ -141,6 +141,39 @@ public sealed class OrganizationManagementAssessorTests
         Assert.Equal([ManagedEnvironmentFindingKind.DomainJoined, ManagedEnvironmentFindingKind.LocalNameResolutionRules], assessment.Findings);
     }
 
+    [Fact]
+    public void ARuleUnderWindowsOwnLabel_IsNoSignOfAVpnOrAnOrganization()
+    {
+        // Windows 11 was seen to hold such a rule on a PC where nobody had set one
+        // (acceptance run on build 0.1.1143.0). The card on Home lost Recommended.
+        NameResolutionRule windowsOwnRule = new(["fe3cr.delivery.mp.microsoft.com"], [IPAddress.Parse("162.159.36.2")], null) { IsStoredUnderWindowsOwnLabel = true };
+        DnsObservation observation = ObserveEthernetOnly() with { NameResolutionRules = [windowsOwnRule] };
+
+        OrganizationManagementAssessment assessment = OrganizationManagementAssessor.Assess(PersonalPc with { LocalNameResolutionRuleCount = 1 }, observation);
+
+        Assert.Equal(OrganizationManagementLikelihood.NoIndication, assessment.Likelihood);
+        Assert.Empty(assessment.Findings);
+        Assert.Null(OrganizationManagementDescriber.ComposeWarningBeforeUsingProvider(assessment, "Quad9"));
+    }
+
+    [Fact]
+    public void AnyOtherLocalRule_StillCounts_AlsoBesideOneUnderWindowsOwnLabel()
+    {
+        NameResolutionRule windowsOwnRule = new(["fe3cr.delivery.mp.microsoft.com"], [IPAddress.Parse("162.159.36.2")], null) { IsStoredUnderWindowsOwnLabel = true };
+        DnsObservation observation = ObserveEthernetOnly() with { NameResolutionRules = [windowsOwnRule] };
+
+        // Two rules are stored and only one carries the label.
+        Assert.Equal(
+            [ManagedEnvironmentFindingKind.LocalNameResolutionRules],
+            OrganizationManagementAssessor.Assess(PersonalPc with { LocalNameResolutionRuleCount = 2 }, observation).Findings);
+
+        // A rule for every name under the label counts like any other.
+        DnsObservation withARuleForEveryName = ObserveEthernetOnly() with { NameResolutionRules = [windowsOwnRule with { Names = ["."] }] };
+        Assert.Equal(
+            [ManagedEnvironmentFindingKind.LocalNameResolutionRules],
+            OrganizationManagementAssessor.Assess(PersonalPc with { LocalNameResolutionRuleCount = 1 }, withARuleForEveryName).Findings);
+    }
+
     // ---- The warning -----------------------------------------------------------------
 
     [Fact]
@@ -155,6 +188,34 @@ public sealed class OrganizationManagementAssessorTests
         Assert.Contains("Changing to Quad9 could stop those from working", warning, StringComparison.Ordinal);
         Assert.Contains("This PC is joined to an organization's domain.", warning, StringComparison.Ordinal);
         Assert.Contains("Restore previous settings", warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCardOnHome_IsShownOnlyForAnOrganization_AndSaysAppearsAndMay()
+    {
+        OrganizationHomeCard? cardWhenLikely = OrganizationManagementDescriber.DescribeHomeCard(
+            OrganizationManagementAssessor.Assess(PersonalPc with { DomainJoinState = DomainJoinState.Joined }, ObserveEthernetOnly()));
+
+        Assert.Null(OrganizationManagementDescriber.DescribeHomeCard(OrganizationManagementAssessor.Assess(PersonalPc, ObserveEthernetOnly())));
+        Assert.Equal("An organization appears to run this PC", cardWhenLikely?.Title);
+        Assert.Equal("It may need this PC's DNS left as it is. Ask your IT administrator before changing it.", cardWhenLikely?.Message);
+    }
+
+    // Request 17, part C: the card about a VPN, a work account or DNS rules stood on
+    // Home before anything was asked for. The warning is in the dialog after Use Quad9.
+    [Fact]
+    public void TheWeakerSignsShowNoCardOnHome_AndAnOrganizationStillDoes()
+    {
+        OrganizationManagementAssessment possible = OrganizationManagementAssessor.Assess(
+            PersonalPc, MonitoringTestData.ObserveOnline(MonitoringTestData.EthernetWithNetworkDns(), CreateVpnAdapter()));
+        OrganizationManagementAssessment likely = OrganizationManagementAssessor.Assess(
+            PersonalPc with { DomainJoinState = DomainJoinState.Joined }, ObserveEthernetOnly());
+
+        Assert.Equal(OrganizationManagementLikelihood.Possible, possible.Likelihood);
+        Assert.Null(OrganizationManagementDescriber.DescribeHomeCard(possible));
+        Assert.Equal(
+            "An organization appears to run this PC",
+            OrganizationManagementDescriber.DescribeHomeCard(likely)?.Title);
     }
 
     [Fact]

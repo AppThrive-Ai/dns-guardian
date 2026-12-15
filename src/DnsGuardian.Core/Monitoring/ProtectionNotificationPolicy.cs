@@ -16,6 +16,35 @@ public enum ProtectionNotificationKind
 
     /// <summary>The state is the same, but something other than DNS Guardian changed who provides DNS.</summary>
     DnsProviderChanged = 3,
+
+    /// <summary>A VPN or virtual network with its own DNS servers was seen for the first time. The state did not change.</summary>
+    VpnOrVirtualNetworkConnected = 4,
+
+    /// <summary>
+    /// A VPN or virtual network connected and Windows now puts its DNS servers first,
+    /// ahead of the person's own connection. The person's settings and the state did
+    /// not change.
+    /// </summary>
+    VpnDnsServersComeFirst = 5,
+
+    // 6 was "a VPN is now asked for some names", removed on the owner's word of
+    // 2026-12-10. The number is not used again.
+
+    /// <summary>
+    /// A VPN or virtual network is no longer asked first, usually because it
+    /// disconnected: the person's own connection comes first again. Said whatever
+    /// state follows (owner, 2026-12-10).
+    /// </summary>
+    VpnNoLongerAskedFirst = 7,
+
+    /// <summary>
+    /// A name-resolution rule for every name that leads to no VPN appeared, or its DNS
+    /// servers changed: every lookup is now sent there first (request 12).
+    /// </summary>
+    RuleForEveryNameSet = 8,
+
+    /// <summary>That rule is gone: the person's own connection comes first again.</summary>
+    RuleForEveryNameGone = 9,
 }
 
 /// <summary>One notification to show the user.</summary>
@@ -51,6 +80,15 @@ public static class ProtectionNotificationPolicy
     /// with Internet access. A provider is only reported as changed when they do: giving a
     /// name to servers already in use is not a change.
     /// </param>
+    /// <param name="sentencesAboutChangedConnections">
+    /// One sentence for each of those connections that says how its change came about,
+    /// as far as the settings show (<see cref="DescribeChangedConnection"/>), or null.
+    /// </param>
+    /// <param name="namesOfConnectionsSeenForTheFirstTime">
+    /// The connections DNS Guardian just saw for the first time. Nothing on such a
+    /// connection was changed, so it is not said to have changed: it is called a new
+    /// connection (re-check of build 0.1.1110.0). Used only to say what happened.
+    /// </param>
     /// <returns>The notification to show, or null to stay quiet.</returns>
     public static ProtectionNotification? Decide(
         DnsProtectionState? lastStateWithInternet,
@@ -58,10 +96,13 @@ public static class ProtectionNotificationPolicy
         string? lastProviderDescription,
         DnsProtectionEvaluation evaluation,
         IReadOnlyList<string> namesOfAdaptersChangedByOthers,
-        bool haveDnsServersChanged)
+        bool haveDnsServersChanged,
+        IReadOnlyList<string>? namesOfConnectionsSeenForTheFirstTime = null,
+        IReadOnlyList<string>? sentencesAboutChangedConnections = null)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
         ArgumentNullException.ThrowIfNull(namesOfAdaptersChangedByOthers);
+        namesOfConnectionsSeenForTheFirstTime ??= [];
 
         // No Internet access is a connection matter, not a security event, and a first
         // evaluation is not a change.
@@ -73,21 +114,33 @@ public static class ProtectionNotificationPolicy
         string stateName = DnsProtectionDescriber.DescribeState(evaluation.State);
         string providers = DnsProtectionDescriber.DescribeProviders(evaluation);
 
+        // The title is the state's name, exactly as the window shows it. The body is the
+        // cause, when a connection was seen to change other than by DNS Guardian or was
+        // seen for the first time, and one fact (docs/ux-brief.md, "Notifications"). It
+        // asks nothing of the reader.
+        // When the caller knows how each change came about (request 14), its sentences
+        // stand in place of the plain "changed".
+        string cause = sentencesAboutChangedConnections is { Count: > 0 } ? string.Join(" ", sentencesAboutChangedConnections) + " "
+            : namesOfAdaptersChangedByOthers.Count == 0 ? string.Empty
+            : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
+        cause += namesOfConnectionsSeenForTheFirstTime.Count switch
+        {
+            0 => string.Empty,
+            1 => $"{namesOfConnectionsSeenForTheFirstTime[0]} is a new connection. ",
+            _ => $"{string.Join(" and ", namesOfConnectionsSeenForTheFirstTime)} are new connections. ",
+        };
+
         if (evaluation.State < lastStateWithInternet)
         {
-            string cause = namesOfAdaptersChangedByOthers.Count == 0
-                ? string.Empty
-                : $"The DNS settings of {string.Join(" and ", namesOfAdaptersChangedByOthers)} changed. ";
-
             return evaluation.State == DnsProtectionState.DnsNotSecured
                 ? new ProtectionNotification(
                     ProtectionNotificationKind.DnsNoLongerSecured,
                     stateName,
-                    $"{cause}DNS was {(lastStateWithInternet == DnsProtectionState.DnsSecured ? "secured" : "partly secured")} before and is not secured now. Select this message to open DNS Guardian and see why.")
+                    $"{cause}DNS was {(lastStateWithInternet == DnsProtectionState.DnsSecured ? "secured" : "partly secured")} before.")
                 : new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionReduced,
                     stateName,
-                    $"{cause}Windows is now allowed to fall back to unencrypted DNS. Select this message to open DNS Guardian and see why.");
+                    $"{cause}Windows may now fall back to unencrypted DNS.");
         }
 
         if (evaluation.State > lastStateWithInternet)
@@ -96,11 +149,11 @@ public static class ProtectionNotificationPolicy
                 ? new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionImproved,
                     stateName,
-                    $"DNS is now secured. It is provided by {providers}.")
+                    $"{cause}DNS is provided by {providers}.")
                 : new ProtectionNotification(
                     ProtectionNotificationKind.ProtectionImproved,
                     stateName,
-                    $"DNS lookups are now set to be encrypted, and are provided by {providers}, but Windows is allowed to fall back to unencrypted DNS.");
+                    $"{cause}DNS is provided by {providers}, but Windows may fall back to unencrypted DNS.");
         }
 
         // Same state. While DNS is not secured there is nothing more to say. While it is
@@ -118,10 +171,27 @@ public static class ProtectionNotificationPolicy
             return new ProtectionNotification(
                 ProtectionNotificationKind.DnsProviderChanged,
                 "DNS provider changed",
-                $"DNS is now provided by {providers}.{before} Select this message to open DNS Guardian.");
+                $"{cause}DNS is now provided by {providers}.{before}");
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The sentence a notification gives for one connection whose DNS settings changed
+    /// other than by DNS Guardian: how it came about, as far as the settings show, and
+    /// never which program did it.
+    /// </summary>
+    public static string DescribeChangedConnection(DnsConfigurationChangeEvent change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        string name = change.NewConfiguration.AdapterDisplayName;
+        string how = DnsConfigurationChangeDescriber.DescribeHowItCameAbout(change);
+        const string encryptionSettingChanged = "encryption setting changed ";
+        return how.StartsWith("how it changed", StringComparison.Ordinal) ? $"The DNS settings of {name} changed."
+            : how.StartsWith(encryptionSettingChanged, StringComparison.Ordinal) ? $"The encryption setting of {name} was changed {how[encryptionSettingChanged.Length..]}."
+            : $"The DNS settings of {name} were {how}.";
     }
 
     /// <summary>

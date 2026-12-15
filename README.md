@@ -1,6 +1,6 @@
 # DNS Guardian for Windows
 
-DNS Guardian is an independent, open-source Windows utility that tells users who is handling their DNS, whether it is private, and helps them fix it safely without inserting itself into their network traffic.
+DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 ## Product promises
 
@@ -15,12 +15,17 @@ DNS Guardian is an independent, open-source Windows utility that tells users who
 
 ## Primary user states
 
-DNS Guardian intentionally exposes only four top-level consumer states:
+DNS Guardian shows one of six top-level states, each named in the window's title. Four say how Windows is set up:
 
 1. **DNS Secured** - Windows reports Internet access and every DNS server in use is set up for encrypted lookups with no unencrypted fallback. The provider is named when recognized.
 2. **DNS Partly Secured** - lookups are set up to be encrypted, but Windows may fall back to unencrypted DNS, which is not private.
 3. **DNS Not Secured** - Windows reports Internet access, but some DNS lookups are not set up to be encrypted, or that could not be confirmed.
 4. **No Internet** - Windows does not report normal Internet access.
+
+Two more say what DNS Guardian cannot judge, and are not verdicts:
+
+5. **DNS via VPN** - Windows asks a VPN or virtual network first for lookups. DNS Guardian cannot see inside it, so it says what Windows holds and nothing more.
+6. **DNS via Rule** - a Windows rule sends every lookup to the DNS servers it names, before any connection's own settings. DNS Guardian says what Windows holds and does not say who made the rule.
 
 Technical causes remain available in diagnostics without expanding the simple top-level model.
 
@@ -39,7 +44,7 @@ See `PRD.md` for the authoritative product requirements.
 ## Project documents
 
 - `SECURITY.md`: how to report a security problem privately.
-- `CONTRIBUTING.md`: how to build, test and propose a change. The license is not yet chosen.
+- `CONTRIBUTING.md`: how to build, test and propose a change. The license is GPL 3.0 only; contributions from outside are not merged yet, and that file says why.
 - `CODE_OF_CONDUCT.md`: how people in the project treat each other.
 - `docs/threat-model.md`: what could go wrong, what the code does about it, and what is not yet tested.
 - `docs/privacy.md`: what is stored and what never leaves the PC, with the Milestone 9 privacy review.
@@ -56,7 +61,7 @@ DNS Guardian uses Windows network-change notifications to reevaluate protection 
 
 ## DNS change awareness
 
-DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `Recent DNS changes` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
+DNS Guardian notices when the Windows DNS configuration changes, including changes made while it was not running, reevaluates protection, and notifies when DNS is no longer secured. `History` lists the last changes it saw, on this PC only: settings, never DNS queries or browsing domains. A name-resolution rule for particular names that appears or goes is listed with the names it is for and its DNS servers. It reports a change and never undoes one by itself. Windows does not tell apps which program changes DNS settings, so DNS Guardian says a change was its own, came from the network, or is of unknown origin, and never names a program.
 
 ## Organization and VPN awareness
 
@@ -64,6 +69,16 @@ Before it sets a DNS provider, DNS Guardian looks for signs that an organization
 
 ## Changing DNS safely
 
-When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access, it puts your previous settings back by itself. `Restore previous settings` and `Use automatic DNS` are always available. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
+When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access right after the change, it puts your previous settings back by itself. Afterwards you can undo it yourself: `Restore previous settings` is offered after a change DNS Guardian made and kept, until you restore or something else changes the DNS settings of the same connections, and `Use Windows Defaults` whenever your connections are not already on automatic DNS. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
 
-Settings you apply stay in place when DNS Guardian is closed. If you turn off `Keep my DNS settings when DNS Guardian is closed`, the app instead asks on exit whether to go back to automatic DNS, and offers your provider again when it next starts. It only asks; Windows requests your approval for each change.
+Settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled.
+
+## License
+
+DNS Guardian is open source under the GNU General Public License, version 3 only. See `LICENSE`.
+
+Copyright (C) 2026 AppThrive.Ai LLC.
+
+The licence covers the code. It gives no rights in the name "DNS Guardian" or in its logo; a changed version that is distributed must use another name and logo.
+
+Components from others that ship with the app are listed, each with its own licence, in `THIRD-PARTY-NOTICES.md`. That file ships in the package with the licence texts in `third-party-licenses`, and the app shows it on the page Third-party licenses, reached from About, with links to where each component is published.

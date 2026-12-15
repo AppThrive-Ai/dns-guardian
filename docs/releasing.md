@@ -25,7 +25,7 @@ manifest for the build.
 
 CI numbers start at 1000 so that a CI package always installs over one built on a developer
 PC. Windows refuses to install a lower version over a higher one. The same number is used
-for the assemblies and for the package, and the app shows it under `Diagnostics`.
+for the assemblies and for the package, and the app shows it on the Technical details page.
 
 The first two parts (`0.1`) are changed by hand. **Not done:** the rule for when they change, and
 the version of the first public release. Both are the owner's to decide.
@@ -168,7 +168,7 @@ Not complete:
 
 - Accessibility: built, and not yet checked by a person with the keyboard, a screen reader,
   a contrast theme, large text, and the light and dark themes
-  (`docs/owner-acceptance-testing.md`, "Milestone 9").
+  (`docs/owner-acceptance-testing.md`, the steps marked `Narrator` and `Display`).
 - The license, chosen by the owner.
 - When the repository is made public: turn on private vulnerability reporting (repository
   Settings, Security). `SECURITY.md` tells people to use it, and GitHub offers it only for

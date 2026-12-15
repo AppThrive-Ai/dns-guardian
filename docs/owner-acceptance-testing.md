@@ -1,539 +1,397 @@
 # Owner Acceptance Testing
 
-This document is for the first installable handoff and later release candidates.
-
-## Required handoff information
-
-The agent must provide build/version, artifact name, CI result, installation instructions, uninstall/recovery steps, known limitations, and untested scenarios.
-
-## First manual pass
-
-- Install on a noncritical Windows test machine.
-- Verify launch and tray behavior.
-- Confirm current DNS can be inspected without UAC.
-- Confirm the primary state is understandable.
-- Apply Quad9 Secure and confirm elevation occurs only for mutation.
-- Confirm Internet connectivity remains available after the change.
-- Confirm DNS Secured appears only after required verification.
-- Manually change DNS through Windows and verify drift detection/history.
-- Verify unknown attribution is not guessed.
-- Disconnect and reconnect networking and verify state reevaluation.
-- Switch Wi-Fi and verify debounced reevaluation.
-- Test sleep/resume.
-- Test a VPN if available.
-- Test captive/guest Wi-Fi when a suitable real network is available.
-- Restore prior DNS.
-- Reboot and recheck state.
-- Uninstall and confirm networking remains usable.
-
-Record defects as GitHub issues with reproduction steps and assign them back to the coding workflow.
-
-## Milestone 0 feasibility build
-
-This build only observes. It has no "secured" verdict and cannot change DNS. Install it with
-the scripts in the test package (see its `README.txt`), then check the items automated tests
-cannot:
-
-1. **Tray icon.** After starting DNS Guardian, its icon is in the notification area (possibly
-   in the overflow). Left click and right click each open a menu with `Open DNS Guardian`
-   and `Exit`. Double-click opens the window. Clicking elsewhere dismisses the menu.
-2. **Close to tray.** Closing the window leaves the icon; `Open DNS Guardian` brings the
-   window back. `Exit` removes the icon.
-3. **Elevated helper.** Press `Check elevated helper` (named `Check administrator helper`
-   under Diagnostics from Milestone 1 on). Windows shows a UAC prompt naming
-   DNS Guardian's helper. Approve it. Expected text: `HelperResponded: outcome Succeeded,
-   helper elevated: yes`. Press it again and decline: expected `ElevationDeclinedByUser`.
-   Nothing on the PC is changed either way. If the result is anything else, record the full
-   text including any exit code.
-4. **DNS change hint.** With the window open, change a DNS server in Windows Settings for a
-   connection, then change it back. `DNS configuration change signals` should increase and
-   the adapter list should show the new value without pressing `Read again`.
-5. **Connectivity change.** Disconnect and reconnect the network. `Windows network status
-   changes` should increase and the connectivity line should follow what Windows reports.
-6. **Start with Windows.** Turn it on, sign out and in. DNS Guardian should be in the tray
-   with no window. Turn it off again if not wanted.
-7. **Uninstall.** Run the uninstall script and confirm networking still works.
-
-If Administrator Protection is turned on in Windows Security, repeat step 3 and record the
-result: that configuration could not be tested during development.
-
-## Milestone 1 read-only build
-
-This build shows what Windows reports about your connection and DNS. It still has no
-"secured" or "not secured" verdict (that is Milestone 2), and it cannot change DNS. The
-window is intentionally plain; visual polish is planned for Milestone 9.
-
-All manual checks for this milestone are in the one list below. Run it once, in order, and
-report the results together.
-
-### Install
-
-Follow the `README.txt` inside the test package. In short: extract the folder, open an
-ordinary PowerShell window in it (not "Run as administrator"), and run the install script.
-Do not double-click the `.msix` file: Windows shows its installer with the Install button
-disabled, because the test build is signed with a temporary certificate.
-
-Before you start, open Windows Settings > Network & internet, open your Wi-Fi or Ethernet
-connection, and note the DNS servers shown there. If you have changed DNS by hand, note the
-values so you can put them back after step 3.
-
-### Checklist
-
-1. **Status page matches Windows.** Open DNS Guardian. `Internet connection` says
-   "Connected. Windows reports Internet access." `Active connection` names the Wi-Fi or
-   Ethernet connection you are really using. Under `DNS servers and encryption settings`,
-   the IPv4 and IPv6 server addresses are the same as in Windows Settings. Each server is
-   followed by its encryption setting ("no encryption configured", "DNS over HTTPS,
-   unencrypted fallback allowed", or "DNS over HTTPS required") and by where it came from
-   ("Provided by the network." or "Set manually on this PC."). "none" for IPv6 is correct if
-   your network has no IPv6 DNS.
-2. **Adapter list is sensible.** Open `Diagnostics` and read `All network adapters`. An
-   adapter is a network connection device; Windows also creates software ones. Your physical
-   Wi-Fi or Ethernet adapter in use should say "Included". A physical one that is unplugged
-   or switched off should say "Not in use". VPN, Hyper-V, WSL, Bluetooth, and loopback
-   adapters should say "Left alone" with a reason. If any adapter looks wrong, select and
-   copy its whole entry (all lines, including `Device` and `Adapter ID`) into your report.
-   This matters: classification has been verified on one PC only.
-3. **A DNS change shows up by itself.** Leave the DNS Guardian window open. In Windows
-   Settings, change a DNS server for your connection (for example set IPv4 DNS to manual
-   with `9.9.9.9`). Do not press anything in DNS Guardian. Within a few seconds the page
-   should show the new server and "Set manually on this PC.", and `Last checked` should
-   change. Then put your original setting back and confirm the page follows again.
-4. **Disconnecting shows up.** Turn off Wi-Fi or unplug the cable. Within a few seconds
-   `Internet connection` should start with "No Internet", and resting the mouse on the tray
-   icon should show "DNS Guardian - No Internet (reported by Windows)". Reconnect. Both
-   should return to Internet access.
-5. **VPN indication (only if you have a VPN).** With no VPN connected, note what
-   `VPN or virtual network` says. It may already say "Possibly in use" and name a Hyper-V or
-   WSL adapter; that is expected, because it is an indication and not proof. Connect the
-   VPN. The line should say "Possibly in use" and name the VPN's adapter. Some VPNs,
-   Tailscale among them, direct DNS without putting DNS servers on their adapter; this
-   version does not detect those and says so on the page. Either way, copy the VPN
-   adapter's entry from the adapter list into your report. Disconnect the VPN.
-6. **Verify now.** Press `Verify now`. The time after `Last checked` updates.
-7. **Tray behaviour is unchanged.** Left click and right click on the tray icon each open a
-   menu with `Open DNS Guardian` and `Exit`. Double-click opens the window. Closing the
-   window leaves the icon in the tray. `Exit` removes it.
-8. **Start with Windows.** Open `Settings` in the window and turn the `Start with Windows`
-   switch on. The line under it should read "On. DNS Guardian will start in the notification
-   area when you sign in." Sign out of Windows and sign in again. DNS Guardian should be in
-   the tray with no window open. Turn the switch off again if not wanted; the line should
-   then read "Off."
-   Then disable DNS Guardian in Task Manager > Startup apps and click back on the DNS
-   Guardian window. The switch should turn off and go grey, and the text under it (also
-   shown when you rest the mouse on the switch) should explain that it can only be turned
-   back on in Task Manager or Windows Settings. `Open Windows startup settings` should open
-   that page. Enable it there, click back on DNS Guardian, and the switch should be usable
-   again.
-9. **Nothing changed your DNS.** At the end, open Windows Settings again. The DNS servers
-   should be exactly what you noted before you started (after undoing your own change from
-   step 3). DNS Guardian must never have changed them, and apart from the optional
-   `Check administrator helper` button it must never have shown an administrator prompt.
-
-For every item, report pass or fail. For a failure, copy the text the page shows; all of it
-can be selected with the mouse.
-
-### Known limitations of this build
-
-- Adapter classification has been verified on one PC only.
-- There is no secured/not-secured verdict yet (Milestone 2).
-- This build has no notifications (added in Milestone 6) and no corporate or managed-DNS indication
-  (added in Milestone 7).
-- DNS changes are shown as they happen, but no history of them is recorded yet.
-- A network that needs sign-in (hotel or guest Wi-Fi) is shown as "Limited" with a note that
-  it may require you to sign in. If you happen to use such a network, record what the page
-  showed; it is not a required check for this round.
-
-## Milestone 2 state build
-
-This build shows one of the four states and, where it can, who provides your DNS. It still
-cannot change DNS, so to see the green and yellow states you set DNS up yourself in Windows
-Settings, then put your settings back. Install as before, with the script from the test
-package.
-
-One round of checks:
-
-1. **Starting state.** With your normal settings the window should say `DNS Not Secured`,
-   with a `Why` list saying no encryption is set up for your DNS server. The tray icon
-   should be a red disc with an exclamation mark, and its tooltip
-   "DNS Guardian - DNS Not Secured".
-2. **Secured (green).** In Windows Settings > Network & internet > your connection > DNS
-   server assignment > Edit: choose Manual, turn on IPv4, set Preferred DNS `9.9.9.9` and
-   Alternate DNS `149.112.112.112`, and for each set DNS over HTTPS to
-   `On (automatic template)` with `Fallback to plaintext` off. Save. Within a few seconds
-   the window should say `DNS Secured` and that DNS is provided by Quad9, the `Why` list
-   should disappear, the tray icon should be a green disc with a check mark, and the
-   tooltip should read "DNS Guardian - DNS Secured by Quad9".
-3. **Partly Secured (yellow).** Edit again and turn `Fallback to plaintext` on for one
-   server. The state should become `DNS Partly Secured`, described as not fully private
-   because Windows may fall back to unencrypted DNS. The tray icon should be a yellow disc
-   with a ring. Turn fallback off again: back to green.
-4. **Another provider is still secured.** Change both servers to `1.1.1.1` and `1.0.0.1`,
-   DNS over HTTPS on, fallback off. The state should be `DNS Secured`, provided by
-   Cloudflare.
-5. **One unencrypted server is enough for red.** Set DNS over HTTPS to Off for one server.
-   The state should be `DNS Not Secured`, naming that server.
-6. **No Internet (gray).** With step 2's settings, disconnect the network. The state should
-   be `No Internet`, the tray icon a gray disc with a bar, and the wording should treat it
-   as a connection matter, not a security alarm. Reconnect: it should return to
-   `DNS Secured` by itself.
-7. **Restore.** Set DNS server assignment back to what it was before (usually Automatic).
-   The state should return to what step 1 showed.
-
-Nowhere should the app mention a "policy", except to explain a Windows policy set by an
-organization. If any wording is confusing, copy it into your report: plain language is part
-of what is being tested.
-
-Known limitations: no notifications in this build (added in Milestone 6); a
-VPN that directs DNS without listing servers on its adapter is still not detected.
-
-## Milestone 3 explanation build
-
-This build adds the `Explain my DNS` button. It still cannot change DNS.
-
-One round of checks:
-
-1. **Open the explanation.** Choose `Explain my DNS`. A section should open under the
-   buttons with "What this means", "Who answers your lookups", "Why", and "What you can
-   do". With your normal settings it should say your DNS points to an address on your
-   local network, usually your router.
-2. **Read it as a non-technical person would.** Is anything unclear, alarming, or wrong?
-   Copy any sentence you would change into your report.
-3. **Technical details.** Expand `Technical details`. It should list the state, your
-   connection, the DNS servers, and when it was checked.
-4. **It follows changes.** Leave the explanation open and disconnect the network. The
-   explanation should change to say there is no Internet and that this is a connection
-   matter. Reconnect: it should change back by itself.
-5. **Close it.** Choose `Explain my DNS` again. The section should close.
-
-Optional, if you want to see the other wordings: set Quad9 with DNS over HTTPS as in the
-Milestone 2 checks (green: "Nothing needs doing"), then turn fallback on (yellow: how to
-turn it off). Restore your settings afterwards.
-
-## Milestone 4 provider build
-
-**Since owner decision 80 (2026-12-07) DNS Guardian sets Quad9 only.** Adding a provider
-of your own, which this build introduced, was removed. Only step 1 is left.
-
-This build adds the `DNS providers` section. It still cannot change DNS.
-
-One round of checks:
-
-1. **Quad9 is listed.** Open `DNS providers`. Quad9 should be listed, with its servers and
-   a short description. (Since Milestone 8, `Quad9 (no malware blocking)` is listed too.)
-
-Step 2: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step 3: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step 4: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step 5: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-
-Optional: set Windows to use another secure provider's servers with DNS over HTTPS and no
-fallback (as in the Milestone 2 checks, step 4). The state should read `DNS Secured` and
-name the provider when DNS Guardian recognizes it. Restore your settings afterwards.
-
-## Milestone 5 safe-change build
-
-**On a build from the Milestone 9 branch or later, read these steps with the following
-changes.** The steps below were written for the Milestone 5 package.
-
-- `Use Quad9` is now `Use Quad9 (recommended)`.
-- Steps h, i and j are gone: DNS Guardian sets Quad9 only (owner decision 80), so there is
-  no provider to add, no `Use <name>` button and no second window from the helper.
-- After Quad9 is set, the result says "a test lookup was answered".
-- The exit question (steps l to n) has `Yes, go back`, `No, just exit` and `Don't exit`.
-- In step n the offer bar is directly under the status bar.
-- `Check administrator helper` (step a) starts with "The helper is running with
-  administrator rights." and ends with the technical detail.
-
-This is the first build that changes a Windows setting. It adds the `Change DNS` section
-with `Use Quad9`, `Restore previous
-settings`, `Use automatic DNS`, and the checkbox `Keep my DNS settings when DNS Guardian
-is closed`.
-
-Before you start:
-
-- **Install the package built by CI**, not one built on the development PC. A locally built
-  package contains a helper that refuses to change DNS.
-- Be on your normal home Wi-Fi or Ethernet, with **no VPN connected**.
-- The manual way back always exists: `Use automatic DNS` in the app, or Windows Settings >
-  Network & internet > your connection > DNS server assignment > Edit > Automatic.
-- If anything is unexpected, copy the exact text shown after "Technical detail:" into your
-  report, with the step letter.
-
-One round of checks:
-
-a. **The helper is the right one.** Open `Diagnostics` and choose `Check administrator
-   helper`. Approve the Windows prompt. The result should say this build of the helper is
-   able to change DNS settings. If it says it will refuse, stop and report the text.
-b. **Declining changes nothing.** Open `Change DNS`, choose `Use Quad9`, and answer No to
-   the Windows prompt. The message should say nothing was changed, and the state should be
-   as before.
-c. **Use Quad9.** Choose `Use Quad9` and approve. After roughly 10 seconds the message
-   should say Quad9 is now set and Windows still reports Internet access. The state should
-   become `DNS Secured`, provided by Quad9, unless a VPN or another adapter is listed as a
-   reason. Browsing should work. Windows Settings should show `9.9.9.9` for your connection
-   with DNS over HTTPS on.
-d. **Use Quad9 again.** Approve. The message should say your connections were already set
-   to Quad9 and nothing was changed.
-e. **Restore previous settings.** Approve. The message should say your previous settings
-   were put back. The state and Windows Settings should be as they were before step c.
-f. **Restore again.** Approve. The message should say there are no previous settings to put
-   back.
-g. **Automatic DNS and back.** Choose `Use Quad9` and approve. Then choose `Use automatic
-   DNS`: a dialog should ask you to confirm; confirm and approve. The state should become
-   `DNS Not Secured`. Then choose `Restore previous settings` and approve: you should be
-   back on Quad9, `DNS Secured`.
-Step h: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step i: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step j: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-k. **Exit with the checkbox on.** With Quad9 set and `Keep my DNS settings when DNS
-   Guardian is closed` ticked (the default), right-click the tray icon and choose Exit.
-   The app should end without a question, and Windows Settings should still show
-   Quad9's servers. Start the app again: no offer should appear.
-l. **Exit with the checkbox off: "Don't exit".** Untick the checkbox. Choose Exit from the
-   tray. A dialog should ask "Go back to automatic DNS before exiting?" with three choices.
-   Choose `Don't exit`. The app should keep running and nothing should change.
-m. **"No, just exit".** Choose Exit again and then `No, just exit`. The app
-   should end, with Quad9 still set. Start the app: no offer should appear, because
-   Quad9 is still in use.
-n. **"Yes, go back", then the offer at start.** Choose Exit and then
-   `Yes, go back`. Approve the Windows prompt. After roughly 10 seconds the app
-   should end. Windows Settings should show automatic DNS. Start the app again: the state
-   should be `DNS Not Secured`, nothing should have been changed, and a bar near the top
-   should offer to set Quad9 again. Choose it and approve: Quad9 should be set again.
-o. **Closing the offer.** Repeat the exit of step n, start the app, and close the offer
-   bar with its X. It should not come back until the app is started again.
-p. **Back to the default.** Tick the checkbox again and choose Exit: no question.
-q. **Finish where you want to stay.** Leave Quad9 on, or use `Use automatic DNS` to
-   return to your router's DNS. Either is fine. With the checkbox ticked, the setting
-   stays when the app is closed and if you uninstall DNS Guardian.
-
-Also worth a look while you do this: is every message understandable without knowing what
-DNS is? Copy any sentence you would change.
-
-Optional and more involved. These two have not been tested on any machine, and must be
-before a public release, but they are not needed to accept this milestone:
-
-- **Windows Administrator Protection.** Turn it on (Windows Security > Account protection,
-  on Windows versions that have it; it needs a restart), then repeat steps a, c and e.
-- **Standard account.** Sign in to a Windows account that is not an administrator, install
-  the package there, and repeat steps a, c and e, entering an administrator's name and
-  password at the prompt.
-
-Not possible to check by hand without special equipment: the automatic rollback when
-Windows loses Internet access after a change. It is covered by automated tests against a
-simulated system only.
-
-Known limitations: with
-the checkbox off, nothing is asked and nothing changes when the app is ended by a crash,
-by Windows, or by shutting down the PC; a DNS server set for one Wi-Fi network in Windows Settings may override
-what the app sets, which the app then reports; no notifications in this build (added in Milestone 6); no
-organization or VPN checks before a change in this build (added in Milestone 7), so do not
-use `Use Quad9` on a work PC that needs its company DNS.
-
-## Milestone 6 monitoring build
-
-This build notices changes of DNS settings while it runs and between runs. It adds
-notifications, the `Recent DNS changes` list, and under `Settings` the checkbox `Notify me
-when DNS protection changes` with a `Show a test notification` button. It never puts a
-setting back by itself: it reports.
-
-Before you start:
-
-- **Install the package built by CI.** Run the Milestone 5 round first if you have not yet;
-  this round uses `Use Quad9`.
-- Be on your normal home Wi-Fi or Ethernet, with **no VPN connected**, and with Windows Do
-  Not Disturb off.
-- "Windows Settings" below means Settings > Network & internet > your connection > DNS
-  server assignment > Edit. Choosing `Automatic (DHCP)` there and saving is the change
-  "made outside DNS Guardian" these steps use.
-- Keep DNS Guardian running in the notification area unless a step says to exit.
-- Start with DNS on automatic: if a provider is set, choose `Use automatic DNS` first.
-
-One round of checks:
-
-a. **Test notification.** Open `Settings` and choose `Show a test notification`. A
-   notification titled "DNS Guardian test notification" should appear. Close the DNS
-   Guardian window, choose the button again first if the notification has gone, and select
-   the notification: the window should open.
-b. **Your own change is not announced.** Open `Change DNS`, choose `Use Quad9` and approve.
-   The state should become `DNS Secured`. No notification should appear. Open `Recent DNS
-   changes`: the newest entry should describe your connection changing to Quad9 and end
-   with "Changed by DNS Guardian, at your request."
-c. **A change made outside DNS Guardian is announced once.** In Windows Settings set DNS
-   back to `Automatic (DHCP)` and save. Within about four seconds one notification titled
-   "DNS Not Secured" should appear, naming your connection. The tray icon and the window
-   should show `DNS Not Secured`. `Recent DNS changes` should have a new entry that ends
-   with "What made this change is not known. Windows does not tell apps which program
-   changes DNS settings." and names no program.
-d. **Nothing is put back.** Wait a minute, and choose `Verify now` a few times. Windows
-   Settings should still show automatic DNS, the state should still be `DNS Not Secured`,
-   and no second notification should appear.
-e. **Secured again.** Choose `Use Quad9` and approve. No notification (it is your own
-   change). The state should be `DNS Secured`.
-f. **Losing the connection is not a security event.** Turn Wi-Fi off, or unplug the cable,
-   wait until the state shows `No Internet`, and reconnect. The state should return to `DNS
-   Secured`. No notification should appear at any point. (If you have both Wi-Fi and
-   Ethernet and the other one takes over with ordinary DNS, a "DNS Not Secured"
-   notification is correct.)
-g. **A change made while DNS Guardian is closed.** Choose Exit from the tray icon. In
-   Windows Settings set DNS to `Automatic (DHCP)` and save. Start DNS Guardian. Shortly
-   after it starts, one "DNS Not Secured" notification should appear, and `Recent DNS
-   changes` should have a new entry of unknown origin. Nothing should have been changed
-   back.
-h. **Notifications off.** Choose `Use Quad9` and approve. Under `Settings` untick `Notify me
-   when DNS protection changes`. In Windows Settings set DNS to `Automatic (DHCP)` again.
-   No notification should appear, but the tray icon should change to `DNS Not Secured`
-   within about four seconds and `Recent DNS changes` should have a new entry. `Show a test
-   notification` should still show one. Tick the checkbox again.
-i. **Clear the list.** Under `Recent DNS changes` choose `Clear this list`. The list should
-   say no changes have been seen yet, and the button should be disabled. Make one more
-   change (for example `Use Quad9`): it should appear as the only entry.
-j. **Finish where you want to stay.** Leave Quad9 on, or use `Use automatic DNS`.
-
-Also worth a look: is each notification and each history entry understandable without
-knowing what DNS is? Copy any sentence you would change.
-
-Optional:
-
-- **Sleep and wake.** Put the PC to sleep for a minute and wake it. A few seconds later
-  `Last checked` in the window should show a new time, and under `Diagnostics` the last
-  check should read "made because the PC woke from sleep" or "made because Windows reported
-  a network change" (whichever signal arrived first). No notification should appear if the
-  state is the same as before.
-- **Recovery is announced.** With DNS on `Automatic (DHCP)`, set Quad9 with DNS over HTTPS
-  on in Windows Settings by hand. A brief notification should say DNS is now secured.
-
-Could not be tested automatically, so these steps are the first time they run: the
-notification as Windows shows it; selecting it; a real change of DNS settings being
-noticed while the app runs and at the next start; waking from sleep; the `Recent DNS
-changes` list and the new settings in the window.
-
-Known limitations: DNS Guardian must be running to notice a change as it happens, so turn
-on `Start with Windows` if you want that after every sign-in; a notification appears one to
-four seconds after a change (two to ten in builds before 0.1.1049.0); in builds before Milestone 9 a notification is
-gone after a few seconds and is not kept in the Windows notification center (changed in
-Milestone 9, step g5 there); Windows does not say which
-program changed DNS, so changes DNS Guardian did not make are "not known" unless the
-network supplied the servers; the first check ever made on a PC is not announced; no
-organization or VPN checks before a change in this build (added in Milestone 7), so do not
-use `Use Quad9` on a work PC that needs its company DNS.
-
-## Milestone 7 organization and VPN build
-
-This build looks for signs that an organization or a VPN may need your DNS left as it is,
-shows them, and asks you to confirm before it sets a provider when it finds any. It never
-blocks you and never changes anything by itself.
-
-Install as for Milestone 1. All checks are in the one list below.
-
-a. **The page matches the PC.** Under `Organization or VPN` on the main page, read the
-   text. On a personal PC with no VPN it should say no sign was found. Open `Diagnostics`,
-   `Signs of an organization`: domain, Microsoft Entra ID and device management should
-   match what you know about this PC. Report any line that is wrong.
-b. **No signs, no extra question.** If step a showed no sign: open `Change DNS` and choose
-   `Use Quad9`. The Windows approval prompt should appear straight away, with no DNS
-   Guardian question before it. (You may decline the Windows prompt.)
-c. **A sign, a question.** Connect a VPN, or use a PC that shows a sign in step a. Choose
-   `Verify now`; `Organization or VPN` should now list the sign. Choose `Use Quad9`. A
-   dialog titled `Change DNS to Quad9 on this PC?` should explain the risk and list what
-   was found, with `Cancel` highlighted as the default.
-d. **Cancel changes nothing.** Choose `Cancel`. No Windows prompt should appear, the result
-   text should say `Nothing was changed.`, and the DNS servers shown should be as before.
-e. **Change anyway proceeds.** Choose `Use Quad9` again, then `Change anyway`. The
-   Windows approval prompt should appear, and the change should then go as in Milestone 5.
-f. **Going back is never questioned.** With the sign still present, choose `Restore
-   previous settings`, and later `Use automatic DNS`. Neither should show the organization
-   or VPN dialog. (`Use automatic DNS` still shows its own short confirmation.)
-Step g: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-h. **Wording.** Does the text read as advice, without calling your VPN or its DNS unsafe?
-   Copy any sentence you would change.
-
-Could not be tested automatically or on real hardware: a domain-joined, Entra-joined or
-Intune-enrolled PC; DNS settings made by Group Policy; the dialog itself. If you have
-access to a work PC, step a there is the most useful check, but do not change its DNS
-without your IT support's agreement.
-
-Known limitations: the question is advice, and you can always choose to go on; a VPN or
-virtual adapter with its own DNS servers (Hyper-V and WSL can create one) causes the
-question every time; a VPN that directs DNS without its own adapter or rules is not found;
-DNS suffixes and private DNS server addresses are deliberately not treated as signs; split
-DNS is outside this version.
-
-## Milestone 8 well-known providers build
-
-**Since owner decision 80 (2026-12-07) DNS Guardian sets Quad9 only.** The `Add a
-provider` form, which this build filled in for well-known providers, was removed. Steps i
-and j are left. Well-known providers are still named in the status when Windows is set to
-them (Milestone 9, steps g3, g4 and o).
-
-One short round. Step j changes DNS.
-
-Step a: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step b: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step c: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step d: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step e: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step f: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step g: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step h: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-i. Under `Change DNS`, read the text beside `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`. Expected: it is clear that the second gives up the blocking of malicious sites and nothing else.
-j. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, with `Cancel` as the default (since Milestone 9); after `Use without blocking`, the Windows prompt, then the status names `Quad9 (no malware blocking)` and stays green. `Use Quad9 (recommended)` or `Restore previous settings` takes you back.
-Step k: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-
-Not tested by hand before this round: the buttons above.
-
-## Milestone 9 release-hardening build
-
-One round. Steps a to h change nothing on the PC, except that g3 and g4 ask you to change DNS in Windows Settings yourself. Steps i to m show a Windows prompt. Steps n to p check that DNS Guardian sets Quad9 only (owner decision 80).
-
-Keyboard and layout
-
-a. Start DNS Guardian and look at the taskbar button and Alt+Tab. Expected: the title names the state, for example `DNS Guardian - DNS Secured`.
-b. Without the mouse, press Tab through the whole window and open each section with Space or Enter. Expected: every button and field can be reached, the focus rectangle is always visible, and nothing traps the focus.
-c. Make the window as narrow and as short as it goes. Expected: it stops at about 420 by 400, and nothing is cut off sideways.
-d. In Windows Settings, Accessibility, Text size, set 200% or more and look at the window and at one dialog (`Use automatic DNS`, then `Cancel`). Expected: text wraps, and the dialog's buttons are readable. Set the text size back.
-e. Turn on a contrast theme (Settings, Accessibility, Contrast themes). Expected: all text, the state bar and the focus rectangle remain visible. Turn it off again.
-f. Right-click the tray icon. Expected: `Open DNS Guardian` in bold and `Exit`; with the menu open, the O and X keys choose them. The icon is sharp.
-g. Under `Settings`, choose `Exit DNS Guardian`, then `Don't exit`. Expected: the same question as Exit in the tray menu, and the app keeps running.
-
-Who answers your lookups (status line)
-
-g2. With Windows on automatic DNS (choose `Use automatic DNS` if it is not), read the status. Expected: `DNS Not Secured`, and in the status text: "Your DNS settings point to <address> on your local network. That is usually your router, which passes your lookups on to a DNS service chosen by your Internet provider or by whoever set up the network." No provider is named that DNS Guardian cannot know.
-g3. In Windows Settings, set the connection's DNS by hand to `8.8.8.8` with DNS over HTTPS off, and choose `Verify now`. Expected: `DNS Not Secured`, and "Your DNS settings point to Google Public DNS." Then set `208.67.222.222` the same way. Expected: "Your DNS settings point to 208.67.222.222, which DNS Guardian does not recognize. That does not mean it is unsafe: DNS Guardian only knows a few providers by name."
-g4. In Windows Settings, set DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on (automatic template), and choose `Verify now`. Expected: `DNS Secured`, "provided by Cloudflare", followed by "Cloudflare was not set by DNS Guardian, which sets only Quad9." Set DNS back to automatic in Windows Settings when done. (Step o repeats this with fallback switched off explicitly.)
-
-Notifications that stay
-
-g5. Under `Settings`, choose `Show a test notification`. Expected: a notification with the button `Open DNS Guardian`. Let it leave the screen without touching it, then open the Windows notification center (Win+N). Expected: the notification is listed there under DNS Guardian. Close the DNS Guardian window (the app stays in the tray) and select the notification in the list. Expected: the window opens. Show another test notification, exit DNS Guardian from the tray menu, and select that notification in the list. Expected: DNS Guardian starts and shows its window, with no Windows approval prompt and no change to DNS.
-
-Screen reader
-
-h. Start Narrator (Ctrl+Win+Enter) and choose `Verify now`. Expected: Narrator says the state when it changes, not on every check. Move by heading (H): `Signs of an organization`, the two Quad9 services under `DNS providers` and the other sub-headings are found. Stop Narrator.
-
-Changes (Windows prompt)
-
-i. Choose `Use Quad9 without malware blocking`. Expected: a dialog that says what you lose, `Cancel` as the default. Choose `Cancel`: nothing happens and no Windows prompt appears.
-Step j: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step k: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step k2: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step k2b: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step k3: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step k4: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step l: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-Step l2: removed with owner decision 80 (DNS Guardian sets Quad9 only).
-l3. With `Keep my DNS settings when DNS Guardian is closed` unticked: choose `Use Quad9 (recommended)`, then `Use automatic DNS`, then `Restore previous settings` (Quad9 is back). Choose Exit. Expected: the question "Go back to automatic DNS before exiting?", as after `Use Quad9 (recommended)`. Choose `Don't exit`.
-l4. Exit DNS Guardian (tray menu, `Exit`; answer `No, just exit` if asked). Open Event Viewer, `Windows Logs`, `Application`. Expected: no `Application Error` entry for `DnsGuardian.App.exe` at the time of the exit. Start DNS Guardian again.
-l5. Tab through the whole window once more. Expected: after the last control the focus goes back to the first; there is no stop at which nothing shows the focus.
-m. Start a change with the keyboard (Tab to `Use Quad9 (recommended)`, Enter) and complete it. Expected: progress is shown under `Change DNS`, starting with "Waiting for your approval in the Windows prompt. After a change, DNS Guardian watches your connection for up to half a minute before it reports the result.", and afterwards the focus is back on the button you pressed.
-
-Quad9 only (owner decision 80)
-
-n. Open `DNS providers`. Expected: the text "DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. If you prefer another provider, set it in Windows Settings (Network & internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it." Below it, exactly two entries: `Quad9` and `Quad9 (no malware blocking)`, each with its description, DNS servers and DNS over HTTPS address. There is no form, no `Add provider` button, no `Remove` button and no `Forget confirmed providers` button. Open `Change DNS`. Expected: the only buttons that set a provider are `Use Quad9 (recommended)` and `Use Quad9 without malware blocking`; there is no `Use <other name>` button.
-o. In Windows Settings, set the connection's DNS by hand to `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on and fallback to plaintext off, and choose `Verify now`. Expected: `DNS Secured`, "provided by Cloudflare", and the status includes exactly "Cloudflare was not set by DNS Guardian, which sets only Quad9." The state bar is green, as for Quad9: another provider is not reported as less safe. Set DNS back to what it was in Windows Settings when done.
-q. **Faster reaction (decision 81).** With `Use Quad9` in effect, keep the DNS Guardian window visible and in Windows Settings set DNS to `Automatic (DHCP)` and save. Expected: the window and the tray icon change to `DNS Not Secured` within about a second; exactly one notification follows within about four seconds; `Recent DNS changes` gets exactly one new entry. Then set Quad9 by hand in Windows Settings with DNS over HTTPS on (manual template `https://dns.quad9.net/dns-query`, fallback off) and save. Expected: exactly one notification, "DNS Secured", and no "DNS Not Secured" notification in between, even if the window shows `DNS Not Secured` for a moment; one new history entry. Repeat by switching between two networks if you can: at most one notification per switch.
-p. Only on a PC where an earlier build was used to add a provider of your own: install this build over it and start DNS Guardian. Expected: it starts normally, `DNS providers` lists only the two Quad9 services, and Windows Settings shows the same DNS servers as before the update. The files left by the earlier build are ignored. If the provider you last set with the earlier build was one you added, and `Keep my DNS settings when DNS Guardian is closed` is unticked: go back to automatic DNS, exit and start again. Expected: no bar offers to set that provider again.
-
-Not tested by hand before this round: everything above. Tested only by reading the running window through Windows' accessibility interface: that build 0.1.1031.0 starts and shows the state.
-
-Not built in this milestone, and why: visual polish beyond the plain layout; `Support this project` (needs the owner's link); testing with Windows Administrator Protection and a standard user account (needs a second account and a person at the prompts).
+This is the checklist for DNS Guardian as it is now: one list per page, then the lists for what crosses pages (the notification area, notifications, changing DNS, ending the app). Every step says what the app does today. No step replaces another; when the app changes, the step is rewritten in place and `docs/product-decisions.md` says why.
+
+The lists that grew up to build 0.1.1190.0, milestone by milestone, are in this file's history (commit `f190202` and before). The table at the end says where their steps went.
+
+## How to read a step
+
+Each step has a name (`HOME-3`), the marks for what it needs, what to do, and what is expected. A hand-off names the steps to run.
+
+| Mark | The step needs |
+|---|---|
+| `VPN` | A VPN on the guest: the WireGuard tunnel that Windows asks first, or Tailscale where the step says so |
+| `DNS policy` | A sign of an organization or a name-resolution rule on the guest: a DNS Client policy set in the Local Group Policy Editor, or a rule added by command. Never on a PC in use |
+| `Display` | A change of Text size, contrast theme, light or dark mode, display scale, or Windows' animation effects |
+| `Network change` | The guest's network, or its DNS settings, changed from outside the app: Windows Settings, the adapter, the cable, the router |
+| `Narrator` | Narrator running |
+| `Changes DNS` | A Windows prompt is approved and the app changes DNS. Guests only |
+
+A step with no mark needs only the app. "Windows Settings" in a step means Settings, Network & internet, the connection, DNS server assignment, Edit. "The smallest window" is the window dragged as small as it goes. "The guest's own connection" is its Wi-Fi or Ethernet connection.
+
+## Before a run
+
+- **Packages come from CI only.** A package built on the developer's PC holds a helper that refuses to change DNS. Check the zip's SHA-256 against GitHub's digest and against the hand-off.
+- **Install the way the package's `README.txt` says**: from an ordinary PowerShell window, with the install script. Do not double-click the `.msix`.
+- **Write down the DNS settings before the run** (`Get-DnsClientServerAddress`) and compare at the end of every list that does not carry `Changes DNS`: the app must not have changed anything, and no Windows prompt may have appeared.
+- **After each list, read the Application log** for records that name DnsGuardian: "Application Error" (1000), Windows Error Reporting (1001), "Application Hang" (1002). None is expected.
+- **For a failure, copy the text the app shows.** All of it can be selected. Plain language is part of what is tested: copy any sentence a person who does not know what DNS is would not understand.
+
+## Home
+
+The first page. Since decision 171 it is one card: the state's mark centered above the state and its sentence, the path, the action (`Use Quad9` or `Use Windows Defaults`) with its reason in one line, and under a hairline when DNS was checked and the latest change; above it at most one card from the app (result, organization, introduction); under it one line of links, `DNS options` and `Preferences`. `About` is on Preferences. After a kept change the result is one line with `Restore previous settings`, and its other sentences are the first paragraph of Details. The steps HOME-1 to HOME-17 and PATH-1 below are written for the layout before decision 171 (header, then a card for the action above the path, then three cards): read their words about order, the tag `Recommended`, the action's title and the cards `DNS options` and `About` against this paragraph, until the acceptance session rewrites them in place.
+
+**HOME-1. First start.** On a guest where DNS Guardian never ran, on automatic DNS: start it from the Start menu. Expected: the orange open lock at the upper left (64 units); `DNS Not Secured`; the sentence of HOME-3; nothing else in the header. Then the card "Encrypt your lookups with Quad9" (HOME-6), and no introduction beside it (HOME-2); the card with the path (PATH-1), and in the same card, under a hairline and centered, "Checked today at <time>" with the `Check again` icon directly after it, and under that "No changes seen yet", a middle dot, a space and the link `History`; `DNS options`, "Choose between Quad9's non-blocking vs protective service or revert to Windows default/DHCP assigned DNS."; `Preferences`, "Start with Windows, Notifications, Technical details"; `About`, "Version, publisher and third-party licenses". The window fits Home exactly (NAV-9). No control has the keyboard focus (HOME-11). Nothing was changed and no Windows prompt appeared.
+
+**HOME-2. The introduction, and Start with Windows.** The introduction is the card "DNS Guardian checks how Windows is set up to look up website names. It changes no DNS setting unless you ask. It starts with Windows; you can turn that off in Preferences." with an X. It is shown the first time Home has no action to offer: at the first start in `DNS Secured`; on a guest that starts in `DNS Not Secured`, after Quad9 is set and its result card is closed, or at the first start after that. It never stands beside a card with `Use Quad9` or `Use Windows Defaults`, not while a change runs, and not for a moment at a start before the first reading; exit before it was shown and start again: it still waits. Close it with its X, exit and start again: it does not return. There is no card "Start with Windows?" on Home, in any state. On a guest where the app never ran, after the first start: on Preferences the switch `Start with Windows` is On, and Windows lists DNS Guardian as On under Settings, Apps, Startup; sign out and in: the app is in the notification area without its window. Turn the switch off, exit and start the app again: it is still off, and stays off after an update to a newer build. Where Windows does not allow it (DNS Guardian turned off under Task Manager, Startup apps, before the first start) the switch is off and Preferences says so in its usual words; the app does not turn it on.
+
+**HOME-3. The state and its sentence.** `Network change` Set each in Windows Settings and read Home without choosing anything. Expected, the sentence under the state, each ending with a full stop:
+- `DNS Secured`: "Lookups go to Quad9, encrypted." With an encrypted server not known by name: "Lookups go to an unrecognized DNS service, encrypted." With a VPN that has its own DNS and is not asked first: the same, then "A VPN or virtual network also uses its own DNS."
+- `DNS Partly Secured` (fallback to plaintext on): "Encrypted, but Windows may fall back."
+- `DNS Not Secured`, behind a router with nothing known beyond it, or with another service answering: "Lookups leave this PC without encryption. Whoever runs this network, and possibly your Internet provider, can see which websites you look up." Behind a router that passes lookups to Quad9 encrypted, after the test has answered, and while Quad9 is being asked: "… Whoever runs this network can see which websites you look up." With a provider set by hand without encryption: "… Whoever runs this network, and your Internet provider, can see which websites you look up." On a PC an organization appears to run, with a server on its network: only "Lookups leave this PC without encryption."
+- `No Internet`: "DNS Guardian waits for Internet access, then checks again by itself."
+- `DNS via VPN`: "Windows asks a VPN first for your lookups." (`VPN`)
+- `DNS via Rule`: "A rule sends every lookup elsewhere first." (`DNS policy`)
+
+**HOME-4. Four settings made by hand.** `Network change` In Windows Settings set the connection's IPv4 DNS and choose `Check again` after each. (1) `9.9.9.9` and `149.112.112.112`, DNS over HTTPS on, fallback off: teal closed lock, `DNS Secured`, no card with `Use Quad9`. (2) The same with fallback on: amber lock with "!", `DNS Partly Secured`, the card "Require encryption with Quad9" (HOME-6). (3) `8.8.8.8` with DNS over HTTPS off: orange open lock, `DNS Not Secured`, the card with "Replaces Google Public DNS with Quad9, with encryption required. …". (4) `1.1.1.1` and `1.0.0.1` with DNS over HTTPS on and fallback off: `DNS Secured`, "Lookups go to Cloudflare, encrypted.", no card with `Use Quad9`: another provider is not shown as less safe. The mark is at the same place in all four. Set DNS back to automatic.
+
+**HOME-5. No Internet.** `Network change` Put the guest on a network without Internet access with the adapter still connected (a private virtual switch); do not unplug, since an unplugged adapter is no connection. Expected: the grey lock with a cross, `No Internet`, its sentence, and no alarm in the wording. With DNS servers set by hand on the connection: the card "Use this network's own DNS", "If the sign-in page will not open, Use Windows Defaults takes DNS servers from this network. Windows asks for your approval first.", with the ordinary button `Use Windows Defaults`; on automatic DNS, no such card. Reconnect: the state returns by itself. With every adapter off: a card `Details` stands where the card with the path was, and opens Details.
+
+**HOME-6. The card with `Use Quad9`.** `Network change` Expected directly under the header, above any card from the app and above the path:
+- `DNS Not Secured`: accent border, "Encrypt your lookups with Quad9", the tag `Recommended`, "A free DNS service run by a non-profit. Windows asks you first, and you can undo it.", and the filled button `Use Quad9` with the shield. With a provider set by hand without encryption the description is "Replaces <provider> with Quad9, with encryption required. Windows asks you first, and you can undo it."
+- Behind a router that already passes lookups to Quad9 encrypted, after the test: "Set Quad9 on this PC too", "Quad9 already answers through your router. Set here too, it stays if the router changes, and lookups leave this PC encrypted."
+- `DNS Partly Secured`: "Require encryption with Quad9", `Recommended`, "Sets Quad9 again with encryption required, which turns the unencrypted fallback off." (or "Replaces <provider> with Quad9, …") and "Windows asks you first, and you can undo it."
+- `DNS Secured`: no card.
+- While a change runs the card is not shown and the progress stands under the header's text. After a change that was put back, the card stays away until the result card is closed.
+`Use Quad9` is the only filled button in the window. Every button that leads to the Windows prompt has a shield before its label: Windows' own colored shield (blue and yellow), sharp at every Text size and display scale, also in a contrast theme, where it stays colored. The confirming button of the three questions that lead to the prompt (`Use without blocking`, `Use Windows Defaults`, `Change anyway`) has it too; `Cancel` and the other questions' buttons do not. Narrator reads each button by its name alone, never the shield.
+
+**HOME-7. The card when the change is confirmed first.** `DNS policy` or `VPN` With a work or school account, a VPN connected, or a name-resolution rule for some names, in `DNS Not Secured`. Expected: the card of HOME-6 without the tag and without the accent border, and `Use Quad9` as an ordinary button. No card "A VPN, a work account or DNS rules were found" is on Home. Pressing the button asks first (CHG-9). After a rule is added and removed again by command, the tag, the border and the filled button come back by themselves, without `Check again`. A rule Windows makes for its own use (its name starts with `DNS_RESILIENCY_`; a stand-in under that name will do) does not count: the card keeps its tag and the button goes straight to the Windows prompt.
+
+**HOME-8. The card in `DNS via VPN` and `DNS via Rule`.** `VPN`, `DNS policy` With a VPN asked first and the guest's own connection on the router's DNS. Expected: no card under the header; after the path, a card "<connection> is asked second, without encryption", "You can set Quad9 on it. The VPN is still asked first. Windows asks you first, and you can undo it.", no tag, an ordinary button. With a rule for every name in the VPN's place: "<connection> is set without encryption" and "… The rule is still asked first. …". With Quad9 set on the guest's own connection: no card.
+
+**HOME-9. An organization.** `DNS policy` In the Local Group Policy Editor, Computer Configuration, Administrative Templates, Network, DNS Client, enable "DNS suffix search list" with a made-up suffix such as `example.test`, then `Check again`; set it back to "Not configured" afterwards. Expected, in every state: a card "An organization appears to run this PC", "It may need this PC's DNS left as it is. Ask your IT administrator before changing it.", with the link `See what was found`, which opens Technical details ("Home > Technical details"), where the signs are listed. `Use Quad9` is an ordinary button and asks first. With only a VPN, a work account or rules made on the PC there is no such card.
+
+**HOME-10. The line of the latest change.** `Network change`, `Changes DNS` Expected after each kind of change: "Last change today <time>, by DNS Guardian"; "…, put back by DNS Guardian"; "…, not kept by DNS Guardian" (CHG-15); "…, <connection> first seen"; "…, <connection>, switched to automatic on this PC, outside DNS Guardian"; "…, <connection>, set on this PC, outside DNS Guardian"; "…, <connection>, encryption setting changed on this PC, outside DNS Guardian"; "…, <connection>, changed by the network"; after one hand-set provider replaced another, "…, <connection>, outside DNS Guardian" (without "changed on this PC"); after a rule for some names came or went, "…, Name-resolution rules, how it changed is not known". No reason and no button stand in the header.
+
+**HOME-11. No control has the focus when Home is shown.** Each in turn, and for a return from a page once in the minute "Checked today at" shows and once in another (a start and a reopen make a new check, so they always fall in the minute shown): start the app by a click and by keys; open Details and come back with a click on Back and with Backspace; the same from History (opened with its link), Preferences and About; close the window and open it from the notification area; close the introduction with its X by Enter; close a result card with its X by Enter and by a click. Expected after each, at once and 4 seconds later: the element with the focus is the page's scroll viewer, a pane named "Dashboard"; no focus rectangle anywhere; no focus event names `Check again`, the card with the path or any other control, not for a moment; Enter and Space do nothing; the arrow keys scroll Home where it is longer than the window. On every other page the same element has no name, and on Home it has none while a control has the focus (Tab to `History` and read it: no name). Nothing on screen says "Dashboard".
+
+**HOME-12. Tab on Home.** The first Tab goes to Home's first control, with its rectangle: `Use Quad9` where its card stands above the path, otherwise the control of a card from the app, otherwise the card with the path. Shift+Tab in its place goes to Home's last control, `About`. The order: `Use Quad9` in its card when shown, the controls of a card from the app when one is shown (its button or link, then its X), the card with the path, `Check again`, `History`, `DNS options`, `Preferences`, `About`. In `DNS via VPN` and `DNS via Rule` the card with `Use Quad9` comes after `History`. Tab from `About` goes straight to Home's first control, never to the page. Tab right round, three times each way: every control is reached once, the focus never stops on the page or on something that is not drawn, and the rectangle is always visible. Alt+C chooses `Check again` wherever the focus is; Alt+U chooses `Use Quad9` when shown (cancel the prompt). No tooltip opens when the focus arrives on `Check again` or on a card's X: those tooltips show under the pointer only.
+
+**HOME-13. The focus stays where a person put it.** `Network change` Tab to the card with the path, to `Preferences` and to `History` in turn, and each time cause a new reading without touching the app: change DNS in Windows Settings, connect or disconnect a VPN, or wait for the reading after a network change. Expected: the focus is on the same control before and after, with its rectangle, and Narrator is not moved; the control itself moves with its card when a card above it comes or goes. The first reading after a start counts too. Tab to `History`, switch to another window and back: the focus is on `History`; the same with `Check again`. Press `Check again` with Enter, with a click and with Alt+C, in a new minute: the focus stays on it, and nothing is said but a change of state. A click on an empty part of Home with the focus on `History` (the left margin, under the last card, and at the right just beside the cards; the outer 12 units at the right edge are the scroll bar's strip, where a click is the scroll bar's and the focus stays): no control has the focus afterwards and no rectangle is drawn; the page has it, named "Dashboard", and the next Tab goes to Home's first control. The same on Details, where the page has no name. Accepted and not a fault: after a click on the title bar to come back to the window nothing has the focus, and the next Tab starts at Home's first control.
+
+**HOME-14. When a card goes.** `Changes DNS`, `DNS policy` After `Use Quad9` and after `Use Windows Defaults`, close the result card with its X by Enter and by a click. Expected: the page has the focus, no rectangle, and no focus event names the card with the path. With the focus on the link of the card "An organization appears to run this PC", remove the policy: the page has the focus when the card goes, also when the app is behind another window at that moment (bring it to the front and look: no rectangle; the next Tab goes to Home's first control). Cancel the organization's question: the focus is back on `Use Quad9`.
+
+**HOME-15. The link `History`.** Expected, in the card with the path, after the latest change: a middle dot, a space, the link, in the small line's size; a visible rectangle around the word only when Tab reaches it; Enter opens History. A click 3 and 100 units right of the word, and under it, does nothing. With a latest change too long for one line (set a connection to automatic DNS in Windows Settings: "…, switched to automatic on this PC, outside DNS Guardian"), each line is centered, and `History` follows the dot on the last line. No tooltip appears over the line. `Narrator` It is named "History", a link, and the text before it is not part of its name; Narrator key + Right onto it and Enter opens History; scan mode Down says the line of the latest change once, ending with the dot and without "History", and then "link, History". The focus rectangle does not touch the middle dot.
+
+**HOME-16. Narrator on Home.** `Narrator` Expected: at a start and at a reopen, the window's title and then "Dashboard" ("Dashboard, pane" is expected; write down the words as heard); on each return to Home, "Home" and then "Dashboard". Tab from there reads Home's first control (HOME-12). The state is a heading and is spoken with its sentence when it changes, not on every check. The marks are not read. A card is read as its title, its control and its description: "DNS options, button, Choose between …". The button `Use Quad9` is named "Use Quad9" and its help text is its card's title and description; the card's title is a heading. The X of a card is "Close this introduction", or `Close` on a result card. "Dashboard" is said only where the page itself takes or has the focus: with a control of Home focused, Alt+Tab away and back says the window's title and then the control ("… window, Check again, button"), with no "Dashboard pane" before it; with the page focused, "… window, Dashboard, pane". It is never said when the focus moves between controls of Home. Write down any other place it is heard.
+
+**HOME-17. Home in other sizes and themes.** `Display` In the smallest window, and at Text size 200%, at display scale 100%, 125% and 150%: the state wraps; in the card with the path each of the two small lines is centered and wraps as text, the last change always starts a line of its own, `History` is whole and never alone at the start of a line, `Check again` is in view beside its line; a card's button stands under its text at the left; nothing is cut off or covers another. `Check again` is on the middle of its line's letters at every Text size. At Text size 200% in the window the app sizes for itself the card with `Use Quad9` keeps its button at the right. Home scrolls as one column when it does not fit, and is at its top with the state's name in view after Backspace, a click on Back and a reopen. In light, dark and a contrast theme the mark is sharp at 100% and 150%; in a contrast theme every card has the same frame, the card with the path included, and Windows' colors apply; under `History` nothing else is drawn. A display scale of 150% needs a screen that offers it (1920x1080 or more). With a grey and with an orange accent color set in Windows, the app's accent is still the brand teal: the filled button, links (teal and underlined), switches and the progress ring.
+
+## The card with the path (on Home)
+
+One card in three parts: a drawing of where a lookup goes, one row per path, with at most a few short sentences under a hairline, which opens Details; then, under a second hairline and centered, "Checked today at <time>" with `Check again`; and under that the latest change with the link `History` (HOME-10, HOME-15).
+
+**PATH-1. Behind a router, on automatic DNS.** Expected: one row with three parts and no numbers: the Wi-Fi or Ethernet icon with the connection's name; the eye on a dotted orange line; a box on the network with "Your router" (not the Ethernet icon); then, once Quad9 has been asked, a question mark on a dashed line to a dashed plate with the letters DNS and "Not known". Under the hairline, centered: "Readable as far as your router. How lookups travel after that is not known." Nothing is drawn in a circle. The state at the top is `DNS Not Secured`.
+
+**PATH-2. While Quad9 is being asked.** `Network change` With the window open, change DNS in Windows Settings to a DNS server on the network and back to automatic; connect and disconnect a VPN, once slowly and once twice within ten seconds. Record Home several times a second until 5 seconds after the answer. Expected from the first reading after the change until the test answers: the first stretch as it will stay; the second a grey dashed line with a small turning ring; at the end a turning ring with "Asking Quad9…" under it, on one line and not cut off at the card's edge; under the drawing "Readable as far as your router. Asking Quad9 where lookups go from there." At no moment before the answer: "Not known", the question mark, or "and possibly your Internet provider". The row of the drawing keeps its height when the answer comes. Accepted and not a fault: where the sentence under the drawing takes a line more or less after the answer than before, the cards below move by that line, once (decision 159); say by how many pixels. How long it turns: some seconds as a rule; when two changes fall within ten seconds, at most ten seconds longer. Give the times. `Check again` on unchanged settings, eight times: the end keeps its answer, no ring and no "Asking Quad9…". With Quad9 or `1.1.1.1` set on the PC nothing turns. With the window closed to the notification area, change DNS in Windows Settings: no lookup of Quad9's test name is made; open the window: the end turns and then shows the answer.
+
+**PATH-3. A provider set on the PC.** `Changes DNS`, `Network change` After `Use Quad9`: the row keeps three parts, "Your router" in the middle, both stretches carry the lock on a solid teal line, the end is the teal closed DNS lock with "Quad9", and no sentence and no hairline stand under the drawing. The same with malware blocking turned off. With `1.1.1.1` typed into Windows Settings without encryption: both stretches carry the eye, the end is the orange open DNS lock with "Cloudflare", and "Readable from this PC all the way to Cloudflare." With fallback allowed: both stretches carry the lock with fallback, the end is the amber DNS lock with "!".
+
+**PATH-4. What the middle stop is called.** `Network change` Compare with `ipconfig /all`. A DNS server that is the default gateway: "Your router". A DNS server at a local address that is not the gateway (type another device's address): "A DNS server on your network", a different picture, and "Readable as far as the DNS server on your network. …". With no DNS server at a local-network address (a provider's servers), a connection with no gateway, or a gateway in 100.64.0.0/10: "This network". A DNS server at a local-network address decides first, whatever the gateway. Say what the guest's gateway was in each case.
+
+**PATH-5. What Quad9's test found.** `Network change` Needs a router that can be set up. Router passing lookups to Quad9 over DNS over HTTPS or TLS, PC on automatic DNS: the second stretch is a lock on a solid teal line, the end the teal closed DNS lock with "Quad9", "Readable as far as your router. Encrypted from there to Quad9."; the top mark stays the orange open lock of `DNS Not Secured`. Router with Quad9's addresses as ordinary DNS servers: the second stretch carries the eye, the end is the orange open DNS lock with "Quad9", "Readable as far as your router. Readable from there to Quad9." The mark says how the lookup travelled, not who answered. Where another service names itself, its name stands under the end mark. The time of the test and that name are in the hover text and on Details, never in the sentence.
+
+**PATH-6. A VPN that is asked first.** `VPN` Connect the WireGuard tunnel (lower interface metric than the guest's own connection). Expected: two rows divided by a hairline. Row 1: "1" in a filled circle, the VPN icon with "WireGuard Tunnel" (the device, not the adapter's name), `VPN` in a teal pill on a teal line, and at the end the DNS square (PATH-11) with "Quad9" or "Its own DNS". Row 2: "2", the guest's own connection with its three parts. Under the hairline: "Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it. Beyond it, DNS Guardian cannot see."; where the tunnel's server passed the test lookup on as plain DNS, the second sentence is "WireGuard encrypts what goes through it." and a third reads "Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at <time>." With any other VPN asked first (Tailscale as exit node): the line and pill are neutral and the sentence is "DNS Guardian cannot see inside this VPN." With two tunnels of one product: `WireGuard Tunnel "<adapter name>"` on each. The tunnel's driver is read without administrator rights: check with the app started from the Start menu. A VPN's row has no middle stop.
+
+**PATH-7. A VPN asked first, while Quad9 is being asked.** `VPN` Connect the tunnel with the window open and record Home until 5 seconds after the answer; the same with a second tunnel. Expected until the answer: the VPN's row ends in a turning ring with "Asking Quad9…", its pill unchanged, and at no moment "Its own DNS" or "Beyond it, DNS Guardian cannot see."; under the drawing "Windows asks 1 first, then 2.", "WireGuard encrypts what goes through it." (or "DNS Guardian cannot see inside this VPN."), "Asking Quad9 what lies beyond it."; row 2 as it will stay, with no ring. How long it turns, each time.
+
+**PATH-8. A VPN asked only for some names.** `VPN` Tailscale connected, not as exit node. Expected: no row for it; one row for the guest's own connection, without a number. Its card is on Details (DET-6).
+
+**PATH-9. A rule for every name.** `DNS policy` On a guest only (NOTE-9 gives the command). Expected: row 1 has "1", a filter icon with "Rule for every name", `Rule` in a pill, the DNS square with where the rule sends lookups; the guest's own connection's row has no number and its three parts; "1 comes before your connections' own DNS servers." A rule's row has no hover text.
+
+**PATH-10. Without Internet access.** `Network change` The three parts stand, both stretches are "not known", and the hover text of the middle stop says nothing about what it does.
+
+**PATH-11. The DNS square.** `VPN` or `DNS policy`, `Display` In `DNS via VPN` and `DNS via Rule` the mark at the top of Home is a square tile with rounded corners and the letters DNS cut out of it, white in dark mode and near-black in light, with no lock shape; the end of the VPN's or rule's row is the same square, smaller; so are the notification-area icon (letters made out at display scale 100%, read at 125% and 150%) and the image of the notification "DNS via VPN". Only in these two states are the top mark and the row's end the same mark. In a contrast theme both are in Windows' text color with the letters still cut out.
+
+**PATH-12. Hover text.** Rest the pointer on each picture. Behind a router: on the first icon, the connection's name, the adapter's description and "DNS servers: Provided by the network."; on the router, "IPv4: <address>" (and "IPv6: …" where Windows holds one), "Provided by the network." and "Answers these lookups and passes them on."; on the end mark, "Which DNS service answers behind this stop is not known from this PC.", or "Quad9 answered a test lookup at <time>. Its addresses are not known from this PC.", or "The DNS service named itself <name> when asked at <time>. …", never an address. With Quad9 set: on the middle stop "IPv4 default gateway: <address>" and "Passes these lookups on and cannot read them."; with a provider unencrypted, "… and can read them."; on the end, the provider's name with "IPv4: …" and "IPv6: …". `VPN` On the tunnel's icon, the device as Windows names it, "Named "<adapter>" in Windows" and "IPv4: <its DNS server>". Every address shown is also on Details. The hover text is larger at Text size 200% and in Windows' colors in a contrast theme.
+
+**PATH-13. The path is one stop for the keyboard and the pointer.** Tab reaches the path once; Enter opens Details; no picture takes the focus; a click on a picture or anywhere on the path's part of the card, down to the second hairline, opens Details and does not move the keyboard focus onto it. Under the pointer that part alone is highlighted, and the card has one frame round all three parts. Below the second hairline only `Check again` and the word `History` do anything when clicked. With every adapter off, `Details` stands in the path's place inside the same frame, and the two lines stay under it.
+
+**PATH-14. Narrator on the card.** `Narrator` It is one element, "Details: the path a lookup takes", then one sentence per row; where the row is the guest's own connection the sentence under the drawing is not read after it. Write each down as heard:
+- Router answering, nothing known beyond: "Ethernet: readable by others to your router, which answers these lookups and passes them on, then on to a DNS service that is not known."
+- Router and Quad9 found beyond it: "…, then encrypted to Quad9." or "…then readable by others to Quad9."
+- Quad9 set: "Ethernet: encrypted to your router, which passes these lookups on and cannot read them, then encrypted to Quad9."
+- Fallback allowed: "…then encrypted to Cloudflare, unless Windows falls back to unencrypted DNS."
+- A provider unencrypted: "…which passes these lookups on and can read them, then readable by others to Cloudflare."
+- While Quad9 is being asked (`Network change`): the row ends "…then on to a DNS service that is being checked.", then "Asking Quad9…"; read again after the answer, the row with what was found. The card does not speak by itself when its words change.
+- Without Internet: "Ethernet: how lookups travel is not known." and "Not checked without Internet access."
+- `VPN`: "Asked first, WireGuard Tunnel: encrypted inside the VPN to Quad9. Asked next, Ethernet: … Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at <time>."; the VPN's row ends "to its own DNS" where the test did not find Quad9, and "…to a DNS service that is being checked." with "Asking Quad9…" last while it is asked. For a VPN the app cannot vouch for: "…inside the VPN to its own DNS. … DNS Guardian cannot see inside this VPN."
+
+**PATH-15. The drawing in other sizes and themes.** `Display` At Text size 150% and 200%, without starting the app again: the icons, the marks on the lines, the end marks and the numbers are larger in step with the text, each line meets the middle of its icons, no name breaks inside a word, and "A DNS server on your network" wraps. In the smallest window, at 100%, 125% and 150%: three stops and two marks fit in every row; where the card is too narrow the drawing and its hairline are hidden and the sentence stands ("Encrypted from this PC all the way to Quad9." with Quad9 set). In a contrast theme lines, locks, plates, pills and numbers use Windows' colors and still differ by shape and line style. With Windows' animation effects off the rings of PATH-2 are still arcs and "Asking Quad9…" is whole.
+
+## DNS options
+
+Opened by its card on Home ("Home > DNS options"), by its card on Details ("Home > Details > DNS options", Back "Back to Details") and by the card "Your DNS settings stay in Windows" on Preferences ("Home > Preferences > DNS options", Back "Back to Preferences"). The steps that press a button are in "Changing DNS".
+
+**OPT-1. Neither Quad9 choice in use.** On automatic DNS. Expected from the top: "Windows asks for your approval before any change. DNS Guardian changes your active Wi-Fi and Ethernet connections only, and saves your current settings first."; a card of one row: `Quad9`, the tag `Recommended`, "Encryption required. Quad9 states that it blocks websites known to spread malware or steal passwords, and that it does not keep a record of your IP address.", and the filled button `Use Quad9`; the row `Windows default`, "DNS is assigned automatically by your network. Usually not encrypted.", with a check mark and "In use" in the accent color and the accent border; "Prefer another provider? Set it in Windows Settings. DNS Guardian still tells you whether your DNS is encrypted.", where "Set it in Windows Settings" is a link that opens Windows Settings at Network & internet and changes nothing; then `Why DNS Guardian sets only Quad9`, closed. Nothing on the page is to be opened but that. Nothing names "without malware blocking", "DNS setting", "Automatic" as a row's name, or "Use automatic DNS".
+
+**OPT-2. Why DNS Guardian sets only Quad9.** Open it. Expected three paragraphs: "DNS Guardian sets Quad9 and no other provider. Quad9 is a non-profit that states it does not keep a record of your IP address; DNS Guardian cannot check what any provider does with your lookups. DNS Guardian is not connected with Quad9."; "If you prefer another provider, set it in Windows Settings (Network & internet, your connection, DNS server assignment). DNS Guardian still tells you whether your DNS is secured and names the provider when it recognizes it."; "After it sets Quad9, DNS Guardian has Windows look up Quad9's own name once, to check that Quad9 answers, and Quad9's test name once, to say how that lookup reached Quad9. That second lookup is also made when you choose Check again, and by itself when this window is opened or a network or DNS change is seen while it is open: at most once in ten seconds, and never on a timer." Under them the section says what the two services are, in two blocks headed "Quad9" and "Quad9 (no malware blocking)". It is closed again whenever the page is shown.
+
+**OPT-3. Quad9 in use.** `Changes DNS` After `Use Quad9`. Expected: one card with the accent border and two rows. First: `Quad9`, `Recommended`, "Encryption required. Quad9 states that it does not keep a record of your IP address.", and the check mark with "In use" where the button was. Second, set in a little and parted by a quiet line: `Malware blocking`; "Quad9 states that it blocks websites known to spread malware or steal passwords. Turn it off only when it blocks a website you are sure is safe."; then, from left to right, the ordinary button `Turn off` with a shield, a check mark and "On", mark and word in the accent color. No button on the page is filled. `Windows default` has the button `Use Windows Defaults` with a shield.
+
+**OPT-4. Malware blocking off.** `Changes DNS` After `Turn off` is approved (CHG-7). Expected: the card keeps the accent border and "In use" in the first row; the second row reads "Off. Quad9 no longer blocks websites known to spread malware or steal passwords.", then the button `Turn on` with a shield, filled (the page's only filled button), then "Off" in grey with no mark. With a VPN connected or a rule made by hand, `Turn on` is an ordinary button and asks first (CHG-9).
+
+**OPT-5. Your previous settings.** `Changes DNS`, `Network change` After `Use Quad9` from automatic DNS: a row `Your previous settings`, "Automatic, from your network. Saved today at <time>", with `Restore` and a shield; from a connection that had Cloudflare set by hand, "Cloudflare, set in Windows. Saved …"; after `Use Windows Defaults` from Quad9, "Quad9. Saved …" (or "Quad9 without malware blocking. Saved …"). Clear the list on History: the row stays and reads "Saved today at <time>" only. The row is shown only after a change DNS Guardian made and kept: not on a guest where nothing was changed, not after only a declined prompt, and it goes when the DNS of the Wi-Fi or Ethernet connection is changed in Windows Settings; it stays when a VPN connects or another adapter's DNS changes.
+
+**OPT-6. A provider set in Windows.** `Network change` With Cloudflare set by hand: a last row "Cloudflare, set in Windows" with the check mark, "In use" and the accent border, and every choice above it keeps its button. `Narrator` After the setting changes within one run of the app, the group that holds "In use" has the row's present title as its name.
+
+**OPT-7. Quad9 set by hand for IPv4 only.** `Network change`, `Changes DNS` With IPv6 on and its DNS automatic, type only Quad9's two IPv4 servers in Windows Settings, DNS over HTTPS on, fallback off. Expected on a network that gives no IPv6 DNS server: `DNS Secured`; the row `Quad9` is not "In use" and has its button, which would add Quad9's IPv6 servers. On a network that gives IPv6 DNS servers: say what the state reads. With IPv6 switched off in the adapter's properties, `Use Quad9`: `DNS Secured`, the row "In use", `Your previous settings` offered. Then IPv6 on again and `Check again`: still `DNS Secured`, "In use", and `Your previous settings` still offered with its sentence; History gets a row "Quad9 → Quad9", "changed on this PC, outside DNS Guardian", which is kept as it is.
+
+**OPT-8. While a change runs.** `Changes DNS` In the seconds after approving any change: every button that changes DNS is unavailable, `Turn off` or `Turn on` among them.
+
+**OPT-9. Keyboard and Narrator.** `Narrator` Tab reaches `Turn off` (or `Turn on`) before `Use Windows Defaults`. Narrator: "Malware blocking, On" (or Off) for the group; the button as "Turn off malware blocking" (or "Turn on malware blocking") with the row's sentence; "Use Windows Defaults, button" with its row's sentence; "Restore previous settings"; "In use" for the choice in use. The mark and the value are not items of their own. The links are named by their words.
+
+**OPT-10. Sizes and themes.** `Display` In the three cases (OPT-1, OPT-3, OPT-4), in light, dark and a contrast theme, at Text size 100% and 200%, and in the smallest window: the two rows read as one card; the button and the value are whole and do not overlap; where the card is too narrow they go under the row's text, at the left; in a contrast theme the card has the frame every other card has and the mark and "On" can be read.
+
+## History
+
+Opened by the link `History` on Home ("Home > History") and by the card `History` on Details ("Home > Details > History").
+
+**HIST-1. The page.** Expected: "Changes to DNS settings seen on this PC. Settings only, never your lookups or the websites you visit."; the changes under "Today", "Yesterday", then the date; one row per change with an icon for the setting it led to (teal lock, amber lock, orange eye, or the gray information mark for a VPN or a rule), who answered before and after ("Your router → Quad9"), under it the connection and how it came about, and the time at the right; the second line on one line at the default window size; `Clear this list` under the list. With nothing seen: a sentence that no changes have been seen yet, and the button unavailable.
+
+**HIST-2. An opened row.** Expected: `From` and `To`; under each a small label `IPv4 DNS servers` with that kind's addresses, the provider in parentheses when recognized, then "· set on this PC" or "· provided by the network", and the same for `IPv6 DNS servers` when that kind has servers; then the encryption setting alone ("DNS over HTTPS required", "No encryption") and the DNS over HTTPS address when one is set. A row of a change made outside the app has `Which program`: "Not known. DNS Guardian cannot tell which program changes DNS settings." No row names a program.
+
+**HIST-3. How a change came about.** `Network change` Make each in Windows Settings with the app running and read the row's second line: Quad9 by hand to `Automatic (DHCP)`: "<connection> · switched to automatic on this PC, outside DNS Guardian"; automatic to servers by hand: "set on this PC, outside DNS Guardian"; one hand-set provider to another: "changed on this PC, outside DNS Guardian"; DNS over HTTPS or fallback changed on the same servers: "encryption setting changed on this PC, outside DNS Guardian"; another network on automatic DNS: "changed by the network"; a connection not seen before: "first seen" (headline "First seen → Your router"). Made while the app was not running: the line ends ", while DNS Guardian was not running". None says "origin unknown", rows from earlier builds included.
+
+**HIST-4. The app's own changes.** `Changes DNS` After `Use Quad9`, `Use Windows Defaults` and `Restore`: "<connection> · by DNS Guardian, at your request", and no row `Which program`. After a change that was put back: one row, "The change was undone", "<connection> · put back by DNS Guardian".
+
+**HIST-5. A VPN.** `VPN` The first time a VPN with its own DNS is seen: "First seen → Its own DNS" with the gray information mark, not the orange eye. Tailscale connected and disconnected (not as exit node): a row each time, in bold `"Tailscale" is now asked for <n> names by name-resolution rules.` (n as `Get-DnsClientNrptPolicy -Effective` counts) and `"Tailscale" is no longer asked for some names by name-resolution rules.`, under each "Tailscale · how it changed is not known"; opened, `To` reads "<n> names" or "No names" with "Sent to it by name-resolution rules. Which names is shown on Details, not kept here." No name of a rule and no DNS server address is in the row or in `dns-change-history.json`.
+
+**HIST-6. Rules for particular names.** `DNS policy` On a guest with no rule and no VPN, never a rule for every name: `Add-DnsClientNrptRule -Namespace "example.test" -NameServers "10.0.0.53"`. Expected within seconds, without `Check again`: no notification; the state stays; the top row reads "A rule on this PC now sends lookups of example.test to 10.0.0.53. DNS Guardian did not set it." over "Name-resolution rules · how it changed is not known", gray mark. Opened: "Appeared", "Names" / example.test, "DNS servers" / 10.0.0.53, "Set on this PC", and `Which program`. Remove the rule: "The rule that sent lookups of example.test to 10.0.0.53 is gone.", opened "Gone". Then: a rule with twelve names names the first three "and 9 more" and lists all twelve when opened; two rules added and one removed in one command line give one row, "2 rules for particular names appeared on this PC and 1 is gone. DNS Guardian did not set them." (two rows that say the same are right too); a rule under Windows' own label says "Set on this PC under a name Windows gives rules it makes for its own use (DNS_RESILIENCY)"; removed while the app was closed, the line ends ", while DNS Guardian was not running". A VPN's rules give only the row of HIST-5.
+
+**HIST-7. A rule for every name.** `DNS policy` After NOTE-9: three rows, one for the rule appearing, one for its servers changing and one for its going, each at the time it happened whatever notification was held back; the first with the notification's sentence in bold and "Rule for every name · how it changed is not known", opened "To 9.9.9.10" and `Which program`.
+
+**HIST-8. Narrator.** `Narrator` A row is read as one sentence, open or not: the day, the time, who answered before and after, the connection, how it came about, and "From IPv4 DNS servers: …; IPv6 DNS servers: …" with the settings. A connection first seen: "<day> <time>. Ethernet 2, first seen: Your router. IPv4 DNS servers: <address>, provided by the network, No encryption.", with no "To". A rule's closed row is read as its two lines and "The opened row lists each rule's names and DNS servers."; opened, each line by itself, `Which program` and its answer included.
+
+**HIST-9. Clearing, sizes.** `Display` `Clear this list` empties the list; the next change is its only row. At Text size 200% and in the smallest window nothing in an opened row is cut off.
+
+## Preferences
+
+Opened by its card on Home ("Home > Preferences").
+
+**PREF-1. The page.** Expected from the top: the card `Start with Windows`, "Starts in the notification area when you sign in. It only observes.", with its switch; the card `Notifications`, "Tells you when DNS stops being secured, becomes secured again, or changes provider.", with its switch and an arrow; "Good to know" with two cards: "Your DNS settings stay in Windows", "They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use Windows Defaults.", which opens DNS options, and "DNS Guardian keeps running when you close the window", "It stays in the notification area. To exit, right-click its icon there and choose Exit."; then the card `Technical details`, "Addresses, encryption settings and what stays on this PC", which opens that page. There is no "About", no Exit button and no check box. Tab goes through them in that order. Nothing in the window names the app's own page "Settings"; "Windows Settings" and "Open Windows startup settings" keep their names.
+
+**PREF-2. Start with Windows.** Turn the switch on, sign out and in: DNS Guardian is in the notification area with no window. Turn it off: it starts only when opened. Disable `DNS Guardian` under Task Manager, Startup apps, and click back on the window: the switch is off and unavailable, its description says it can only be turned back on in Task Manager or Windows Settings, and a card `Open Windows startup settings` appears and opens that page. Enable it there and click back: the switch can be used again and the card is gone.
+
+**PREF-3. Notifications.** Open the card with its arrow. Expected: "A notification is shown when DNS stops being secured, when it becomes secured again, when something other than DNS Guardian changes your DNS provider while DNS is secured or partly secured, when a VPN or virtual network starts or stops being asked first, and when one with its own DNS connects for the first time. Losing the Internet connection is not announced. DNS Guardian must be running, in the window or in the notification area, to notice a change as it happens."; and the row "Show a test notification" with the button `Show` (NOTE-1). The switch turns notifications on and off (NOTE-10). The card is closed again whenever the page is shown.
+
+**PREF-4. Narrator and sizes.** `Narrator`, `Display` A card is read as its title, its description and its control: "Notifications, on, switch". At Text size 200% in the smallest window and in a contrast theme nothing is cut off, and each switch is under its text at the left.
+
+## Details
+
+Opened by the card with the path on Home ("Home > Details").
+
+**DET-1. The page.** Expected from the top: one sentence of why ("Your router usually passes lookups to your Internet provider without encryption. This is how most home networks are set up.", or with Quad9 set "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback."); one card per connection; "These are the settings Windows holds, not proof of how each lookup travels."; three closed sections, "What this means", "What you can do", "When settings change"; the card `Checked with Quad9`; the card `DNS options`, with the words it has on Home, which opens that page ("Home > Details > DNS options", Back "Back to Details"); the card `History`, whose description is "Last change: <day> <time>, <connection>, <how it came about>." or "No changes seen yet."; and last "This explanation is written on this PC from your current settings. DNS Guardian does not send it anywhere." There is no card `Technical details`. No button on Details changes anything: the choices are on DNS options.
+
+**DET-2. A connection's card.** `Network change` Rows with the label at the left: `Internet`; `IPv4 DNS servers` and `IPv6 DNS servers`, each with its own addresses, the provider in parentheses when known, and "Set manually on this PC." or "Provided by the network." (a kind without servers has no row; a connection with no DNS server at all has one row `DNS servers`, "No DNS server reported"); `IPv4 default gateway` (and `IPv6 default gateway` where Windows holds one; none without a gateway), with the address Windows shows; `Encryption`. Check Quad9 on both kinds ("9.9.9.9 and 149.112.112.112 (Quad9). Set manually on this PC."), Cloudflare on IPv4 with Quad9 on IPv6, and IPv4 only. The gateway is read when the connections are read; one that changes by itself is shown at the next reading. With two connections of the guest's own (Ethernet on Quad9, Wi-Fi automatic): the state is the weaker one, both have a card, the one Windows prefers first; on a network that asks for a sign-in the card begins "Limited Internet access".
+
+**DET-3. The three sections.** `Network change` Open each. Expected: the first two are about the state shown ("What this means" begins "Every time you open a website or an app connects, …"); in `DNS Secured` "What you can do" says nothing needs doing, in `DNS Partly Secured` how to turn fallback off, and where the sentence about guest Wi-Fi shows it ends "…open DNS options and choose Use Windows Defaults, sign in, and check again."; "When settings change" is "DNS Guardian notices changes of DNS settings on this PC, including changes made while it was not running. It reports a change; it never undoes one by itself. DNS Guardian cannot tell which program changes DNS settings, so most changes it did not make are of unknown origin." Leave the page open and take the network away: the texts follow by themselves, and back. Go to another page and back: every section is closed again.
+
+**DET-4. Checked with Quad9.** `Network change`, `Changes DNS` The card has no button. Before a test: "DNS Guardian sends one lookup that only Quad9 answers, to see whether Quad9 answers yours and how it arrived. If Quad9 does not answer and your router is asked first, one more lookup asks the DNS service behind it to name itself." While it runs: "Asking…". After it, a result and under it "Tested today at <time>. One lookup, not every lookup.", with "An answer that arrived over an unencrypted stretch could be forged by someone on that stretch." where that applies:
+- Quad9 set on the PC: "Quad9 answered, and received the lookup over DNS over HTTPS."
+- Router passing lookups to Quad9 encrypted: the same, then "It left this PC without DNS encryption, so a device on the way, usually your router, passed it on."
+- Router with Quad9 as plain DNS: "Quad9 answered, and received the lookup as plain DNS, without DNS encryption."
+- Another service behind the router: "Quad9 did not answer this lookup. The DNS service behind your router names itself <host name> (<provider>)." (without the bracket for a name not on the list in `docs/dns-providers.md`), or "Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC." Say which the guest gives.
+- No network: after at most about 8 seconds, "The test lookup got no reply."
+- `VPN` asked first: `Quad9 answered, and received the lookup as plain DNS. It went through WireGuard Tunnel "<adapter name>", which encrypts what goes through it.`; with another VPN, "…, which may protect it in its own way."
+The result stands for as long as the settings it was made for. `Check again` on Home makes the test again: "Asking…", then the result with a new time. The state at the top is never changed by a test.
+
+**DET-5. The link to Quad9's own page.** When the card says Quad9 answered: the link "See Quad9's own check page" followed by "Opens on.quad9.net in <the default browser's name>."; "That page shows what <browser> uses. A browser with its own secure DNS setting, or a VPN, can show a different answer from Windows."; the link "Try another browser"; and "If that page says No while DNS Guardian says Quad9 answered, that browser is not using Windows' DNS. Look for "secure DNS" or "DNS over HTTPS" in its settings." With Firefox or Brave as the default: "<Browser> can use its own DNS service by default. If the page says No, look at DNS over HTTPS in <Browser>'s settings." With any other result: none of these lines. The first link opens https://on.quad9.net/ in the default browser and nothing else happens in the app; the second shows Windows' "Pick an app" chooser. Only a click on a link's words presses it: click beside and under each. The app itself makes no request to on.quad9.net (capture). `Narrator` Each is read as a link; say if Enter on one presses something else.
+
+**DET-6. With a VPN.** `VPN` The cards stand under two headings, `Wi-Fi and Ethernet` (or `Wi-Fi, Ethernet and Cellular`, or `Your connections`) and `VPN or virtual network`; without a VPN there are no headings. The tunnel's card: the tag `Asked first` beside its name when it is (under the name in the smallest window); rows `From`, `Kind`, `Internet` ("None of its own, as Windows reports"), `DNS servers`, `Encryption` ("No encryption set in Windows"), `Lookups` ("Asked first: Windows prefers this connection. Its interface metric is <its metric>, against <the other> for <connection>; the lowest comes first."; compare with `Get-NetIPInterface`), and under them "A VPN usually uses its own DNS servers for the names it protects, and may protect those lookups in its own way, which DNS Guardian cannot see. Not managed by DNS Guardian." In `DNS via VPN` the page opens with "Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them." With a VPN not asked first and Quad9 set: "Every DNS server on your Wi-Fi and Ethernet connections is set up for encrypted lookups, with no unencrypted fallback." Tailscale, not as exit node: a card with the tag `Asked for some names`, no `Encryption` row, `Lookups` "Asked for <count> names, by name-resolution rules on this PC.", servers "… Named by the rules; the connection has none of its own.", and a closed list "The <count> names", ordinary names first. Nowhere does the app say "VPN or other connection".
+
+**DET-7. With a rule.** `DNS policy` A rule for every name: the page opens with "A rule on this PC sends every lookup to 9.9.9.10 first. DNS Guardian cannot see how they are handled there." and "Windows looks at such rules before your connections' own DNS servers, and this one is for every name."; first a card `Rule for every name`, `Asked first`, with rows `Names` "Every name", `DNS servers`, `Set` "On this PC", `Set by` "Not identified", and "Checked with Quad9, below, shows whether Quad9 answers behind this rule." A rule for particular names (`Add-DnsClientNrptRule -Namespace ".corp.example" -NameServers "9.9.9.10"`): under the heading `Name-resolution rules`, a card "Rule for 1 name" with the same four rows, always shown; it does not change the state, and Home has no card for it. Under Windows' own label: a fifth row `Name`, "Starts with DNS_RESILIENCY, as rules Windows makes for its own use do". A rule to 127.0.0.1 reads "… to a program on this PC (127.0.0.1) first."; only look at the text and remove it at once.
+
+**DET-8. Narrator.** `Narrator` A connection's card says "IPv4 DNS servers: …" and "IPv6 DNS servers: …" and reads the gateway row. A rule's card title is read as its sentence ("Sends lookups of <name> to <server>. Set on this PC … Not managed by DNS Guardian.") before its rows.
+
+**DET-9. Sizes and themes.** `Display` In light, dark and a contrast theme, at display scale 100% and 150%, at Text size 200% and in the smallest window: labels wrap, nothing is cut off, the tag stands under the name where the card is narrow.
+
+## Technical details
+
+Opened by its card on Preferences ("Home > Preferences > Technical details", Back "Back to Preferences") and by `See what was found` on Home ("Home > Technical details").
+
+**TECH-1. The page.** Expected, one card per group: `Why this status`; `Internet connection` ("Connected. Windows reports Internet access."); `Active connection`, the connection really in use; `DNS servers and encryption settings`, open, with the rows `IPv4` and `IPv6` and a `Copy` button, each server followed by its encryption setting and where it came from; "These are the settings Windows holds. They show how DNS is set up, not proof of how each lookup travels."; `What stays on this PC` ("After you go back, Windows keeps an unused encryption entry for each Quad9 address. It does nothing unless that address is set again."); `VPN or virtual network`; `Organization or VPN`; `All network adapters`, closed, with `Copy`; `Signs of an organization`; `Change notifications`, the last card. There is no card `Build` and no card `Administrator helper check`. Tab through the page and press each button: `Copy` and the cards that open, nothing else; none leads to a Windows prompt. Each time the page is shown the first group is open and `All network adapters` closed.
+
+**TECH-2. Copy.** Choose `Copy` on the first group and paste into Notepad: "IPv4", the IPv4 text, "IPv6", the IPv6 text. `Copy` on `All network adapters` puts the whole list on the clipboard as text. Nothing else happens.
+
+**TECH-3. All network adapters.** Open it. Expected: one row per adapter with its name and the labels `Kind`, `Included` or `Left alone`, `Device`, `Adapter ID`, `IPv4 DNS`, `IPv6 DNS`, each with its value. The physical adapter in use is "Included"; one unplugged or off, "Not in use"; VPN, Hyper-V, WSL, Bluetooth and loopback adapters "Left alone" with a reason; a VPN's entry has a `From` row. Copy any entry that looks wrong into the report. In the smallest window at Text size 200%, open it the first time since the app started, and again after leaving the page and coming back, and turn the mouse wheel down: the page moves down at every notch, never back.
+
+**TECH-4. Why the last check was made.** `Changes DNS` The card `Change notifications` ends "Last check: <reason>." Expected: after a start, "made when DNS Guardian started."; after a change, a declined prompt included, "made for a DNS change you chose in DNS Guardian." ("made because DNS settings may have changed." is also right there); after the window was closed and opened from the notification area, "made when the window was opened again."; after `Check again`, "requested with Check again."; after sleep, "made because the PC woke from sleep" or "made because Windows reported a network change".
+
+**TECH-5. Signs of an organization.** `DNS policy` On a personal guest: no sign; domain, Microsoft Entra ID and device management match the guest. With the policy of HOME-9: the sign is listed. With a rule under Windows' own label: "… set on this PC: 1, of which under Windows' own label (DNS_RESILIENCY) and not counted as a sign: 1." No name of an organization or an account is shown.
+
+**TECH-6. A VPN.** `VPN` `VPN or virtual network` reads "Possibly in use: the VPN or virtual network "<name>". …", with the name in quotation marks. Without a VPN it may still name a Hyper-V or WSL adapter: it is an indication, not proof.
+
+## About
+
+Opened by its card on Home ("Home > About").
+
+**ABOUT-1. The page.** Expected from the top: the card `DNS Guardian` with the app's icon, "Version <number>" (the number Windows shows under Installed apps), "Published by AppThrive.", and "Privacy policy, Terms of use, License agreement and Source code: not published yet." with no link in it; the card `Build`; the card `Third-party licenses`, "The software in DNS Guardian that others wrote, each with its license", which opens that page. Version and publisher can be selected.
+
+**ABOUT-2. The card `Build`.** Expected three lines: "Version <number>, installed package <full name>, running without administrator rights."; "Components in use: .NET <version>, Windows App SDK <version>, Windows Community Toolkit <version>." with three versions, none "(version not reported)", the Windows App SDK's agreeing with `Get-AppxPackage Microsoft.WindowsAppRuntime.2*` (the newest); "Only the helper that changes DNS settings runs with administrator rights: Windows starts it for one change, after you approve its prompt, and it ends when that change is done." Each can be selected and copied. The card has no button. Write the first two lines down as shown.
+
+**ABOUT-3. Sizes and themes.** `Display` At Text size 200% in the smallest window and in a contrast theme every line of both cards is whole. The window does not change size on this page.
+
+## Third-party licenses
+
+Opened by its card on About ("Home > About > Third-party licenses", Back "Back to About").
+
+**LIC-1. The page.** Expected from the top: one paragraph ("DNS Guardian is licensed under the GNU General Public License, version 3 only. …"); the heading "In this app" and seven cards (.NET runtime, Windows App SDK 2.7.0, Windows ML runtime 2.5.96, WebView2 loader 1.0.3719.77, Windows SDK projection for .NET, System.Numerics.Tensors 9.0.0, Windows Community Toolkit 8.3.261208), each with its name, a sentence, its license and, under them, a row of its links (`Package on nuget.org`, `License` or `License terms`, `Project`, and `Source` for the .NET runtime), each a link of its own with no dot between them; the heading "License texts" and three cards that open; the cards that open "License files that ship with the app", "Used to build or to test, not in the app" and "How this list was made" (which says the version in use is named "on About, in the card Build"); the card "Not a component". Every card's title is drawn. No square or round brackets of a link and no number signs show. How long the page takes to show the first time.
+
+**LIC-2. The cards that open.** Each opens by a click, by Enter and by Space, shows its text whole, selectable and wrapped at the card's width, and is closed again when the page is left and come back to.
+
+**LIC-3. The links.** Every link (21): Tab reaches it; Enter and a click open the address in the browser, and the page that opens is the component's, but for one: "The license address its package gives, which downloads a file" (Windows SDK projection for .NET) downloads `sdk_license.rtf` and shows no page. Write down any other that does not answer. The app itself contacts nothing. `Narrator` A link is read as a link with its words ("link, Package on nuget.org"); Narrator key + Right onto a link, then Enter, opens it; scan mode Down goes from one link to the next with nothing between them.
+
+**LIC-4. The package.** Unzip the MSIX: `THIRD-PARTY-NOTICES.md` at the top, and the folder `ThirdPartyLicenses` with seven files (dotnet-runtime-LICENSE.txt, dotnet-runtime-THIRD-PARTY-NOTICES.txt, webview2-LICENSE.txt, windows-app-sdk-license.txt, windows-community-toolkit-License.md, windows-ml-runtime-ThirdPartyNotices.txt, windows-ml-runtime-license.txt). The page shows the text of the first.
+
+**LIC-5. Sizes and themes.** `Display` Every link is underlined, in the light and the dark theme too. At Text size 200% in the smallest window and in a contrast theme nothing is cut off; a row of links that does not fit goes on in a second row, a link wider than its card wraps ("The license address its package gives, which downloads a file"), the titles of the cards that open wrap, and no link is cut or lies over another. There the breadcrumb is drawn smaller and its last step, "Third-party licenses", is whole (NAV-2). The window does not change size on this page, at any Text size.
+
+## The window and moving between pages
+
+**NAV-1. Titles.** The title bar shows "DNS Guardian", and "Preview" after it only where both fit whole (it may be missing in a narrow window or on a page with Back); no text reaches the window buttons. The taskbar and Alt+Tab show "DNS Guardian - <state>", for example "DNS Guardian - DNS Secured" or "DNS Guardian - DNS via VPN".
+
+**NAV-2. The breadcrumb.** Home has none. On a page it stands where a title would, in the title's size: "Home > DNS options", "Home > History", "Home > Details", "Home > Details > History", "Home > Details > DNS options", "Home > Preferences", "Home > Preferences > Technical details", "Home > Preferences > DNS options", "Home > About", "Home > About > Third-party licenses", and "Home > Technical details" from `See what was found`. The earlier steps are quieter and are links; the last is the page's name and is not a link. Choose an earlier step: that page is shown and Back names the one behind it ("Back to Home", "Back to About", "Back to Preferences", "Back to Details"). Choose `Home`: no page is left behind it. Right-click Back and each step: no menu. `Display` Where the steps do not fit the page (the smallest window, a large Text size) the whole breadcrumb is drawn smaller, just enough to fit, with every step in view; its text is never smaller than the body text under it (half its size at Text size 100%, about seven tenths at 200%; compare the capitals' heights), and only at that size are the earlier steps folded into "…", which opens a list of them. The last step is whole in every case: check "Home > About > Third-party licenses" and "Home > Preferences > Technical details" in the smallest window at Text size 100% (every step in view, smaller) and at 200% (the earlier steps folded, the page's name as large as body text or larger). The steps are still links at the smaller size, with their rectangle on Tab.
+
+**NAV-3. The breadcrumb where it does not fit.** `Display` In the smallest window at Text size 200%, at display scale 100%, 125% and 150%: the breadcrumb is drawn at its smallest size (NAV-2) and as many of the earlier steps as do not fit fold into "..." ("... > About > Third-party licenses", "... > Technical details"); choosing "..." opens a short list of them and choosing one goes there; the page's name is never cut off. At Text size 100% in the smallest window nothing folds: every step is in view, drawn smaller. In each of the four contrast themes Windows comes with: the earlier steps and "..." are in the theme's color for links, the page's name and the chevrons in its color for text, a step changes color under the pointer, and the focus rectangle shows on each link.
+
+**NAV-4. Going back.** The Back arrow in the title bar, Alt+Left, the mouse's back button and Backspace each go back one page, to the page Back names. Backspace does nothing on Home and nothing behind one of the app's questions. No tooltip opens when the focus arrives on Back.
+
+**NAV-5. The focus when a page opens.** When a page opens the focus is on Back, never on a button that changes DNS. Tab then goes to the breadcrumb, one Tab stop: its first link has the focus, Left and Right move between the steps, and Tab goes on into the page. The page's name can take the focus by the arrow keys and does nothing when pressed. This is the standard control's behavior and is accepted. Shift+Tab from the breadcrumb goes to Back. Tab right round each page: every control once, never a stop on something not drawn. A click on a card does not move the keyboard focus onto the card.
+
+**NAV-6. What Narrator says when a page is shown.** `Narrator` First the page's name, then where Back leads, once, on every way. Where the focus moves to Back (a page opened from Home; a card opened with the keyboard; the breadcrumb with keys): "DNS options", then Narrator's own "Back to Home, button". Where the focus is on Back already and stays (Enter on Back, Backspace, Alt+Left, a click on the breadcrumb, a click on a card or link that opens a page from another page): one message, "About. Back to Home." or "Technical details. Back to Preferences." After a click on Back itself: the page's name alone, then Narrator's own reading of Back. Coming back to Home: HOME-16. Reached by Tab, the breadcrumb is a group and its steps "breadcrumb bar item, 1 of 2"; with H it is a heading of level 1 with the page's name. Write down what is said each time; say if Back is said twice or not at all.
+
+**NAV-7. Where a page was.** Make the window small enough that Details scrolls, scroll down, open `History` from its card, and go back by the Back arrow. Expected: Details is where it was scrolled to and stays there (watch the first second). The same by the breadcrumb, Backspace and Alt+Left, and with the keyboard only (Tab to a control of History, then Backspace). The focus ends on Back and the page has not moved. With a section open before leaving: it is closed again, and the page, now shorter, is about where it was, at its end if it was scrolled further than it now reaches. A page opened again from Home starts at its top with its sections closed.
+
+**NAV-8. Cards that open a page.** Every card with an arrow opens its page by a click, by Enter, by Space, and by an Invoke (a tool, or Narrator's "do primary action").
+
+**NAV-9. The window's size.** `Display` At a start the window is 640 units wide (640 pixels at display scale 100%, 800 at 125%, 960 at 150%) and exactly as tall as Home's content: the card `About` ends one margin above the bottom edge, nothing scrolls, no empty space is left. The width grows with Text size: 960 units at 150%, 1280 at 200%, or the work area's width less a small margin. The height follows Home: close a card, let the state change, change Text size, and the window fits again at once, with the page as large as the window: no empty band at the right or below and nothing cut, also a few seconds later (change Text size ten times or more, up and down in small and large steps; on build 0.1.1202.0 the page kept its old size about one time in five); opened from the notification area the bottom edge stays and the top moves, opened from the Start menu the top left corner stays. Check at display scales 100%, 125% and 150%, each at Text size 100%, 150% and 200%, in `DNS Secured` with the introduction, `DNS Not Secured`, and `DNS via VPN`. Other pages do not resize the window, and the page fills it there too after a change of Text size, larger and smaller (on build 0.1.1206.0 the page stood 11 to 16 pixels below the window's edge after a smaller one); back on Home it fits Home again at once. Where Home needs more than the work area less its margins, the window takes what it needs from them, up to the work area's whole height; opened at the notification area's corner what is left is shared above and below, and elsewhere the window's upper edge stays where it is (on a 1280x800 screen: Home with the result card after `Use Quad9`, which needed 744 of 752 units on build 0.1.1202.0; nothing scrolls and `About` is whole); on a work area too short even so, the window is as tall as the work area and Home scrolls.
+
+**NAV-10. A size a person chose.** Drag an edge, then let Home change: the window keeps that size until the app exits; started again, it fits Home. A maximized window stays maximized; restored, it fits Home again if it was not resized by hand.
+
+**NAV-11. The smallest window.** `Display` It stops at 360 by 480 units (360 by 480 pixels at 100%, 450 by 600 at 125%, 540 by 720 at 150%), also when the display scale was changed while the app ran, and is never larger than the work area. With Text size raised it stops wider and no taller: 410 wide at 150%, 460 at 200%, 485 at 225%; a narrower window is widened at once. On every page at that size and Text size 200%: a card's control is under its text at the left, nothing is cut off or covers another in the page or the title bar.
+
+**NAV-12. Closing the window.** The Close button, Alt+F4, the system menu's `Close` and `Close window` on the taskbar button each hide the window; the icon stays and the app keeps running. On a guest where the app never ran, the first close shows one notification, "DNS Guardian is still running", "It stays in the notification area so it can tell you when DNS settings change. To exit, right-click its icon and choose Exit."; selecting it opens the window; it is not shown again, and it is shown also with the app's notifications turned off on Preferences. With notifications turned off for DNS Guardian in Windows Settings nothing is shown and no dialog takes its place. Opened again, the Close button is not red with the pointer off it.
+
+**NAV-13. Themes and the title bar.** `Display` On a page with Back: switch Windows between light and dark several times, then close and open the window. Expected: the app keeps running; Back and the three window buttons stay visible (black in light mode). The same between "None" and a contrast theme is a step for a PC that is not a virtual machine: on the Hyper-V guests the app is known to end at some of those switches.
+
+**NAV-14. The app's questions.** `Display` In each dialog neither button is filled and `Cancel`, at the right, has the keyboard focus. At Text size 200% the text wraps and the buttons are readable.
+
+## The notification area
+
+No step here may change a DNS setting: compare `Get-DnsClientServerAddress` before and after.
+
+**TRAY-1. The icon and its tooltip.** `Display` The icon is the state's mark, sharp, the darker set with Windows in light mode. Tooltip: "DNS Guardian: <state>", with "by Quad9" when Quad9 is set, `DNS Guardian: DNS via VPN "<name>"` with a VPN asked first, "DNS Guardian: DNS via Rule" with a rule for every name.
+
+**TRAY-2. Left click.** Close the window, then click the icon once. Expected: the window is there at once, on Home, with "Checked today at <the time now>", in the corner of the screen where the notification area is: with the taskbar at the bottom its right and lower edges are 12 units inside the screen's right edge and the taskbar's top by the rectangle Windows holds (18 to 19 to the eye). It has its title bar, can be moved and resized, and stays open when another window is clicked. Repeat at 150%, and on a second monitor whose taskbar shows the icon: it opens on that monitor. On a screen shorter than the window it ends above the taskbar and nothing is cut off at the top.
+
+**TRAY-3. Already open.** Move the window to the middle, cover it with another, click the icon: it comes to the front where it is and takes the keyboard; minimized, it is restored. It does not stay on top afterwards.
+
+**TRAY-4. Double-click, other ways in, keyboard.** A double-click opens the window once, on Home, and nothing in it was pressed; the same with the icon in the overflow. Opened from the Start menu or from a notification after being moved, it opens where it was. Win+B, the arrow keys to the icon, Enter or Space: each opens the window. The context-menu key and Shift+F10 show the menu at the icon; the arrow keys move through it and Escape closes it.
+
+**TRAY-5. The menu.** `VPN`, `DNS policy`, `Network change` Right-click in each case. Expected, always: first the state in words, in bold (`DNS via VPN "<name>"` with a VPN asked first); last, after a separator, `Exit`; no `Check again`. Between them: in `DNS Not Secured` or `DNS Partly Secured` on an ordinary guest, `Use Quad9…` (Q), which opens the window on Home with the card of HOME-6 and presses nothing; in `DNS Secured` by a provider set on this PC, and in `No Internet` with servers set by hand, `Use Windows Defaults…` (W), which opens the window with the question "Use Windows Defaults?" and the focus on `Cancel`. No item in between, and none greyed out: in `No Internet` on automatic DNS; in `DNS Not Secured` with signs of an organization or a VPN connected; while a change runs; while the card "DNS now comes from the network" or "The change was undone" stands on Home; and, for `Use Windows Defaults…`, while its question is already open. X chooses `Exit`.
+
+**TRAY-6. The menu's tooltips.** `Narrator`, `Display` Rest the pointer on each item, then move with the arrow keys. Expected beside the menu, one line per item: the state line "Opens DNS Guardian."; `Use Quad9…` "Opens DNS Guardian to set encrypted DNS from Quad9. Nothing changes until you confirm."; `Use Windows Defaults…` "Opens DNS Guardian to go back to the network's DNS, usually not encrypted. Nothing changes until you confirm."; `Exit` "Closes DNS Guardian. Your DNS settings stay as they are." The separator has none. Known and accepted: in dark mode menu and tooltip are light, and Narrator reads the names and not the tooltips.
+
+## Notifications
+
+Windows Do Not Disturb off; the app running in the notification area. Every notification has the state's mark as its image and one button, `Open DNS Guardian`.
+
+**NOTE-1. The test notification.** On Preferences choose `Show`. Expected: "DNS Guardian test notification". Let it leave the screen: it is listed in the notification center (Win+N) under DNS Guardian. Close the window and select it there: the window opens. Show another, exit DNS Guardian, select it: the app starts and shows its window, with no Windows prompt and no change to DNS.
+
+**NOTE-2. The app's own change is not announced.** `Changes DNS` `Use Quad9`, `Use Windows Defaults`, `Restore`: no notification.
+
+**NOTE-3. A change made outside the app is announced once.** `Network change` With Quad9 in effect and the window visible, set `Automatic (DHCP)` in Windows Settings. Expected: the window and the icon change within about a second; exactly one notification within about four seconds, titled `DNS Not Secured`, "The DNS settings of <connection> were switched to automatic on this PC, outside DNS Guardian. DNS was secured before."; History gets exactly one row. Wait a minute and choose `Check again` a few times: nothing is put back, and no second notification. Then set Quad9 by hand with DNS over HTTPS on: exactly one notification, `DNS Secured`, and no `DNS Not Secured` in between. Switching between two networks: at most one notification per switch.
+
+**NOTE-4. A change made while the app was closed.** `Network change` Exit, set `Automatic (DHCP)`, start the app. Expected: shortly after the start one `DNS Not Secured` notification and a History row that ends ", while DNS Guardian was not running". Nothing is changed back. The first check ever made on a PC is not announced.
+
+**NOTE-5. Losing the connection is not a security event.** `Network change` Turn Wi-Fi off or disconnect the adapter, wait for `No Internet`, reconnect. Expected: the state returns; no notification at any point. After sleep and wake with the state unchanged: none.
+
+**NOTE-6. A connection that is new.** `Network change` With Quad9 on Ethernet, add a second adapter of the guest's own on automatic DNS that the app never saw. Expected: one notification, `DNS Not Secured`, "<its name> is a new connection. DNS was secured before."
+
+**NOTE-7. A VPN.** `VPN` A VPN with its own DNS that Windows does not ask first (interface metric higher than the connection's, or equal), the first time the app sees it: one notification, "VPN or virtual network connected", ""<name>" (<its device>) uses its own DNS · no encryption set in Windows. Not managed by DNS Guardian."; nothing on disconnect and nothing at later connects. A VPN that is asked first (the WireGuard tunnel): one notification titled `DNS via VPN`, ""<name>" (<its device>) connected, and Windows now puts its DNS servers first, before <Quad9, or "your router"> on <connection>. Your settings are unchanged and come first again when it disconnects.", and no "VPN or virtual network connected" beside it. On disconnect, one: `DNS Secured`, ""<name>" (<its device>) disconnected. Quad9 on <connection> comes first again.", or `DNS Not Secured`, "… Your router on <connection> comes first again, not encrypted." `Check again` while connected: none. The app started with the VPN connected: none. Tailscale, asked for some names: none, at connect and at disconnect.
+
+**NOTE-8. A tunnel that reconnects again and again.** `VPN` Connect and disconnect the tunnel, then twice more within the next minutes. Expected: the first connect and the first disconnect each raise their notification; the later ones within ten minutes raise none. Connect once more inside those ten minutes and leave it: nothing at once; about ten minutes after the first notification, one `DNS via VPN` says it is connected and asked first. Home and the icon are right at every moment. After ten quiet minutes a connect and a disconnect raise their pair again.
+
+**NOTE-9. A rule for every name.** `DNS policy` ON A GUEST ONLY: the rule sends every lookup of the PC to the address given. With Quad9 on Ethernet, in an elevated PowerShell: `Add-DnsClientNrptRule -Namespace "." -NameServers "9.9.9.10"`. Expected without `Check again`: within seconds one notification, `DNS via Rule`, "A rule on this PC now sends every lookup to 9.9.9.10 first. DNS Guardian did not set it."; Home in `DNS via Rule` (HOME-3, PATH-9), the guest's own connection unchanged. Replace it in one command line (`Get-DnsClientNrptRule | Where-Object Namespace -eq "." | Remove-DnsClientNrptRule -Force; Add-DnsClientNrptRule -Namespace "." -NameServers "149.112.112.10"`): one notification, "The rule for every name now sends lookups to 149.112.112.10." Remove it: this third notification within ten minutes is held back; Home is back at once, and about ten minutes after the first one says, titled with the state, "The rule that sent every lookup to 149.112.112.10 is gone. <Quad9, or Your router> on <connection> comes first again." With the rule in place at a start: no notification; removed while the app was closed: none, and a History row for it. Leave the guest without the rule. Not exercised anywhere: a rule set by Group Policy (expected "Set by policy.").
+
+**NOTE-10. Notifications turned off.** `Network change` Turn the switch off on Preferences and repeat NOTE-3. Expected: no notification, while the icon changes within about four seconds and History gets its row. The same for NOTE-6 to NOTE-9. `Show` still shows the test notification. Turn the switch on again.
+
+## Changing DNS
+
+Every step here is `Changes DNS`, on a guest, on its own Wi-Fi or Ethernet with no VPN unless the step says so. The way back always exists: `Use Windows Defaults` in the app, or Automatic in Windows Settings. If anything is unexpected, copy the text of the card.
+
+**CHG-1. Declining changes nothing.** On automatic DNS choose `Use Quad9` on Home and answer No. Expected: no question from the app before the Windows prompt. While the prompt is open the window stays on Home and under the header reads "Waiting for your approval", "Windows is asking whether DNS Guardian may change DNS settings. Nothing changes until you approve." Afterwards the card with `Use Quad9` is back and a card reads "Nothing was changed", "You declined the Windows prompt.", with no button but its X. Windows holds what it held.
+
+**CHG-2. Use Quad9.** Choose `Use Quad9` and answer Yes. Expected: Home shows `DNS Secured`, and under the header a ring with "Checking that the Internet still works", "Less than a minute. If it stops, your previous settings are put back." for about 1 to 2 seconds from the moment the prompt closes (give the seconds on three tries; the first change after an install can take a second longer); then a card "Quad9 is set on <connection>", "Windows reported Internet access after the change. Your previous settings are saved. This is a Windows setting, so it stays if DNS Guardian is closed or removed.", with `Restore previous settings` (with a shield), and a moment later a last sentence such as "Quad9 answered, and received the lookup over DNS over HTTPS." with the link "See Quad9's own check page" and "Opens on.quad9.net in <browser>." The card has no green check and no "Technical detail" line. Windows Settings shows 9.9.9.9 with DNS over HTTPS on; browsing works; no notification; History's row is HIST-4. Started from DNS options, the window moves to Home at once and shows the same.
+
+**CHG-3. The same by keyboard.** Tab to `Use Quad9`, Enter, approve. Expected: the same steps; afterwards no control has the focus (HOME-11). The same by Alt+U.
+
+**CHG-4. Restore previous settings.** Choose it on the result card, or `Restore` on DNS options, and approve. Expected: a card "Your previous settings were put back", without a restore button; the state and Windows Settings as before CHG-2; the row `Your previous settings` is gone.
+
+**CHG-5. Use Windows Defaults.** With Quad9 set, choose it on DNS options. Expected: the question "Use Windows Defaults?", "Your Wi-Fi and Ethernet connections will take their DNS servers from the network. Lookups are then usually not encrypted. Your current settings are saved first.", with `Use Windows Defaults` and `Cancel`; `Cancel` changes nothing and shows no card. Confirmed and approved: about 8 to 9 seconds of "Checking that the Internet still works", then a card "DNS now comes from the network" with `Restore previous settings`; while that card is open Home has no card with `Use Quad9`; closed, it is back. The row `Windows default` shows "In use". With Quad9 set by hand in Windows Settings for IPv4 and IPv6: afterwards Windows holds no hand-set server for either (`Get-DnsClientServerAddress`), and History says the change was made by DNS Guardian. The organization's question is never asked for this or for `Restore`.
+
+**CHG-6. Restore after Windows defaults.** Choose `Restore previous settings` and approve: back on Quad9, `DNS Secured`.
+
+**CHG-7. Malware blocking.** With Quad9 in use choose `Turn off`. Expected: the question "Use Quad9 without malware blocking?", "Your lookups are still set to be encrypted, but Quad9 no longer blocks websites known to spread malware or steal passwords. Choose this only when Quad9 blocks a website you are sure is safe.", `Cancel` focused. `Display` At Text size 200% in the smallest window, in this question and in those of CHG-5 and CHG-9: the button that carries the choice has its whole name on two lines, and the words scroll so that the last of them ("safe.") can be read, with the wheel and with the keyboard: Tab reaches the words, named "Message", with a rectangle, and Down, Page Down and End scroll them. Where the words fit (Text size 100%) Tab goes only between the buttons. `Cancel`: no prompt, the row still says "On". `Use without blocking`, then No at the prompt: "Nothing was changed", the row still "On"; the value never showed "Off". `Use without blocking` and Yes: the change runs as CHG-2, the state stays `DNS Secured` and names `Quad9 (no malware blocking)`, and the page is OPT-4. `Turn on` and No: no question from the app, "Nothing was changed", still "Off". `Turn on` and Yes: as CHG-2, and the row says "On" with `Turn off`. Time `Turn off` and `Turn on` as in CHG-2.
+
+**CHG-8. Where Quad9 does not answer.** Block 9.9.9.9, 149.112.112.112 and Quad9's IPv6 addresses for the guest on port 443, then `Use Quad9`. Expected: after at most about 11 seconds, "The change was undone", "A test lookup through Quad9 got no answer, so your previous settings were put back. Try again later."; Windows holds the settings from before; no `Use Quad9` card on Home until the result card is closed; the card has no restore button and no "Technical detail" line; History and Home's small line are HIST-4 and HOME-10.
+
+**CHG-9. A change that is confirmed first.** `DNS policy` or `VPN` With a sign of an organization, a VPN connected, or a rule made by hand, choose `Use Quad9`. Expected: a dialog "Change DNS to Quad9 on this PC?" that explains the risk as advice, lists what was found, and has `Cancel` focused. `Cancel`: no Windows prompt, nothing changed, the focus back on `Use Quad9`. `Change anyway`: the Windows prompt, then CHG-2. On a guest with no sign the prompt comes straight away. Does the text read as advice, without calling the VPN or its DNS unsafe?
+
+**CHG-10. With a VPN asked first.** `VPN` With the tunnel connected and the guest's own connection on the router's DNS: `Use Quad9` from the card of HOME-8, confirm, approve. Expected: the state stays `DNS via VPN`; the guest's own row ends in Quad9. `Use Windows Defaults` under that state: as CHG-5.
+
+**CHG-11. The connection goes during the check.** `Network change` Choose `Use Quad9`, approve, and disconnect the guest's adapter from its network within the first second. Expected, either: after about 30 seconds "The change was undone" with "Windows stopped reporting Internet access after Quad9 was set, so your previous settings were put back."; or after at most about 9 seconds the sentence of CHG-8. Say which, and when the disconnect came. With the disconnect about five seconds after the approval, when the change was kept: the change stays, Home shows `No Internet`, the card "Quad9 is set on <connection>" still stands with `Restore previous settings`, and nothing on Home says that Windows reports Internet access now.
+
+**CHG-12. The result card after the settings change elsewhere.** `Network change` Leave "Quad9 is set on <connection>" open and set automatic DNS in Windows Settings. Expected: once the app has noticed, the card is gone, History has both changes, and Home offers `Use Quad9` again. The same for "DNS now comes from the network" after a server is typed in Windows Settings. A VPN connecting does not close the card.
+
+**CHG-13. Only the helper is elevated.** Watch the processes before, during and after one `Use Quad9`. Expected: DnsGuardian.App.exe is not elevated at any time; DnsGuardian.ElevatedHelper.exe exists only from the approval of the prompt until the change has ended, elevated; a second change shows a second prompt.
+
+**CHG-14. Exit and updates during a change.** Start a change and choose `Exit` in the notification area's menu while "Checking that the Internet still works" shows: the app does not exit, its window comes forward, and `Exit` works once the result card is shown. Start `Use Windows Defaults` from Quad9 (its check lasts about 8 seconds) and begin the install of a newer package at once: the app stays until the check has ended, then ends within a second or two, at most about 20 seconds after Windows began; no "Application Hang" record; afterwards the app shows the change as kept, with `Your previous settings` offered. With the check failing meanwhile (adapter disconnected right after the approval): either "The change was undone" is recorded and the app ends, or the 20 seconds end first and the next start shows CHG-15. An update while the Windows prompt is still open: the app ends at once; the prompt stays; answered Yes or No afterwards, nothing is changed in Windows and no window of the app appears.
+
+**CHG-15. The app ended during the check.** Choose `Use Quad9`, approve, and while Home says "Checking that the Internet still works" end the process from an administrator console (`Stop-Process -Name DnsGuardian.App -Force`). Expected: Windows holds the settings from before within seconds (the helper put them back). Start the app: no prompt and no change; `DNS Not Secured` with `Use Quad9`; "Last change today <time>, not kept by DNS Guardian"; History's newest row "The change was not kept", "<connection> · not kept, DNS Guardian was ended before its check", at the time the change was applied; opened, under "What happened": "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. The change is not in place: these are the settings found when DNS Guardian next started." No card on Home and no notification. Exit and start again: no second such row.
+
+**CHG-16. A sign-out during the check.** Choose `Use Quad9`, approve, sign out within the next seconds. Expected: the app ends at once and Windows shows no screen that names DNS Guardian. Windows ends the helper too, so Quad9 stays set. After signing in and starting the app: no prompt, no change, no notification; `DNS Secured`; "Last change today <time>, by DNS Guardian" with the time of the change; History's row "by DNS Guardian, at your request" at that time and nowhere "outside DNS Guardian"; `Your previous settings` with "Saved today at <time of the change>". `Restore` there puts the earlier settings back. Should Windows hold the earlier settings instead: the row of CHG-15. Say which.
+
+**CHG-17. Quad9's test lookup.** `Network change` With a capture of DNS traffic in the guest (`Get-DnsClientCache` does not show it: the cache is bypassed). Expected: the only names the app causes lookups of are `proto.on.quad9.net` (TXT), `_dns.resolver.arpa` (type 64, only where Quad9 did not answer and a router is asked first) and, after `Use Quad9`, Quad9's own name. Start the app with its window: one lookup of the test name within seconds. Wait five minutes: none (there is no timer). `Check again` twice within ten seconds: one lookup at once and one when the ten seconds are over, not two at once. Change DNS in Windows Settings with the window open: one for the new settings. With the window closed to the notification area: none, whatever changes; one when the window is opened. Without normal Internet access: none. `Use Windows Defaults` and `Restore` make no lookup of Quad9's own name. No test ever raises a notification, adds a History row or changes the state.
+
+**CHG-18. Not yet tested anywhere.** Windows Administrator Protection turned on (Windows Security, Account protection): repeat CHG-1, CHG-2 and CHG-4. A standard account, with an administrator's name and password typed at the prompt: the same. Record the result in full.
+
+## Ending the app, updates, uninstall
+
+**END-1. Exit.** Choose `Exit` in the notification area's menu: with the window open and in front, once with the page focused and once with `History` focused, and with the window closed. Expected: the app ends at once, with no question; Windows keeps the DNS settings it had (Quad9 stays set); no record in the Application log at that time.
+
+**END-2. An update while the app runs.** Install a newer package the README's way: with the window open and in front, with it closed to the notification area, and with a page other than Home open. Expected: the app ends within a few seconds; the installer is not held up; no record. Windows does not start the app again by itself.
+
+**END-3. Uninstall, sign-out, restart.** Uninstall while the app runs (Settings, Apps, Installed apps): the app ends, no record, and the guest's networking works with the DNS settings it had. Sign out, and restart Windows, while the app runs: no record, and Windows is not held up.
+
+**END-4. Task Manager.** `End task` on the app's row. Known and not a fault: Task Manager sends the same "close" a person does, the app goes to the notification area, and Task Manager ends it by force some seconds later with an "Application Hang" record. Say whether it is still so.
+
+**END-5. Over an old build.** Only where a build from before the window was redesigned (Milestone 9 or earlier) was used: install this one over it. Expected: the app starts normally, the introduction is shown once, the notification choice is as it was, nothing in Windows changed, and files the old build left are ignored.
+
+## Where the earlier steps went
+
+| Earlier steps | Now |
+|---|---|
+| Milestones 0 to 4 (tray, read-only page, states, explanation, providers) | HOME-3 to HOME-5, DET-3, TECH-1 to TECH-3, PREF-2, TRAY, OPT-2 |
+| Milestone 5 (safe change), a to q | CHG-1 to CHG-6, CHG-18; the check box and the question on exit are gone (END-1) |
+| Milestone 6 (monitoring) | NOTE-1 to NOTE-5, NOTE-10, HIST-1, HIST-3, TECH-4 |
+| Milestone 7 (organization and VPN) | HOME-7, HOME-9, CHG-9, TECH-5 |
+| Milestones 8 and 9 | CHG-7, HOME-4, NOTE-1, NOTE-3, NAV-1, NAV-14, END-1 |
+| Redesign a to e, t to y | HOME-1 to HOME-6, HOME-17, NAV-9 to NAV-13 |
+| f to i, x, y4 to y9 | DET, TECH, PREF, NAV-5, NAV-8 |
+| j, j1 to j8 | TRAY-1 to TRAY-6, NOTE-1 |
+| k to o, s1, u | CHG-1 to CHG-8, OPT-5 |
+| p, p1 to p14 | HOME-9, DET-6, PATH-6 to PATH-8, HIST-5, NOTE-6 to NOTE-8 |
+| r1 to r7 | NOTE-9, PATH-9, DET-7, HIST-7 |
+| q1 to q7 | DET-4, CHG-17 |
+| t1 to t6, v1 to v12, w1 to w3, x7, z6, z7 | PATH-1 to PATH-15 |
+| u1 to u4, z2, z5 | HIST-2, HIST-3, HOME-10 |
+| x1 to x6 | NAV-9, NAV-10 |
+| z1, z3, z4 | DET-2, DET-8, HOME-3 |
+| aa1 to aa19 | HOME-3, HOME-6 to HOME-8, HOME-10, PATH-5, OPT-1, OPT-5 to OPT-7, DET-4, DET-5, DET-7, HIST-6 |
+| ac, ad, ae, af, ag | END-1 to END-4; TECH-4; OPT-1, OPT-3, OPT-4, CHG-7; CHG-14 to CHG-16; CHG-2, CHG-8, CHG-11, CHG-12 |
+| ah1 to ah8 | NAV-2 to NAV-7 |
+| ai1 to ai8 | PATH-3, PATH-4, PATH-12, PATH-14, DET-2 |
+| aj1 to aj16 | HOME-11 to HOME-16, PATH-2, PATH-7, OPT-1 to OPT-4, PREF-1, ABOUT, LIC, TECH-1 |
+
+One thing those steps checked has no step here because nothing on screen shows it: after all of the above, the gateway's address, where it is not also a DNS server, is in none of the app's files (LocalState, and ProgramData\AppThrive after a change), and not in History or a notification. Search for it at the end of a full run.

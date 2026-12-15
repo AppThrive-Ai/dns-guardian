@@ -224,7 +224,7 @@ public sealed class DnsProtectionDescriberTests
     {
         string tooltip = DnsProtectionDescriber.DescribeForTooltip(CreateSecuredEvaluation(providerNames: [Quad9Name]));
 
-        Assert.Equal("DNS Guardian - DNS Secured by Quad9", tooltip);
+        Assert.Equal("DNS Guardian: DNS Secured by Quad9", tooltip);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class DnsProtectionDescriberTests
     {
         string tooltip = DnsProtectionDescriber.DescribeForTooltip(CreatePartlySecuredEvaluation(providerNames: [Quad9Name]));
 
-        Assert.Equal("DNS Guardian - DNS Partly Secured by Quad9", tooltip);
+        Assert.Equal("DNS Guardian: DNS Partly Secured by Quad9", tooltip);
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class DnsProtectionDescriberTests
     {
         string tooltip = DnsProtectionDescriber.DescribeForTooltip(CreateSecuredEvaluation(providerNames: [Quad9Name, CloudflareName]));
 
-        Assert.Equal("DNS Guardian - DNS Secured", tooltip);
+        Assert.Equal("DNS Guardian: DNS Secured", tooltip);
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public sealed class DnsProtectionDescriberTests
         string tooltip = DnsProtectionDescriber.DescribeForTooltip(
             CreateSecuredEvaluation(unrecognizedServerAddresses: [UnrecognizedProviderAddress]));
 
-        Assert.Equal("DNS Guardian - DNS Secured", tooltip);
+        Assert.Equal("DNS Guardian: DNS Secured", tooltip);
     }
 
     [Fact]
@@ -261,8 +261,8 @@ public sealed class DnsProtectionDescriberTests
         string partlySecuredTooltip = DnsProtectionDescriber.DescribeForTooltip(
             CreatePartlySecuredEvaluation(providerNames: [Quad9Name], unrecognizedServerAddresses: [UnrecognizedProviderAddress]));
 
-        Assert.Equal("DNS Guardian - DNS Secured", securedTooltip);
-        Assert.Equal("DNS Guardian - DNS Partly Secured", partlySecuredTooltip);
+        Assert.Equal("DNS Guardian: DNS Secured", securedTooltip);
+        Assert.Equal("DNS Guardian: DNS Partly Secured", partlySecuredTooltip);
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public sealed class DnsProtectionDescriberTests
         // "Not Secured by Quad9" would read as blaming the provider.
         DnsProtectionEvaluation evaluation = CreateNotSecuredEvaluation(ProtectionFindingKind.EncryptionNotConfigured, providerNames: [Quad9Name]);
 
-        Assert.Equal("DNS Guardian - DNS Not Secured", DnsProtectionDescriber.DescribeForTooltip(evaluation));
+        Assert.Equal("DNS Guardian: DNS Not Secured", DnsProtectionDescriber.DescribeForTooltip(evaluation));
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class DnsProtectionDescriberTests
     {
         DnsProtectionEvaluation evaluation = CreateNoInternetEvaluation(ProtectionFindingKind.WindowsReportsNoInternet);
 
-        Assert.Equal("DNS Guardian - No Internet", DnsProtectionDescriber.DescribeForTooltip(evaluation));
+        Assert.Equal("DNS Guardian: No Internet", DnsProtectionDescriber.DescribeForTooltip(evaluation));
     }
 
     // ---- Findings -------------------------------------------------------------------
@@ -321,14 +321,33 @@ public sealed class DnsProtectionDescriberTests
     [Theory]
     [InlineData(ProtectionFindingKind.NoDnsServersFound)]
     [InlineData(ProtectionFindingKind.DnsSettingsUnreadable)]
-    [InlineData(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns)]
-    [InlineData(ProtectionFindingKind.OtherConnectionUsesUnencryptedDns)]
-    [InlineData(ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback)]
     public void AFindingAboutOneConnection_NamesTheConnection(ProtectionFindingKind findingKind)
     {
         string description = DnsProtectionDescriber.DescribeFinding(new ProtectionFinding(findingKind, "Work VPN"));
 
         Assert.StartsWith("Work VPN:", description);
+    }
+
+    [Theory]
+    [InlineData(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, "The VPN or virtual network \"Quad9\" uses")]
+    [InlineData(ProtectionFindingKind.OtherConnectionUsesUnencryptedDns, "The other active connection \"Quad9\" uses")]
+    [InlineData(ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback, "The connection \"Quad9\" has")]
+    public void AFindingAboutAnAdapterDnsGuardianDoesNotManage_IntroducesItsNameByItsKind_InQuotationMarks(ProtectionFindingKind findingKind, string expectedStart)
+    {
+        // A tunnel can be named like a provider. In a sentence its name must not read as one.
+        string description = DnsProtectionDescriber.DescribeFinding(new ProtectionFinding(findingKind, "Quad9"));
+
+        Assert.StartsWith(expectedStart, description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AVpnsFinding_SaysWhatWindowsHolds_NotThatItsLookupsAreUnencrypted()
+    {
+        string description = DnsProtectionDescriber.DescribeFinding(
+            new ProtectionFinding(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns, "Work VPN"));
+
+        Assert.Contains("Windows holds no encryption setting", description, StringComparison.Ordinal);
+        Assert.DoesNotContain("unencrypted", description, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

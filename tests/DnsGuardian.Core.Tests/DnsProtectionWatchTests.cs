@@ -69,6 +69,54 @@ public sealed class DnsProtectionWatchTests
     }
 
     [Fact]
+    public void AConnectionSeenForTheFirstTime_IsCalledNew_NotChanged()
+    {
+        // Seen on the acceptance guest with build 0.1.1110.0: DNS secured on Ethernet,
+        // then a second adapter on automatic DNS. Nothing on it had been changed.
+        NetworkAdapterDnsConfiguration ethernet = MonitoringTestData.EthernetWithQuad9();
+        NetworkAdapterDnsConfiguration secondEthernet = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet 2",
+            ipv4DnsServers: [IPAddress.Parse("192.168.1.1")]);
+        See(ethernet);
+
+        DnsMonitoringStep step = SeeAll(ethernet, secondEthernet);
+
+        Assert.Equal(ProtectionNotificationKind.DnsNoLongerSecured, step.Notification?.Kind);
+        Assert.Equal("DNS Not Secured", step.Notification!.Title);
+        Assert.Equal("Ethernet 2 is a new connection. DNS was secured before.", step.Notification.Message);
+        Assert.Null(Assert.Single(step.NewChanges).PreviousConfiguration);
+    }
+
+    [Fact]
+    public void AVpnSeenForTheFirstTime_IsNotNamedAsTheCauseOfAChangeOfState()
+    {
+        // The tunnel does not count towards the state, so it cannot be what changed it.
+        NetworkAdapterDnsConfiguration tunnel = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.SoftwareEthernet,
+            displayName: "Work VPN",
+            ipv4DnsServers: [IPAddress.Parse("10.8.0.1")]);
+        See(MonitoringTestData.EthernetWithQuad9());
+
+        DnsMonitoringStep step = SeeAll(MonitoringTestData.EthernetWithNetworkDns(), tunnel);
+
+        Assert.Equal("The DNS settings of Ethernet were switched to automatic on this PC, outside DNS Guardian. DNS was secured before.", step.Notification?.Message);
+        Assert.Equal(2, step.NewChanges.Count);
+    }
+
+    private DnsMonitoringStep SeeAll(params NetworkAdapterDnsConfiguration[] adapters)
+    {
+        currentTime = currentTime.AddMinutes(1);
+        DnsObservation observation = MonitoringTestData.Observe(currentTime, ObservationTrigger.WindowsNetworkStatusChanged, WindowsConnectivityLevel.InternetAccess, adapters);
+
+        DnsMonitoringStep step = DnsProtectionWatch.Advance(state, observation, MonitoringTestData.Evaluate(observation), wasChangeMadeByDnsGuardian: false, isResultOfUsersOwnChange: false);
+        state = step.NewState;
+        return step;
+    }
+
+    [Fact]
     public void LosingAndRegainingInternetAccess_WithProtectionIntact_IsNotAnnounced()
     {
         See(MonitoringTestData.EthernetWithQuad9());

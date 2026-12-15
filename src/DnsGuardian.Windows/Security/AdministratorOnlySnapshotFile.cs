@@ -59,6 +59,12 @@ public sealed class AdministratorOnlySnapshotFile
         }
     }
 
+    /// <summary>
+    /// The folder where the helper keeps the saved previous settings, for the app to
+    /// show. Reading the path touches nothing.
+    /// </summary>
+    public static string DataFolderPath => DefaultDirectoryPath;
+
     /// <summary>The product's folder under the machine-wide program data folder.</summary>
     internal static string DefaultDirectoryPath => Path.Combine(
         // Asked of Windows directly. An environment variable could be set by the

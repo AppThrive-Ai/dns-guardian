@@ -25,6 +25,13 @@ public interface ISystemDnsPolicyReader
 {
     /// <summary>Reads the computer-wide policy setting for DNS over HTTPS.</summary>
     DnsOverHttpsSystemPolicy ReadDnsOverHttpsSystemPolicy();
+
+    /// <summary>
+    /// Reads the name-resolution rules in effect that send names to DNS servers, from
+    /// policy or, when policy sets none, from this PC. A reader that cannot tell
+    /// returns none: nothing is then said about rules.
+    /// </summary>
+    IReadOnlyList<NameResolutionRule> ReadNameResolutionRules() => [];
 }
 
 /// <summary>
@@ -157,10 +164,28 @@ public sealed class DnsObservationMonitor : IDisposable
             // interpreted (AGENTS.md, "Re-read Windows connectivity first").
             WindowsConnectivityState connectivityState = windowsConnectivityMonitor.ReadCurrentConnectivityState();
 
+            // What Windows says about each connection separately. An adapter it gives
+            // no answer for stays "not reported": nothing is guessed from the others.
+            IReadOnlyList<AdapterConnectivityReport> adapterConnectivityReports = windowsConnectivityMonitor.ReadAdapterConnectivity();
+
             List<ObservedNetworkAdapter> observedAdapters = [];
             foreach (NetworkAdapterDnsConfiguration adapterConfiguration in networkAdapterDnsReader.ReadAllAdapters())
             {
-                observedAdapters.Add(new ObservedNetworkAdapter(adapterConfiguration, AdapterPolicy.Assess(adapterConfiguration)));
+                AdapterConnectivityReport? connectivityReport = adapterConnectivityReports
+                    .FirstOrDefault(report => report.AdapterId == adapterConfiguration.AdapterId);
+                AdapterInternetAccess internetAccess = connectivityReport?.ConnectivityLevel switch
+                {
+                    null => AdapterInternetAccess.NotReported,
+                    WindowsConnectivityLevel.InternetAccess => AdapterInternetAccess.InternetAccess,
+                    WindowsConnectivityLevel.ConstrainedInternetAccess => AdapterInternetAccess.LimitedInternetAccess,
+                    _ => AdapterInternetAccess.NoInternetAccess,
+                };
+
+                observedAdapters.Add(new ObservedNetworkAdapter(
+                    adapterConfiguration,
+                    AdapterPolicy.Assess(adapterConfiguration),
+                    internetAccess,
+                    connectivityReport?.IsPreferredForInternet ?? false));
             }
 
             observation = new DnsObservation(
@@ -168,7 +193,10 @@ public sealed class DnsObservationMonitor : IDisposable
                 trigger,
                 connectivityState,
                 observedAdapters,
-                systemDnsPolicyReader.ReadDnsOverHttpsSystemPolicy());
+                systemDnsPolicyReader.ReadDnsOverHttpsSystemPolicy())
+            {
+                NameResolutionRules = systemDnsPolicyReader.ReadNameResolutionRules(),
+            };
         }
 
         return observation;

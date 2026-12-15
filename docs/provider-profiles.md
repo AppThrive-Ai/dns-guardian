@@ -17,7 +17,7 @@ From Milestone 4 until that decision a user could add a provider of their own, a
 Two profiles, compiled into the product and into the elevated helper, which applies each by its fixed identifier:
 
 - `quad9-secure`, shown as `Quad9`: the recommended one, with malware blocking.
-- `quad9-unfiltered`, shown as `Quad9 (no malware blocking)` (`9.9.9.10`, `149.112.112.10`, `2620:fe::10`, `2620:fe::fe:10`, `https://dns10.quad9.net/dns-query`). It has its own button under `Change DNS`, with text that says what is lost. It is not in the list Windows carries, so a connection that relies on Windows' own list for these servers is not reported as encrypted.
+- `quad9-unfiltered`, shown as `Quad9 (no malware blocking)` (`9.9.9.10`, `149.112.112.10`, `2620:fe::10`, `2620:fe::fe:10`, `https://dns10.quad9.net/dns-query`). On the page `DNS setting` it is reached from the Quad9 card once Quad9 is in use: the row `Malware blocking` with `Turn off`, and a dialog that says what is lost. Home, `Your previous settings` and History name it `Quad9 without malware blocking`. It is not in the list Windows carries, so a connection that relies on Windows' own list for these servers is not reported as encrypted.
 
 Both are set with encryption required.
 

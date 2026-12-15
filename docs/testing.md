@@ -110,7 +110,7 @@ What these tests cannot cover:
   disconnects a network, or connects a VPN, because the tests are read-only. Whether the
   page updates by itself after such a change is an owner check.
 - **The window and the tray.** There are no automated UI tests. What the page shows, the
-  tray tooltip, `Verify now`, and start with Windows are owner checks.
+  tray tooltip, `Check again`, and start with Windows are owner checks.
 - **Proof that nothing changes DNS.** The tests show that the monitor only calls read
   methods on its test doubles. That the installed app leaves DNS untouched is also confirmed
   by the owner comparing with Windows Settings.
@@ -119,8 +119,8 @@ What these tests cannot cover:
   drift history are not built, so the state, notification, and drift tests listed earlier in
   this document do not exist yet.
 
-The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 1 read-only
-build".
+The owner checks are in `docs/owner-acceptance-testing.md`: the lists "Technical details",
+"Details" and "Preferences".
 
 ## Milestone 2 tests (state evaluation)
 
@@ -172,7 +172,7 @@ Not covered by automated tests: the DNS providers section of the window.
   nothing starts without Internet access; a Quad9 profile is sent by its identifier only;
   a profile DNS Guardian does not set never reaches the helper and causes no prompt; a
   change is not kept
-  before 8 seconds; it is rolled back at 30 seconds without Internet access; `Use automatic
+  before 8 seconds, or before 1 second and an answered test lookup where a provider is set; it is rolled back at 30 seconds without Internet access; `Use automatic
   DNS` works without Internet access; and no outcome other than success is ever worded as
   success.
 
@@ -214,7 +214,7 @@ Not covered by automated tests, and so part of the owner checklist:
 - Windows Administrator Protection, and a standard user elevating with another
   administrator's credentials. Not tested anywhere yet.
 - The question on exit and the offer at start, which are in the window.
-- The `Change DNS` section of the window.
+- The `DNS setting` page of the window.
 
 ## Milestone 6 tests (monitoring, change history, notifications)
 
@@ -262,8 +262,8 @@ Not covered by automated tests, and so part of the owner checklist:
 - That an observation made while DNS Guardian's own change is running is not compared.
   That rule is in the window's code, not in the tested core.
 
-The owner checks are in `docs/owner-acceptance-testing.md`, section "Milestone 6 monitoring
-build".
+The owner checks are in `docs/owner-acceptance-testing.md`: the lists "Notifications" and
+"History".
 
 ## Milestone 7 tests (organization and VPN safety)
 
@@ -296,4 +296,4 @@ Not tested automatically, and checked by hand or not at all so far:
 - `ElevatedHelperRequestValidatorTests`: `TheProfilesTheHelperCanSet_AreExactlyTheTwoQuad9Services` lists every profile the helper can set and fails if that list grows; one test lists every helper operation and fails when an operation is added without the tables above it being extended.
 - `DnsProtectionDescriberTests`: a recognized provider that DNS Guardian does not set (Cloudflare, Google Public DNS, AdGuard) gets the sentence "<name> was not set by DNS Guardian, which sets only Quad9."; Quad9 gets none.
 
-Not covered by automated tests: every accessibility behavior (announcements, focus, scaling, contrast), the dialogs, and the tray menu. These are in `docs/owner-acceptance-testing.md`, "Milestone 9".
+Not covered by automated tests: every accessibility behavior (announcements, focus, scaling, contrast), the dialogs, and the tray menu. These are in `docs/owner-acceptance-testing.md`, in the steps marked `Narrator` and `Display` and in the list "The notification area".

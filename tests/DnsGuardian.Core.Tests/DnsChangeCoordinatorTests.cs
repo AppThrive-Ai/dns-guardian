@@ -4,6 +4,7 @@ using DnsGuardian.Core.Connectivity;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.ElevatedHelperProtocol;
+using DnsGuardian.Core.Monitoring;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
 using Xunit;
@@ -118,7 +119,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.ApplyProfileAsync(otherProfile);
 
         Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
-        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
         Assert.Empty(helperClient.ReceivedRequests);
     }
 
@@ -137,7 +138,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(DnsChangeOutcome.NotStarted, result.Outcome);
         Assert.Empty(helperClient.ReceivedRequests);
         Assert.Empty(requestedWaits);
-        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
     }
 
     [Fact]
@@ -197,7 +198,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, SecondsWaited);
         AssertEveryWaitWasOneObservationInterval();
         Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
-        Assert.Contains("Quad9", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Quad9", result.Title, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -233,7 +234,7 @@ public sealed class DnsChangeCoordinatorTests
         Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
         AssertEveryWaitWasOneObservationInterval();
         Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
-        Assert.Contains("previous settings back", result.Message, StringComparison.Ordinal);
+        Assert.Contains("previous settings were put back", result.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -437,7 +438,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
 
         Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
-        Assert.Contains("Nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
     }
 
     // ---- From what the helper did to what the user is told ---------------------------
@@ -497,7 +498,7 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
 
         Assert.Equal(DnsChangeOutcome.ElevationDeclined, result.Outcome);
-        Assert.Contains("nothing was changed", result.Message, StringComparison.Ordinal);
+        Assert.Equal(DnsChangeResult.NothingWasChangedTitle, result.Title);
         Assert.Empty(requestedWaits);
     }
 
@@ -612,7 +613,7 @@ public sealed class DnsChangeCoordinatorTests
                 DnsChangeResult result = await runAsync(CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
 
                 Assert.True(result.Outcome != DnsChangeOutcome.Completed, $"'{operationName}', {description}: reported as Completed.");
-                Assert.True(result.Message != successResult.Message, $"'{operationName}', {description}: the success message was shown.");
+                Assert.True(result.Title != successResult.Title, $"'{operationName}', {description}: the success title was shown.");
             }
         }
     }
@@ -626,9 +627,9 @@ public sealed class DnsChangeCoordinatorTests
         DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
 
         Assert.Equal(DnsChangeOutcome.OutcomeUnknown, result.Outcome);
-        Assert.Contains("could not confirm", result.Message, StringComparison.Ordinal);
+        Assert.Contains("could not confirm", result.Title, StringComparison.Ordinal);
         Assert.Contains("Restore previous settings", result.Message, StringComparison.Ordinal);
-        Assert.Contains("Use automatic DNS", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Use Windows Defaults", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -636,6 +637,156 @@ public sealed class DnsChangeCoordinatorTests
     {
         Assert.Throws<ArgumentNullException>(() => new DnsChangeCoordinator(null!, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess)));
         Assert.Throws<ArgumentNullException>(() => new DnsChangeCoordinator(ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.Succeeded), null!));
+    }
+
+    // ---- The result card: titles, severities, and what Windows reports afterwards ------
+
+    [Fact]
+    public async Task AChangeThatIsKept_IsInformational_NeverShownAsASuccessMark()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
+        Assert.Equal("Quad9 is set on your Wi-Fi and Ethernet connections", result.Title);
+        Assert.Equal("Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.", result.Message);
+    }
+
+    [Fact]
+    public async Task AChangeThatIsUndone_IsAWarning_AndNamesTheProvider()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+
+        DnsChangeResult result = await CreateCoordinator(helperClient, monitor).ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
+        Assert.Equal("The change was undone", result.Title);
+        Assert.Equal("Windows stopped reporting Internet access after Quad9 was set, so your previous settings were put back.", result.Message);
+    }
+
+    [Fact]
+    public async Task OnlyAResultThatLeavesTheSettingsUnknown_IsAnError()
+    {
+        ScriptedElevatedHelperClient rollBackNotConfirmed = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision(
+            outcomeAfterRollBack: ElevatedHelperOutcome.RollbackFailed);
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(
+            secondsWaited => secondsWaited == 0 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+
+        DnsChangeResult rollBackResult = await CreateCoordinator(rollBackNotConfirmed, monitor).ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeResultSeverity.Error, rollBackResult.Severity);
+        Assert.Equal("Your previous settings may not be back", rollBackResult.Title);
+        Assert.Equal(DnsChangeResultSeverity.Error, DnsChangeResult.CreateOutcomeUnknown(null).Severity);
+        Assert.Equal("DNS Guardian could not confirm what happened", DnsChangeResult.CreateOutcomeUnknown(null).Title);
+    }
+
+    [Fact]
+    public async Task TheAppIsTold_WhenTheChangeIsAppliedAndTheWatchBegins()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+        int timesToldForProfile = 0;
+        int timesToldForAutomaticDns = 0;
+
+        await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure, () => timesToldForProfile++);
+        await coordinator.UseAutomaticDnsAsync(() => timesToldForAutomaticDns++);
+
+        Assert.Equal(1, timesToldForProfile);
+        Assert.Equal(1, timesToldForAutomaticDns);
+    }
+
+    [Fact]
+    public async Task TheAppIsNotToldOfAWatch_WhenNothingWasApplied()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.EndingTheLaunchWithoutAResponse(ElevatedHelperLaunchStatus.ElevationDeclinedByUser);
+        int timesTold = 0;
+
+        DnsChangeResult result = await CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess))
+            .ApplyProfileAsync(DnsProfile.Quad9Secure, () => timesTold++);
+
+        Assert.Equal(0, timesTold);
+        Assert.Equal("You declined the Windows prompt.", result.Message);
+    }
+
+    [Fact]
+    public void AfterAChangeWindowsShows_TheResultNamesTheConnections()
+    {
+        DnsChangeResult resultFromCoordinator = new(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set on your Wi-Fi and Ethernet connections", "Kept.", null);
+        DnsObservation observation = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Ethernet", TestAdapters.HardwareEthernet));
+
+        DnsChangeResult result = DnsChangeResultDescriber.DescribeProfileAfterChange(resultFromCoordinator, DnsProfile.Quad9Secure, observation);
+
+        Assert.Equal("Quad9 is set on Wi-Fi and Ethernet", result.Title);
+        Assert.Equal(DnsChangeResultSeverity.Informational, result.Severity);
+        Assert.Equal("Kept.", result.Message);
+    }
+
+    [Fact]
+    public void AfterAChangeWindowsDoesNotShow_TheResultIsAWarningThatSaysSo()
+    {
+        DnsChangeResult resultFromCoordinator = new(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set on your Wi-Fi and Ethernet connections", "Kept.", null);
+        NetworkAdapterDnsConfiguration adapterStillOnRouter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [RouterAddress]);
+
+        DnsChangeResult result = DnsChangeResultDescriber.DescribeProfileAfterChange(resultFromCoordinator, DnsProfile.Quad9Secure, CreateObservation(adapterStillOnRouter));
+
+        Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
+        Assert.Equal("The change was made, but could not be confirmed", result.Title);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state on Home is what Windows reports now.", result.Message);
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+    }
+
+    [Fact]
+    public void WhenTheProviderWasAlreadySet_AndWindowsShowsIt_TheResultIsKeptAsItIs()
+    {
+        DnsChangeResult alreadySet = new(DnsChangeOutcome.NoChangeNeeded, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "Your Wi-Fi and Ethernet connections were already set to Quad9.", null);
+
+        Assert.Same(
+            alreadySet,
+            DnsChangeResultDescriber.DescribeProfileAfterChange(alreadySet, DnsProfile.Quad9Secure, CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+    }
+
+    [Fact]
+    public void WhenTheProviderWasAlreadySet_ButWindowsDoesNotShowIt_TheResultIsAWarningThatSaysSo()
+    {
+        DnsChangeResult alreadySet = new(DnsChangeOutcome.NoChangeNeeded, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "Your Wi-Fi and Ethernet connections were already set to Quad9.", null);
+        NetworkAdapterDnsConfiguration adapterStillOnRouter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [RouterAddress]);
+
+        DnsChangeResult result = DnsChangeResultDescriber.DescribeProfileAfterChange(alreadySet, DnsProfile.Quad9Secure, CreateObservation(adapterStillOnRouter));
+
+        Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
+        Assert.Equal("Nothing was changed, but Quad9 could not be confirmed", result.Title);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state on Home is what Windows reports now.", result.Message);
+        Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
+    }
+
+    [Fact]
+    public void AResultThatChangedNothing_IsNotCheckedAgainstWindows()
+    {
+        DnsChangeResult declined = new(DnsChangeOutcome.ElevationDeclined, DnsChangeResultSeverity.Informational, DnsChangeResult.NothingWasChangedTitle, "You declined the Windows prompt.", null);
+
+        Assert.Same(declined, DnsChangeResultDescriber.DescribeProfileAfterChange(declined, DnsProfile.Quad9Secure, CreateObservation()));
+    }
+
+    [Fact]
+    public void WithoutAConnectionToName_TheWordsFallBackToAllManagedConnections()
+    {
+        Assert.Equal("your Wi-Fi and Ethernet connections", DnsChangeResultDescriber.DescribeConnections(CreateObservation()));
+        Assert.Equal("Checking that the Internet still works", DnsChangeResultDescriber.CheckingInternetStillWorks.Title);
+        Assert.Equal("Less than a minute. If it stops, your previous settings are put back.", DnsChangeResultDescriber.CheckingInternetStillWorks.Message);
     }
 
     // ---- FindProfileVerificationProblem ----------------------------------------------
@@ -678,7 +829,7 @@ public sealed class DnsChangeCoordinatorTests
         string? problem = DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure);
 
         Assert.NotNull(problem);
-        Assert.Contains("\"Office Ethernet\"", problem, StringComparison.Ordinal);
+        Assert.Contains("on Office Ethernet.", problem, StringComparison.Ordinal);
         Assert.DoesNotContain("Home Wi-Fi", problem, StringComparison.Ordinal);
         Assert.Contains("Quad9", problem, StringComparison.Ordinal);
     }
@@ -707,7 +858,7 @@ public sealed class DnsChangeCoordinatorTests
         string? problem = DnsChangeCoordinator.FindProfileVerificationProblem(observation, DnsProfile.Quad9Secure);
 
         Assert.NotNull(problem);
-        Assert.Contains("\"Wi-Fi\"", problem, StringComparison.Ordinal);
+        Assert.Contains("on Wi-Fi.", problem, StringComparison.Ordinal);
         Assert.Contains("encryption", problem, StringComparison.Ordinal);
     }
 
@@ -766,9 +917,9 @@ public sealed class DnsChangeCoordinatorTests
         string? problemWithNoAdapters = DnsChangeCoordinator.FindProfileVerificationProblem(CreateObservation(), DnsProfile.Quad9Secure);
 
         Assert.NotNull(problemWithDisconnectedAdapter);
-        Assert.Contains("could not check", problemWithDisconnectedAdapter, StringComparison.Ordinal);
+        Assert.Contains("no active Wi-Fi or Ethernet connection", problemWithDisconnectedAdapter, StringComparison.Ordinal);
         Assert.NotNull(problemWithNoAdapters);
-        Assert.Contains("could not check", problemWithNoAdapters, StringComparison.Ordinal);
+        Assert.Contains("no active Wi-Fi or Ethernet connection", problemWithNoAdapters, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -809,6 +960,399 @@ public sealed class DnsChangeCoordinatorTests
                 UsesWindowsKnownServerTemplate: false,
                 allowsFallbackToPlaintext))
             .ToList();
+    }
+
+    // ---- DnsChangeOffers: nothing is offered that would change nothing ----------------
+
+    [Fact]
+    public void AProfileIsInUse_OnlyWhenEveryConnectionHasExactlyItsServersWithEncryptionRequired()
+    {
+        DnsObservation everywhere = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Ethernet", TestAdapters.HardwareEthernet));
+
+        Assert.True(DnsChangeOffers.IsProfileInUse(everywhere, DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(everywhere, DnsProfile.Quad9WithoutMalwareBlocking));
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(everywhere));
+    }
+
+    [Fact]
+    public void AProfileIsNotInUse_WithFallback_OnOneConnectionOnly_WithSomeOfItsServers_OrWithNoConnection()
+    {
+        NetworkAdapterDnsConfiguration adapterOnRouter = TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]);
+        NetworkAdapterDnsConfiguration adapterWithIpv4ServersOnly = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            "Wi-Fi",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false),
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured);
+
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi, allowsFallbackToPlaintext: true)), DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi), adapterOnRouter), DnsProfile.Quad9Secure));
+
+        // The helper would still add the IPv6 servers, so the button stays.
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(adapterWithIpv4ServersOnly), DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(), DnsProfile.Quad9Secure));
+
+        // Nor when Windows reports an IPv6 side for the connection: the servers are missing there.
+        NetworkAdapterDnsConfiguration withBothFamilies = adapterWithIpv4ServersOnly with { Ipv4InterfaceMetric = 25, Ipv6InterfaceMetric = 25 };
+        Assert.False(DnsChangeOffers.IsProfileInUse(CreateObservation(withBothFamilies), DnsProfile.Quad9Secure));
+
+        // And Home's card and the page say the same as the button. Seen on build
+        // 0.1.1147.0 with only Quad9's IPv4 servers typed in Windows Settings, on a
+        // network that gives no IPv6 DNS server: the row read "In use" with no button.
+        foreach (NetworkAdapterDnsConfiguration connection in (NetworkAdapterDnsConfiguration[])[withBothFamilies, adapterWithIpv4ServersOnly])
+        {
+            Assert.Equal(
+                new DnsSettingInUse(DnsSettingKind.ProviderSetInWindows, "Quad9, set in Windows"),
+                DnsSettingDescriber.Describe(CreateObservation(connection), DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn));
+        }
+    }
+
+    [Fact]
+    public void AProfileIsInUse_OnAConnectionWithIpv6SwitchedOff_WithItsIpv4ServersOnly()
+    {
+        // Seen on build 0.1.1145.0 on a PC whose Ethernet has IPv6 switched off: after
+        // Use Quad9 the page still offered Use Quad9, and Home said "Quad9, set in Windows".
+        NetworkAdapterDnsConfiguration ethernetWithoutIpv6 = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            "Ethernet 2",
+            ipv4DnsServers: DnsProfile.Quad9Secure.Ipv4Resolvers,
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false),
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25, Ipv6InterfaceMetric = null };
+        DnsObservation observation = CreateObservation(ethernetWithoutIpv6);
+
+        Assert.True(DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9Secure));
+        Assert.False(DnsChangeOffers.IsProfileInUse(observation, DnsProfile.Quad9WithoutMalwareBlocking));
+        Assert.Equal("Quad9", DnsSettingDescriber.Describe(observation, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn).Name);
+    }
+
+    [Fact]
+    public void AutomaticDnsIsInUse_OnlyWhenNoConnectionHasServersSetByHandOrEncryptionSettings()
+    {
+        NetworkAdapterDnsConfiguration adapterOnRouter = TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]);
+        NetworkAdapterDnsConfiguration adapterOnRouterWithLeftOverEncryptionSettings = TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            "Wi-Fi",
+            ipv4DnsServers: [RouterAddress],
+            dnsOverHttpsServerSettings: CreateQuad9DnsOverHttpsSettings(DnsProfile.Quad9Secure.Ipv4Resolvers, allowsFallbackToPlaintext: false));
+
+        Assert.True(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation(adapterOnRouter)));
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation(adapterOnRouter, CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+
+        // The helper would still remove these settings, so the button stays.
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation(adapterOnRouterWithLeftOverEncryptionSettings)));
+        Assert.False(DnsChangeOffers.IsAutomaticDnsInUse(CreateObservation()));
+    }
+
+    [Fact]
+    public void RestoreIsOffered_ExactlyWhileTheAppsNoteOfAKeptChangeStands()
+    {
+        DnsObservation afterChange = CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi));
+
+        // A fresh PC, a declined prompt, a failure, a change that was put back: no note, no offer.
+        Assert.False(DnsChangeOffers.ShouldOfferRestore(null));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.ElevationDeclined, wasRestore: false, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.Failed, wasRestore: false, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.RolledBack, wasRestore: false, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.NoChangeNeeded, wasRestore: false, afterChange));
+
+        // A change that was made and kept: a note that names the connections changed.
+        KeptDnsChange? keptChange = KeptDnsChange.AfterOwnChange(null, DnsChangeOutcome.Completed, wasRestore: false, afterChange);
+        Assert.NotNull(keptChange);
+        Assert.Equal([afterChange.Adapters[0].Configuration.AdapterId], keptChange.AdapterIds);
+        Assert.True(DnsChangeOffers.ShouldOfferRestore(keptChange));
+
+        // A later change that was declined or put back leaves the kept one restorable.
+        Assert.Same(keptChange, KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.ElevationDeclined, wasRestore: false, afterChange));
+        Assert.Same(keptChange, KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.RolledBack, wasRestore: false, afterChange));
+
+        // A restore uses it up, and so does the helper's answer that there was nothing to restore.
+        Assert.Null(KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.Completed, wasRestore: true, afterChange));
+        Assert.Null(KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.NoChangeNeeded, wasRestore: true, afterChange));
+        Assert.Same(keptChange, KeptDnsChange.AfterOwnChange(keptChange, DnsChangeOutcome.ElevationDeclined, wasRestore: true, afterChange));
+    }
+
+    [Fact]
+    public void TheNoteIsDropped_OnlyWhenSomethingElseChangesAConnectionDnsGuardianChanged()
+    {
+        DnsObservation observation = CreateObservation(
+            CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi),
+            CreateAdapterSetToQuad9("Phone", TestAdapters.HardwareEthernet));
+        RecordedAdapterDnsConfiguration wifi = RecordedAdapterDnsConfiguration.FromObservedAdapter(observation.Adapters[0]);
+        RecordedAdapterDnsConfiguration otherAdapter = RecordedAdapterDnsConfiguration.FromObservedAdapter(observation.Adapters[1]);
+        KeptDnsChange keptChange = new(ObservationTime, [wifi.AdapterId]);
+
+        DnsConfigurationChangeEvent Change(RecordedAdapterDnsConfiguration? before, RecordedAdapterDnsConfiguration after, DnsChangeAttribution attribution)
+        {
+            return new DnsConfigurationChangeEvent(ObservationTime, before, after, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
+        }
+
+        // Someone set other servers on Wi-Fi in Windows Settings: the saved settings are
+        // from before DNS Guardian's change, not from before theirs.
+        RecordedAdapterDnsConfiguration wifiSetToSomethingElse = wifi with
+        {
+            Ipv4Servers = [new RecordedDnsServer("1.1.1.1", DnsServerEncryptionConfiguration.NotConfigured, null)],
+            Ipv6Servers = [],
+        };
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiSetToSomethingElse, DnsChangeAttribution.Unknown)]));
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifiSetToSomethingElse, wifi, DnsChangeAttribution.Unknown)]));
+
+        // The same servers with the encryption no longer required is not the choice any more.
+        RecordedAdapterDnsConfiguration wifiWithFallback = wifi with
+        {
+            Ipv4Servers = wifi.Ipv4Servers.Select(server => server with { EncryptionConfiguration = DnsServerEncryptionConfiguration.DnsOverHttpsWithPlaintextFallback }).ToList(),
+        };
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiWithFallback, DnsChangeAttribution.Unknown)]));
+
+        // Issue 34: Use Quad9 with IPv6 switched off for the connection, then IPv6
+        // switched on in Windows. Windows now lists Quad9's IPv6 servers, which the helper
+        // had stored. The connection holds the same choice as before, so the way back stays.
+        RecordedAdapterDnsConfiguration wifiWithoutIpv6 = wifi with { Ipv6Servers = [] };
+        Assert.Same(DnsProfile.Quad9Secure, DnsSettingDescriber.FindChoiceItHolds(wifiWithoutIpv6));
+        Assert.Same(DnsProfile.Quad9Secure, DnsSettingDescriber.FindChoiceItHolds(wifi));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifiWithoutIpv6, wifi, DnsChangeAttribution.Unknown)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiWithoutIpv6, DnsChangeAttribution.Unknown)]));
+
+        // Not the same choice: Quad9's servers reached through another DNS over HTTPS
+        // address, some of a family's servers only, or the other choice's servers.
+        RecordedAdapterDnsConfiguration wifiThroughAnotherAddress = wifi with
+        {
+            Ipv4Servers = wifi.Ipv4Servers.Select(server => server with { DnsOverHttpsTemplate = "https://dns.example/dns-query" }).ToList(),
+        };
+        Assert.Null(DnsSettingDescriber.FindChoiceItHolds(wifiThroughAnotherAddress));
+        Assert.Null(DnsSettingDescriber.FindChoiceItHolds(wifi with { Ipv6Servers = wifi.Ipv6Servers.Take(1).ToList() }));
+        Assert.Null(DnsSettingDescriber.FindChoiceItHolds(wifi with { Ipv4Servers = [], Ipv6Servers = [] }));
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifiThroughAnotherAddress, DnsChangeAttribution.Unknown)]));
+
+        // A change on another adapter, a new adapter (a VPN, a tethered phone), a network
+        // supplying other servers, and DNS Guardian's own changes do not hide the row.
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(otherAdapter, otherAdapter, DnsChangeAttribution.Unknown)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(null, otherAdapter, DnsChangeAttribution.Unknown)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifi, DnsChangeAttribution.NetworkContext)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, [Change(wifi, wifi, DnsChangeAttribution.DnsGuardian)]));
+        Assert.Same(keptChange, KeptDnsChange.AfterChangesWereNoticed(keptChange, []));
+        Assert.Null(KeptDnsChange.AfterChangesWereNoticed(null, [Change(wifi, wifi, DnsChangeAttribution.DnsGuardian)]));
+    }
+
+    [Fact]
+    public void AfterAnUpgrade_TheNoteStartsFromTheHistory_WhenItsNewestEntriesAreDnsGuardiansOwn()
+    {
+        Assert.Null(KeptDnsChange.StartFromHistory([]));
+        Assert.Null(KeptDnsChange.StartFromHistory([CreateChangeEvent(DnsChangeAttribution.DnsGuardian), CreateChangeEvent(DnsChangeAttribution.Unknown)]));
+
+        DnsConfigurationChangeEvent ownChange = CreateChangeEvent(DnsChangeAttribution.DnsGuardian);
+        KeptDnsChange? started = KeptDnsChange.StartFromHistory([CreateChangeEvent(DnsChangeAttribution.Unknown), ownChange]);
+
+        Assert.NotNull(started);
+        Assert.Equal([ownChange.NewConfiguration.AdapterId], started.AdapterIds);
+    }
+
+    [Fact]
+    public void AChangeThatWasPutBack_GetsOneEntryInTheHistory_InTheResultCardsWords()
+    {
+        DnsObservation afterPutBack = CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi));
+
+        DnsMonitoringState state = DnsMonitoringState.Empty.WithChangeThatWasPutBack(afterPutBack);
+
+        DnsConfigurationChangeEvent entry = Assert.Single(state.RecentChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardianPutBack, entry.Attribution);
+
+        DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(entry, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn, isOrganizationLikely: false);
+        Assert.Equal("The change was undone", row.Headline);
+        Assert.Equal("Wi-Fi · put back by DNS Guardian", row.ConnectionAndOrigin);
+        Assert.Null(row.AddressesBefore);
+        Assert.StartsWith("The change was undone, Wi-Fi, put back by DNS Guardian. To ", row.SpokenSentence, StringComparison.Ordinal);
+
+        Assert.EndsWith(
+            ", Wi-Fi, made by DNS Guardian and put back.",
+            DnsGuardian.Core.Home.HomeDescriber.DescribeLastChange(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+
+        // The connection went away, as with a cable pulled, which is often why the change
+        // was put back: the entry names it from before the change.
+        DnsObservation beforeChange = CreateObservation(TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [RouterAddress]));
+        DnsConfigurationChangeEvent entryWithoutConnection = Assert.Single(
+            DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation(), beforeChange).RecentChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardianPutBack, entryWithoutConnection.Attribution);
+        Assert.Equal("Ethernet", entryWithoutConnection.NewConfiguration.AdapterDisplayName);
+        Assert.Equal(CreateObservation().ObservedAtUtc, entryWithoutConnection.ObservedAtUtc);
+
+        // With no connection to name, before or after, there is nothing to record.
+        Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation()).RecentChanges);
+        Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasPutBack(CreateObservation(), CreateObservation()).RecentChanges);
+    }
+
+    // ---- A change the app was ended during (acceptance run on 0.1.1155.0, step ac8) ------
+    // The app notes a change that has been applied and waits for its check. A note found
+    // at a start means the app was ended during that check. The rules these tests
+    // protect: the note only ever leads to what History says and to the offer of the
+    // previous settings, never to a change; a change that is not in place is called
+    // "not kept", not "put back", because the app did not see the helper put it back;
+    // and a change that is in place (Windows ended the helper too, as at a sign-out) is
+    // recorded as DNS Guardian's own, at its own time, never as one made outside it.
+
+    private static readonly NetworkAdapterDnsConfiguration WifiOnAutomaticDns = TestAdapters.Create(
+        isOperational: true,
+        HardwareWifi,
+        displayName: "Wi-Fi",
+        ipv4DnsServers: [RouterAddress]);
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_UseQuad9ThatIsNotInPlace_IsFoundAsNotKept()
+    {
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+
+        Assert.Equal(UncheckedChangeFinding.NotInPlace, note.Find(CreateObservation(WifiOnAutomaticDns)));
+    }
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_AChoiceThatIsInPlace_IsFoundInPlace()
+    {
+        // The helper did not put it back: Windows ended it too, as at a sign-out
+        // (acceptance run on build 0.1.1158.0, step af3).
+        DnsChangeAwaitingItsCheck quad9Note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+        Assert.Equal(UncheckedChangeFinding.InPlace, quad9Note.Find(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+
+        DnsChangeAwaitingItsCheck automaticDnsNote = new(ObservationTime.AddMinutes(-5), ProfileId: null);
+        Assert.Equal(UncheckedChangeFinding.InPlace, automaticDnsNote.Find(CreateObservation(WifiOnAutomaticDns)));
+    }
+
+    [Fact]
+    public void AChangeFoundInPlaceAfterASignOut_IsRecordedAsDnsGuardiansOwn_AtItsOwnTime_WithoutANotification()
+    {
+        // Before the change: automatic DNS, seen and remembered.
+        NetworkAdapterDnsConfiguration wifiSetToQuad9 = CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi) with { AdapterId = WifiOnAutomaticDns.AdapterId };
+        DnsObservation beforeChange = CreateObservation(WifiOnAutomaticDns);
+        DnsMonitoringState remembered = DnsProtectionWatch.Advance(
+            DnsMonitoringState.Empty, beforeChange, MonitoringTestData.Evaluate(beforeChange), wasChangeMadeByDnsGuardian: false, isResultOfUsersOwnChange: false).NewState;
+
+        // The next start finds Quad9 in place and the note of the change.
+        DnsObservation atNextStart = CreateObservation(wifiSetToQuad9);
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-2), DnsProfile.Quad9Secure.ProfileId);
+        Assert.Equal(UncheckedChangeFinding.InPlace, note.Find(atNextStart));
+
+        // The reading is treated as the one at the end of DNS Guardian's own change.
+        DnsMonitoringStep step = DnsProtectionWatch.Advance(
+            remembered, atNextStart, MonitoringTestData.Evaluate(atNextStart), wasChangeMadeByDnsGuardian: true, isResultOfUsersOwnChange: true);
+        Assert.Null(step.Notification);
+        DnsConfigurationChangeEvent newChange = Assert.Single(step.NewChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardian, newChange.Attribution);
+
+        DnsMonitoringState redated = step.NewState.WithOwnChangesDatedAt(step.NewChanges, note.TimeForHistory(atNextStart));
+        DnsConfigurationChangeEvent entry = redated.RecentChanges[^1];
+        Assert.Equal(ObservationTime.AddMinutes(-2), entry.ObservedAtUtc);
+        Assert.Equal(DnsChangeAttribution.DnsGuardian, entry.Attribution);
+        Assert.Equal("by DNS Guardian, at your request", DnsConfigurationChangeDescriber.DescribeHowItCameAbout(entry));
+        Assert.Equal(step.NewState.RecentChanges.Count, redated.RecentChanges.Count);
+
+        // The helper saved the settings from before the change, so the way back is offered.
+        KeptDnsChange? keptChange = KeptDnsChange.AfterChangeFoundInPlace(current: null, atNextStart, note.TimeForHistory(atNextStart));
+        Assert.NotNull(keptChange);
+        Assert.Equal(ObservationTime.AddMinutes(-2), keptChange.MadeAtUtc);
+        Assert.Equal([wifiSetToQuad9.AdapterId], keptChange.AdapterIds);
+        Assert.True(DnsChangeOffers.ShouldOfferRestore(keptChange));
+    }
+
+    [Fact]
+    public void OnlyTheEntriesOfThisReadingThatAreDnsGuardiansOwn_GetTheTimeOfTheChange()
+    {
+        DnsConfigurationChangeEvent earlierOwnChange = CreateChangeEvent(DnsChangeAttribution.DnsGuardian);
+        DnsConfigurationChangeEvent newOwnChange = CreateChangeEvent(DnsChangeAttribution.DnsGuardian);
+        DnsConfigurationChangeEvent newChangeByOthers = CreateChangeEvent(DnsChangeAttribution.Unknown);
+        DnsMonitoringState state = DnsMonitoringState.Empty with { RecentChanges = [earlierOwnChange, newOwnChange, newChangeByOthers] };
+
+        DnsMonitoringState redated = state.WithOwnChangesDatedAt([newOwnChange, newChangeByOthers], ObservationTime.AddHours(-1));
+
+        Assert.Equal(earlierOwnChange.ObservedAtUtc, redated.RecentChanges[0].ObservedAtUtc);
+        Assert.Equal(ObservationTime.AddHours(-1), redated.RecentChanges[1].ObservedAtUtc);
+        Assert.Equal(newChangeByOthers.ObservedAtUtc, redated.RecentChanges[2].ObservedAtUtc);
+    }
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_UseAutomaticDnsThatIsNotInPlace_IsFoundAsNotKept()
+    {
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), ProfileId: null);
+
+        Assert.Equal(UncheckedChangeFinding.NotInPlace, note.Find(CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi))));
+    }
+
+    [Fact]
+    public void AfterTheAppWasEndedDuringACheck_NothingIsSaidUntilAConnectionIsRead()
+    {
+        // At a sign-in the first reading can come before the network is up.
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+
+        Assert.Equal(UncheckedChangeFinding.NotYetKnown, note.Find(CreateObservation()));
+    }
+
+    [Fact]
+    public void ANoteThatNamesAChoiceThisBuildDoesNotKnow_SaysNothing()
+    {
+        // The file is the user's own and any program can edit it.
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), "some-other-provider");
+
+        Assert.Equal(UncheckedChangeFinding.ChoiceNotKnown, note.Find(CreateObservation(WifiOnAutomaticDns)));
+    }
+
+    [Fact]
+    public void AChangeThatWasNotKept_GetsOneEntryInTheHistory_ThatDoesNotSayItWasPutBack()
+    {
+        DnsObservation atNextStart = CreateObservation(WifiOnAutomaticDns);
+        DnsChangeAwaitingItsCheck note = new(ObservationTime.AddMinutes(-5), DnsProfile.Quad9Secure.ProfileId);
+
+        DnsMonitoringState state = DnsMonitoringState.Empty.WithChangeThatWasNotKept(atNextStart, note.TimeForHistory(atNextStart));
+
+        DnsConfigurationChangeEvent entry = Assert.Single(state.RecentChanges);
+        Assert.Equal(DnsChangeAttribution.DnsGuardianNotKept, entry.Attribution);
+        Assert.Equal(ObservationTime.AddMinutes(-5), entry.ObservedAtUtc);
+        Assert.Equal(entry.NewConfiguration, entry.PreviousConfiguration);
+
+        DnsChangeListRow row = DnsConfigurationChangeDescriber.DescribeForList(entry, DnsGuardian.Core.Evaluation.DnsProvider.BuiltIn, isOrganizationLikely: false);
+        Assert.Equal("The change was not kept", row.Headline);
+        Assert.Equal("Wi-Fi · not kept, DNS Guardian was ended before its check", row.ConnectionAndOrigin);
+        Assert.Null(row.AddressesBefore);
+        Assert.DoesNotContain("put back by", row.SpokenSentence, StringComparison.Ordinal);
+
+        // The opened row says what happened, and a screen reader hears it with the row.
+        Assert.Equal(DnsConfigurationChangeDescriber.DescribeAttribution(entry.Attribution), row.WhatHappened);
+        Assert.StartsWith("The change was not kept, Wi-Fi, not kept, DNS Guardian was ended before its check. To ", row.SpokenSentence, StringComparison.Ordinal);
+        Assert.EndsWith(" The change is not in place: these are the settings found when DNS Guardian next started.", row.SpokenSentence, StringComparison.Ordinal);
+
+        Assert.Equal(
+            "DNS Guardian made a change at your request and was ended before it could check that the Internet still works. The change is not in place: these are the settings found when DNS Guardian next started.",
+            DnsConfigurationChangeDescriber.DescribeAttribution(entry.Attribution));
+
+        Assert.EndsWith(
+            ", Wi-Fi, made by DNS Guardian and not kept.",
+            DnsGuardian.Core.Home.HomeDescriber.DescribeLastChange(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+        Assert.EndsWith(
+            ", not kept by DNS Guardian",
+            DnsGuardian.Core.Home.HomeDescriber.DescribeLastChangeOnHome(entry, ObservationTime, System.Globalization.CultureInfo.InvariantCulture),
+            StringComparison.Ordinal);
+
+        // With no connection to name there is nothing to record.
+        Assert.Empty(DnsMonitoringState.Empty.WithChangeThatWasNotKept(CreateObservation(), ObservationTime).RecentChanges);
+    }
+
+    [Fact]
+    public void TheTimeOfAChangeThatWasNotKept_IsNeverLaterThanTheReadingThatFoundIt()
+    {
+        DnsObservation atNextStart = CreateObservation(WifiOnAutomaticDns);
+
+        Assert.Equal(ObservationTime.AddHours(-2), new DnsChangeAwaitingItsCheck(ObservationTime.AddHours(-2), null).TimeForHistory(atNextStart));
+        Assert.Equal(ObservationTime, new DnsChangeAwaitingItsCheck(ObservationTime.AddHours(2), null).TimeForHistory(atNextStart));
+    }
+
+    private static DnsConfigurationChangeEvent CreateChangeEvent(DnsChangeAttribution attribution)
+    {
+        RecordedAdapterDnsConfiguration configuration = RecordedAdapterDnsConfiguration.FromObservedAdapter(
+            CreateObservation(CreateAdapterSetToQuad9("Wi-Fi", HardwareWifi)).Adapters[0]);
+        return new DnsConfigurationChangeEvent(ObservationTime, null, configuration, ObservationTrigger.DnsConfigurationChangeSignal, attribution);
     }
 
     private static NetworkAdapterDnsConfiguration CreateAdapterSetToQuad9(
@@ -869,11 +1413,91 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
         Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
-        Assert.Contains("a test lookup was answered", result.Message, StringComparison.Ordinal);
+        Assert.Contains("is set on", result.Title, StringComparison.Ordinal);
 
         (string hostName, TimeSpan timeLimit) = Assert.Single(answerCheck.Lookups);
         Assert.Equal("dns.quad9.net", hostName);
         Assert.Equal(DnsChangeCoordinator.MaximumAnswerCheckTime, timeLimit);
+    }
+
+    // ---- The shorter watch before the test lookup (owner decisions 127 and 132) ------------
+    // Where the lookup follows, the watch before it is one second, not eight: the
+    // lookup is what shows that the provider answers. Where no lookup follows (Use
+    // automatic DNS, or no way to look up), the watch stays at eight seconds, because
+    // then it is all there is.
+
+    private const int SecondsWatchedBeforeTheTestLookup = 1;
+
+    [Fact]
+    public void TheWatchBeforeTheTestLookup_IsOneSecond_AndShorterThanTheWatchWithoutOne()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(SecondsWatchedBeforeTheTestLookup), DnsChangeCoordinator.MinimumObservationTimeBeforeALookup);
+        Assert.True(DnsChangeCoordinator.MinimumObservationTimeBeforeALookup < DnsChangeCoordinator.MinimumObservationTime);
+    }
+
+    [Fact]
+    public async Task WithATestLookup_TheProviderIsKeptAfterOneSecondOfWatching_AndTheLookup()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess), answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Equal(ElevatedHelperOperation.KeepAppliedChange, Assert.Single(helperClient.RecordedDecisions));
+        Assert.Equal(SecondsWatchedBeforeTheTestLookup, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Single(answerCheck.Lookups);
+        AssertEveryWaitWasOneObservationInterval();
+    }
+
+    [Fact]
+    public async Task WithATestLookup_InternetAccessOnlyBeforeTheWatchHasEnded_IsNeverEnough()
+    {
+        // Internet access reported only until the watch has lasted its one second, and
+        // gone from then on: nothing is kept and nothing is looked up on the strength of
+        // what was reported before.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited < SecondsWatchedBeforeTheTestLookup ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, monitor, answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
+        Assert.Equal(SecondsWatchedBeforeAChangeIsRolledBack, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Empty(answerCheck.Lookups);
+    }
+
+    [Fact]
+    public async Task WithATestLookup_WhenInternetAccessComesBackLater_TheLookupIsMadeThen()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedWindowsConnectivityMonitor monitor = CreateMonitorReportingBySecondsWaited(secondsWaited =>
+            secondsWaited is 0 or >= 6 ? WindowsConnectivityLevel.InternetAccess : WindowsConnectivityLevel.None);
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, monitor, answerCheck);
+
+        DnsChangeResult result = await coordinator.ApplyProfileAsync(DnsProfile.Quad9Secure);
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Equal(6, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Single(answerCheck.Lookups);
+    }
+
+    [Fact]
+    public async Task UseAutomaticDns_IsStillWatchedForEightSeconds_BecauseNoLookupFollows()
+    {
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.ApplyingTheChangeThenAskingForADecision();
+        ScriptedDnsAnswerCheck answerCheck = new(getsAnAnswer: true);
+        DnsChangeCoordinator coordinator = CreateCoordinatorWithAnswerCheck(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess), answerCheck);
+
+        DnsChangeResult result = await coordinator.UseAutomaticDnsAsync();
+
+        Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
+        Assert.Equal(SecondsWatchedBeforeAChangeMayBeKept, helperClient.SecondsWaitedWhenDecisionWasMade);
+        Assert.Empty(answerCheck.Lookups);
     }
 
     [Fact]
@@ -887,8 +1511,8 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(ElevatedHelperOperation.RollBackAppliedChange, Assert.Single(helperClient.RecordedDecisions));
         Assert.Equal(DnsChangeOutcome.RolledBack, result.Outcome);
-        Assert.Contains("did not answer a test lookup", result.Message, StringComparison.Ordinal);
-        Assert.Contains("previous settings back", result.Message, StringComparison.Ordinal);
+        Assert.Contains("A test lookup through Quad9 got no answer", result.Message, StringComparison.Ordinal);
+        Assert.Contains("previous settings were put back", result.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("stopped reporting Internet access", result.Message, StringComparison.Ordinal);
     }
 

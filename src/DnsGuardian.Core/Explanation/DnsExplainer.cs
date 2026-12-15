@@ -50,7 +50,12 @@ public static class DnsExplainer
 
         return new DnsExplanation(
             DnsProtectionDescriber.DescribeState(evaluation.State),
-            ExplainWhatThisMeans(evaluation.State),
+            ExplainWhatThisMeans(
+                evaluation.State,
+                // Also for one that rules send some names to: those lookups too go
+                // to DNS servers of its own.
+                evaluation.VpnOrVirtualAdapterFindings.Count > 0 || observation.VpnOrVirtualNetworksAskedForSomeNames.Any(),
+                evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn ? evaluation.NameOfVpnAskedFirst : null),
             ExplainWhoAnswers(observation, evaluation),
             evaluation.Findings.Select(DnsProtectionDescriber.DescribeFinding).ToList(),
             SuggestWhatToDo(evaluation),
@@ -83,19 +88,78 @@ public static class DnsExplainer
             || (firstByte == 100 && secondByte >= 64 && secondByte <= 127);
     }
 
-    private static string ExplainWhatThisMeans(DnsProtectionState state)
+    /// <summary>
+    /// True for an address a home or office network gives its own devices: the private
+    /// ranges and link-local addresses. Unlike <see cref="IsLocalNetworkAddress"/> it
+    /// leaves out 100.64.0.0/10, which is a provider's network and not the person's.
+    /// A default gateway at such an address is taken for the router.
+    /// </summary>
+    public static bool IsPrivateOrLinkLocalAddress(IPAddress address)
     {
+        ArgumentNullException.ThrowIfNull(address);
+
+        if (address.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            return address.IsIPv6LinkLocal || address.IsIPv6UniqueLocal || address.IsIPv6SiteLocal;
+        }
+
+        byte[] addressBytes = address.GetAddressBytes();
+        byte firstByte = addressBytes[0];
+        byte secondByte = addressBytes[1];
+        return firstByte == 10
+            || (firstByte == 172 && secondByte >= 16 && secondByte <= 31)
+            || (firstByte == 192 && secondByte == 168)
+            || (firstByte == 169 && secondByte == 254);
+    }
+
+    /// <summary>Between the short paragraphs of "What this means": an empty line.</summary>
+    private const string ParagraphBreak = "\n\n";
+
+    /// <param name="state">The state the explanation is for.</param>
+    /// <param name="isAVpnNotSetToRequireEncryption">
+    /// True when a VPN or virtual network with its own DNS is active and Windows does not
+    /// hold required encryption for it. The state is that of the person's own
+    /// connections, so "Windows on this PC is set up to send them encrypted" would then
+    /// say more than is true: the sentence names those connections, and the VPN is said.
+    /// </param>
+    /// <param name="nameOfVpnAskedFirst">
+    /// The VPN or virtual network Windows asks first, while the state at the top is DNS
+    /// via VPN, or null. A paragraph then says what "first" means for the other
+    /// connections.
+    /// </param>
+    private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption, string? nameOfVpnAskedFirst)
+    {
+        string explanation = ExplainWhatThisMeans(state, isAVpnNotSetToRequireEncryption);
+        return nameOfVpnAskedFirst is null
+            ? explanation
+            : $"{explanation}{ParagraphBreak}Windows asks the connection it prefers first. While \"{nameOfVpnAskedFirst}\" is connected that is its DNS server, and your other connections are asked when it does not answer in time.";
+    }
+
+    private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption)
+    {
+        string where = isAVpnNotSetToRequireEncryption ? "On your own connections, Windows" : "Windows on this PC";
+        string aboutTheVpn = isAVpnNotSetToRequireEncryption
+            ? ParagraphBreak + "A VPN or virtual network on this PC uses its own DNS servers, for which Windows holds no setting that requires encryption. Lookups it handles may be protected by the VPN itself, which DNS Guardian cannot see."
+            : string.Empty;
+
         const string whatDnsIs =
             "Every time you open a website or an app connects, your PC first asks a DNS service where to find it. Those questions are called DNS lookups, and they show which sites and services you use.";
+
+        // Said wherever the state says lookups are encrypted: who still sees them, and
+        // that this is a report of Windows' settings, which a program can go around.
+        const string whatEncryptionLeavesOpen =
+            "The provider that answers your lookups still sees them. Encryption hides them on the way there."
+            + ParagraphBreak
+            + "Some apps, such as web browsers, can use their own DNS. DNS Guardian reports Windows' settings only.";
 
         return state switch
         {
             DnsProtectionState.DnsSecured =>
-                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.",
+                $"{whatDnsIs}{ParagraphBreak}{where} is set up to send them encrypted, and to never send them unencrypted. That setup is what keeps other people on your network from reading or changing them.{aboutTheVpn}{ParagraphBreak}{whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsPartlySecured =>
-                $"{whatDnsIs} Windows on this PC is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.",
+                $"{whatDnsIs}{ParagraphBreak}{where} is set up to send them encrypted, but it is also allowed to send them unencrypted when the encrypted connection fails. When that happens, other people on your network can read or change them, and nothing tells you it happened.{aboutTheVpn}{ParagraphBreak}{whatEncryptionLeavesOpen}",
             DnsProtectionState.DnsNotSecured =>
-                $"{whatDnsIs} On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
+                $"{whatDnsIs}{ParagraphBreak}On this PC, some or all of them are not set up to be encrypted, or DNS Guardian could not confirm that they are. Unencrypted lookups can be read or changed by other people on your network and by whoever runs it.",
             _ =>
                 "Windows does not report normal Internet access, so DNS Guardian is not checking DNS right now. This is a connection matter, not a security alarm. DNS will be checked again by itself when Windows reports Internet access.",
         };
@@ -104,7 +168,8 @@ public static class DnsExplainer
     /// <summary>
     /// Says who answers this PC's lookups, as far as that can be known from the settings
     /// alone: providers DNS Guardian recognizes by name, the local network (usually the
-    /// router), other addresses as not recognized, and the DNS of a VPN or other connection.
+    /// router), other addresses as not recognized, and the DNS of a VPN, a virtual network or
+    /// another connection DNS Guardian leaves alone.
     /// </summary>
     /// <remarks>
     /// Nothing is looked up to find out who owns an address. Behind a router the real
@@ -143,9 +208,21 @@ public static class DnsExplainer
         List<IPAddress> localNetworkServers = evaluation.UnrecognizedServerAddresses
             .Where(address => IsLocalNetworkAddress(address) && serversOfUsersConnections.Contains(address))
             .ToList();
-        List<IPAddress> serversOfOtherConnections = evaluation.UnrecognizedServerAddresses
+        // A VPN or virtual network's servers are not part of the evaluation's own list:
+        // they do not count towards the state. They are still said here.
+        List<IPAddress> serversOfVpnsOrVirtualNetworks = observation.ActiveVpnOrVirtualAdaptersWithDns
+            .SelectMany(adapter => adapter.GetDnsServers(AddressFamily.InterNetwork)
+                .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6)))
+            .Where(server => !server.IsWindowsPlaceholderAddress)
+            .Select(server => server.ServerAddress)
             .Where(address => !serversOfUsersConnections.Contains(address))
+            .Distinct()
             .ToList();
+        List<IPAddress> serversOfConnectionsOfAnotherKind = evaluation.UnrecognizedServerAddresses
+            .Where(address => !serversOfUsersConnections.Contains(address) && !serversOfVpnsOrVirtualNetworks.Contains(address))
+            .Distinct()
+            .ToList();
+        List<IPAddress> serversOfOtherConnections = [.. serversOfConnectionsOfAnotherKind, .. serversOfVpnsOrVirtualNetworks];
         List<IPAddress> otherUnrecognizedServers = evaluation.UnrecognizedServerAddresses
             .Except(localNetworkServers)
             .Except(serversOfOtherConnections)
@@ -165,21 +242,39 @@ public static class DnsExplainer
 
         if (serversOfOtherConnections.Count > 0)
         {
+            // One name for it everywhere: "VPN or virtual network" (owner, 2026-12-10).
+            string whoHasItsOwnDns =
+                serversOfConnectionsOfAnotherKind.Count == 0 ? "A VPN or virtual network on this PC has its own DNS"
+                : serversOfVpnsOrVirtualNetworks.Count == 0 ? "Another connection on this PC has its own DNS"
+                : "A VPN or virtual network and another connection on this PC have their own DNS";
             sentences.Add(
-                $"A VPN or other connection on this PC has its own DNS ({JoinAddressesWithAnd(serversOfOtherConnections)}), chosen by whoever provides that connection. Some lookups may go there.");
+                $"{whoHasItsOwnDns} ({JoinAddressesWithAnd(serversOfOtherConnections)}), chosen by whoever provides that connection. Some lookups may go there.");
         }
 
         return string.Join(" ", sentences);
     }
+
+    private const string VpnUsesItsOwnDnsSuggestion =
+        "A VPN or virtual network on this PC uses its own DNS. That is normal, especially for a work VPN, and its DNS is decided by whoever provides it. A VPN may protect those lookups in its own way, which DNS Guardian cannot see. Nothing here needs changing because of it.";
 
     private static List<string> SuggestWhatToDo(DnsProtectionEvaluation evaluation)
     {
         HashSet<ProtectionFindingKind> findingKinds = evaluation.Findings.Select(finding => finding.Kind).ToHashSet();
         List<string> suggestions = [];
 
+        // A VPN or virtual network does not lower the state, so this is said in every
+        // state, also when nothing needs doing.
+        bool isVpnWithoutEncryptionSettingActive = evaluation.VpnOrVirtualAdapterFindings
+            .Any(finding => finding.Kind == ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns);
+
         if (evaluation.State == DnsProtectionState.DnsSecured)
         {
             suggestions.Add("Nothing needs doing. DNS Guardian keeps watching and will show here if this changes.");
+            if (isVpnWithoutEncryptionSettingActive)
+            {
+                suggestions.Add(VpnUsesItsOwnDnsSuggestion);
+            }
+
             return suggestions;
         }
 
@@ -212,7 +307,7 @@ public static class DnsExplainer
             && (findingKinds.Contains(ProtectionFindingKind.EncryptionNotConfigured)
                 || findingKinds.Contains(ProtectionFindingKind.EncryptionCouldNotBeConfirmed)))
         {
-            suggestions.Add("DNS Guardian can set this up for you: open Change DNS and choose Use Quad9. Windows asks for your approval, your current settings are saved first, and they are put back if the Internet stops working.");
+            suggestions.Add("DNS Guardian can set this up for you: choose Use Quad9 on Home. Windows asks for your approval, your current settings are saved first, and they are put back if the Internet stops working right after the change.");
             suggestions.Add("To do it yourself, or to use a different provider: open Windows Settings > Network & internet, choose your connection, edit DNS server assignment, enter a DNS provider that supports encryption (for example Quad9: 9.9.9.9 and 149.112.112.112), and set DNS over HTTPS to On with fallback to plaintext off.");
         }
 
@@ -223,12 +318,12 @@ public static class DnsExplainer
 
         if (canUserImproveOwnConnection)
         {
-            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open Change DNS and choose Use automatic DNS, sign in, and check again.");
+            suggestions.Add("Be aware: guest, hotel, and airport Wi-Fi that asks you to sign in may not work with these settings. If you cannot get online there, open DNS options and choose Use Windows Defaults, sign in, and check again.");
         }
 
-        if (findingKinds.Contains(ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns))
+        if (isVpnWithoutEncryptionSettingActive)
         {
-            suggestions.Add("A VPN or virtual network on this PC uses its own DNS. That is normal, especially for a work VPN, and its DNS is decided by whoever provides it. A VPN may protect those lookups in its own way, which DNS Guardian cannot see. Nothing here needs changing because of it.");
+            suggestions.Add(VpnUsesItsOwnDnsSuggestion);
         }
 
         if (findingKinds.Contains(ProtectionFindingKind.OtherConnectionUsesUnencryptedDns)
@@ -241,7 +336,7 @@ public static class DnsExplainer
             || findingKinds.Contains(ProtectionFindingKind.NoDnsServersFound)
             || findingKinds.Contains(ProtectionFindingKind.NoConnectionToEvaluate))
         {
-            suggestions.Add("Choose Verify now to check again. If the result stays the same, the technical details below show what Windows reported.");
+            suggestions.Add("Choose Check again. If the result stays the same, the technical details below show what Windows reported.");
         }
 
         return suggestions;

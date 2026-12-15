@@ -12,7 +12,7 @@ public enum ObservationTrigger
     /// <summary>The first observation after the app started.</summary>
     Startup = 0,
 
-    /// <summary>The user asked to verify now.</summary>
+    /// <summary>The person chose Check again.</summary>
     UserRequested = 1,
 
     /// <summary>Windows reported that network status changed.</summary>
@@ -23,6 +23,28 @@ public enum ObservationTrigger
 
     /// <summary>The PC woke from sleep. Settings may have changed while it slept or as it reconnects.</summary>
     SystemResumed = 4,
+
+    /// <summary>
+    /// A notification about which connection is asked first was held back so as not to
+    /// repeat, and the time it was held for is over: Windows is read again, so that
+    /// what is true by then can be said.
+    /// </summary>
+    HeldNotificationDue = 5,
+
+    /// <summary>
+    /// A DNS change the person chose in DNS Guardian: Windows is read just before it,
+    /// when it has been applied, and when it has ended, whether or not anything was
+    /// changed. Until build 0.1.1154.0 these readings were named as
+    /// <see cref="UserRequested"/>, so Technical details said "requested with Check
+    /// again" when Check again had not been chosen.
+    /// </summary>
+    OwnDnsChange = 6,
+
+    /// <summary>
+    /// The window was out of sight and was opened again. It comes back with a reading
+    /// of its own, so that it shows what Windows holds now.
+    /// </summary>
+    WindowShownAgain = 7,
 }
 
 /// <summary>
@@ -89,9 +111,13 @@ public sealed record ObservedDnsServer(
 /// <summary>One adapter as observed: its DNS configuration and DNS Guardian's assessment of it.</summary>
 /// <param name="Configuration">What Windows reported.</param>
 /// <param name="Assessment">Whether DNS Guardian considers it a management candidate, and why.</param>
+/// <param name="InternetAccess">Whether Windows reports Internet access for this connection itself.</param>
+/// <param name="IsPreferredByWindows">True for the connection Windows currently prefers for Internet traffic.</param>
 public sealed record ObservedNetworkAdapter(
     NetworkAdapterDnsConfiguration Configuration,
-    AdapterManagementAssessment Assessment)
+    AdapterManagementAssessment Assessment,
+    AdapterInternetAccess InternetAccess = AdapterInternetAccess.NotReported,
+    bool IsPreferredByWindows = false)
 {
     /// <summary>
     /// The DNS servers this adapter uses for one address family, each paired with the
@@ -179,7 +205,201 @@ public sealed record DnsObservation(
             && adapter.Assessment.Category is not (AdapterCategory.VpnOrTunnel or AdapterCategory.Virtual or AdapterCategory.Loopback)
             && HasConfiguredDnsServer(adapter));
 
-    private static bool HasConfiguredDnsServer(ObservedNetworkAdapter adapter)
+    /// <summary>
+    /// The name-resolution rules in effect that send names to DNS servers, each with the
+    /// adapter Windows would reach those servers through. Empty when none is set or
+    /// none was read.
+    /// </summary>
+    public IReadOnlyList<NameResolutionRule> NameResolutionRules { get; init; } = [];
+
+    /// <summary>
+    /// The VPN or virtual network that Windows asks first for lookups, or null when
+    /// there is none or the evidence does not show one (request 10, part B).
+    /// </summary>
+    /// <remarks>
+    /// Microsoft's stated order is: name-resolution rules first, then the preferred
+    /// interface, then all interfaces after a timeout. So a rule for every name whose
+    /// servers are reached through a VPN or virtual network decides it; and otherwise
+    /// the VPN or virtual network whose DNS servers come first by interface metric
+    /// (<see cref="AdapterWhoseDnsServersWindowsPutsFirst"/>). A tie in the metrics, or
+    /// a metric Windows did not report, is not "first". This is the order Windows
+    /// holds, not proof of where a given lookup went.
+    /// </remarks>
+    public ObservedNetworkAdapter? VpnOrVirtualNetworkAskedFirst
+    {
+        get
+        {
+            foreach (NameResolutionRule ruleForEveryName in NameResolutionRules.Where(rule => rule.AppliesToEveryName && rule.DnsServers.Count > 0))
+            {
+                ObservedNetworkAdapter? adapterReachingItsServers = FindConnectedVpnOrVirtualNetwork(ruleForEveryName.AdapterIdThatReachesItsServers);
+                if (adapterReachingItsServers is not null)
+                {
+                    return adapterReachingItsServers;
+                }
+
+                // A rule for every name that points elsewhere comes before any
+                // interface's own DNS servers, so no VPN is asked first by metric.
+                return null;
+            }
+
+            ObservedNetworkAdapter? adapterPutFirst = AdapterWhoseDnsServersWindowsPutsFirst;
+            return adapterPutFirst is not null && IsVpnOrVirtualNetwork(adapterPutFirst) ? adapterPutFirst : null;
+        }
+    }
+
+    /// <summary>
+    /// The name-resolution rule for every name whose DNS servers are not reached through
+    /// a VPN or virtual network, or null when there is none (request 12).
+    /// </summary>
+    /// <remarks>
+    /// Windows looks at its name-resolution rules before any connection's own DNS
+    /// servers, and a rule for every name matches every name. So while such a rule is in
+    /// effect the settings of the person's own connections are not the ones used first,
+    /// and no verdict on them is shown at the top. Such a rule is made by a program on
+    /// this PC (a DNS filter, an encrypting DNS program), by an organization's policy,
+    /// or by something unwanted. DNS Guardian cannot tell which, and says only what
+    /// Windows holds.
+    /// </remarks>
+    public NameResolutionRule? RuleForEveryNameNotThroughAVpn
+    {
+        get
+        {
+            NameResolutionRule? ruleForEveryName = NameResolutionRules.FirstOrDefault(rule => rule.AppliesToEveryName && rule.DnsServers.Count > 0);
+            return ruleForEveryName is not null && FindConnectedVpnOrVirtualNetwork(ruleForEveryName.AdapterIdThatReachesItsServers) is null
+                ? ruleForEveryName
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// The rules for particular names whose DNS servers are not reached through a VPN or
+    /// virtual network. They are listed on Details, and History gets a row when one
+    /// appears or goes (owner, 2026-12-11). They change nothing else.
+    /// </summary>
+    public IEnumerable<NameResolutionRule> RulesForSomeNamesNotThroughAVpn =>
+        NameResolutionRules.Where(rule =>
+            !rule.AppliesToEveryName
+            && rule.DnsServers.Count > 0
+            && FindConnectedVpnOrVirtualNetwork(rule.AdapterIdThatReachesItsServers) is null);
+
+    /// <summary>
+    /// The names that rules send to DNS servers reached through this adapter, without
+    /// the rules for every name. Ordinary names come first, the shortest first, and
+    /// reverse-lookup zones last, so that the first one is a name a person knows.
+    /// </summary>
+    public IReadOnlyList<string> GetNamesAskedThrough(ObservedNetworkAdapter adapter)
+    {
+        ArgumentNullException.ThrowIfNull(adapter);
+
+        return NameResolutionRules
+            .Where(rule => !rule.AppliesToEveryName
+                && rule.DnsServers.Count > 0
+                && rule.AdapterIdThatReachesItsServers == adapter.Configuration.AdapterId)
+            .SelectMany(rule => rule.Names)
+            .Select(name => name.TrimStart('.'))
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name.EndsWith(".arpa", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(name => name.Length)
+            .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The connected VPNs or virtual networks that are asked for some names by rule and
+    /// are not the one asked first.
+    /// </summary>
+    public IEnumerable<ObservedNetworkAdapter> VpnOrVirtualNetworksAskedForSomeNames
+    {
+        get
+        {
+            Guid? adapterIdAskedFirst = VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterId;
+            return Adapters.Where(adapter =>
+                adapter.Configuration.IsOperational
+                && IsVpnOrVirtualNetwork(adapter)
+                && adapter.Configuration.AdapterId != adapterIdAskedFirst
+                && GetNamesAskedThrough(adapter).Count > 0);
+        }
+    }
+
+    /// <summary>
+    /// The connected VPNs or virtual networks that get a card: those with DNS servers of
+    /// their own and those that rules point to. One that brings neither changes
+    /// nothing about lookups and gets none.
+    /// </summary>
+    public IEnumerable<ObservedNetworkAdapter> VpnOrVirtualNetworksWithACard =>
+        Adapters.Where(adapter =>
+            adapter.Configuration.IsOperational
+            && IsVpnOrVirtualNetwork(adapter)
+            && (HasConfiguredDnsServer(adapter)
+                || NameResolutionRules.Any(rule => rule.DnsServers.Count > 0 && rule.AdapterIdThatReachesItsServers == adapter.Configuration.AdapterId)));
+
+    private ObservedNetworkAdapter? FindConnectedVpnOrVirtualNetwork(Guid? adapterId)
+    {
+        return adapterId is null
+            ? null
+            : Adapters.FirstOrDefault(adapter =>
+                adapter.Configuration.AdapterId == adapterId
+                && adapter.Configuration.IsOperational
+                && IsVpnOrVirtualNetwork(adapter));
+    }
+
+    private static bool IsVpnOrVirtualNetwork(ObservedNetworkAdapter adapter)
+    {
+        return adapter.Assessment.Category is AdapterCategory.VpnOrTunnel or AdapterCategory.Virtual;
+    }
+
+    /// <summary>
+    /// The connected adapter whose DNS servers Windows puts first: among the adapters
+    /// that are connected and have DNS servers, the one with the lowest interface
+    /// metric. Null when that cannot be said: no such adapter, a metric Windows did not
+    /// report, or two adapters with the same lowest metric.
+    /// </summary>
+    /// <remarks>
+    /// This is the order Windows holds, read from its settings. It is not proof of
+    /// where a given lookup goes: Windows may ask the servers of several adapters at
+    /// once, and name-resolution policy rules can send some names elsewhere.
+    /// </remarks>
+    public ObservedNetworkAdapter? AdapterWhoseDnsServersWindowsPutsFirst
+    {
+        get
+        {
+            List<(ObservedNetworkAdapter Adapter, uint? Metric)> adaptersWithDns = Adapters
+                .Where(adapter => adapter.Configuration.IsOperational
+                    && adapter.Assessment.Category != AdapterCategory.Loopback
+                    && HasConfiguredDnsServer(adapter))
+                .Select(adapter => (adapter, FindLowestMetricOfAFamilyWithDnsServers(adapter)))
+                .ToList();
+            if (adaptersWithDns.Count == 0 || adaptersWithDns.Any(entry => entry.Metric is null))
+            {
+                return null;
+            }
+
+            uint lowestMetric = adaptersWithDns.Min(entry => entry.Metric!.Value);
+            List<ObservedNetworkAdapter> adaptersWithLowestMetric = adaptersWithDns
+                .Where(entry => entry.Metric == lowestMetric)
+                .Select(entry => entry.Adapter)
+                .ToList();
+            return adaptersWithLowestMetric.Count == 1 ? adaptersWithLowestMetric[0] : null;
+        }
+    }
+
+    private static uint? FindLowestMetricOfAFamilyWithDnsServers(ObservedNetworkAdapter adapter)
+    {
+        bool hasIpv4Servers = adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress);
+        bool hasIpv6Servers = adapter.GetDnsServers(AddressFamily.InterNetworkV6).Any(server => !server.IsWindowsPlaceholderAddress);
+        uint? ipv4Metric = hasIpv4Servers ? adapter.Configuration.Ipv4InterfaceMetric : null;
+        uint? ipv6Metric = hasIpv6Servers ? adapter.Configuration.Ipv6InterfaceMetric : null;
+        if ((hasIpv4Servers && ipv4Metric is null) || (hasIpv6Servers && ipv6Metric is null))
+        {
+            return null;
+        }
+
+        return ipv4Metric is not null && ipv6Metric is not null ? Math.Min(ipv4Metric.Value, ipv6Metric.Value) : ipv4Metric ?? ipv6Metric;
+    }
+
+    /// <summary>True when the adapter has at least one DNS server that someone or some network configured.</summary>
+    public static bool HasConfiguredDnsServer(ObservedNetworkAdapter adapter)
     {
         return adapter.GetDnsServers(AddressFamily.InterNetwork)
             .Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))

@@ -10,13 +10,15 @@
 
 ## 1. North Star
 
-> DNS Guardian is an independent, open-source Windows utility that tells users who is handling their DNS, whether it is private, and helps them fix it safely without inserting itself into their network traffic.
+> DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 Trust and truthful status reporting take precedence over a reassuring green icon.
 
+(Owner's revisions, 2026-12-08: "open-source" was removed from this sentence while no licence was chosen, and restored the same day when the owner chose the GNU General Public License, version 3 only. The repository is not public yet; `docs/store-release.md` holds the check that it is before anything published says "open source".)
+
 ## 2. Product vision
 
-DNS Guardian answers one question: **Is my Windows DNS private and secure right now?**
+DNS Guardian answers one question: **Is Windows set to encrypt my DNS lookups right now?**
 
 It observes Windows DNS state, explains it, verifies it, and when requested safely configures an approved encrypted DNS profile using Windows-native capabilities.
 
@@ -38,13 +40,23 @@ DNS Guardian MUST NOT implement its own general-purpose Internet connectivity de
 
 The product exposes exactly four top-level states. (Revised 2026-12-05 by the owner: a fourth state, `DNS Partly Secured`, was added, and the states no longer depend on a selected policy.)
 
+(Revised 2026-12-10 by the owner, request 10.) There is a fifth, `DNS via VPN`, shown while Windows asks a VPN or virtual network first for lookups. It is not a verdict and has no place in the order of the other four: DNS Guardian cannot see inside a VPN. The state of the person's own connections is still worked out as before, the weakest of them, shown on their cards with their own marks, and it decides what the app offers; it is the state at the top again the moment the VPN is no longer asked first. `No Internet` comes before `DNS via VPN`. Its mark is not a lock and has none of the four state colors: two angle brackets with three dots between them, in the color of text. "Asked first" is established from evidence only: among the connected adapters that have DNS servers the VPN or virtual network has the lowest interface metric, alone; or a name-resolution rule for every name sends lookups to DNS servers Windows reaches through it. A tie in the metrics, or a metric Windows did not report, establishes nothing. This follows the order Microsoft states: name-resolution rules first, then the preferred interface, then all interfaces after a timeout. It is the order Windows holds, never a claim about where a given lookup went.
+
+(Revised 2026-12-10 by the owner, request 12.) There is a sixth, `DNS via Rule`, shown while a name-resolution rule for every name is in effect whose DNS servers are not reached through a VPN or virtual network. Windows looks at its name-resolution rules before any connection's own DNS servers, so the settings of the person's connections are then not the ones used first, and a verdict on them at the top would be false comfort. Such a rule is made by a program the person installed, by an organization's policy, or by something unwanted; DNS Guardian cannot tell which and cannot see how lookups are handled at the rule's servers, so it says what Windows holds and nothing about who made the rule. Like `DNS via VPN` it is not a verdict, shares its neutral mark, and leaves the state of the person's own connections on their cards. Order: `No Internet`, then `DNS via VPN`, then `DNS via Rule`, then the four. `Use Quad9` is never the recommended action while such a rule is in effect. The rule's appearing, a change of its servers and its going are each told by a notification, under the same guards and the same ten-minute limit as a VPN that is asked first, and each recorded in the history with origin unknown. This is configuration drift (section 14B): recorded, never repaired. Rules for particular names that lead to no VPN are listed on Details and change nothing else.
+
+(Revised 2026-12-10 by the owner, request 13, part B.) Home draws the path a lookup takes as a strip under the state, in place of the connection cards, which stay on Details: this PC, a stop where lookups are handed over (the router or another DNS server on the local network), and the DNS service, with a mark on each stretch: a lock where it is encrypted, the Partly Secured lock where Windows may fall back, an eye where it is readable, a question mark where nothing tells the app, and the letters VPN in a pill inside a VPN or virtual network. From this PC a mark comes from Windows' settings; beyond a local first stop it comes from Quad9's test, for the way Windows asks first only, and is said with the time of the test. There is a line per path when a VPN or a rule is involved, in the order Microsoft states and no further: a person's own connection is "asked next" behind a VPN asked first by its interface metric, and carries no order word beside a rule or a VPN asked for some names. One or two sentences under the strip say the same as the drawing, and nothing is conveyed by the drawing alone. The state is unchanged by all of this: it is how lookups leave this PC. With Quad9 already answering through the router, `Use Quad9` stays the recommended action, because the first stretch is still readable, and says what setting it here would gain.
+
+(Same revision as the fifth state.) The name-resolution rules in effect are read with their content: each rule's names and the DNS servers it sends them to, from policy or, when policy sets none, from this PC, and for each rule's first server the adapter Windows would reach it through (`GetBestInterfaceEx`). A connected VPN or virtual network that rules send particular names to is "asked for some names": it has a card, with that tag, and does not change the state. Rule content is shown in the window and nowhere else: it is not written to the history and no rule's name appears in a notification. (Revised 2026-12-11 by the owner: a rule for particular names that leads to no VPN is written to the history with its names and DNS servers when it appears or goes; see the paragraph added that day before section 21. No rule's name appears in a notification.)
+
 The app states whether DNS is secured and, where it can tell, by whom. It does not speak to the user about policies.
+
+**Revised 2026-12-09 by the owner (request 9 of the design session): the state is the state of the person's own connections.** These are the active Wi-Fi and Ethernet connections, and any other active connection with its own DNS servers that is not a VPN or virtual network, such as a tethered phone. When several are active the state is the weakest of them, because Windows by default sends lookups over every connected network at once (Microsoft, policy "Turn off smart multi-homed name resolution"). A VPN or virtual network with its own DNS servers is judged by the same rules and shown with its own assessment on its own card, but it no longer lowers the state: lookups to a tunnel's DNS server may be protected by the tunnel itself, which Windows' DNS settings do not show, and the person cannot act on it here. "Every DNS server in use" in the definitions below therefore means every DNS server on those connections. While such an adapter is active the app says so beside the state ("A VPN or virtual network also uses its own DNS."), and tells the person once when one connects (section 14A).
 
 ### DNS Secured
 Windows reports normal Internet access AND DNS Guardian verifies that every DNS server in use is set up for encrypted lookups with no unencrypted fallback. This holds whoever the provider is. The provider is named when DNS Guardian recognizes it.
 
 ### DNS Partly Secured
-Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as potentially unsafe because the fallback is not private.
+Windows reports normal Internet access and every DNS server in use is set up for encrypted lookups, but Windows is allowed to fall back to unencrypted DNS. Presented as encrypted with a possible fallback to unencrypted DNS (owner's revision of 2026-12-08: on Home, "Encrypted, but Windows may fall back to unencrypted DNS" replaces "Not fully private: ...", which implied that DNS Secured is fully private). Earlier wording: presented as not fully private, because the fallback is not private. (Revised 2026-12-07 by the owner: "not fully private" replaces "potentially unsafe".)
 
 ### DNS Not Secured
 Windows reports normal Internet access but some DNS lookups are not set up to be encrypted, or DNS Guardian could not establish that they are.
@@ -130,7 +142,7 @@ Requirements:
 - Never interfere with the Windows captive-portal experience or attempt to replace Windows' portal UI.
 - Preserve enough pre-change DNS state to restore DHCP/network-provided DNS safely.
 - Recognize that a guest network may require its network-provided DNS behavior for portal discovery or authentication. When Internet access is constrained after joining a new network, DNS Guardian must favor compatibility and user recovery over enforcing the preferred public resolver.
-- When policy and implementation can do so safely, provide a user action such as `Temporarily use network DNS` that restores automatic/network-provided DNS for the active network so the user can complete the portal. This action is a DNS mutation and follows the normal snapshot/elevation/verification rules.
+- When policy and implementation can do so safely, provide a user action that restores automatic/network-provided DNS for the active network so the user can complete the portal (owner's revision, 2026-12-08: as built this is `Use automatic DNS`; it is not temporary, and the settings stay until the user changes them again; the earlier working name was `Temporarily use network DNS`). This action is a DNS mutation and follows the normal snapshot/elevation/verification rules.
 - After Windows reports a transition to normal Internet access, trigger a debounced DNS-security reevaluation. Do not silently reapply the preferred secure DNS profile.
 - If the resulting DNS is not secure, report `DNS Not Secured` and let the user explicitly re-enable the preferred secure profile.
 
@@ -148,7 +160,7 @@ Example flow:
 6. Windows handles the captive-portal experience.
 7. When Windows signals the network-state change and reports normal Internet access, DNS Guardian reevaluates DNS security.
 8. If secure DNS is not active, DNS Guardian transitions to `DNS Not Secured` and may notify the user once.
-9. The user can explicitly select `Secure my DNS` to run the normal transactional provider-switch workflow.
+9. The user can explicitly select `Use Quad9` to run the normal transactional provider-switch workflow. (Owner's revision, 2026-12-08: the action's name as built; the earlier working name was `Secure my DNS`.)
 
 ## 7. Platform requirements
 
@@ -168,7 +180,7 @@ Use:
 - async/await for I/O
 - nullable reference types
 - solution-wide analyzers
-- structured local logging
+- no log file (owner's revision, 2026-12-08: replaces "structured local logging"; the app writes no log, and adding one would add stored data and need a privacy review)
 - dependency injection only where it materially improves boundaries or testability
 
 Prefer Microsoft-supported Windows APIs over shelling out or adding dependencies when practical.
@@ -191,30 +203,31 @@ DNS Guardian normally lives in the Windows notification area/system tray and doe
 
 Top-level visual states:
 
-- Green: DNS Secured
-- Yellow: DNS Partly Secured
-- Red: DNS Not Secured
-- Gray/neutral: No Internet
+- Teal: DNS Secured, with any provider
+- Amber: DNS Partly Secured
+- Orange: DNS Not Secured
+- Grey: No Internet
+- Red: errors only
+
+(Revised 2026-12-07 by the owner; before: green, yellow, red and grey. `DNS Not Secured` is the ordinary state of a home network, so it no longer uses red.)
 
 Color is never the sole accessibility signal. Always provide text.
 
-Opening the app shows:
+Opening the app shows, on Home:
 
-- Overall state
-- Resolver
-- Encryption
-- IPv4 status
-- IPv6 status
-- Active connection
-- Unexpected resolver status
-- VPN indication
-- Corporate/managed DNS indication
+- The state
+- Who answers lookups, as the far end of a line from this PC, for the connection that decides the state
+- One sentence about the state
 - Last evaluation time
+
+One step away, on the Details page: why, in one sentence, and every connection with its encryption setting and its DNS server addresses. The full lists are on the Technical details page: Internet connection, active connection, IPv4 and IPv6 DNS servers, VPN or virtual network, and signs of an organization.
+
+(Revised twice on 2026-12-08 by the owner. First: Home showed the state, who answers, why, and one evidence row per connection. Before that, opening the app showed all of these as separate items: overall state, resolver, encryption, IPv4 status, IPv6 status, active connection, unexpected resolver status, VPN indication, corporate/managed DNS indication, last evaluation time.)
 
 Primary actions:
 
-- Verify now
-- Explain my DNS
+- Check again (named `Verify now` until the owner's revision of 2026-12-08)
+- Details, which holds the explanation (owner's revision, 2026-12-08: the explanation is no longer a page or an action of its own)
 - Change DNS provider
 - Restore previous settings
 - Settings
@@ -226,6 +239,8 @@ Provide deterministic, local, plain-language explanations derived from observed 
 No cloud AI is required. No DNS configuration details are sent to AppThrive.
 
 Advanced technical details should be expandable.
+
+Owner's revision, 2026-12-08: the explanation is part of the Details page, as closed sections ("What this means", "What you can do", "When settings change") under the settings it explains. The technical details are a page behind Details.
 
 ## 12. DNS provider model
 
@@ -297,6 +312,16 @@ Material examples:
 - `No Internet` -> `DNS Secured` or `DNS Not Secured`: update immediately after Windows reports normal Internet access and DNS reevaluation completes. Notify when useful, especially when protection has not returned.
 
 Notification suppression must prevent repeated alerts for the same unchanged effective state during event bursts.
+
+(Added 2026-12-09 by the owner.) One further notification: when a VPN or virtual network with its own DNS servers connects while the app is running, the person is told once, "VPN or virtual network connected", with the adapter's name in quotation marks, where it comes from as far as Windows reports it, and its assessment. It comes from the debounced reevaluation, never from the first reading after the app starts, is not repeated while the adapter stays connected, and nothing is said when it disconnects. The state does not change with a VPN (section 4), so without this nothing would say that some lookups may now go elsewhere. It only informs: nothing is changed or put back because a VPN connected. The notifications switch governs it.
+
+(Revised 2026-12-10 by the owner, after the re-check of build 0.1.1110.0.) That notification is sent once for each VPN or virtual network: at the debounced reevaluation in which DNS Guardian sees it with DNS servers for the first time, the same comparison that gives it its "First seen" entry in the history. It is not sent at later connects of the same one, also not after DNS Guardian was closed and started. The very first observation on a PC announces nothing. And a connection of the person's own that is seen for the first time is not said to have changed: when it lowers or raises the state, the notification's cause reads "<name> is a new connection." in place of "The DNS settings of <name> changed." A VPN or virtual network is never named as the cause of a change of state.
+
+(Added 2026-12-10 by the owner.) One case is announced every time, whether the VPN was seen before or not: a VPN or virtual network connects and Windows now puts its DNS servers first, ahead of the person's own Wi-Fi, Ethernet or cellular connection. "First" is the order Windows holds: among the connected adapters that have DNS servers, the one with the lowest interface metric, read with `GetIpInterfaceEntry` and never set. The notification "A VPN's DNS now comes first" names the tunnel, where it comes from as far as Windows reports it, and the person's own connection with who answers there, and says that the person's settings are unchanged and come first again when the VPN disconnects. It replaces "VPN or virtual network connected" for that connect. It is sent only when the order changed since the observation before; the order found at the first observation after the app starts is taken as known; nothing is said when the order goes back; and nothing is claimed when the order cannot be told (a metric Windows did not report, or two adapters with the same lowest metric). It describes Windows' settings, not where a given lookup went. It only informs: nothing is changed or put back.
+
+(Revised 2026-12-10 by the owner, request 10, which replaces the notifications about a VPN above where they differ.) When a VPN or virtual network starts to be asked first, the notification's title is the state's name, `DNS via VPN`, with the same sentence. When one starts to be asked for some names: "A VPN is now asked for some names", with its name and where it comes from, and no rule's name. One with its own DNS that is neither is announced once, the first time it is seen, as before. When `DNS via VPN` ends and the state shown again is `DNS Secured`, nothing is said; when it is `DNS Not Secured` or `DNS Partly Secured`, that state is said once, because the icon changes to it. Nothing is said for what is found at the first observation after the app starts, for a tunnel that brings neither DNS servers nor rules, or while nothing changes.
+
+(Amended 2026-12-10 by the owner, the same day.) The person is told whenever the connection that is asked first changes, in either direction. When `DNS via VPN` ends, a notification is raised whatever state follows: its title is the name of that state, and its text says that the VPN disconnected (or, when it is still connected, that it is no longer asked first), which of the person's connections comes first again with who answers there, and how that connection is set when it is not secured. This replaces the two sentences above about the end of `DNS via VPN`. A VPN that stops being asked for some names still raises nothing. So that a tunnel that reconnects again and again does not repeat the same pair, at most two notifications about who is asked first are raised within ten minutes; further ones are held back, and when the ten minutes are over Windows is read again and what is then true is said if it differs from what the person was last told.
 
 ## 14B. DNS configuration drift and change attribution
 
@@ -374,6 +399,8 @@ Do not assume DNS Guardian owns DNS while a VPN is active.
 
 Reevaluate state, identify potentially VPN-managed DNS, avoid automatic repair, and never call a different resolver malicious merely because it is unexpected.
 
+(Revised 2026-12-09 by the owner.) A VPN or virtual network with its own DNS servers is shown apart from the person's own connections, with where it comes from as far as Windows reports it, and with its own assessment. It does not lower the state (section 4). Where Windows holds no encryption setting for its DNS servers the app says exactly that, "no encryption set in Windows", and not "not encrypted": the tunnel may encrypt those lookups itself. Where the tunnel comes from is attribution and follows section 14B: only what a supported Windows mechanism reports about that adapter, never an inference from what is running or from the adapter's name, and "Not identified" otherwise.
+
 ## 18. Privilege model
 
 Use two privilege zones.
@@ -382,7 +409,7 @@ Use two privilege zones.
 Runs unelevated and owns UI, tray interaction, monitoring, evaluation, diagnostics, provider metadata, explanations, preferences, and orchestration.
 
 ### Elevated configuration helper
-Runs only when a DNS mutation is required and exposes only validated operations such as:
+Runs only when a DNS mutation is required (owner's revision, 2026-12-14, decision 149 in `docs/product-decisions.md`: the administrator helper check, added here on 2026-12-08, is taken out of the app; the helper still answers the status question, which changes nothing, and nothing in the app asks it), and exposes only validated operations such as:
 
 - `ApplyApprovedDnsProfile`
 - `RestorePreviousDnsConfiguration`
@@ -410,6 +437,26 @@ Do not rely on interface index as a stable identity.
 
 `Restore previous DNS configuration` and `Use automatic DNS` are separate operations.
 
+(Revised 2026-12-10 by the owner, request 16; belongs to sections 4 and 14A.) The strip on Home is drawn as rows. "This PC" is gone: each row starts with the connection it belongs to, the Ethernet or Wi-Fi icon and its name, or the VPN icon and the device as Windows names it (the adapter's name when Windows does not identify the device, and added in quotation marks when two rows would read the same); the caption under the state names a VPN the same way. Nothing is drawn in a circle except a row's number. The mark at the end of a row is the app's own DNS lock, earned by how the lookup arrives, for any provider: the `DNS Secured` lock when it arrives encrypted, the `DNS Partly Secured` lock when Windows may fall back, the `DNS Not Secured` lock when it arrives as plain DNS; inside a VPN, or behind a rule, a plate with the letters DNS, and when not known the same plate as a dashed outline. A row's end can therefore be the closed lock while the state at the top is `DNS Not Secured`, with Quad9 only on the router: the state is how lookups leave this PC, and the eye on the first stretch and the explainer say why. A number says the order where Microsoft's stated order supports one: a VPN asked first by its interface metric is 1 and the person's own connection 2; a rule for every name is 1 and the rows beside it carry none; a single path has none. One short explainer is centered at the bottom of the card. Home shows only where ordinary lookups go: a VPN or virtual network asked only for some names has no row on Home and stays on Details, and the notification "A VPN is now asked for some names" is removed, which replaces that part of the revision for request 10. The facts shown and where they come from do not change, with one addition: for a VPN's or virtual network's adapter the app reads which driver Windows reports for its device, and draws the tunnel's stretch in the color of an encrypted stretch only when that is WireGuard's own kernel driver, which cannot carry anything unencrypted. Any other VPN or virtual network stays neutral; nothing is decided by a name; and the reading informs the drawing only.
+
+(Revised 2026-12-13 by the owner; belongs to sections 4, 14A and 23.) On every row of the person's own connections (Wi-Fi, Ethernet, cellular) the path has the same three parts, whatever the state: the connection, the first stop on the network, and the DNS service, with a mark on each of the two stretches. The first stop is "Your router" when a DNS server of the connection is its default gateway; "A DNS server on your network" when a DNS server is at a local-network address that is not the gateway; and, when no DNS server is on the local network and lookups go straight to a provider, "Your router" when the gateway is at a private or link-local address and "This network" otherwise (no gateway, or one in a provider's range such as 100.64.0.0/10). Where lookups go straight to a provider, both stretches carry the mark of Windows' setting, which covers the whole way; where a DNS server on the network answers, the second stretch comes from Quad9's test or from what the service names itself, and is otherwise "not known", as before. The mark at the end of a row and the mark at the top keep their rules. A VPN's row and a rule's row keep their shape: no middle stop. The hover text and the spoken description say what the stop does: it passes these lookups on and cannot read them, passes them on and can read them, or answers them and passes them on. For this the app reads each connection's default gateway address from Windows, the gateway only; it is shown on Details ("IPv4 default gateway", "IPv6 default gateway") and not stored. This revises the sentence of 2026-12-10 that a stop is drawn only where lookups are handed over.
+
+(Revised 2026-12-10 by the owner; belongs to section 10.) The window is 640 units wide multiplied by Windows' Text size factor (so that Home's lines break in the same places at every Text size) and as tall as Home's content, at every display scale, within the smallest size and the work area less the usual margin; it is fitted when shown and when Home's content changes height. A size the person sets by hand is kept until the app exits, a maximized window is left alone, and the other pages never resize the window.
+
+(Revised 2026-12-10 by the owner; belongs to sections 4 and 10.) The mark of `DNS via VPN` and `DNS via Rule` is a square tile with the letters DNS cut out of it, in the app's neutral colors (white on a dark taskbar or theme, near-black on a light one), in place of the Virtual Network symbol: on Home, in the notification area, in notifications and on the line. The same square ends a row of the strip where the app cannot see. It has no lock shape, because the app judges nothing in these states. The top mark is the state's mark and follows the weakest stretch of the first row; it is not a copy of the row's end mark.
+
+(Revised 2026-12-10 by the owner, on accepting request 16; belongs to section 14B.) The configuration history gets an entry when a VPN or virtual network starts or stops being asked for some names by name-resolution rules. The entry holds the adapter's identity and name and the number of names, never a name and no DNS server address, and no notification is raised for it.
+
+(Revised 2026-12-11 by the owner, request 17, "Home reviewed"; belongs to sections 4, 10 and 16.) Home is read in one order. The header is the state, one sentence, and two lines of small text (owner, 2026-12-11, later the same day: kept apart, not one line): "Checked today at {time}" with `Check again`, and under it the latest change in short form with the link `History`. The action and its reason stand together in one card: a title, the tag `Recommended`, the reason, and the button. In `DNS Not Secured` and `DNS Partly Secured` that card is directly under the header and its button is the filled one, unless the change is confirmed first, when there is no tag and the button is an ordinary one. In `DNS via VPN` and `DNS via Rule` it comes after the strip, never with the tag. Without Internet access the same card carries `Use automatic DNS` when DNS servers are set by hand. Under `DNS Not Secured` the sentence gains a second one that says what follows: who can see which websites are looked up (the wording by case is in `docs/ux-brief.md`, section 6, decision 64). Under `DNS Secured` the sentence is "Lookups go to {provider}, encrypted." The card about a VPN, a work account or DNS rules is no longer shown on Home; the dialog after `Use Quad9` carries that warning as before, and the card about an organization stays. The strip's sentence is not shown where it would only repeat the header, and is one short line behind a router. (Since 2026-12-14, by the owner, decision 151 in `docs/product-decisions.md`: the button `Use automatic DNS` reads `Use Windows Defaults` wherever this document names it, and its row on the page reads `Windows default`.) `Change DNS` is renamed `DNS setting` (and `DNS options` on 2026-12-14 by the owner, decision 150 in `docs/product-decisions.md`: the card on Home then carries the owner's sentence and no longer says what is in use): its card on Home says what is in use, and its page lists the choices as a flat list, marks the one in use, shows saved previous settings as a row with `Restore`, and links to Windows Settings for another provider. Nothing about when or how DNS is changed, what is read, or what is stored is changed by this; every confirmation, the Windows prompt, the rollback and "no filled button on a downgrade" are as before.
+
+(Revised 2026-12-14 by the owner, decision 171 in `docs/product-decisions.md`; belongs to sections 4, 10 and 16.) Home is one card. The state's mark stands centered above the state and its sentence; under them stand the path, then the action with its reason in one line, then "Checked today at {time}" with `Check again` and the latest change with `History`. The action has no title, no tag `Recommended` and no accent border: the filled button is the recommendation, and it is an ordinary button where the change is confirmed first and in `DNS via VPN` and `DNS via Rule`. It is under the path in every state. Under the card one line of links, `DNS options` and `Preferences`, replaces their cards; `About` is a card on `Preferences`. After a kept change Home shows one line, "Quad9 is set on {connection}.", with `Restore previous settings`; the rest of what the card said is a paragraph on Details until the line is closed. A result that needs attention keeps its card. Home does not use the words DHCP, non-blocking, protective service or DNS over HTTPS; Details and Technical details keep the exact terms. Nothing about when or how DNS is changed, what is read, what is stored or what is sent is changed by this.
+
+(Revised 2026-12-10 by the owner, request 14; belongs to section 14B.) For a configuration change DNS Guardian did not make, the history, the "Last change" line and the notification say how the change came about as far as the connection's recorded settings before and after show it: changed by the network; switched to automatic, set, or changed on this PC, outside DNS Guardian; only the encryption setting changed; first seen; or that how it changed is not known; and that it happened while DNS Guardian was not running, when it was found at the first reading after a start. This replaces "origin unknown". The attribution rule is unchanged: no program is ever named or guessed, nothing is inferred from what happened at the same time, and nothing new is read to find out more.
+
+(Added 2026-12-11 by the owner; belongs to sections 16 and 17.) A name-resolution rule that Windows stores under the label it gives rules it makes for its own use (a name that starts with `DNS_RESILIENCY_`), for particular names, has its own description on Details and is not a sign of a VPN or an organization: by itself it does not take `Recommended` from the card on Home and does not make `Use Quad9` ask first. The label is what is seen, not proof of who made the rule, and the app says so: "Set by: Not identified". Every other rule set on this PC, any rule for every name, and any rule set by policy count as before (`docs/security-model.md`, "Organization and VPN signals").
+
+(Added 2026-12-11 by the owner, later the same day; belongs to section 14B.) The configuration history gets an entry when a name-resolution rule for particular names appears or goes, if the rule's DNS servers are not reached through a VPN or virtual network. The entry holds every name of the rule and its DNS servers, and where Windows kept it (by policy, on this PC, or on this PC under Windows' own label); the opened row lists every rule in full. Nothing is cut to save room; only a bound far above what a PC is expected to hold keeps the file readable, and an entry says so when it is reached. A rule that is still there and only changed which adapter reaches its servers neither appeared nor is gone. No notification is raised for the entry, the state does not follow from it, nothing is repaired, and who made the rule is never said. Rules that lead to a VPN or virtual network keep their entry with a count and no name. The rules found at the first comparison are where the history starts.
+
 ## 21. DNS-specific verification
 
 After Windows connectivity is established, evaluate DNS security separately.
@@ -424,9 +471,21 @@ Verification should cover, where reliable:
 
 `Configured` is not synonymous with `Verified`.
 
+(Added 2026-12-10 by the owner, request 11.) One provider-specific documented verification is built: Quad9's protocol test. Windows is asked to look up the text record of `proto.on.quad9.net`, through its normal resolver with the cache bypassed; only Quad9 answers it, with how the lookup reached Quad9. It is made once after a change to Quad9 was kept, as a second lookup that takes no part in the rule that keeps a change or puts it back, and whenever the person presses `Test` on the card "Ask Quad9" on Details; never on a timer, at a network change, at the start of the app or by `Check again`. When a test started with the button is not answered by Quad9, one lookup of Akamai's documented name `whoami.ds.akahelp.net` and one reverse lookup say which DNS service answered; of Akamai's answer only the DNS service's address is read, and the parts about the person's own network are discarded unread. A provider is named from a reverse name only on documented evidence. The test is information beside the state: it never decides the state and never leads to a change. These are network contacts beyond the one of decision 72, and every place that lists the app's network contacts says so.
+
+(Revised 2026-12-10 by the owner, request 15.) The lookup of Akamai's name and the reverse lookup after it are removed: no third party is contacted. In their place, when Quad9 did not answer and the first stop is on the local network, the DNS service behind it is asked to name itself: an SVCB lookup of `_dns.resolver.arpa` (RFC 9462), made by Windows through its normal resolver like the others. The host names of the answers are matched against the built-in list of providers, which is extended and holds each provider's encrypted-DNS host names, every entry read from its operator's own page (`docs/dns-providers.md`). The app says the service "names itself", never that it "is" so. No answer is ordinary, because a forwarder is told not to pass the question on, and is never shown as a fault. It may run with the test made by itself.
+
+(Revised 2026-12-10 by the owner, request 13, part A.) Quad9's test is also made by itself: after the debounced reevaluation that follows a network or DNS change, when what the app observed has changed; when `Check again` is chosen; and at the first reading after the app starts. Never on a timer. Only while Windows reports normal Internet access, so not without Internet access and not on a network that still needs sign-in. At most once in ten seconds by itself; a change within those seconds is tested once, when they are over. Only while the app's window is open: a test that falls due while it is not is made when the window is opened. (Both revised 2026-12-13 by the owner, decision 145 in `docs/product-decisions.md`: once a minute, and also with the window closed, until then.) Until a test for the settings as they are has answered, Home shows the end of the path as being checked, not as not known. By itself it is Quad9's test and, under its condition, the question that makes the DNS service name itself (request 15); nothing that involves a third party. It raises no notification, writes nothing to the history, and does not decide the state. A result belongs to the observation it was made for and is no longer shown as current when the observation changes. This is not a connectivity check: Windows alone says whether there is Internet access, and the test is not made without it.
+
+(Revised 2026-12-09 by the owner.) The verification that decides the state covers the person's own connections (section 4). A VPN or virtual network's DNS servers are checked the same way, and the result is reported for that adapter only.
+
+(Revised 2026-12-11 by the owner, request 17, part F.) The card on Details is named "Checked with Quad9" and has no `Test` button: `Check again` makes the same test, under the same limits. The paragraph of request 11 above that names the button is replaced in that respect; the test is still made by itself and after a change to Quad9 was kept.
+
 ## 22. Browser DNS awareness
 
 Investigate reliable local detection of browsers or applications bypassing Windows DNS. Do not manipulate browser settings or install extensions in V1.
+
+(Added 2026-12-11 by the owner, request 17, parts F and H.) The app cannot see what a browser does with DNS, and it does not look. When the app's own test says Quad9 answered, a link, "See Quad9's own check page", opens `https://on.quad9.net/` in the person's browser: on Details (since decision 171 no longer on the result after `Use Quad9`). The page reports what that browser uses. The app hands the fixed address to the Windows launcher and makes no request itself; Quad9's web server then sees that browser's request. The text beside the link names the app Windows opens web addresses with, read through Windows' documented default-app lookup and never kept; it carries a caution for that browser (Firefox and Brave have their own, because Quad9's page names them) and says what a "No" on that page means. A second link on Details, "Try another browser", opens the same address through Windows' own Open with chooser. Never, for this: reading any file in a browser's profile or installation, reading a browser's settings or policies, listing installed browsers, or starting a browser by the path of its program.
 
 ## 23. Privacy
 
@@ -446,7 +505,7 @@ Logs may record configuration/application events necessary for support, but not 
 
 ## 24. Telemetry
 
-Default: no application telemetry.
+No application telemetry. (Owner's revision, 2026-12-08: "Default:" is removed; there is no telemetry and no switch for it.)
 
 Any future crash reporting or optional diagnostics require a separate privacy review and explicit design decision.
 
@@ -460,7 +519,9 @@ Prefer understandable application data formats over registry-heavy configuration
 
 Start-with-Windows is optional. On startup, observe and evaluate first. Do not mutate DNS merely because the app launched.
 
-Owner decision, 2026-12-06: a user who turned off "Keep my DNS settings when DNS Guardian is closed" may be offered, never forced, two changes: to set the last provider again after the app starts, and to return to automatic DNS when they exit. The app only asks. DNS changes only when the user accepts, through the normal transactional path with its Windows approval prompt.
+Owner's revision, 2026-12-08 (replaces the decision of 2026-12-06): there is no choice to undo DNS settings when the app is closed, and nothing is offered at start or asked at exit. Settings applied through DNS Guardian are Windows settings: they stay when the app is closed or uninstalled. Exit from the notification-area menu exits. The app may offer once, as a card on Home, to turn on Start-with-Windows; that only starts the observer.
+
+Owner's revision, 2026-12-14 (replaces the offer above): Start-with-Windows is on by default. The app turns it on once, at its first start, and makes no offer on Home. It stays optional: the person turns it off in Preferences or in Windows, and the app never turns it on again. It still only starts the observer.
 
 ## 27. Microsoft Store goal
 
@@ -607,7 +668,7 @@ A normal Windows 11 user can:
 1. install DNS Guardian;
 2. immediately see one of four understandable states;
 3. understand which resolver Windows is configured to use;
-4. understand whether DNS meets the selected privacy/security policy;
+4. understand whether DNS is set to be encrypted (owner's revision, 2026-12-08: replaces "meets the selected privacy/security policy"; there is no selectable policy);
 5. see why a state is not secured;
 6. safely select an approved provider;
 7. approve elevation only when required;

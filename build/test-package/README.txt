@@ -11,20 +11,19 @@ this build on it can change DNS settings, but only when you ask it to:
   - "Use Quad9" sets Quad9 with encryption on your Wi-Fi and Ethernet
     connections. Windows asks for administrator approval first.
   - Your current settings are saved before a change and put back
-    automatically if Windows stops reporting Internet access.
-  - "Restore previous settings" and "Use automatic DNS" undo a change.
+    automatically if Windows stops reporting Internet access right
+    after the change.
+  - "Restore previous settings" and "Use Windows Defaults" undo a change.
   - DNS Guardian sets Quad9 and no other provider. If you prefer another,
     set it in Windows Settings; DNS Guardian still reports on it.
-  - Settings stay in place when the app is closed. If you turn off "Keep
-    my DNS settings when DNS Guardian is closed", the app asks on exit
-    whether to go back to automatic DNS and offers your provider again
-    when it next starts.
+  - The settings you apply are Windows settings. They stay when the app
+    is closed or uninstalled.
 It also watches for changes while it runs:
   - A notification is shown when DNS stops being secured, when it is
     secured again, or when something else changes your secured DNS
     provider. Selecting it opens DNS Guardian. Turn notifications off
     under "Settings" if you prefer.
-  - "Recent DNS changes" lists the changes of DNS settings it has seen,
+  - "History" lists the changes of DNS settings it has seen,
     on this PC only. It holds settings, never your lookups or websites.
   - It reports a change. It never puts a setting back by itself.
 It is careful on work PCs and with VPNs:
@@ -58,10 +57,11 @@ Run from an elevated PowerShell in this folder:
 This removes the app and the test certificate. DNS settings you applied with
 the app are Windows settings and stay in place, as does the folder
 C:\ProgramData\AppThrive DNS Guardian (saved previous settings), which an administrator can delete. To return to automatic DNS,
-choose "Use automatic DNS" in the app before uninstalling, or afterwards go to
+choose "Use Windows Defaults" in the app before uninstalling, or afterwards go to
 Windows Settings > Network & internet > your connection > DNS server
 assignment > Edit > Automatic.
 
 What to check
 -------------
-See docs/owner-acceptance-testing.md, the section for the newest milestone.
+See docs/owner-acceptance-testing.md: one list per page of the app, and the lists
+for the notification area, notifications, changing DNS and ending the app.

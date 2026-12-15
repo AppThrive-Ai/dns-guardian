@@ -43,7 +43,7 @@
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
         DisplayName="DNS Guardian"
-        Description="Shows whether Windows DNS is private and secure."
+        Description="Shows whether your PC's DNS lookups are set to be encrypted."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -52,8 +52,9 @@
       </uap:VisualElements>
       <Extensions>
         <!--
-          Start with Windows. Shipped disabled: the user opts in from inside the app and can
-          turn it off again in Windows Settings > Apps > Startup (PRD section 26).
+          Start with Windows. Declared disabled here; the app turns it on once, at its
+          first start (owner, 2026-12-14), and the user can turn it off in the app's
+          Preferences or in Windows Settings > Apps > Startup (PRD section 26).
         -->
         <uap5:Extension Category="windows.startupTask" Executable="DnsGuardian.App.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:StartupTask TaskId="DnsGuardianStartup" Enabled="false" DisplayName="DNS Guardian" />

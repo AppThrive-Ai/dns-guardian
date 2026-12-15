@@ -23,13 +23,24 @@ namespace DnsGuardian.Windows.DnsConfiguration;
 /// </remarks>
 public sealed class WindowsDnsConfigurationChangeNotifier : DnsGuardian.Core.Observation.IDnsConfigurationChangeNotifier, IDisposable
 {
-    /// <summary>Registry keys (under HKEY_LOCAL_MACHINE) where Windows stores per-adapter DNS configuration.</summary>
+    /// <summary>Registry keys (under HKEY_LOCAL_MACHINE) where Windows stores per-adapter DNS configuration and name-resolution rules.</summary>
     internal static readonly IReadOnlyList<string> WatchedRegistryKeyPaths =
     [
         @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces",
         @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces",
         @"SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters",
+
+        // The two places Windows keeps name-resolution rules, set on this PC and set by
+        // policy, each watched at the key above its "DnsPolicyConfig": that key is absent
+        // until a first rule exists, and a rule for every name changes who is asked
+        // first, so its appearing must be noticed without Check again (request 12). The
+        // policy key is itself absent on a PC without DNS policy: it is then watched
+        // from the nearest key above it that exists (see the constructor).
+        @"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters",
+        @"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient",
     ];
+
+    private const string PoliciesKeyPath = @"SOFTWARE\Policies";
 
     private readonly List<RegistryKeyChangeWatcher> registryWatchers = [];
 
@@ -41,6 +52,22 @@ public sealed class WindowsDnsConfigurationChangeNotifier : DnsGuardian.Core.Obs
             // A key can be absent (for example when IPv6 is not installed). That is not an
             // error; there is simply nothing to watch there.
             RegistryKey? registryKey = Registry.LocalMachine.OpenSubKey(registryKeyPath, writable: false);
+
+            // The DNS policy key is the exception: it does not exist until a first DNS
+            // policy is set, and a first rule set by policy must still be noticed when it
+            // appears (request 13, part C). So the nearest key above it that exists is
+            // watched in its place, no higher than the key that holds all policies.
+            // That key changes more often; each change only leads to one more reading.
+            if (registryKey is null && registryKeyPath.StartsWith(PoliciesKeyPath + @"\", StringComparison.OrdinalIgnoreCase))
+            {
+                string keyPathAbove = registryKeyPath;
+                while (registryKey is null && keyPathAbove.Length > PoliciesKeyPath.Length)
+                {
+                    keyPathAbove = keyPathAbove[..keyPathAbove.LastIndexOf('\\')];
+                    registryKey = Registry.LocalMachine.OpenSubKey(keyPathAbove, writable: false);
+                }
+            }
+
             if (registryKey is null)
             {
                 continue;

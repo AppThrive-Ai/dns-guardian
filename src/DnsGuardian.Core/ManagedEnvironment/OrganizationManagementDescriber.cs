@@ -1,5 +1,10 @@
 namespace DnsGuardian.Core.ManagedEnvironment;
 
+/// <summary>The card Home shows when signs of an organization or a VPN were found.</summary>
+/// <param name="Title">What was found, in one line.</param>
+/// <param name="Message">What it may mean for changing DNS.</param>
+public sealed record OrganizationHomeCard(string Title, string Message);
+
 /// <summary>Turns an <see cref="OrganizationManagementAssessment"/> into plain-language text.</summary>
 /// <remarks>
 /// Wording rules: the text says what was found and what could go wrong. It never says that
@@ -16,11 +21,35 @@ public static class OrganizationManagementDescriber
         return assessment.Likelihood switch
         {
             OrganizationManagementLikelihood.Likely =>
-                "This PC appears to be run by an organization, or has DNS settings made by policy. Its DNS may be set up for work resources. DNS Guardian will ask you to confirm before changing DNS.",
+                "This PC appears to be run by an organization, or has DNS settings made by policy. Its DNS may be set up for work resources. DNS Guardian will ask you to confirm before it sets Quad9.",
             OrganizationManagementLikelihood.Possible =>
-                "A VPN, a work account or DNS rules were found on this PC. They may depend on the current DNS settings. DNS Guardian will ask you to confirm before changing DNS.",
+                "A VPN, a work account or DNS rules were found on this PC. They may depend on the current DNS settings. DNS Guardian will ask you to confirm before it sets Quad9.",
             _ => "No sign was found that an organization or a VPN manages DNS on this PC.",
         };
+    }
+
+    /// <summary>
+    /// The card for Home, or null when Home shows none (docs/ux-brief.md, section 6,
+    /// decisions 4 and 24). The card links to the Details page, where every sign is listed.
+    /// </summary>
+    /// <remarks>
+    /// Only the stronger signs, of an organization running the PC, have a card. The
+    /// weaker ones (a VPN, a work account, DNS rules) are common on personal PCs; their
+    /// card stood on Home before anything was asked for and was removed (request 17,
+    /// part C). The same warning is shown in the dialog after <c>Use Quad9</c> is
+    /// pressed, and the confirmation before a change does not depend on any card.
+    /// Technical details lists the signs either way.
+    /// </remarks>
+    /// <param name="assessment">What the signs found on this PC amount to.</param>
+    public static OrganizationHomeCard? DescribeHomeCard(OrganizationManagementAssessment assessment)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+
+        return assessment.Likelihood == OrganizationManagementLikelihood.Likely
+            ? new OrganizationHomeCard(
+                "An organization appears to run this PC",
+                "It may need this PC's DNS left as it is. Ask your IT administrator before changing it.")
+            : null;
     }
 
     /// <summary>Every sign found, one per line. Empty when there is none.</summary>

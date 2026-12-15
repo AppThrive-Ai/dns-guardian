@@ -19,4 +19,12 @@ public interface IWindowsConnectivityMonitor
 
     /// <summary>Reads the connectivity state Windows reports right now.</summary>
     WindowsConnectivityState ReadCurrentConnectivityState();
+
+    /// <summary>
+    /// Reads what Windows reports for each connection separately: its connectivity level,
+    /// and which one Windows prefers for Internet traffic. An adapter Windows gives no
+    /// answer for is simply not in the list. The default is an empty list: nothing
+    /// reported.
+    /// </summary>
+    IReadOnlyList<AdapterConnectivityReport> ReadAdapterConnectivity() => [];
 }

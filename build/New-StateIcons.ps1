@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Draws the four notification-area state icons and writes them to the app's Assets folder.
+    Draws the five notification-area state icons and writes them to the app's Assets folder.
 
 .DESCRIPTION
     The state mark is a padlock (docs/ux-brief.md, section 3):
@@ -9,6 +9,15 @@
         StatePartlySecured.ico  closed lock, solid body, in amber, with a "!" in a round badge
         StateNotSecured.ico     open lock, empty body
         StateNoInternet.ico     closed lock, solid body, in grey, with a cross in a round badge
+        StateViaVpn.ico         no lock: a square tile with the letters DNS cut out of it
+
+    DNS via VPN (owner, 2026-12-10, request 10) is not a verdict, so it has no lock shape
+    and none of the four state colors: white on a dark taskbar and near-black on a light
+    one. Its mark is the DNS square (owner, 2026-12-10): a full square tile with rounded
+    corners and the letters DNS cut out, the same mark that ends a row of the strip on
+    Home where the app cannot see. It replaced the "Virtual Network" icon of Microsoft's
+    Fluent UI System Icons. The letters stay at every size, scaled. DNS via Rule uses the
+    same files.
 
     Each state has its own shape as well as its own color, so the state can be told apart
     without relying on color (PRD section 10). The tooltip always carries the state as text.
@@ -51,6 +60,21 @@
     for the Store listing, documentation and anywhere else a large image is needed. The
     artwork folder is not part of the app package.
 
+    More PNGs of each mark go to the Assets folder, for the app itself:
+
+        State<Name>Mark.png          the mark in white, 384 pixels, shown at 96 on Home: with
+                                     letters, a badge on the shackle's shoulder. The window
+                                     shows it with a BitmapIcon, which uses only the image's
+                                     transparency and paints it in the state's brush, so the
+                                     color follows the light, dark and contrast themes.
+        State<Name>LineIcon.png      the same in white, 96 pixels, shown at 24 on the line
+                                     from "This PC" to the provider: no letters, a badge
+                                     lower right. Not written for DNS Not Secured, whose
+                                     line icon is the eye glyph of Segoe Fluent Icons.
+        State<Name>Notification.png  the mark in color, 256 pixels, shown as the image of a
+                                     notification; Windows scales it down. One per taskbar
+                                     set, so the image can match the theme it is shown in.
+
     The generated .ico and .png files are committed. Run this script only to change how
     they look.
 
@@ -73,6 +97,47 @@ $assetsDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DnsGuardian
 $artworkDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) 'artwork'
 $iconSizes = 16, 20, 24, 32, 48, 64, 256
 $artworkSize = 512
+# Four times the size each is shown at, so that it stays sharp up to a 400% display.
+$windowMarkSize = 384
+$windowMarkLogicalSize = 96
+$lineIconSize = 96
+$lineIconLogicalSize = 24
+$notificationImageSize = 256
+
+function Write-NotificationImage {
+    param([pscustomobject] $StateIcon)
+
+    $stateName = [System.IO.Path]::GetFileNameWithoutExtension($StateIcon.FileName)
+    $bitmap = New-StateBitmap -Size $notificationImageSize -StateIcon $StateIcon
+    $path = Join-Path $assetsDirectory "${stateName}Notification.png"
+    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bitmap.Dispose()
+    Write-Host "Wrote $path"
+}
+
+function Write-WindowImages {
+    # Only the transparency of these images is used: the window paints them in a brush.
+    param([pscustomobject] $StateIcon)
+
+    $stateName = [System.IO.Path]::GetFileNameWithoutExtension($StateIcon.FileName)
+    $whiteStateIcon = $StateIcon.PSObject.Copy()
+    $whiteStateIcon.Color = [System.Drawing.Color]::White
+
+    $markBitmap = New-StateBitmap -Size $windowMarkSize -StateIcon $whiteStateIcon -LogicalSize $windowMarkLogicalSize
+    $markPath = Join-Path $assetsDirectory "${stateName}Mark.png"
+    $markBitmap.Save($markPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    $markBitmap.Dispose()
+    Write-Host "Wrote $markPath"
+
+    # The plate's small form goes with DNS via VPN in a list, as the locks' do.
+    if ($stateName -ne 'StateNotSecured') {
+        $lineIconBitmap = New-StateBitmap -Size $lineIconSize -StateIcon $whiteStateIcon -LogicalSize $lineIconLogicalSize
+        $lineIconPath = Join-Path $assetsDirectory "${stateName}LineIcon.png"
+        $lineIconBitmap.Save($lineIconPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $lineIconBitmap.Dispose()
+        Write-Host "Wrote $lineIconPath"
+    }
+}
 $smallestSizeWithLetters = 32
 
 function New-StateIconList {
@@ -89,13 +154,14 @@ function New-StateIconList {
         [pscustomobject]@{ FileName = "StatePartlySecured$FileNameSuffix.ico"; Color = $amber; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Exclamation' }
         [pscustomobject]@{ FileName = "StateNotSecured$FileNameSuffix.ico"; Color = $orange; Body = 'Empty'; IsShackleOpen = $true; Badge = $null }
         [pscustomobject]@{ FileName = "StateNoInternet$FileNameSuffix.ico"; Color = $grey; Body = 'Solid'; IsShackleOpen = $false; Badge = 'Cross' }
+        [pscustomobject]@{ FileName = "StateViaVpn$FileNameSuffix.ico"; Color = [System.Drawing.ColorTranslator]::FromHtml($Colors.Neutral); Body = 'DnsSquare'; IsShackleOpen = $false; Badge = $null }
     )
 }
 
 # For a dark taskbar: bright. The owner chose these three colors on a real taskbar.
-$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; Orange = '#D77757'; Grey = '#C8C8C8' }
+$stateIcons = New-StateIconList -FileNameSuffix '' -Colors @{ Teal = '#00CCCC'; Amber = '#FFC107'; Orange = '#D77757'; Grey = '#C8C8C8'; Neutral = '#FFFFFF' }
 # For a light taskbar: the same hues, darkened until they show on a light ground.
-$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; Orange = '#A8452F'; Grey = '#5C5C5C' }
+$stateIconsOnLightTaskbar = New-StateIconList -FileNameSuffix 'OnLightTaskbar' -Colors @{ Teal = '#0B7880'; Amber = '#9D5D00'; Orange = '#A8452F'; Grey = '#5C5C5C'; Neutral = '#1B1B1B' }
 
 function New-TransparentBitmap {
     param([int] $Size)
@@ -255,7 +321,11 @@ function New-LettersPath {
 }
 
 function New-LockBitmap {
-    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge)
+    # LogicalSize is the size the mark is shown at, in the units a person sees. It decides
+    # whether the lock carries letters and where a badge sits. It differs from Size, the
+    # pixel size of the image, when the image is drawn larger for sharp display scales:
+    # a 24-unit icon on a 200% display is 48 pixels and must still have no letters.
+    param([int] $Size, [System.Drawing.Color] $Color, [string] $Body, [bool] $IsShackleOpen, [string] $Badge, [int] $LogicalSize = $Size)
 
     $geometry = Get-LockGeometry -Size $Size
     $bitmap = New-TransparentBitmap -Size $Size
@@ -308,7 +378,7 @@ function New-LockBitmap {
     }
     $insidePath.Dispose()
 
-    if ($Size -ge $smallestSizeWithLetters) {
+    if ($LogicalSize -ge $smallestSizeWithLetters) {
         # On a solid body the letters are cut out; on an empty one they are drawn in the
         # state color.
         $lettersPath = New-LettersPath -Geometry $geometry
@@ -325,7 +395,7 @@ function New-LockBitmap {
         # Lower right, the badge would cover the letters, so where there are letters it sits
         # on the shackle's shoulder. Without letters, lower right keeps the shackle whole,
         # which matters more at 16 pixels.
-        $badgeCorner = if ($Size -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
+        $badgeCorner = if ($LogicalSize -ge $smallestSizeWithLetters) { 'TopRight' } else { 'BottomRight' }
         Add-BadgeToBitmap -Bitmap $bitmap -Color $Color -Symbol $Badge -Corner $badgeCorner
     }
 
@@ -398,10 +468,68 @@ function Add-BadgeToBitmap {
     $signPen.Dispose()
 }
 
-function New-StateBitmap {
-    param([int] $Size, [pscustomobject] $StateIcon)
+function New-DnsSquareBitmap {
+    # The mark of DNS via VPN and DNS via Rule (owner, 2026-12-10; it replaces the
+    # Virtual Network symbol): a full square tile with rounded corners and the letters
+    # DNS cut out of it, at their natural shape, filling the width with almost no
+    # padding. No lock shape, because in these states the app has judged nothing. The
+    # same mark ends a row of the strip on Home where the app cannot see.
+    #
+    # The letters stay at every size and are Segoe UI Bold, scaled to the tile's width.
+    # Letters placed on the pixel grid by hand were drawn for 16 and 20 pixels and shown
+    # to the owner beside the scaled ones; the owner found scaled better at both sizes.
+    param([int] $Size, [System.Drawing.Color] $Color)
 
-    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge
+    $bitmap = New-TransparentBitmap -Size $Size
+    $graphics = New-SmoothGraphics -Bitmap $bitmap
+    $cornerRadius = [Math]::Max(2.0, [Math]::Round($Size * 0.14))
+    $tilePath = New-RoundedRectanglePath -Left 0 -Top 0 -Width $Size -Height $Size -CornerRadius $cornerRadius
+    $brush = [System.Drawing.SolidBrush]::new($Color)
+    $graphics.FillPath($brush, $tilePath)
+    $brush.Dispose()
+    $tilePath.Dispose()
+    $graphics.Dispose()
+
+    # One sixteenth of the size is left free on each side: almost no padding.
+    $padding = $Size / 16.0
+    $fontFamily = [System.Drawing.FontFamily]::new('Segoe UI')
+    $lettersPath = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $lettersPath.AddString(
+        'DNS',
+        $fontFamily,
+        [int][System.Drawing.FontStyle]::Bold,
+        [single]100,
+        [System.Drawing.PointF]::new(0, 0),
+        [System.Drawing.StringFormat]::GenericTypographic)
+    $fontFamily.Dispose()
+
+    # The same scale across and down, so the letters keep their natural shape.
+    $lettersBounds = $lettersPath.GetBounds()
+    $scale = ($Size - (2 * $padding)) / $lettersBounds.Width
+    $scaledHeight = $lettersBounds.Height * $scale
+
+    # Matrix steps are applied last to first: move the letters to the origin, scale
+    # them, then centre them in the tile.
+    $matrix = [System.Drawing.Drawing2D.Matrix]::new()
+    $matrix.Translate([single]$padding, [single](($Size - $scaledHeight) / 2))
+    $matrix.Scale([single]$scale, [single]$scale)
+    $matrix.Translate([single](-$lettersBounds.X), [single](-$lettersBounds.Y))
+    $lettersPath.Transform($matrix)
+    $matrix.Dispose()
+
+    Remove-PathFromBitmap -Bitmap $bitmap -Path $lettersPath
+    $lettersPath.Dispose()
+    return $bitmap
+}
+
+function New-StateBitmap {
+    param([int] $Size, [pscustomobject] $StateIcon, [int] $LogicalSize = $Size)
+
+    if ($StateIcon.Body -eq 'DnsSquare') {
+        return New-DnsSquareBitmap -Size $Size -Color $StateIcon.Color
+    }
+
+    return New-LockBitmap -Size $Size -Color $StateIcon.Color -Body $StateIcon.Body -IsShackleOpen $StateIcon.IsShackleOpen -Badge $StateIcon.Badge -LogicalSize $LogicalSize
 }
 
 function ConvertTo-IconImageBytes {
@@ -556,6 +684,8 @@ $bitmapsPerState = @(foreach ($stateIcon in $stateIcons) {
         $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
         $artworkBitmap.Dispose()
         Write-Host "Wrote $artworkPath"
+        Write-WindowImages -StateIcon $stateIcon
+        Write-NotificationImage -StateIcon $stateIcon
         # The comma keeps each state's bitmaps together as one item of the outer list.
         , $bitmaps
     })
@@ -571,6 +701,7 @@ $bitmapsPerStateOnLightTaskbar = @(foreach ($stateIcon in $stateIconsOnLightTask
         $artworkBitmap.Save($artworkPath, [System.Drawing.Imaging.ImageFormat]::Png)
         $artworkBitmap.Dispose()
         Write-Host "Wrote $artworkPath"
+        Write-NotificationImage -StateIcon $stateIcon
         , $bitmaps
     })
 

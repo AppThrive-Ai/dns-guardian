@@ -2,12 +2,470 @@
 <Application
     x:Class="DnsGuardian.App.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:controls="using:DnsGuardian.App.Controls">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <!--
+                    The brand's teal ramp. Each value is written here once and used by
+                    name. In a merged dictionary so that the theme dictionaries below
+                    can refer to it.
+                -->
+                <ResourceDictionary>
+                    <Color x:Key="DnsGuardianTeal800">#0B4C54</Color>
+                    <Color x:Key="DnsGuardianTeal700">#0A626B</Color>
+                    <Color x:Key="DnsGuardianTeal600">#0B7880</Color>
+                    <Color x:Key="DnsGuardianTeal500">#0F9194</Color>
+                    <Color x:Key="DnsGuardianTeal400">#2BB1B1</Color>
+                    <Color x:Key="DnsGuardianTeal300">#5FD3CF</Color>
+                    <Color x:Key="DnsGuardianTeal200">#95DFDB</Color>
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                State colors (docs/ux-brief.md, section 3). A state color is used on the
+                state mark and the evidence line only: never as a filled banner, on a
+                button, or on text. One color per state: teal for DNS Secured, amber for
+                DNS Partly Secured, orange for DNS Not Secured, grey for No Internet.
+                Red is kept for real errors, so DNS Not Secured does not use Windows'
+                critical color. In a contrast theme all four are the text color the
+                person chose, and the mark's shape and the words carry the state.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <!--
+                        The window's accent is the brand teal, not the color chosen in
+                        Windows: that one can be grey, or the color of a state
+                        (docs/ux-brief.md, section 6, decision 35). The names are the
+                        ones the Windows controls look up, so the filled button, links,
+                        the switch and the progress ring all take it. A contrast theme
+                        has no such entries and keeps Windows' own colors.
+                    -->
+                    <StaticResource x:Key="SystemAccentColor" ResourceKey="DnsGuardianTeal500" />
+                    <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="DnsGuardianTeal600" />
+                    <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="DnsGuardianTeal700" />
+                    <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="DnsGuardianTeal800" />
+                    <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="DnsGuardianTeal400" />
+                    <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="DnsGuardianTeal300" />
+                    <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="DnsGuardianTeal200" />
+
+                    <!--
+                        The filled button under the pointer and pressed. Windows would
+                        draw both by letting the ground show through, which leaves white
+                        text at 4.4:1 and then 2.6:1. These keep it at 7.1:1 and 9.7:1.
+                    -->
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource DnsGuardianTeal700}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource DnsGuardianTeal800}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="White" />
+
+                    <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="{StaticResource DnsGuardianTeal600}" />
+                    <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemFillColorCautionBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#A8452F" />
+                    <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                    <!-- DNS via VPN judges nothing: the color of ordinary text, none of the four state colors. -->
+                    <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
+                    <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
+                    <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+                    <!-- Option A of the path (decision 172): a soft glow under an encrypted stretch and a halo behind the DNS Secured lock. -->
+                    <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="{StaticResource DnsGuardianTeal600}" Opacity="0.16" />
+                    <RadialGradientBrush x:Key="DnsGuardianPathHaloBrush">
+                        <GradientStop Color="#380B7880" Offset="0" />
+                        <GradientStop Color="#000B7880" Offset="1" />
+                    </RadialGradientBrush>
+                    <StaticResource x:Key="DnsGuardianPathTokenPlainOutlineBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <!--
+                        The window's accent is the brand teal, not the color chosen in
+                        Windows: that one can be grey, or the color of a state
+                        (docs/ux-brief.md, section 6, decision 35). The names are the
+                        ones the Windows controls look up, so the filled button, links,
+                        the switch and the progress ring all take it. A contrast theme
+                        has no such entries and keeps Windows' own colors.
+                    -->
+                    <StaticResource x:Key="SystemAccentColor" ResourceKey="DnsGuardianTeal500" />
+                    <StaticResource x:Key="SystemAccentColorDark1" ResourceKey="DnsGuardianTeal600" />
+                    <StaticResource x:Key="SystemAccentColorDark2" ResourceKey="DnsGuardianTeal700" />
+                    <StaticResource x:Key="SystemAccentColorDark3" ResourceKey="DnsGuardianTeal800" />
+                    <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="DnsGuardianTeal400" />
+                    <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="DnsGuardianTeal300" />
+                    <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="DnsGuardianTeal200" />
+
+                    <!-- As in the light theme: pressed, Windows would leave the text at 3.1:1. These give 13.9:1 and 8.0:1 with black text. -->
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource DnsGuardianTeal200}" />
+                    <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource DnsGuardianTeal400}" />
+                    <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="Black" />
+
+                    <SolidColorBrush x:Key="DnsGuardianStateSecuredBrush" Color="#00CCCC" />
+                    <SolidColorBrush x:Key="DnsGuardianStatePartlySecuredBrush" Color="#FFC107" />
+                    <SolidColorBrush x:Key="DnsGuardianStateNotSecuredBrush" Color="#D77757" />
+                    <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                    <!-- DNS via VPN judges nothing: the color of ordinary text, none of the four state colors. -->
+                    <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
+                    <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
+                    <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+                    <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="#00CCCC" Opacity="0.25" />
+                    <RadialGradientBrush x:Key="DnsGuardianPathHaloBrush">
+                        <GradientStop Color="#5700CCCC" Offset="0" />
+                        <GradientStop Color="#0000CCCC" Offset="1" />
+                    </RadialGradientBrush>
+                    <StaticResource x:Key="DnsGuardianPathTokenPlainOutlineBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <StaticResource x:Key="DnsGuardianStateSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStatePartlySecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNotSecuredBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStateNoInternetBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <StaticResource x:Key="DnsGuardianStateViaVpnBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                    <!-- In a contrast theme a button without an outline cannot be told from text. -->
+                    <StaticResource x:Key="DnsGuardianQuietButtonBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                    <!--
+                        In a contrast theme the accent border was not drawn at all (build
+                        0.1.1141.0, Night sky), which left these the only cards without a
+                        frame. Here they take the frame every other card has; the tag
+                        Recommended and the words In use still mark them.
+                    -->
+                    <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                    <!--
+                        A card the app frames itself takes the frame Windows' own card
+                        control has in a contrast theme, the color of a button's text.
+                        With Windows' color for a card's stroke, Home's card with the
+                        path was framed white beside yellow cards (Night sky, acceptance
+                        run on build 0.1.1197.0, draft 42).
+                    -->
+                    <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="SystemColorButtonTextColorBrush" />
+                    <!-- No glow or halo in a contrast theme: a soft edge would only lower the contrast of the line. -->
+                    <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="DnsGuardianPathHaloBrush" Color="Transparent" />
+                    <StaticResource x:Key="DnsGuardianPathTokenPlainOutlineBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Layout steps: 4, 8, 12, 16, 24 (docs/ux-brief.md, section 3). -->
+            <Thickness x:Key="DnsGuardianPagePadding">24</Thickness>
+            <Thickness x:Key="DnsGuardianCardPadding">16,12</Thickness>
+            <x:Double x:Key="DnsGuardianBlockSpacing">16</x:Double>
+            <x:Double x:Key="DnsGuardianButtonSpacing">8</x:Double>
+            <x:Double x:Key="DnsGuardianPageLinkSpacing">8</x:Double>
+            <x:Double x:Key="DnsGuardianLabelSpacing">4</x:Double>
+
+            <!--
+                Pages built as Windows Settings builds them (docs/ux-brief.md, section 6,
+                decision 39): cards four pixels apart, and a small heading over a group
+                of cards. The numbers are those of the Windows Community Toolkit's own
+                example of a settings page.
+            -->
+            <x:Double x:Key="DnsGuardianCardSpacing">4</x:Double>
+            <Style x:Key="DnsGuardianCardGroupHeadingStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}">
+                <Setter Property="Margin" Value="1,26,0,2" />
+                <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+            </Style>
+            <x:Double x:Key="DnsGuardianStateMarkSize">64</x:Double>
+
+
+            <!--
+                A state mark or line icon is an image painted in its state's brush, and the
+                line from "This PC" to the provider repeats the encryption setting by its
+                style as well as its color: solid, dashed or dotted. Styles, so that the
+                brush follows the theme without any code.
+            -->
+            <!-- A card: a block that belongs together, set off from the page by a quiet surface. -->
+            <Style x:Key="DnsGuardianCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianCardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="Padding" Value="{StaticResource DnsGuardianCardPadding}" />
+            </Style>
+
+            <!--
+                Secondary text made in code takes its color from one of these styles, never
+                from a brush looked up in code: a brush looked up in code is the one for
+                the theme of that moment and does not follow a change of theme. On a
+                build of 2026-12-08 forced to the light theme, such text was invisible.
+            -->
+            <Style x:Key="DnsGuardianSecondaryTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianSecondaryCaptionTextBlockStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+
+            <!-- A button that looks like text or an icon until the pointer or the keyboard reaches it: the footer of Home. -->
+            <Style x:Key="DnsGuardianQuietButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianQuietButtonBorderBrush}" />
+            </Style>
+
+
+            <!--
+                Every link is underlined and in the brand teal. A link leads to a page or
+                an explanation; it never changes a setting. The underline stays because
+                color alone must not be what marks a link.
+            -->
+            <Style x:Key="DnsGuardianLinkStyle" TargetType="HyperlinkButton" BasedOn="{StaticResource DefaultHyperlinkButtonStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <!-- The link itself carries the name; its text is not a second item for a screen reader. -->
+                            <TextBlock Text="{Binding}" TextDecorations="Underline" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!--
+                Every link takes it without asking. It also has a name, for links made
+                in code that stand inside a card's description: the card control has a
+                style of its own for links there, which would take this one's place.
+            -->
+            <Style TargetType="HyperlinkButton" BasedOn="{StaticResource DnsGuardianLinkStyle}" />
+
+            <!--
+                The button of a question the app asks ("Use Windows Defaults"): its name
+                wraps where the button is narrower than the name, at a large Text size in
+                a narrow window. Given by MainWindow.ShowQuestionAsync.
+            -->
+            <Style x:Key="DnsGuardianQuestionButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <!-- The button itself carries the name; its text is not a second item for a screen reader. -->
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!--
+                The confirming button of a question that leads to Windows' prompt for approval
+                ("Use without blocking", "Use Windows Defaults", "Change anyway"): the same
+                as the style above, with Windows' shield before the name. Each of those
+                dialogs sets it on its own PrimaryButtonStyle; other questions keep the one above.
+                The adjustment is off so that, in a contrast theme, the shield and the name
+                stand on the button's own ground (as on the window's buttons).
+            -->
+            <Style x:Key="DnsGuardianQuestionShieldButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                <controls:UacShield />
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!--
+                A small outlined tag beside a card's title: "Recommended" on the DNS options page,
+                "Asked first" and "Asked for some names" on a VPN's card. A style, so
+                that its outline follows the theme also where the tag is made in code.
+            -->
+            <!--
+                A card that stands out by an accent border: the choice in use on the DNS options page
+                (request 17). Only the border
+                is set; the card's own style from the toolkit stays underneath. Styles, so
+                that the color follows the theme.
+            -->
+            <Style x:Key="DnsGuardianInUseCardStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
+            </Style>
+
+            <!--
+                The Quad9 card on the DNS options page while Quad9 is in use: two cards
+                drawn as one (owner, 2026-12-12). The first keeps its lower border as the
+                line between the rows and loses its rounding below; the second has no
+                upper border, no rounding above, and its text set in from the first
+                row's. The outline lies over both and carries the accent border, so the
+                line between the rows stays quiet. 4 is the rounding the toolkit's card
+                has (ControlCornerRadius).
+            -->
+            <Style x:Key="DnsGuardianCardFirstRowStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="CornerRadius" Value="4,4,0,0" />
+            </Style>
+            <Style x:Key="DnsGuardianCardSecondRowStyle" TargetType="toolkit:SettingsCard">
+                <Setter Property="CornerRadius" Value="0,0,4,4" />
+                <Setter Property="BorderThickness" Value="1,0,1,1" />
+                <Setter Property="Padding" Value="36,16,16,16" />
+            </Style>
+            <Style x:Key="DnsGuardianInUseOutlineStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianAccentCardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+
+            <!--
+                The breadcrumb that is a page's title (owner, 2026-12-12). The standard
+                control, with the size and weight of a page title (TitleTextBlockStyle:
+                28, SemiBold), a chevron to match, and the earlier steps in the quieter
+                text color, as Windows Settings draws its own. The resources are the
+                control's own. Size, weight and chevron are set here; the earlier steps'
+                colors are set on the control itself (MainWindow.xaml), because set here
+                they had no effect (seen in a local build, 2026-12-12).
+            -->
+            <x:Double x:Key="BreadcrumbBarItemThemeFontSize">28</x:Double>
+            <FontWeight x:Key="BreadcrumbBarItemFontWeight">SemiBold</FontWeight>
+            <x:Double x:Key="BreadcrumbBarChevronFontSize">16</x:Double>
+            <Thickness x:Key="BreadcrumbBarChevronPadding">12,4,12,0</Thickness>
+
+            <!-- The check mark and the words "In use", where a choice's button would stand. -->
+            <Style x:Key="DnsGuardianInUseMarkStyle" TargetType="StackPanel">
+                <Setter Property="Orientation" Value="Horizontal" />
+                <Setter Property="Spacing" Value="6" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!--
+                A value shown beside a button on the DNS options page: "On" in the
+                color of a choice in use, "Off" in the color of secondary text. Styles,
+                so that the color follows the theme and a contrast theme.
+            -->
+            <Style x:Key="DnsGuardianValueInUseTextBlockStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianValueNotInUseTextBlockStyle" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+
+            <Style x:Key="DnsGuardianTagStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="6,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <!--
+                The strip on Home that draws the path a lookup takes (request 13). Each
+                kind of stretch has its own line style as well as its own mark, so that
+                nothing depends on color: solid for encrypted, dotted for readable,
+                dashed for not known (the patterns are set in code). Styles, so that the
+                colors follow the theme and, in a contrast theme, are Windows' own.
+            -->
+            <Style x:Key="DnsGuardianPathSecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="3" />
+            </Style>
+            <Style x:Key="DnsGuardianPathPartlySecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="3" />
+            </Style>
+            <Style x:Key="DnsGuardianPathNotSecuredLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="3" />
+            </Style>
+            <Style x:Key="DnsGuardianPathNotKnownLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="StrokeThickness" Value="3" />
+            </Style>
+            <Style x:Key="DnsGuardianPathNeutralLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
+                <Setter Property="StrokeThickness" Value="3" />
+            </Style>
+            <Style x:Key="DnsGuardianPathPillStyle" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
+                <Setter Property="BorderThickness" Value="1.5" />
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="Padding" Value="7,0,7,1" />
+            </Style>
+            <!--
+                The strip as rows (request 16). Nothing is drawn in a circle but a
+                row's number. The number's circle and the plate with the letters DNS
+                are filled in the color of text, with the window's own color for what
+                is written on them, so that they hold in either theme and in a
+                contrast theme. The plate for "not known" is a dashed outline (the
+                pattern is set in code).
+            -->
+            <Style x:Key="DnsGuardianPathEncryptedPillStyle" TargetType="Border" BasedOn="{StaticResource DnsGuardianPathPillStyle}">
+                <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathEncryptedPillTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathHairlineStyle" TargetType="Border">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="Background" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathFilledShapeStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathOnFilledShapeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+                <Setter Property="FontWeight" Value="Bold" />
+            </Style>
+            <Style x:Key="DnsGuardianPathUnknownPlateOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="StrokeThickness" Value="1.5" />
+            </Style>
+            <Style x:Key="DnsGuardianPathUnknownPlateTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+                <Setter Property="FontWeight" Value="Bold" />
+            </Style>
+
+            <!-- The soft glow under an encrypted stretch (decision 172, option A): wider than the line, round ends. -->
+            <Style x:Key="DnsGuardianPathGlowLineStyle" TargetType="Line">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianPathGlowBrush}" />
+                <Setter Property="StrokeThickness" Value="10" />
+                <Setter Property="StrokeStartLineCap" Value="Round" />
+                <Setter Property="StrokeEndLineCap" Value="Round" />
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+            <Style x:Key="DnsGuardianPathHaloStyle" TargetType="Ellipse">
+                <Setter Property="Fill" Value="{ThemeResource DnsGuardianPathHaloBrush}" />
+            </Style>
+            <!--
+                The tokens over the path (decision 172, option B). The outline says what the
+                token is without color: solid, dashed or dotted (the patterns are set
+                in code). The text of the name is in text color.
+            -->
+            <Style x:Key="DnsGuardianPathTokenSecuredOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenPartlySecuredOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenNotSecuredOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenPlainOutlineStyle" TargetType="Rectangle">
+                <Setter Property="Stroke" Value="{ThemeResource DnsGuardianPathTokenPlainOutlineBrush}" />
+                <Setter Property="StrokeThickness" Value="1" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenSecuredTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianPathTokenPartlySecuredTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+            </Style>
+
+            <Style x:Key="DnsGuardianStateSecuredIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStatePartlySecuredIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStatePartlySecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateNotSecuredIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNotSecuredBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateNoInternetIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianStateViaVpnIconStyle" TargetType="IconElement">
+                <Setter Property="Foreground" Value="{ThemeResource DnsGuardianStateViaVpnBrush}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -31,8 +31,161 @@ public sealed record DnsMonitoringState(
     /// <summary>The most changes kept. Older ones are dropped.</summary>
     public const int MaximumChangeCount = 100;
 
+    /// <summary>
+    /// False until an observation has been compared for a name-resolution rule for
+    /// every name: in a file written before this was kept, and on a new PC. The first
+    /// comparison then records nothing, because there is nothing to compare with.
+    /// </summary>
+    public bool HasLookedForARuleForEveryName { get; init; }
+
+    /// <summary>The DNS servers of the rule for every name as last seen, joined with "|", or null when there was none.</summary>
+    public string? LastRuleForEveryNameServers { get; init; }
+
+    /// <summary>Where that rule sent lookups, in Home's words, for the entry written when it is gone. Null when there was none.</summary>
+    public string? LastRuleForEveryNameDescription { get; init; }
+
+    /// <summary>
+    /// False until an observation has been compared for VPNs asked for some names: in a
+    /// file written before this was kept, and on a new PC. The first comparison then
+    /// records nothing.
+    /// </summary>
+    public bool HasLookedForVpnsAskedForSomeNames { get; init; }
+
+    /// <summary>The VPNs or virtual networks that rules sent some names to, as last seen: adapter, name and how many names. Never a name.</summary>
+    public IReadOnlyList<VpnAskedForSomeNames> LastVpnsAskedForSomeNames { get; init; } = [];
+
+    /// <summary>
+    /// False until a reading has been compared for name-resolution rules for particular
+    /// names: in a file written before this was kept, and on a new PC. The first
+    /// comparison then records nothing: the rules found are where the history starts.
+    /// </summary>
+    public bool HasLookedForRulesForSomeNames { get; init; }
+
+    /// <summary>
+    /// The name-resolution rules for particular names as last seen (owner, 2026-12-11).
+    /// Those that lead to no VPN with their names and DNS servers, for the entry
+    /// written when one goes; those that lead to a VPN by a digest alone, never a name.
+    /// </summary>
+    public IReadOnlyList<RememberedNameResolutionRule> LastRulesForSomeNames { get; init; } = [];
+
+    /// <summary>
+    /// The most names kept in the whole history. When rules with very many names would
+    /// pass it, the oldest entries go first, as they do past <see cref="MaximumChangeCount"/>.
+    /// It bounds the file: one too large to be read again would lose the whole history.
+    /// </summary>
+    public const int MaximumNamesKeptInHistory = 20000;
+
     /// <summary>Nothing seen yet.</summary>
     public static DnsMonitoringState Empty { get; } = new(false, [], null, null, null, null, []);
+
+    /// <summary>Drops the oldest entries until the history is within its bounds: its number of entries and of names kept.</summary>
+    internal static void KeepWithinBounds(List<DnsConfigurationChangeEvent> recentChanges)
+    {
+        if (recentChanges.Count > MaximumChangeCount)
+        {
+            recentChanges.RemoveRange(0, recentChanges.Count - MaximumChangeCount);
+        }
+
+        int namesKept = recentChanges.Sum(change => change.NumberOfNamesKept);
+        while (namesKept > MaximumNamesKeptInHistory && recentChanges.Count > 0)
+        {
+            namesKept -= recentChanges[0].NumberOfNamesKept;
+            recentChanges.RemoveAt(0);
+        }
+    }
+
+    /// <summary>
+    /// Adds one entry to the history for a change DNS Guardian made and put back. It
+    /// names the first connection DNS Guardian changes, with the settings that are in
+    /// place again. Nothing else that is remembered changes.
+    /// </summary>
+    /// <param name="observationAfterPutBack">What Windows reported after the settings were put back.</param>
+    /// <param name="observationBeforeChange">
+    /// What Windows reported before the change, or null. A change is often put back
+    /// because the connection went away, and Windows then reports no connection
+    /// afterwards (seen with a cable pulled, build 0.1.1099.0). The connection is then
+    /// taken from before the change: its settings then are the ones that were put back.
+    /// </param>
+    public DnsMonitoringState WithChangeThatWasPutBack(DnsObservation observationAfterPutBack, DnsObservation? observationBeforeChange = null)
+    {
+        ArgumentNullException.ThrowIfNull(observationAfterPutBack);
+
+        ObservedNetworkAdapter? connection = observationAfterPutBack.ManagementCandidates.FirstOrDefault()
+            ?? observationBeforeChange?.ManagementCandidates.FirstOrDefault();
+        if (connection is null)
+        {
+            return this;
+        }
+
+        RecordedAdapterDnsConfiguration settingsInPlaceAgain = RecordedAdapterDnsConfiguration.FromObservedAdapter(connection);
+        List<DnsConfigurationChangeEvent> recentChanges =
+        [
+            .. RecentChanges,
+            new DnsConfigurationChangeEvent(
+                observationAfterPutBack.ObservedAtUtc,
+                settingsInPlaceAgain,
+                settingsInPlaceAgain,
+                observationAfterPutBack.Trigger,
+                DnsChangeAttribution.DnsGuardianPutBack),
+        ];
+        KeepWithinBounds(recentChanges);
+
+        return this with { RecentChanges = recentChanges };
+    }
+
+    /// <summary>
+    /// Gives the entries just recorded as DNS Guardian's own change the time that change
+    /// was applied. Used when the app was ended during the change's check and finds the
+    /// change in place at its next start: the entries are written at that start, and
+    /// would otherwise carry its time.
+    /// </summary>
+    /// <param name="newChanges">The entries the reading just added, as <see cref="DnsMonitoringStep.NewChanges"/> gives them.</param>
+    /// <param name="appliedAtUtc">When the change had been applied.</param>
+    public DnsMonitoringState WithOwnChangesDatedAt(IReadOnlyList<DnsConfigurationChangeEvent> newChanges, DateTimeOffset appliedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(newChanges);
+
+        List<DnsConfigurationChangeEvent> recentChanges = RecentChanges
+            .Select(change => change.Attribution == DnsChangeAttribution.DnsGuardian && newChanges.Any(newChange => ReferenceEquals(newChange, change))
+                ? change with { ObservedAtUtc = appliedAtUtc }
+                : change)
+            .ToList();
+        return this with { RecentChanges = recentChanges };
+    }
+
+    /// <summary>
+    /// Adds one entry to the history for a change DNS Guardian made and did not get to
+    /// check, because the app was ended first, and that was not in place when the app
+    /// started again. It names the first connection DNS Guardian changes, with the
+    /// settings found at that start. Nothing else that is remembered changes.
+    /// </summary>
+    /// <param name="observationAtNextStart">What Windows reported when the app had started again.</param>
+    /// <param name="changedAtUtc">When the change had been applied.</param>
+    public DnsMonitoringState WithChangeThatWasNotKept(DnsObservation observationAtNextStart, DateTimeOffset changedAtUtc)
+    {
+        ArgumentNullException.ThrowIfNull(observationAtNextStart);
+
+        ObservedNetworkAdapter? connection = observationAtNextStart.ManagementCandidates.FirstOrDefault();
+        if (connection is null)
+        {
+            return this;
+        }
+
+        RecordedAdapterDnsConfiguration settingsFound = RecordedAdapterDnsConfiguration.FromObservedAdapter(connection);
+        List<DnsConfigurationChangeEvent> recentChanges =
+        [
+            .. RecentChanges,
+            new DnsConfigurationChangeEvent(
+                changedAtUtc,
+                settingsFound,
+                settingsFound,
+                observationAtNextStart.Trigger,
+                DnsChangeAttribution.DnsGuardianNotKept),
+        ];
+        KeepWithinBounds(recentChanges);
+
+        return this with { RecentChanges = recentChanges };
+    }
 }
 
 /// <summary>What one observation led to.</summary>
@@ -101,8 +254,20 @@ public static class DnsProtectionWatch
 
             if (!isResultOfUsersOwnChange)
             {
-                List<string> namesOfAdaptersChangedByOthers = drift.Changes
-                    .Where(change => change.Attribution != DnsChangeAttribution.DnsGuardian)
+                // A VPN or virtual network does not count towards the state, so it is
+                // never the cause of a change of state. A connection seen for the
+                // first time has not changed: it is new.
+                // An entry about the rule for every name is not about a connection.
+                List<DnsConfigurationChangeEvent> changesByOthersOnOwnConnections = drift.Changes
+                    .Where(change => change.Attribution != DnsChangeAttribution.DnsGuardian && !change.NewConfiguration.IsVpnOrVirtualNetwork)
+                    .ToList();
+                List<string> namesOfAdaptersChangedByOthers = changesByOthersOnOwnConnections
+                    .Where(change => change.PreviousConfiguration is not null)
+                    .Select(change => change.NewConfiguration.AdapterDisplayName)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                List<string> namesOfConnectionsSeenForTheFirstTime = changesByOthersOnOwnConnections
+                    .Where(change => change.PreviousConfiguration is null)
                     .Select(change => change.NewConfiguration.AdapterDisplayName)
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
@@ -113,7 +278,13 @@ public static class DnsProtectionWatch
                     state.LastProviderDescription,
                     evaluation,
                     namesOfAdaptersChangedByOthers,
-                    haveDnsServersChanged: state.LastDnsServerKey is not null && state.LastDnsServerKey != currentDnsServerKey);
+                    haveDnsServersChanged: state.LastDnsServerKey is not null && state.LastDnsServerKey != currentDnsServerKey,
+                    namesOfConnectionsSeenForTheFirstTime,
+                    changesByOthersOnOwnConnections
+                        .Where(change => change.PreviousConfiguration is not null)
+                        .GroupBy(change => change.NewConfiguration.AdapterId)
+                        .Select(changesOfOneConnection => ProtectionNotificationPolicy.DescribeChangedConnection(changesOfOneConnection.Last()))
+                        .ToList());
             }
 
             dnsServerKey = currentDnsServerKey;
@@ -124,11 +295,36 @@ public static class DnsProtectionWatch
             providerDescription = isEncrypted ? DnsProtectionDescriber.DescribeProviders(evaluation) : null;
         }
 
-        List<DnsConfigurationChangeEvent> recentChanges = [.. state.RecentChanges, .. drift.Changes];
-        if (recentChanges.Count > DnsMonitoringState.MaximumChangeCount)
+        // The rule for every name: its appearing, changing and going are configuration
+        // drift too, recorded like a connection's and never repaired.
+        NameResolutionRule? ruleForEveryName = observation.RuleForEveryNameNotThroughAVpn;
+        DnsConfigurationChangeEvent? ruleChange = state.HasLookedForARuleForEveryName
+            ? DnsConfigurationChangeEvent.ForRuleForEveryName(state.LastRuleForEveryNameServers, state.LastRuleForEveryNameDescription, observation)
+            : null;
+        List<DnsConfigurationChangeEvent> newChanges = ruleChange is null ? [.. drift.Changes] : [.. drift.Changes, ruleChange];
+
+        // A VPN that starts or stops being asked for some names: a row in History and
+        // nothing else (owner, 2026-12-10). No notification follows from it.
+        IReadOnlyList<VpnAskedForSomeNames> vpnsAskedForSomeNames = VpnAskedForSomeNames.From(observation);
+        if (state.HasLookedForVpnsAskedForSomeNames)
         {
-            recentChanges.RemoveRange(0, recentChanges.Count - DnsMonitoringState.MaximumChangeCount);
+            newChanges.AddRange(DnsConfigurationChangeEvent.ForVpnsAskedForSomeNames(state.LastVpnsAskedForSomeNames, observation));
         }
+
+        // Rules for particular names that lead to no VPN: a row in History when one
+        // appears or goes, with its names and DNS servers, and nothing else (owner,
+        // 2026-12-11). No notification follows from it and the state does not.
+        IReadOnlyList<RememberedNameResolutionRule> rulesForSomeNames = RememberedNameResolutionRule.From(observation);
+        if (state.HasLookedForRulesForSomeNames
+            && DnsConfigurationChangeEvent.ForRulesForSomeNames(state.LastRulesForSomeNames, rulesForSomeNames, observation) is DnsConfigurationChangeEvent rulesChange)
+        {
+            newChanges.Add(rulesChange);
+        }
+
+        string? ruleServers = DnsConfigurationChangeEvent.ComposeRuleServersKey(ruleForEveryName);
+
+        List<DnsConfigurationChangeEvent> recentChanges = [.. state.RecentChanges, .. newChanges];
+        DnsMonitoringState.KeepWithinBounds(recentChanges);
 
         DnsMonitoringState newState = new(
             HasObservedBefore: true,
@@ -137,16 +333,31 @@ public static class DnsProtectionWatch
             providerKey,
             providerDescription,
             dnsServerKey,
-            recentChanges);
+            recentChanges)
+        {
+            HasLookedForARuleForEveryName = true,
+            LastRuleForEveryNameServers = ruleServers,
+            LastRuleForEveryNameDescription = ruleForEveryName?.DescribeWhereItSendsLookups(),
+            HasLookedForVpnsAskedForSomeNames = true,
+            LastVpnsAskedForSomeNames = vpnsAskedForSomeNames,
+            HasLookedForRulesForSomeNames = true,
+            LastRulesForSomeNames = rulesForSomeNames,
+        };
 
         bool shouldSave = !state.HasObservedBefore
-            || drift.Changes.Count > 0
+            || !state.HasLookedForARuleForEveryName
+            || ruleServers != state.LastRuleForEveryNameServers
+            || !state.HasLookedForVpnsAskedForSomeNames
+            || !vpnsAskedForSomeNames.SequenceEqual(state.LastVpnsAskedForSomeNames)
+            || !state.HasLookedForRulesForSomeNames
+            || !RememberedNameResolutionRule.AreTheSame(rulesForSomeNames, state.LastRulesForSomeNames)
+            || newChanges.Count > 0
             || stateWithInternet != state.LastStateWithInternet
             || providerKey != state.LastProviderKey
             || dnsServerKey != state.LastDnsServerKey
             || !drift.LastObservedAdapters.SequenceEqual(state.LastObservedAdapters);
 
-        return new DnsMonitoringStep(newState, drift.Changes, notification, shouldSave);
+        return new DnsMonitoringStep(newState, newChanges, notification, shouldSave);
     }
 
     /// <summary>

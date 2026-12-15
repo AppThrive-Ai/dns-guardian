@@ -2,12 +2,13 @@
 
 Thank you for looking at DNS Guardian.
 
-## Before you start: the license is not chosen yet
+## Before you start: contributions from outside are not merged yet
 
-The owner has not yet chosen a license for this project. Until a license is in the
-repository, contributions from outside cannot be merged, because the terms under which they
-would be given and published are not defined. Issues, bug reports and discussion are
-welcome now. Security problems go through `SECURITY.md`, not public issues.
+DNS Guardian is licensed under the GNU General Public License, version 3 only (`LICENSE`;
+owner's decision of 2026-12-08). Contributions from outside are still not merged, for a
+different reason than before: the owner must be able to offer the code under other terms as
+well, to someone who cannot accept the GPL. That needs a contributor agreement first, and
+it does not exist yet. Issues, bug reports and discussion are welcome now. Security problems go through `SECURITY.md`, not public issues.
 
 ## Read first
 

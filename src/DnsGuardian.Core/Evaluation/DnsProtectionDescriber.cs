@@ -19,6 +19,8 @@ public static class DnsProtectionDescriber
             DnsProtectionState.DnsSecured => "DNS Secured",
             DnsProtectionState.DnsPartlySecured => "DNS Partly Secured",
             DnsProtectionState.DnsNotSecured => "DNS Not Secured",
+            DnsProtectionState.DnsViaVpn => "DNS via VPN",
+            DnsProtectionState.DnsViaRule => "DNS via Rule",
             _ => "No Internet",
         };
     }
@@ -105,18 +107,39 @@ public static class DnsProtectionDescriber
         };
     }
 
-    /// <summary>A short status line for the tray icon's tooltip.</summary>
-    public static string DescribeForTooltip(DnsProtectionEvaluation evaluation)
+    /// <summary>
+    /// The state in one short line, with the provider when one recognized provider
+    /// encrypts: "DNS Secured by Quad9", or just "DNS Not Secured". The first item of the
+    /// tray menu.
+    /// </summary>
+    public static string DescribeStateLine(DnsProtectionEvaluation evaluation)
     {
         ArgumentNullException.ThrowIfNull(evaluation);
+
+        // The VPN's name is in quotation marks: a tunnel can be named like a provider.
+        if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn)
+        {
+            return $"{DescribeState(DnsProtectionState.DnsViaVpn)} \"{evaluation.NameOfVpnAskedFirst}\"";
+        }
+
+        if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaRule)
+        {
+            return DescribeState(DnsProtectionState.DnsViaRule);
+        }
 
         string stateText = DescribeState(evaluation.State);
         bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;
         bool isOneRecognizedProvider = evaluation.ProviderNames.Count == 1 && evaluation.UnrecognizedServerAddresses.Count == 0;
 
         return isEncrypted && isOneRecognizedProvider
-            ? $"DNS Guardian - {stateText} by {evaluation.ProviderNames[0]}"
-            : $"DNS Guardian - {stateText}";
+            ? $"{stateText} by {evaluation.ProviderNames[0]}"
+            : stateText;
+    }
+
+    /// <summary>The tray icon's tooltip: the app's name and the state line.</summary>
+    public static string DescribeForTooltip(DnsProtectionEvaluation evaluation)
+    {
+        return $"DNS Guardian: {DescribeStateLine(evaluation)}";
     }
 
     /// <summary>Every reason the state is not Secured, one per line. Empty when it is Secured.</summary>
@@ -151,11 +174,11 @@ public static class DnsProtectionDescriber
             ProtectionFindingKind.PlaintextFallbackAllowed =>
                 $"{adapterName}: lookups to DNS server {serverAddress} are set to be encrypted, but Windows is allowed to fall back to unencrypted DNS if the encrypted connection fails.",
             ProtectionFindingKind.VpnOrVirtualAdapterUsesUnencryptedDns =>
-                $"{adapterName}: this VPN or virtual network uses its own DNS servers, which are not set up for encryption here. Some lookups may go through it. This is common and expected with a work VPN.",
+                $"The VPN or virtual network \"{adapterName}\" uses its own DNS servers, for which Windows holds no encryption setting. Some lookups may go through it. This is common and expected with a work VPN.",
             ProtectionFindingKind.OtherConnectionUsesUnencryptedDns =>
-                $"{adapterName}: this other active connection uses DNS servers that are not set up for encryption, and some lookups may go through it. DNS Guardian only manages Wi-Fi and Ethernet.",
+                $"The other active connection \"{adapterName}\" uses DNS servers that are not set up for encryption, and some lookups may go through it. DNS Guardian only manages Wi-Fi and Ethernet.",
             ProtectionFindingKind.UnmanagedAdapterAllowsPlaintextFallback =>
-                $"{adapterName}: this connection's DNS is set to be encrypted, but Windows is allowed to fall back to unencrypted DNS for it.",
+                $"The connection \"{adapterName}\" has DNS set to be encrypted, but Windows is allowed to fall back to unencrypted DNS for it.",
             ProtectionFindingKind.SystemPolicyProhibitsDnsOverHttps =>
                 "A Windows policy on this PC turns DNS over HTTPS off, so the encryption settings have no effect. An organization or an administrator sets this policy.",
             ProtectionFindingKind.EncryptionCouldNotBeConfirmed =>

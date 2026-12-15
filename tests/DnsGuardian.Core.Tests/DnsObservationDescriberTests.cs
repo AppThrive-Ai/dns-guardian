@@ -36,6 +36,36 @@ public sealed class DnsObservationDescriberTests
     }
 
     [Fact]
+    public void OnlyCheckAgain_IsDescribedAsCheckAgain()
+    {
+        // Draft 21 of the run on 0.1.1153.0: the readings the app makes for a DNS
+        // change, and the one made when the window is opened again, said "requested
+        // with Check again" although Check again had not been chosen.
+        foreach (ObservationTrigger trigger in Enum.GetValues<ObservationTrigger>())
+        {
+            bool saysCheckAgain = DnsObservationDescriber.DescribeTrigger(trigger).Contains("Check again", StringComparison.Ordinal);
+
+            Assert.Equal(trigger == ObservationTrigger.UserRequested, saysCheckAgain);
+        }
+    }
+
+    [Fact]
+    public void EveryTrigger_HasADescriptionOfItsOwn()
+    {
+        string[] descriptions = [.. Enum.GetValues<ObservationTrigger>().Select(DnsObservationDescriber.DescribeTrigger)];
+
+        Assert.Equal(descriptions.Length, descriptions.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Theory]
+    [InlineData(ObservationTrigger.OwnDnsChange, "made for a DNS change you chose in DNS Guardian")]
+    [InlineData(ObservationTrigger.WindowShownAgain, "made when the window was opened again")]
+    public void ReadingsTheAppMakesAfterSomethingThePersonDid_AreNamedForWhatWasDone(ObservationTrigger trigger, string expectedDescription)
+    {
+        Assert.Equal(expectedDescription, DnsObservationDescriber.DescribeTrigger(trigger));
+    }
+
+    [Fact]
     public void ConstrainedNetwork_IsNotCalledACaptivePortal()
     {
         // Windows only says access is constrained. Claiming a portal would overstate it.
@@ -61,7 +91,7 @@ public sealed class DnsObservationDescriberTests
         string ipv6Description = DnsObservationDescriber.DescribeDnsServers(observation, AddressFamily.InterNetworkV6);
 
         Assert.Equal(
-            "Ethernet: 9.9.9.9 (DNS over HTTPS required), 192.168.1.1 (no encryption configured). Provided by the network.",
+            "Ethernet: 9.9.9.9 (DNS over HTTPS required), 192.168.1.1 (no encryption). Provided by the network.",
             ipv4Description);
         Assert.Equal("Ethernet: none", ipv6Description);
     }
@@ -98,6 +128,24 @@ public sealed class DnsObservationDescriberTests
     }
 
     [Fact]
+    public void AnActiveVpnOrVirtualNetwork_HasAFromLine_AndAHardwareAdapterHasNone()
+    {
+        DnsObservation observation = CreateObservation(
+            TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [IPAddress.Parse("192.168.1.1")]),
+            TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Work VPN", ipv4DnsServers: [IPAddress.Parse("10.0.0.1")]),
+            TestAdapters.Create(isOperational: false, TestAdapters.SoftwareEthernet, displayName: "Idle VPN"));
+
+        IReadOnlyList<AdapterFacts> adapters = DnsObservationDescriber.DescribeAdapterFacts(observation);
+
+        Assert.DoesNotContain(adapters.Single(adapter => adapter.AdapterName == "Ethernet").Facts, fact => fact.Label == "From");
+        Assert.DoesNotContain(adapters.Single(adapter => adapter.AdapterName == "Idle VPN").Facts, fact => fact.Label == "From");
+        Assert.Equal(
+            "Test adapter description",
+            adapters.Single(adapter => adapter.AdapterName == "Work VPN").Facts.Single(fact => fact.Label == "From").Value);
+        Assert.Contains("  From: Test adapter description", DnsObservationDescriber.DescribeAllAdapters(observation), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void VpnIndication_IsWordedAsAPossibility()
     {
         DnsObservation observation = CreateObservation(
@@ -105,7 +153,33 @@ public sealed class DnsObservationDescriberTests
 
         string description = DnsObservationDescriber.DescribeVpnIndication(observation);
 
-        Assert.StartsWith("Possibly in use: Work VPN.", description, StringComparison.Ordinal);
+        // The adapter's name is introduced by its kind and set in quotation marks: an
+        // adapter can be named like a provider.
+        Assert.StartsWith("Possibly in use: the VPN or virtual network \"Work VPN\".", description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AdapterFacts_GiveEachAdapterItsFactsAsLabelsAndValues_InTheOrderOfTheText()
+    {
+        DnsObservation observation = CreateObservation(
+            TestAdapters.Create(isOperational: false, TestAdapters.SoftwareEthernet, displayName: "Sleeping layer"),
+            TestAdapters.Create(isOperational: true, TestAdapters.HardwareEthernet, displayName: "Ethernet", ipv4DnsServers: [Quad9Primary]));
+
+        IReadOnlyList<AdapterFacts> adapters = DnsObservationDescriber.DescribeAdapterFacts(observation);
+
+        Assert.Equal(["Ethernet", "Sleeping layer"], adapters.Select(adapter => adapter.AdapterName));
+        Assert.Equal(["Kind", "Included", "Device", "Adapter ID", "IPv4 DNS", "IPv6 DNS"], adapters[0].Facts.Select(fact => fact.Label));
+        Assert.Equal("Ethernet, active", adapters[0].Facts[0].Value);
+        Assert.Equal("an active hardware Ethernet adapter.", adapters[0].Facts[1].Value);
+        Assert.Equal("none", adapters[0].Facts[5].Value);
+
+        // An adapter that is not active gets its kind and its device only.
+        Assert.Equal(["Kind", "Device"], adapters[1].Facts.Select(fact => fact.Label));
+        Assert.EndsWith(", not active", adapters[1].Facts[0].Value, StringComparison.Ordinal);
+
+        // Every value is in the text that Copy copies.
+        string text = DnsObservationDescriber.DescribeAllAdapters(observation);
+        Assert.All(adapters.SelectMany(adapter => adapter.Facts).Where(fact => fact.Label != "Kind"), fact => Assert.Contains(fact.Value, text, StringComparison.Ordinal));
     }
 
     [Fact]

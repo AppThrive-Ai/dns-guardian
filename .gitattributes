@@ -2,3 +2,6 @@
 *.cs text eol=crlf
 *.png binary
 *.ico binary
+
+# Copies of other people's licence texts, kept byte for byte as their packages have them.
+third-party-licenses/** -text
