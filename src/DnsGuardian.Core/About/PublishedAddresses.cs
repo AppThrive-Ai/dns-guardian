@@ -33,11 +33,11 @@ public static class PublishedAddresses
     /// <summary>The terms of use.</summary>
     public static string TermsOfUse { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/terms-of-use.md";
 
-    /// <summary>The license agreement.</summary>
-    public static string LicenseAgreement { get; } = "";
+    /// <summary>The license agreement: the repository's LICENSE file, GPL-3.0-only.</summary>
+    public static string LicenseAgreement { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/LICENSE";
 
-    /// <summary>The source code. Empty while the repository is private.</summary>
-    public static string SourceCode { get; } = "";
+    /// <summary>The source code: the public repository's page.</summary>
+    public static string SourceCode { get; } = "https://github.com/bogdano2/dns-guardian";
 
     /// <summary>What the About block says in place of the four names while none has an address.</summary>
     public const string NoneIsPublishedSentence = "Privacy policy, Terms of use, License agreement and Source code: not published yet.";

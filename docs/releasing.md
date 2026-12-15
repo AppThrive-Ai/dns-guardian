@@ -181,9 +181,12 @@ Not complete:
   a contrast theme, large text, and the light and dark themes
   (`docs/owner-acceptance-testing.md`, the steps marked `Narrator` and `Display`).
 - The license, chosen by the owner.
-- When the repository is made public: turn on private vulnerability reporting (repository
-  Settings, Security). `SECURITY.md` tells people to use it, and GitHub offers it only for
-  public repositories.
+- Done: the repository `bogdano2/dns-guardian` is public, and private vulnerability reporting is on
+  (repository Settings, Security), as `SECURITY.md` tells people. The history was read first for
+  secrets, keys, tokens and personal details, across every branch and pull request ref, and none
+  was found. GitHub releases of this repository are the public, version-specific HTTPS download
+  address that winget needs. The About block's source code and license addresses are the
+  repository page and its `LICENSE` (GPL-3.0-only).
 - Signing for release, and the executables inside the package signed.
 - Windows Administrator Protection and standard-user testing.
 - Upgrade and uninstall testing of the release package.

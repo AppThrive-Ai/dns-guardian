@@ -53,4 +53,13 @@ public sealed class PublishedAddressesTests
     {
         Assert.Null(PublishedAddresses.FindLink(new PublishedAddress("Privacy policy", address)));
     }
+
+    [Fact]
+    public void TheSourceCodeAndLicenseAgreement_AreLinksToThePublicRepository()
+    {
+        Dictionary<string, PublishedAddress> byName = PublishedAddresses.All.ToDictionary(publishedAddress => publishedAddress.Name);
+
+        Assert.Equal(new Uri("https://github.com/bogdano2/dns-guardian"), PublishedAddresses.FindLink(byName["Source code"]));
+        Assert.Equal(new Uri("https://github.com/bogdano2/dns-guardian/blob/main/LICENSE"), PublishedAddresses.FindLink(byName["License agreement"]));
+    }
 }
