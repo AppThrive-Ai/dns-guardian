@@ -34,7 +34,7 @@ the version of the first public release. Both are the owner's to decide.
 
 The test package is for testing, not for the public.
 
-It contains the signed `.msix`, the Windows App Runtime it depends on, the public test
+It contains the signed `.msix`, the public test
 certificate (`.cer`), `Install-DnsGuardianTestPackage.ps1`,
 `Uninstall-DnsGuardianTestPackage.ps1`, `README.txt`, and `BUILD-INFO.txt`.
 
@@ -51,6 +51,17 @@ About its signature:
   never be used for a public release.** Every build has a different certificate.
 - The executables inside the package are not signed individually. **Not done:** it needs
   the owner's release certificate.
+
+The package carries the Windows App SDK runtime inside it (`WindowsAppSDKSelfContained`), so it
+declares no `Microsoft.WindowsAppRuntime` dependency, ships no runtime `.msix`, and installs
+without administrator approval and without a prerequisite. winget cannot install that framework
+package during its validation (winget-pkgs issue 432656) and its own package for it requires
+elevation, so the dependency would have blocked a winget release. `build/New-TestPackage.ps1`
+reads the built manifest and fails if the dependency comes back. Measured on x64 with the managed
+helper (build 0.1.1, same source, only this setting differing): the `.msix` grew from 82,043 KB
+to 112,915 KB (+30,872 KB, +38%), and the `.msix` plus the separate runtime `.msix` it replaces
+went from 131,349 KB to 112,915 KB (-18,434 KB, -14%). The app now updates the runtime only
+with its own releases, not through Windows.
 
 Only a package built in CI, or on a PC with the Visual Studio C++ build tools, contains the
 natively compiled helper that can change DNS. `BUILD-INFO.txt` says which helper a package

@@ -9,8 +9,7 @@
 
       1. Adds the test certificate to this computer's "Trusted People" store.
          This is the one step that needs administrator rights, so Windows asks for approval.
-      2. Installs the Windows App Runtime the app depends on, if it is not present.
-      3. Installs DNS Guardian for the user who ran the script.
+      2. Installs DNS Guardian for the user who ran the script.
 
     Installing DNS Guardian does not change any DNS setting.
 
@@ -33,7 +32,6 @@ $ErrorActionPreference = 'Stop'
 
 $packageDirectory = $PSScriptRoot
 $certificatePath = Join-Path $packageDirectory 'DnsGuardian-TestSigning.cer'
-$runtimePackagePath = Join-Path $packageDirectory 'Microsoft.WindowsAppRuntime.2.msix'
 
 $currentPrincipal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 $isElevated = $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -68,7 +66,7 @@ else {
 Write-Host "Installing $($appPackage.Name)..."
 # An earlier test build may be running in the notification area. Windows closes it so that
 # the new version can replace it.
-Add-AppxPackage -Path $appPackage.FullName -DependencyPath $runtimePackagePath -ForceApplicationShutdown
+Add-AppxPackage -Path $appPackage.FullName -ForceApplicationShutdown
 
 Write-Host ''
 Write-Host 'DNS Guardian is installed. Start it from the Start menu.'

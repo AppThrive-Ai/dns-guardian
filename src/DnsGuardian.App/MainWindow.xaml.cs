@@ -4924,9 +4924,10 @@ public sealed partial class MainWindow : Window
     /// nothing is typed here, so the line cannot name a version that is not in use.
     /// </summary>
     /// <remarks>
-    /// The Windows App SDK's runtime is a package of its own that Windows can update
-    /// without the app, so the version in use can be newer than the one the app was
-    /// built with. That is the one a problem report needs.
+    /// The Windows App SDK's runtime travels inside the app's own package, so the version in
+    /// use is the one the app was built with. It is read from the runtime files the app
+    /// loaded, because the framework-package query the SDK offers has no answer for a
+    /// runtime that is not a separate package.
     /// </remarks>
     private static string DescribeComponentsInUse()
     {
@@ -4940,9 +4941,12 @@ public sealed partial class MainWindow : Window
         string? windowsAppSdkVersion;
         try
         {
-            windowsAppSdkVersion = Microsoft.Windows.ApplicationModel.WindowsAppRuntime.RuntimeInfo.AsString;
+            // The product version of the Windows App SDK runtime the process loaded, "2.7"
+            // for Windows App SDK 2.7.x. It names no patch level, and none is guessed.
+            string runtimeFilePath = Path.Combine(AppContext.BaseDirectory, "Microsoft.WindowsAppRuntime.dll");
+            windowsAppSdkVersion = System.Diagnostics.FileVersionInfo.GetVersionInfo(runtimeFilePath).ProductVersion;
         }
-        catch (Exception exception) when (exception is System.Runtime.InteropServices.COMException or InvalidOperationException or TypeLoadException or FileNotFoundException)
+        catch (Exception exception) when (exception is FileNotFoundException or IOException or UnauthorizedAccessException)
         {
             // The runtime did not say. The line then says so; no version is guessed.
             windowsAppSdkVersion = null;

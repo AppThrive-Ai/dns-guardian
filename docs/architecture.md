@@ -367,6 +367,15 @@ the time it was made, without a notification, and `Your previous settings` is of
 because the helper saved the settings from before the change when it applied it. Nothing
 is changed at that start and nothing is asked.
 
+The app is built with the Windows App SDK self-contained (`WindowsAppSDKSelfContained` in
+`DnsGuardian.App.csproj`): its runtime DLLs sit in the package beside the app and the
+package manifest has no `Microsoft.WindowsAppRuntime` framework dependency. winget installs
+without administrator rights and cannot install that dependency, so a package that needs it
+could not be published there. `AppNotificationManager.IsSupported()` is still checked and its
+fallback (the notification-area icon) is kept. About reads the Windows App SDK version from
+the runtime file the app loaded (`Microsoft.WindowsAppRuntime.dll`, "2.7" for 2.7.x), because
+`RuntimeInfo` describes a framework package that does not exist in this layout.
+
 The helper that ships is compiled to native code by the package script. An ordinary
 `dotnet build` produces a managed helper that answers the status check and refuses to
 change DNS.
