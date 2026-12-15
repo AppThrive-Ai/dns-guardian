@@ -2,7 +2,7 @@
 
 Status: approved by the owner on 2026-12-07 for implementation. This brief describes the
 app as built on branch `ux/implementation` at build 0.1.1208.0, with the changes of
-decision 171 (Home as one card, in plainer words) on top; where a section below says Home has
+decision 171 (Home as one card, in plainer words) and decision 172 (the path lit, with tokens, drawn in) on top; where a section below says Home has
 a status row, a card for the action, and cards for DNS options and About, decision 171 is the
 later word. The sections on pages other than Home are as built.
 This work changes presentation and flow only. It adds no feature, no network contact, no
@@ -481,7 +481,7 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
 | Contrast themes | State brushes become `SystemColorWindowTextColorBrush`; the mark's shape and the words carry the state. The evidence line's style (solid, dashed, dotted) repeats the encryption setting without color. Mica gives way to the solid contrast background on its own. |
 | 200% text | All text uses the WinUI text styles, so it scales. One column that scrolls; buttons wrap. When an evidence line no longer fits beside its two labels, the line and icon are dropped and the row is text only; the words already say everything the line does. |
 | Minimum window size | 360 by 480 (approved). Nothing is cut off at that size at 100% text; at 200% the page scrolls. |
-| Motion | No animation on the state. The progress ring during a change follows the Windows animation setting. |
+| Motion | No animation on the state. The progress ring during a change follows the Windows animation setting. The path on Home draws itself in once when it is shown and after a reading (decision 172), and not when animation effects are off. |
 
 ## 5. Open questions for the owner
 
@@ -1733,7 +1733,7 @@ section holds.
     - **Nothing in a circle** but a row's number. Icons are 24 units (16 before);
       the lock, eye and question mark stand on the line; the `VPN` and `Rule` pills
       keep their outline.
-    - **The mark at the end of a row** is the app's DNS lock, 36 units (40 since decision 103), earned by
+    - **The mark at the end of a row** is the app's DNS lock, 36 units (40 since decision 172), earned by
       how the lookup arrives, for any provider: the `DNS Secured` mark (encrypted),
       the `DNS Partly Secured` mark (Windows may fall back), the `DNS Not Secured`
       mark (plain DNS). Inside a VPN or behind a rule: a plate with the letters DNS,
@@ -2693,7 +2693,7 @@ section holds.
       connection; connected without Internet; limited; and each with DNS servers set
       by hand, which adds the card "Use this network's own DNS").
 
-103. **A more striking path on Home (owner choice on the options of DNG-11: A, B and C).**
+103. **A more striking path on Home (owner choice, decision 172: options A, B and C).**
     The path keeps every shape, word, state and color of decisions 52 to 56, 76 and 82
     (`LookupPath.cs` is unchanged); only how it is drawn changes. Sizes of decision 54
     change: a stretch's line is 3 units (was 2; dash patterns are in multiples of the

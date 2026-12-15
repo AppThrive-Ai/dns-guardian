@@ -5,7 +5,7 @@ using Xunit;
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// The tokens over Home's path (owner choice on DNG-11, option B): each stretch shows
+/// The tokens over Home's path (owner choice, decision 172, option B): each stretch shows
 /// what someone there could read, only where the path already says so, and a name that
 /// is only an example says so in its hover text.
 /// </summary>

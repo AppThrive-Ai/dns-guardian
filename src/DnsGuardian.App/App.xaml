@@ -69,7 +69,7 @@
                     <SolidColorBrush x:Key="DnsGuardianQuietButtonBorderBrush" Color="Transparent" />
                     <StaticResource x:Key="DnsGuardianAccentCardBorderBrush" ResourceKey="AccentFillColorDefaultBrush" />
                     <StaticResource x:Key="DnsGuardianCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
-                    <!-- Option A of the path (DNG-11): a soft glow under an encrypted stretch and a halo behind the DNS Secured lock. -->
+                    <!-- Option A of the path (decision 172): a soft glow under an encrypted stretch and a halo behind the DNS Secured lock. -->
                     <SolidColorBrush x:Key="DnsGuardianPathGlowBrush" Color="{StaticResource DnsGuardianTeal600}" Opacity="0.16" />
                     <RadialGradientBrush x:Key="DnsGuardianPathHaloBrush">
                         <GradientStop Color="#380B7880" Offset="0" />
@@ -390,7 +390,7 @@
                 <Setter Property="FontWeight" Value="Bold" />
             </Style>
 
-            <!-- The soft glow under an encrypted stretch (DNG-11, option A): wider than the line, round ends. -->
+            <!-- The soft glow under an encrypted stretch (decision 172, option A): wider than the line, round ends. -->
             <Style x:Key="DnsGuardianPathGlowLineStyle" TargetType="Line">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianPathGlowBrush}" />
                 <Setter Property="StrokeThickness" Value="10" />
@@ -402,7 +402,7 @@
                 <Setter Property="Fill" Value="{ThemeResource DnsGuardianPathHaloBrush}" />
             </Style>
             <!--
-                The tokens over the path (DNG-11, option B). The outline says what the
+                The tokens over the path (decision 172, option B). The outline says what the
                 token is without color: solid, dashed or dotted (the patterns are set
                 in code). The text of the name is in text color.
             -->

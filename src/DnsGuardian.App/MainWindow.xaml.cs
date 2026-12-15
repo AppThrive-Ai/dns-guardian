@@ -2333,7 +2333,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int PlaceInRow)> stretchesToReveal);
+        FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesToReveal);
         StackPanel stripContent = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         stripContent.Children.Add(drawing);
         Border hairlineAboveTheExplainer = CreatePathHairline();
@@ -2438,7 +2438,7 @@ public sealed partial class MainWindow : Window
     private Controls.PageLinkCard? homeStripCard;
 
     /// <summary>The stretches of the drawing now shown, with their place in their row.</summary>
-    private List<(FrameworkElement Stretch, int PlaceInRow)> pathStretchesToReveal = [];
+    private List<(FrameworkElement Stretch, int Position)> pathStretchesToReveal = [];
 
     /// <summary>What the drawing last revealed was a drawing of, so that a drawing made again for the same reading is not revealed again.</summary>
     private string? pathDrawingKeyShown;
@@ -2451,7 +2451,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Reveals each stretch of the path from its start to its end, one after the other
-    /// in each row, as the reading has just been made (option C). Only a clip over the
+    /// across the whole drawing, row 1 first, as the reading has just been made (option C). Only a clip over the
     /// stretch, with its mark and token, moves: the stops, their labels, the end mark
     /// and the state mark are not touched. Once, never looped. With Windows' animation
     /// effects off nothing is done, and the drawing is shown at once. Focus and what a
@@ -2464,19 +2464,19 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        foreach ((FrameworkElement stretch, int placeInRow) in pathStretchesToReveal)
+        foreach ((FrameworkElement stretch, int position) in pathStretchesToReveal)
         {
-            RevealStretch(stretch, placeInRow);
+            RevealStretch(stretch, position);
         }
     }
 
     /// <summary>
     /// Hides a stretch with a clip and takes the clip away from its start to its end
-    /// after the stretches before it in the row, with Windows' decelerate curve. The
+    /// after the stretches before it in the drawing, with Windows' decelerate curve. The
     /// clip is removed when it ends, so that nothing stays cut (the glow's round ends
     /// reach past the stretch).
     /// </summary>
-    private static void RevealStretch(FrameworkElement stretch, int placeInRow)
+    private static void RevealStretch(FrameworkElement stretch, int position)
     {
         void Start()
         {
@@ -2489,7 +2489,7 @@ public sealed partial class MainWindow : Window
             Microsoft.UI.Composition.ScalarKeyFrameAnimation uncover = compositor.CreateScalarKeyFrameAnimation();
             uncover.InsertKeyFrame(1f, 0f, compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.1f, 0.9f), new System.Numerics.Vector2(0.2f, 1f)));
             uncover.Duration = PathRevealTimePerStretch;
-            uncover.DelayTime = PathRevealTimePerStretch * placeInRow;
+            uncover.DelayTime = PathRevealTimePerStretch * position;
             uncover.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
 
             Microsoft.UI.Composition.CompositionScopedBatch batch = compositor.CreateScopedBatch(Microsoft.UI.Composition.CompositionBatchTypes.Animation);
@@ -2592,8 +2592,8 @@ public sealed partial class MainWindow : Window
     /// </summary>
     /// <param name="strip">What to draw.</param>
     /// <param name="widthTheDrawingNeeds">The narrowest the drawing can be shown without cutting anything, at the Text size in use. It counts the widest token over a stretch.</param>
-    /// <param name="stretchesInTheOrderTheyAreRevealed">Each stretch with its place in its row, for the reveal after a reading.</param>
-    private static StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int PlaceInRow)> stretchesInTheOrderTheyAreRevealed)
+    /// <param name="stretchesInTheOrderTheyAreRevealed">Each stretch with its place in the order of the reveal after a reading: across the whole drawing, so row 1 goes before row 2.</param>
+    private static StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesInTheOrderTheyAreRevealed)
     {
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
@@ -2612,13 +2612,18 @@ public sealed partial class MainWindow : Window
         // short a stretch may be: it is the room of its token, with a margin so that
         // no two tokens, with those over the stops beside it, come closer than 8 units.
         // A row's height for tokens is the height of one.
-        global::Windows.Foundation.Size sampleNameTokenSize = MeasurePathToken(new PathToken(PathTokenKind.NameAsked, string.Empty), textScale);
+        global::Windows.Foundation.Size sampleNameTokenSize = MeasurePathToken(new PathToken(PathTokenKind.NameAsked, string.Empty));
         double widestStretchToken = strip.Lines.SelectMany(line => line.Stretches)
             .Select(PathTokens.ForStretch)
             .Where(token => token.Kind != PathTokenKind.None)
-            .Select(token => MeasurePathToken(token, textScale).Width)
+            .Select(token => MeasurePathToken(token).Width)
             .DefaultIfEmpty(0)
             .Max();
+
+        // The sample name over a row's start and end is wider than a stop at Text size
+        // 100%; the stops are made as wide, so that the drawing's narrowest width counts
+        // them and every row's columns line up.
+        stopWidth = Math.Max(stopWidth, sampleNameTokenSize.Width);
         if (widestStretchToken > 0)
         {
             shortestStretch = Math.Max(shortestStretch, widestStretchToken + (24 * textScale));
@@ -2643,15 +2648,12 @@ public sealed partial class MainWindow : Window
                 rows.Children.Add(CreatePathHairline());
             }
 
-            // The tokens stand in a row above the pictures; a row with none keeps no room for them.
+            // The tokens stand in a row above the pictures.
             PathToken startToken = PathTokens.ForStart(line);
             PathToken endToken = PathTokens.ForEnd(line);
-            bool hasTokens = startToken.Kind != PathTokenKind.None || endToken.Kind != PathTokenKind.None
-                || line.Stretches.Any(mark => PathTokens.ForStretch(mark).Kind != PathTokenKind.None);
-            double rowTokenHeight = hasTokens ? tokenRowHeight : 0;
 
             Grid row = new();
-            row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(rowTokenHeight) });
+            row.RowDefinitions.Add(new RowDefinition { Height = new GridLength(tokenRowHeight) });
             row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(hasOrderMarks ? orderMarkWidth : 0) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -2669,18 +2671,18 @@ public sealed partial class MainWindow : Window
             Grid.SetColumn(start, 1);
             Grid.SetRow(start, 1);
             row.Children.Add(start);
-            AddPathTokenOverColumn(row, startToken, 1, textScale);
+            AddPathTokenOverColumn(row, startToken, 1);
 
             for (int index = 0; index < line.Stops.Count; index++)
             {
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = shortestStretch });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale, rowTokenHeight);
+                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale, tokenRowHeight);
                 Grid.SetColumn(stretch, (index * 2) + 2);
                 Grid.SetRowSpan(stretch, 2);
                 row.Children.Add(stretch);
-                stretchesInTheOrderTheyAreRevealed.Add((stretch, index));
+                stretchesInTheOrderTheyAreRevealed.Add((stretch, stretchesInTheOrderTheyAreRevealed.Count));
 
                 // The last stop is the DNS service, with the mark its lookups earn; the
                 // stop before it is the first stop on the network, with a picture for
@@ -2699,7 +2701,7 @@ public sealed partial class MainWindow : Window
                 row.Children.Add(stopElement);
                 if (isTheDnsService)
                 {
-                    AddPathTokenOverColumn(row, endToken, (index * 2) + 3, textScale);
+                    AddPathTokenOverColumn(row, endToken, (index * 2) + 3);
                 }
             }
 
@@ -2730,7 +2732,7 @@ public sealed partial class MainWindow : Window
     /// The height of the line of icons in a row at Text size 100%, which a stretch shares
     /// so that its line meets their middle. Both are multiplied by Text size alike. It
     /// is the size of the mark at the end of a row, the tallest thing in the line
-    /// (40, where decision 54 had 36: the DNG-11 look for the path).
+    /// (40, where decision 54 had 36: decision 172).
     /// </summary>
     private const double PathRowHeight = 40;
 
@@ -2959,7 +2961,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     /// <param name="mark">What the stretch is.</param>
     /// <param name="textScale">Windows' Text size, as a factor: the mark and the row's height grow with it.</param>
-    /// <param name="tokenRowHeight">The height above the line kept for the stretch's token; 0 for a row with no token.</param>
+    /// <param name="tokenRowHeight">The height above the line kept for the stretch's token.</param>
     /// <returns>The token over the line, and the line with its mark under it: one element, which the reveal after a reading shows as one.</returns>
     private static Grid CreatePathStretch(PathStretchMark mark, double textScale, double tokenRowHeight)
     {
@@ -3051,7 +3053,7 @@ public sealed partial class MainWindow : Window
         PathToken token = PathTokens.ForStretch(mark);
         if (token.Kind != PathTokenKind.None)
         {
-            FrameworkElement tokenElement = CreatePathToken(token, textScale);
+            FrameworkElement tokenElement = CreatePathToken(token);
             tokenElement.VerticalAlignment = VerticalAlignment.Top;
             stretchWithToken.Children.Add(tokenElement);
         }
@@ -3062,23 +3064,23 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Puts a token in the row above the pictures, over one column of the row.</summary>
-    private static void AddPathTokenOverColumn(Grid row, PathToken token, int column, double textScale)
+    private static void AddPathTokenOverColumn(Grid row, PathToken token, int column)
     {
         if (token.Kind == PathTokenKind.None)
         {
             return;
         }
 
-        FrameworkElement tokenElement = CreatePathToken(token, textScale);
+        FrameworkElement tokenElement = CreatePathToken(token);
         tokenElement.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(tokenElement, column);
         row.Children.Add(tokenElement);
     }
 
     /// <summary>The size a token takes, which sets how narrow the drawing may be and how tall its row of tokens is.</summary>
-    private static global::Windows.Foundation.Size MeasurePathToken(PathToken token, double textScale)
+    private static global::Windows.Foundation.Size MeasurePathToken(PathToken token)
     {
-        FrameworkElement tokenElement = CreatePathToken(token, textScale);
+        FrameworkElement tokenElement = CreatePathToken(token);
         tokenElement.Measure(new global::Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         return tokenElement.DesiredSize;
     }
@@ -3091,7 +3093,7 @@ public sealed partial class MainWindow : Window
     /// or dotted outline. It grows with Text size, and a screen reader skips it: the
     /// row's spoken sentence already says encrypted or readable.
     /// </summary>
-    private static Grid CreatePathToken(PathToken token, double textScale)
+    private static Grid CreatePathToken(PathToken token)
     {
         (string text, string outlineStyleName, string textStyleName, double[]? outlinePattern) = token.Kind switch
         {

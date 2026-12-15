@@ -29,7 +29,7 @@ public sealed record PathToken(PathTokenKind Kind, string HoverText)
 }
 
 /// <summary>
-/// Chooses the tokens drawn over Home's path (owner choice, DNG-11): what someone on
+/// Chooses the tokens drawn over Home's path (owner choice, decision 172): what someone on
 /// each stretch could read of a lookup, taken only from what <see cref="LookupPathLine"/>
 /// already says. It adds no finding: a stretch whose encryption is not known, inside a
 /// VPN or by a rule, or still being checked, has no token. The name shown is a
