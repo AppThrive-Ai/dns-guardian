@@ -570,8 +570,9 @@ as the sections above describe.
 
 One window, `MainWindow`, with Home and five pages. Each is reached through a card,
 but for History from Home: `Details` through the strip's card on Home, `DNS options`
-and `Preferences` through their cards on Home, `History` through the link in Home's
-header and through its card on Details, `Technical details` through its card on Details. There is no
+and `Preferences` through the line of links under Home's card, `About` through its card on
+Preferences, `History` through the link in Home's card and through its card on Details,
+`Technical details` through its card on Preferences. There is no
 navigation pane and no footer: a page is left with Back in the title bar or Alt+Left,
 which returns to the page it was opened from. Only one is visible
 at a time. The tray icon and a notification always open Home. A DNS change is followed on
@@ -580,12 +581,14 @@ Home from the Windows prompt to its result, wherever it was started.
 Home and the pages are built the way Windows Settings builds a page (owner decision 96):
 a status row or a large title, then a stack of cards. The cards are the Windows Community
 Toolkit's `SettingsCard` and `SettingsExpander`; a card that leads to a page is
-`Controls/PageLinkCard`, the same card with an automation peer that can be invoked. Home's
-status row holds the state mark, the state, one sentence, who answers lookups for the
-connection that decides the state, when that was checked, `Check again`, and the one
-action. Under it is one card slot, then one card per connection, then the cards that lead
-on. The slot shows one card: the result of a change, else
-the organization or VPN card, else the introduction
+`Controls/PageLinkCard`, the same card with an automation peer that can be invoked. Since
+decision 171 Home is one card: the state mark centered above the state and one sentence,
+the path, the one action with its reason, and when that was checked with `Check again`
+and the latest change with `History`. Above it is one card slot; under it one line of
+links to `DNS options` and `Preferences`. The slot shows one card: the result of a change
+that needs attention, else the organization or VPN card, else the introduction. A change
+that was made and kept is one line there, with its undo, and the rest of its words are on
+Details
 (`MainWindow.ShowOneHomeCard`). Start with Windows is turned on once, at the first start
 (`MainWindow.TurnOnStartWithWindowsOnceAsync`); Home makes no offer of it.
 
@@ -597,12 +600,12 @@ Where the words come from. Text that depends on what was observed is composed in
 | Home: state, the sentence under it, the line (`HomeSummary.Line`), which actions are offered, when DNS was checked | `HomeDescriber` and `HomeSummary` (`Home/HomeSummary.cs`) |
 | Details: why sentence, one card per connection, the last change | `HomeDescriber` (`HomeSummary.WhySentence`, `EvidenceRows`, `DescribeLastChange`) |
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
-| The result card, and the progress shown on Home in the place of `Use Quad9` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports) |
+| The result, and the progress shown on Home in the place of `Use Quad9` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports, the words of a kept change with and without Quad9's test) |
 | The sections "What this means" and "What you can do" on Details | `DnsExplainer` |
 | Which changes the DNS options page offers ("In use", and whether Restore is shown) | `DnsChangeOffers` |
 | Which DNS setting is in use, in words, and what the saved previous settings were | `DnsSettingDescriber` |
 | What the one Quad9 card on the DNS options page says: one row with `Use Quad9`, or "In use" with the row `Malware blocking`, its value and its sentence | `Quad9CardDescriber` |
-| Home's card with the action and its reason | `HomeRecommendationDescriber` |
+| Home's action and its reason | `HomeRecommendationDescriber` |
 | The words around the link to Quad9's own check page | `Quad9CheckPage` (Core); the default browser's name from `DefaultBrowserName` (App) |
 | The card that offers Start with Windows once | `MainWindow.ShowOneHomeCard`, `AppPreferences.HasOfferedStartWithWindows` |
 | History rows and the day headings | `DnsConfigurationChangeDescriber.DescribeForList`, `HomeDescriber.DescribeDayHeading` |
@@ -621,7 +624,7 @@ Rules the window keeps:
   by hand.
 - **There is no Exit in the window.** The notification-area menu is the one way to exit.
 - **A change shows its progress and its result on Home**, next to the state Windows
-  reports. The progress stands in the place of `Use Quad9`; the result is a card. No result is drawn as a success.
+  reports. The progress stands in the place of `Use Quad9`; the result is a card, or one line after a kept change. No result is drawn as a success.
 - **The state is always in words.** The mark, its color, and the style of Home's line
   repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.

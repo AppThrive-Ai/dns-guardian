@@ -741,7 +741,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
         Assert.Equal("The change was made, but could not be confirmed", result.Title);
-        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state above is what Windows reports now.", result.Message);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state on Home is what Windows reports now.", result.Message);
         Assert.Equal(DnsChangeOutcome.Completed, result.Outcome);
     }
 
@@ -769,7 +769,7 @@ public sealed class DnsChangeCoordinatorTests
 
         Assert.Equal(DnsChangeResultSeverity.Warning, result.Severity);
         Assert.Equal("Nothing was changed, but Quad9 could not be confirmed", result.Title);
-        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state above is what Windows reports now.", result.Message);
+        Assert.Equal("Windows does not report Quad9 with encryption on Ethernet. The state on Home is what Windows reports now.", result.Message);
         Assert.Equal(DnsChangeOutcome.NoChangeNeeded, result.Outcome);
     }
 

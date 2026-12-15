@@ -655,7 +655,7 @@ section holds.
       access after the change, so your previous settings were put back."
     - "The change was made, but could not be confirmed" when Windows reports no active
       Wi-Fi or Ethernet connection afterwards: "Windows reports no active Wi-Fi or
-      Ethernet connection to check. The state above is what Windows reports now."
+      Ethernet connection to check. The state on Home is what Windows reports now."
     - Choosing Cancel in a confirmation shows no card: nothing was asked of Windows.
     - With the organization or VPN card, `Use Quad9` is an ordinary button after
       `Verify now`, without the sentence under it, as in the mock-up; the sentence is
@@ -2780,11 +2780,11 @@ for the two rows named.
 | NotStarted, no Internet | Informational | Nothing was changed | Windows does not report normal Internet access right now. If this network needs you to sign in, sign in first and then try again. |
 | + NotStarted, not a profile DNS Guardian sets (cannot be reached from the window) | Informational | Nothing was changed | <name> is not a provider DNS Guardian sets. |
 | Failed, helper not started | Warning | Nothing was changed | The part of DNS Guardian that changes settings could not be started. |
-| + Failed, helper refused or reported failure | Warning | The change could not be made | The state above is what Windows reports now. |
-| Completed, but not confirmed | Warning | The change was made, but could not be confirmed | Windows does not report <profile> with encryption on <connection>. The state above is what Windows reports now. |
+| + Failed, helper refused or reported failure | Warning | The change could not be made | The state on Home is what Windows reports now. |
+| Completed, but not confirmed | Warning | The change was made, but could not be confirmed | Windows does not report <profile> with encryption on <connection>. The state on Home is what Windows reports now. |
 | RollbackFailed | Error | Your previous settings may not be back | DNS Guardian tried to put them back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic. |
-| OutcomeUnknown | Error | DNS Guardian could not confirm what happened | The state above is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS. |
-| Completed, restore | Informational | Your previous settings were put back | The state above is what Windows reports now. |
+| OutcomeUnknown | Error | DNS Guardian could not confirm what happened | The state on Home is what Windows reports now. If the Internet stops working, choose Restore previous settings or Use automatic DNS. |
+| Completed, restore | Informational | Your previous settings were put back | The state on Home is what Windows reports now. |
 | NoChangeNeeded, restore | Informational | Nothing was changed | There are no previous settings to put back. |
 | Completed, automatic | Informational | DNS now comes from the network | Your Wi-Fi and Ethernet connections take their DNS servers from the network. Lookups are not encrypted unless the network provides that. |
 | NoChangeNeeded, automatic | Informational | Nothing was changed | Your connections already take their DNS servers from the network. |

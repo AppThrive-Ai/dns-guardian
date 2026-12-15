@@ -14,29 +14,23 @@ public enum HomeRecommendationAction
 }
 
 /// <summary>
-/// The one card on Home that holds an action together with its reason (request 17,
-/// part B): a title, a description, and the button at the right. Before request 17 the
-/// button stood at the top right of the header and its reason at the lower left.
+/// The action on Home with its reason, in the part of Home's one card under the path
+/// (decision 171): the reason is drawn in one line above the button. Before request 17
+/// the button stood at the top right of the header and its reason at the lower left.
 /// </summary>
-/// <param name="Title">The card's title.</param>
+/// <param name="Title">What the action does, in a few words. Home does not draw it; a screen reader is told it with the reason.</param>
 /// <param name="Description">Why, and what happens: Windows asks first, and the change can be undone.</param>
 /// <param name="Action">Which button the card carries.</param>
 /// <param name="IsRecommended">
-/// True when the card carries the tag <c>Recommended</c> and its button is the filled
-/// one: in DNS Not Secured and DNS Partly Secured, unless the change is confirmed first
+/// True when the button is the filled one: in DNS Not Secured and DNS Partly Secured, unless the change is confirmed first
 /// (signs of an organization or a VPN, or a rule for every name). The app does not
 /// recommend a change it will first question.
-/// </param>
-/// <param name="IsAfterTheStrip">
-/// True in DNS via VPN and DNS via Rule: the card then comes after the strip, which
-/// shows what is asked first; the card is about what is asked after that.
 /// </param>
 public sealed record HomeRecommendation(
     string Title,
     string Description,
     HomeRecommendationAction Action,
-    bool IsRecommended,
-    bool IsAfterTheStrip);
+    bool IsRecommended);
 
 /// <summary>
 /// Writes Home's recommendation card. Pure: it restates what Home already knows and
@@ -44,9 +38,6 @@ public sealed record HomeRecommendation(
 /// </summary>
 public static class HomeRecommendationDescriber
 {
-    /// <summary>The tag on a recommended choice, here and on the DNS options page.</summary>
-    public const string RecommendedTag = "Recommended";
-
     /// <summary>The ordinary title in DNS Not Secured.</summary>
     public const string EncryptYourLookupsWithQuad9 = "Encrypt your lookups with Quad9";
 
@@ -85,8 +76,7 @@ public static class HomeRecommendationDescriber
                 UseThisNetworksOwnDns,
                 homeSummary.SecondaryLine,
                 HomeRecommendationAction.UseAutomaticDns,
-                IsRecommended: false,
-                IsAfterTheStrip: false);
+                IsRecommended: false);
         }
 
         if (!homeSummary.OffersUseQuad9)
@@ -119,19 +109,19 @@ public static class HomeRecommendationDescriber
             string stillAskedFirst = isVpn ? TheVpnIsStillAskedFirst : TheRuleIsStillAskedFirst;
             string description = mayFallBack
                 ? $"{homeSummary.UseQuad9Note} {stillAskedFirst} {HomeDescriber.UseQuad9SecondLine}"
-                : $"You can set Quad9 on it. {stillAskedFirst} {HomeDescriber.UseQuad9SecondLine}";
-            return new HomeRecommendation(title, description, HomeRecommendationAction.UseQuad9, IsRecommended: false, IsAfterTheStrip: true);
+                : $"You can set Quad9 on {(ownConnection is null ? "your connection" : connectionName)}. {stillAskedFirst} {HomeDescriber.UseQuad9SecondLine}";
+            return new HomeRecommendation(title, description, HomeRecommendationAction.UseQuad9, IsRecommended: false);
         }
 
         bool isRecommended = !isChangeConfirmedFirst;
         if (homeSummary.State == DnsProtectionState.DnsPartlySecured)
         {
-            return new HomeRecommendation(RequireEncryptionWithQuad9, whatItDoes, HomeRecommendationAction.UseQuad9, isRecommended, IsAfterTheStrip: false);
+            return new HomeRecommendation(RequireEncryptionWithQuad9, whatItDoes, HomeRecommendationAction.UseQuad9, isRecommended);
         }
 
         if (LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(homeSummary, testReport) is string whenQuad9AlreadyAnswers)
         {
-            return new HomeRecommendation(SetQuad9OnThisPcToo, whenQuad9AlreadyAnswers, HomeRecommendationAction.UseQuad9, isRecommended, IsAfterTheStrip: false);
+            return new HomeRecommendation(SetQuad9OnThisPcToo, whenQuad9AlreadyAnswers, HomeRecommendationAction.UseQuad9, isRecommended);
         }
 
         // Where setting Quad9 replaces a provider or a server set by hand, the card
@@ -141,7 +131,6 @@ public static class HomeRecommendationDescriber
             EncryptYourLookupsWithQuad9,
             isOrdinary ? OrdinaryDescription : whatItDoes,
             HomeRecommendationAction.UseQuad9,
-            isRecommended,
-            IsAfterTheStrip: false);
+            isRecommended);
     }
 }

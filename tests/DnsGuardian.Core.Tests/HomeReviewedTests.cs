@@ -147,7 +147,7 @@ public sealed class HomeReviewedTests
     // ---- Part B: the reason and the button in one card -------------------------------------
 
     [Fact]
-    public void InDnsNotSecured_TheCardIsRecommended_AndStandsUnderTheHeader()
+    public void InDnsNotSecured_TheActionIsRecommended_WithItsReason()
     {
         HomeRecommendation? card = HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter]), testReport: null, isChangeConfirmedFirst: false);
 
@@ -156,8 +156,7 @@ public sealed class HomeReviewedTests
                 "Encrypt your lookups with Quad9",
                 "A free DNS service run by a non-profit. Windows asks you first, and you can undo it.",
                 HomeRecommendationAction.UseQuad9,
-                IsRecommended: true,
-                IsAfterTheStrip: false),
+                IsRecommended: true),
             card);
     }
 
@@ -183,7 +182,6 @@ public sealed class HomeReviewedTests
 
         Assert.Equal("Encrypt your lookups with Quad9", card?.Title);
         Assert.False(card?.IsRecommended);
-        Assert.False(card?.IsAfterTheStrip);
     }
 
     [Fact]
@@ -216,7 +214,7 @@ public sealed class HomeReviewedTests
     }
 
     [Fact]
-    public void BehindAVpnAskedFirst_TheCardComesAfterTheStrip_WithoutATag_AndNamesTheConnection()
+    public void BehindAVpnAskedFirst_TheActionIsNeverRecommended_AndNamesTheConnection()
     {
         // Even when nothing would be confirmed first: behind a VPN the card is about
         // what is asked second and is never the recommended action.
@@ -225,10 +223,9 @@ public sealed class HomeReviewedTests
         Assert.Equal(
             new HomeRecommendation(
                 "Ethernet is asked second, without encryption",
-                "You can set Quad9 on it. The VPN is still asked first. Windows asks you first, and you can undo it.",
+                "You can set Quad9 on Ethernet. The VPN is still asked first. Windows asks you first, and you can undo it.",
                 HomeRecommendationAction.UseQuad9,
-                IsRecommended: false,
-                IsAfterTheStrip: true),
+                IsRecommended: false),
             card);
     }
 
@@ -242,9 +239,8 @@ public sealed class HomeReviewedTests
         HomeRecommendation? card = HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter], rules: [ruleForEveryName]), testReport: null, isChangeConfirmedFirst: true);
 
         Assert.Equal("Ethernet is set without encryption", card?.Title);
-        Assert.Equal("You can set Quad9 on it. The rule is still asked first. Windows asks you first, and you can undo it.", card?.Description);
+        Assert.Equal("You can set Quad9 on Ethernet. The rule is still asked first. Windows asks you first, and you can undo it.", card?.Description);
         Assert.False(card?.IsRecommended);
-        Assert.True(card?.IsAfterTheStrip);
     }
 
     [Fact]

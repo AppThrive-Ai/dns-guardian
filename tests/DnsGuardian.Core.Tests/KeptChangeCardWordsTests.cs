@@ -5,14 +5,11 @@ using Xunit;
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// The card after a kept Use Quad9 says its result in plain words on Home
-/// (DNG-3, plain words): no protocol name, three short sentences. The exact protocol
+/// The words of a kept Use Quad9 are plain (decision 171): no protocol name, three short sentences. The exact protocol
 /// stays on Details, which these tests do not touch.
 /// </summary>
 public sealed class KeptChangeCardWordsTests
 {
-    private const string KeptMessage = "Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.";
-
     private static Quad9TestReport Report(Quad9TestOutcome outcome, string? extraSentence = null)
     {
         string sentence = Quad9ProtocolTest.DescribeOutcome(outcome, null);
@@ -27,14 +24,13 @@ public sealed class KeptChangeCardWordsTests
     {
         Assert.Equal(
             "Quad9 answered, encrypted, and Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.",
-            DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(KeptMessage, Report(outcome)));
+            DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(Report(outcome)));
     }
 
     [Fact]
     public void WhenARouterEncryptedTheLookup_TheCardKeepsThatSentenceAtItsEnd()
     {
         string message = DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(
-            KeptMessage,
             Report(Quad9TestOutcome.AnsweredOverDnsOverHttps, Quad9ProtocolTest.EncryptedOnTheWaySentence));
 
         Assert.Equal(
@@ -47,7 +43,7 @@ public sealed class KeptChangeCardWordsTests
     public void WhenQuad9ReceivedAPlainLookup_TheTestSentenceStandsAfterTheKeptWords()
     {
         Assert.Equal(
-            $"{KeptMessage} Quad9 answered, and received the lookup as plain DNS, without DNS encryption.",
-            DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(KeptMessage, Report(Quad9TestOutcome.AnsweredOverPlainDns)));
+            "Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed. Quad9 answered, and received the lookup as plain DNS, without DNS encryption.",
+            DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(Report(Quad9TestOutcome.AnsweredOverPlainDns)));
     }
 }

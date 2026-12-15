@@ -1486,7 +1486,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Home shows one card under its status row. When several apply, the one that
+    /// Home shows one card above its own card. When several apply, the one that
     /// matters most now is shown: the result of a change, then the organization
     /// card, then the introduction. The next shows when the one before it is closed
     /// or no longer applies.
@@ -1935,7 +1935,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Shows on Home, under the status row's text, where a running change stands, and
-    /// has a screen reader say it. The card with the action is not shown meanwhile.
+    /// has a screen reader say it. The action is not shown meanwhile.
     /// </summary>
     private void ShowDnsChangeProgress(DnsChangeProgress progress)
     {
@@ -1976,7 +1976,7 @@ public sealed partial class MainWindow : Window
             _ => InfoBarSeverity.Informational,
         };
         // A change that was made and kept is one line with its undo on Home. What else
-        // it said stands on Details (DNG-3, one card); every other result keeps its card.
+        // it said stands on Details (decision 171); every other result keeps its card.
         bool isKeptChange = offersRestore && changeResult.Severity == DnsChangeResultSeverity.Informational;
         ChangeResultInfoBar.Title = isKeptChange ? changeResult.Title + "." : changeResult.Title;
         ChangeResultInfoBar.Message = isKeptChange ? string.Empty : changeResult.Message;
@@ -2091,7 +2091,7 @@ public sealed partial class MainWindow : Window
         {
             ShowDnsChangeResult(
                 DnsChangeResultDescriber.DescribeProfileAfterChange(
-                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", "Internet access works. Your previous settings are saved. This Windows setting stays if DNS Guardian is closed or removed.", null),
+                    new DnsChangeResult(DnsChangeOutcome.Completed, DnsChangeResultSeverity.Informational, "Quad9 is set", DnsChangeResultDescriber.KeptChangeWords, null),
                     DnsProfile.Quad9Secure,
                     lastObservationShown ?? observation),
                 offersRestore: true);
@@ -5021,24 +5021,26 @@ public sealed partial class MainWindow : Window
         }
 
         // After Quad9 was set and kept, Quad9 is asked once whether it answers and how
-        // the lookup arrived, and the result card gains that sentence. This is a
-        // second lookup, made after the change was kept: the lookup the keep-or-put-back
-        // rule uses, and the rule, are untouched (request 11, part B2, second way).
+        // the lookup arrived, and the result says it: on Details after a kept change,
+        // on the card of a result that needs attention. This is a second lookup, made
+        // after the change was kept: the lookup the keep-or-put-back rule uses, and the
+        // rule, are untouched (request 11, part B2, second way).
         if (changeKind == DnsChangeKind.SetProvider && changeResult?.Outcome == DnsChangeOutcome.Completed)
         {
-            _ = AddQuad9TestToResultCardAsync(resultToShow);
+            _ = ShowQuad9TestWithTheResultAsync(resultToShow);
         }
 
         return changeResult;
     }
 
     /// <summary>
-    /// After Quad9 was set and kept, adds what Quad9's test found as the last sentence
-    /// of the result card, if that card is still the one shown. The test is the one
-    /// made by itself for the settings as they now are; when that one waits for its
-    /// ten seconds to end, one is made here.
+    /// After Quad9 was set and kept, says what Quad9's test found, if the result is
+    /// still the one shown: after a kept change as the words on Details, after a result
+    /// that needs attention as the last sentence of its card. The test is the one made
+    /// by itself for the settings as they now are; when that one waits for its ten
+    /// seconds to end, one is made here.
     /// </summary>
-    private async Task AddQuad9TestToResultCardAsync(DnsChangeResult resultShown)
+    private async Task ShowQuad9TestWithTheResultAsync(DnsChangeResult resultShown)
     {
         int resultCard = changeResultsShown;
         DnsGuardian.Core.Quad9Test.Quad9TestReport? report = quad9TestRunning is not null
@@ -5049,7 +5051,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        ShowLastChangeOnDetails(DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(resultShown.Message, report));
+        if (resultShown.Severity == DnsChangeResultSeverity.Informational)
+        {
+            ShowLastChangeOnDetails(DnsChangeResultDescriber.DescribeKeptChangeAfterQuad9Test(report));
+        }
+        else
+        {
+            ChangeResultInfoBar.Message = $"{resultShown.Message} {report.Sentence}".Trim();
+        }
     }
 
     /// <summary>
@@ -5293,7 +5302,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The link "See Quad9's own check page", on Details and on the result card. It
+    /// The link "See Quad9's own check page", on Details. It
     /// hands the page's address to the Windows launcher, which opens it in the
     /// person's browser. The address is fixed; DNS Guardian makes no request to the
     /// page itself, and nothing in Windows is changed.

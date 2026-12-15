@@ -129,15 +129,16 @@
 
                 <!--
                     Home, built as the Windows Update page of Windows Settings is
-                    (docs/ux-brief.md, section 6, decision 40): a status row with at most
-                    one action, then cards, in one column that scrolls when it has to.
+                    (docs/ux-brief.md, section 6, decision 40), as one card since decision
+                    171: the state, the path and at most one action, then one line of links,
+                    in one column that scrolls when it has to.
                     The state is always given in words; the mark and its color are an
                     addition to the words, never a replacement.
                 -->
                 <StackPanel x:Name="HomePage" Spacing="{StaticResource DnsGuardianCardSpacing}">
 
             <!--
-                One card under the status row, never more: the result of a change, the
+                One card above Home's own card, never more: the result of a change, the
                 organization card, the introduction, or the offer to start with
                 Windows, in that order of precedence (ShowOneHomeCard). The next one
                 shows when the one before it is closed.
@@ -146,7 +147,7 @@
                         <!--
                             What the last DNS change came to. It stays until it is closed or the next
                             change starts. An InfoBar is read to a screen reader when it opens. No
-                            result is drawn as a success: the state above says how things stand.
+                            result is drawn as a success: the state in Home's card says how things stand.
                         -->
                         <InfoBar x:Name="ChangeResultInfoBar" IsOpen="False" IsClosable="True" CloseButtonClick="OnChangeResultCloseButtonClicked" Closed="OnChangeResultClosed" HorizontalContentAlignment="Stretch">
                             <StackPanel>
@@ -203,7 +204,8 @@
                         Details and Technical details can still be reached.
                     -->
                     <!--
-                        One card, in three parts (owner, 2026-12-14, decision 161): the
+                        The lower parts of Home's one card (decision 171 put the state above
+                        them and the action between them; owner, 2026-12-14, decision 161): the
                         path a lookup takes, which opens Details when chosen; then, each
                         under a hairline and centered, when DNS was checked with Check
                         again, and the latest change with the link to History. The two
@@ -236,7 +238,7 @@
                     <Border x:Name="PathCardFrame" Style="{StaticResource DnsGuardianCardStyle}" Background="Transparent" Padding="0">
                         <StackPanel>
                             <!--
-                                The head of Home's one card (DNG-3, one card): the state's mark
+                                The head of Home's one card (decision 171): the state's mark
                                 centered above its name and its sentence. The path, the action
                                 with its reason, and when DNS was checked follow in the same card
                                 (decision 161 and this one). While a change runs, its progress
@@ -285,14 +287,13 @@
                             </controls:PageLinkCard>
                     <!--
                         The one action with its reason, the part of Home's one card under the
-                        path (DNG-3, one card; it stood in a card of its own above the path
-                        until build 0.1.1208.0): the reason in one line and the button under it. Shown only when the action would change the state. Windows
+                        path (decision 171; it stood in a card of its own above the path
+                        until build 0.1.1208.0): the reason in one line and the button under it.
+                        Shown only when the action would change the state. Windows
                         asks for approval before anything changes. Use Quad9 is the filled
-                        button, with the tag and the accent border, when it is recommended;
-                        when the change is confirmed first (signs of an organization or a
-                        VPN, a rule for every name), and in DNS via VPN and DNS via Rule,
-                        where the card comes after the strip, it is an ordinary button and
-                        there is no tag. Use Windows Defaults shows without Internet access,
+                        button when it is recommended; when the change is confirmed first
+                        (signs of an organization or a VPN, a rule for every name), and in
+                        DNS via VPN and DNS via Rule, it is an ordinary button. Use Windows Defaults shows without Internet access,
                         only when DNS servers are set by hand: a network's sign-in page
                         often needs the network's own DNS.
 
@@ -379,7 +380,7 @@
                     </Border>
 
                     <!--
-                        One line of links under the card (DNG-3, one card). DNS options
+                        One line of links under the card (decision 171). DNS options
                         was a card with the owner's sentence (decision 150); the sentence
                         is the link's tooltip and help text, and stays on Details. About
                         is on Preferences now (it was a card here, decisions 153, 155).
@@ -399,7 +400,7 @@
                 -->
                 <StackPanel x:Name="DetailsPage" Spacing="12" Visibility="Collapsed">
                     <TextBlock x:Name="WhySentenceText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
-                    <!-- What the card after a kept change said besides its one line on Home (DNG-3, one card). Filled in code. -->
+                    <!-- What the card after a kept change said besides its one line on Home (decision 171). Filled in code. -->
                     <TextBlock x:Name="LastChangeResultText" IsTextSelectionEnabled="True" TextWrapping="Wrap" Visibility="Collapsed" />
                     <!-- One card per connection, filled in code from HomeDescriber. -->
                     <StackPanel x:Name="ConnectionCardsPanel" Spacing="8" />
@@ -810,7 +811,7 @@
                             </controls:PageLinkCard.HeaderIcon>
                         </controls:PageLinkCard>
 
-                        <!-- About is reached from here (DNG-3, one card); its card stood on Home (decisions 153 and 155). -->
+                        <!-- About is reached from here (decision 171); its card stood on Home (decisions 153 and 155). -->
                         <controls:PageLinkCard Header="About" Description="Version, publisher and third-party licenses"  Tag="About" Chosen="OnPageLinkClicked">
                             <controls:PageLinkCard.HeaderIcon>
                                 <FontIcon Glyph="&#xE946;" />
