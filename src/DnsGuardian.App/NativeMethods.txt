@@ -50,3 +50,15 @@ MonitorFromPoint
 GetMonitorInfo
 GetForegroundWindow
 AssocQueryString
+SHGetStockIconInfo
+SHSTOCKICONINFO
+SHDefExtractIcon
+GetIconInfo
+GetObject
+GetDIBits
+GetDC
+ReleaseDC
+DeleteObject
+BITMAP
+BITMAPINFO
+DestroyIconSafeHandle
