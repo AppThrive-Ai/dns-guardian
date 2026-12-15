@@ -153,7 +153,7 @@ Owner actions unless marked otherwise.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
-- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block.
+- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The publisher display name is `AppThrive.AI`, as the Kilter package shows; the manifest's `PublisherDisplayName` is set to it for Store builds (it reads `AppThrive` in test builds).
 - [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
 - [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
 - [ ] Terms of use written and published; address set.
@@ -217,7 +217,9 @@ Description:
 > that. On a PC that shows signs of a VPN or an organization it asks before setting Quad9.
 >
 > Changing DNS settings needs administrator approval; Windows asks you each time.
-> Settings you apply stay in place after the app is closed or uninstalled.
+> Settings you apply stay in place after the app is closed or uninstalled. A small file with
+> your earlier settings also stays in `C:\ProgramData\AppThrive DNS Guardian` after uninstalling;
+> an administrator can delete that folder.
 >
 > DNS Guardian starts with Windows, from its first start, and waits in the notification
 > area. It only observes there; it changes nothing and asks for nothing. You can turn that
