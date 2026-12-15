@@ -88,8 +88,11 @@ and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to i
 - `-Release` alone (`-Stage All`) builds and signs in one run, for a PC that holds an Azure
   login. The workflow uses the two stages so that no build code runs where signing access
   exists.
-- Locally, `-Release` works only where the PC holds an Azure login that has the signer role
-  (for example `az login`); it never opens a browser sign-in and fails instead.
+- Signing (`-Release` with `-Stage All` or `Sign`) works only where the PC holds an Azure
+  login that has the signer role (for example `az login`); it never opens a browser sign-in
+  and fails instead. `-Stage Build` signs nothing and needs no login. `-Stage Sign` refuses a
+  folder that holds anything beyond the package, the runtime package and `BUILD-INFO.txt`,
+  and unpacks its tools in a new folder outside it.
 - **Set-up in Azure and GitHub (done once).** One user-assigned managed identity with a
   federated credential for subject `repo:bogdano2/dns-guardian:environment:release`, and the
   role `Artifact Signing Certificate Profile Signer` assigned to it at the scope of the

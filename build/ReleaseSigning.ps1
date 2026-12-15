@@ -114,6 +114,8 @@ function Assert-ReleaseSignature {
 # supply the tools that hold the signing access.
 $script:SdkBuildToolsVersion = '10.0.28000.3231'
 $script:SdkBuildToolsSha256 = '8a4264ae5b6294fbe74718f954fe276a5ee88c0df2b2483a6e5f53ce2be963d0'
+# The tools' folder inside that package. Named exactly, never searched for.
+$script:SdkBuildToolsBinFolder = '10.0.28000.0'
 
 function Install-SigningTools {
     <#
@@ -134,9 +136,9 @@ function Install-SigningTools {
 
     $unpackedDirectory = Join-Path $DestinationDirectory 'buildtools'
     Expand-Archive -Path $packagePath -DestinationPath $unpackedDirectory -Force
-    $toolsDirectory = Get-ChildItem (Join-Path $unpackedDirectory 'bin') -Directory | Select-Object -First 1
-    $signToolPath = Join-Path $toolsDirectory.FullName 'x64\signtool.exe'
-    $makeAppxPath = Join-Path $toolsDirectory.FullName 'x64\makeappx.exe'
+    $toolsDirectory = Join-Path $unpackedDirectory "bin\$script:SdkBuildToolsBinFolder\x64"
+    $signToolPath = Join-Path $toolsDirectory 'signtool.exe'
+    $makeAppxPath = Join-Path $toolsDirectory 'makeappx.exe'
     foreach ($toolPath in $signToolPath, $makeAppxPath) {
         if (-not (Test-Path $toolPath)) { throw "$toolPath was not found in the Windows SDK build tools package." }
     }

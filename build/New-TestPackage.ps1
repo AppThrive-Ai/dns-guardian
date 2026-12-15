@@ -6,8 +6,9 @@
 .DESCRIPTION
     Used both by developers and by CI so that there is exactly one way a test package is made.
 
-    Steps (3 and 4 are the test path; with -Release step 3 signs the five programs and the
-    package through Azure Artifact Signing instead, and step 4 writes only BUILD-INFO.txt):
+    Steps (3 and 4 are the test path. With -Release, -Stage All or Sign signs the five
+    programs and the package through Azure Artifact Signing instead of step 3, -Stage Build
+    signs nothing, and step 4 writes only BUILD-INFO.txt):
       0. Publish the elevated helper as native code (ahead-of-time compiled).
       1. Stamp the package version (0.1.<BuildNumber>.0) into the manifest for this build only.
       2. Publish the app as an unsigned MSIX that contains the native helper.
@@ -25,7 +26,8 @@
     exists on this PC at all (see the Release parameter).
 
 .PARAMETER Release
-    Release signing instead of test signing. The five programs in the package
+    Release instead of test packaging. With -Stage All (the default) or Sign it is release
+    signing instead of test signing; -Stage Build builds the package unsigned. The five programs in the package
     (DnsGuardian.App.exe, DnsGuardian.App.dll, DnsGuardian.Core.dll, DnsGuardian.Windows.dll,
     DnsGuardian.ElevatedHelper.exe) are signed before the package is packed, then the .msix,
     through AppThrive's Azure Artifact Signing account (build/ReleaseSigning.ps1). The
@@ -49,7 +51,9 @@
     x64 or ARM64.
 
 .PARAMETER OutputDirectory
-    Folder that receives the finished test package. It is deleted and recreated.
+    Folder that receives the finished package. It is deleted and recreated, except with
+    -Release -Stage Sign, where it is the folder the Build stage produced: it is read, the
+    package in it is signed in place, and nothing else in it is touched.
 
 .PARAMETER AllowManagedHelper
     Builds the package with the ordinary managed helper instead of the native one. Use it
@@ -102,12 +106,21 @@ if ($Stage -ne 'All' -and -not $Release) {
 }
 
 if ($Release -and $Stage -eq 'Sign') {
-    # Builds nothing: the folder is the output of the Build stage, handed over by the workflow.
-    $packagesToSign = @(Get-ChildItem -Path $OutputDirectory -Filter 'DnsGuardian_*.msix' -ErrorAction SilentlyContinue)
-    if ($packagesToSign.Count -ne 1) {
-        throw "Expected exactly one DnsGuardian_*.msix in $OutputDirectory from the Build stage, found $($packagesToSign.Count)."
+    # Builds nothing: the folder is the output of the Build stage, handed over by a job that
+    # has no signing access and is not trusted to sign. Anything beyond the three files the
+    # Build stage writes is refused, and everything this stage unpacks or runs lives in a new
+    # folder outside it, so handed-over files can never stand in for the signing tools.
+    $handedOverNames = @(Get-ChildItem -Path $OutputDirectory -Force | ForEach-Object { $_.Name })
+    $packagesToSign = @(Get-ChildItem -Path $OutputDirectory -Force -File -Filter 'DnsGuardian_*.msix')
+    $unexpectedNames = @($handedOverNames | Where-Object {
+            $_ -ne 'BUILD-INFO.txt' -and $_ -ne 'Microsoft.WindowsAppRuntime.2.msix' -and $_ -notlike 'DnsGuardian_*.msix' })
+    if ($packagesToSign.Count -ne 1 -or $handedOverNames.Count -ne 3 -or $unexpectedNames.Count -ne 0 -or
+        'BUILD-INFO.txt' -notin $handedOverNames -or 'Microsoft.WindowsAppRuntime.2.msix' -notin $handedOverNames) {
+        throw "$OutputDirectory must hold exactly one DnsGuardian_*.msix, Microsoft.WindowsAppRuntime.2.msix and BUILD-INFO.txt, and nothing else. Found: $($handedOverNames -join ', ')."
     }
     $packagePath = $packagesToSign[0].FullName
+    $signingWorkDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "dnsguardian-signing-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Path $signingWorkDirectory | Out-Null
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
@@ -121,9 +134,13 @@ if ($Release -and $Stage -eq 'Sign') {
         throw 'The package to sign does not have the release Publisher; it was not built by the Build stage of -Release.'
     }
 
-    $signingTools = Install-SigningTools -DestinationDirectory (Join-Path $OutputDirectory '_signing-tools')
-    Invoke-ReleasePackageSigning -PackagePath $packagePath -SignToolPath $signingTools.SignToolPath -MakeAppxPath $signingTools.MakeAppxPath -WorkDirectory $OutputDirectory
-    Remove-Item (Join-Path $OutputDirectory '_signing-tools') -Recurse -Force
+    try {
+        $signingTools = Install-SigningTools -DestinationDirectory (Join-Path $signingWorkDirectory 'tools')
+        Invoke-ReleasePackageSigning -PackagePath $packagePath -SignToolPath $signingTools.SignToolPath -MakeAppxPath $signingTools.MakeAppxPath -WorkDirectory $signingWorkDirectory
+    }
+    finally {
+        Remove-Item $signingWorkDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    }
 
     $buildInfoPath = Join-Path $OutputDirectory 'BUILD-INFO.txt'
     $signedHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
