@@ -629,8 +629,8 @@ Rules the window keeps:
   repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.
 - **Links are underlined**, because their color follows the Windows accent color.
-- **Home's action sits at the right end of the status row, or under the words when the
-  row is narrow** (`MainWindow.PlaceHomeAction`).
+- **Home's action is centered under the path in Home's card**, with its reason in one line
+  above the button (`MainWindow.ShowHomeActions`).
 - **A focus rectangle is drawn only when the keyboard is in use** (`MainWindow.MoveFocusTo`).
 - **Home is one column that scrolls when it does not fit**, with large text or a small
   window. Nothing is drawn over anything.
