@@ -149,8 +149,10 @@ Owner actions unless marked otherwise.
       through Azure Artifact Signing as APPTHRIVE.AI LLC (`docs/releasing.md`, "Release
       signing"). **A signing certificate or private key is never committed to the
       repository.** Not decided: whether the Store build is submitted as that signed package.
-- [x] Sign the executables inside the package, not only the package. Done for release
-      packages (`build/New-TestPackage.ps1 -Release`); the Store re-signs its own copy.
+- [ ] Sign the executables inside the package, not only the package. Done for release
+      packages (`build/New-TestPackage.ps1 -Release`). The Store signs only the package, so a
+      Store build must have its programs signed the same way; how that build is made is not
+      decided.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [ ] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/bogdano2/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. Enter the same address in Partner Center. Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
