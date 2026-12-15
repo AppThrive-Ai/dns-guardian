@@ -53,4 +53,10 @@ public sealed class PublishedAddressesTests
     {
         Assert.Null(PublishedAddresses.FindLink(new PublishedAddress("Privacy policy", address)));
     }
+
+    [Fact]
+    public void EveryAddressTheAppShips_IsAnHttpsLink()
+    {
+        Assert.Empty(PublishedAddresses.FindNotPublished(PublishedAddresses.All));
+    }
 }
