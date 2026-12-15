@@ -290,6 +290,12 @@ AppThrive.AI LLC.
   and approve or bypass the `release` environment's rules, or control of the Azure identity.
   The workflow file in the tagged commit decides what the job runs, so anyone who can push a
   `v*` tag can run code in the signing job. Keep tag creation limited to the owner.
+- **Build code never runs where signing access exists.** The signing job builds nothing; the
+  SDK, package build targets and the project's own code run in the `package` job, which has
+  no Azure access. The signing job runs the repository's scripts at the tag, and signtool and
+  the signing plug-in from packages pinned by SHA-256. What the build job produces is what
+  gets signed, so a compromised build could still ship a harmful program that is then signed
+  by the real publisher; the separation protects the ability to sign anything else.
 - **How to revoke, fastest first.**
   1. In Azure, delete the federated credential on the managed identity (or remove the role
      assignment on the profile): signing stops at once and every other credential keeps working.

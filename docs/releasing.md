@@ -85,6 +85,9 @@ and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to i
 - The package's PublisherDisplayName is `AppThrive.AI LLC` for every build; About shows it.
 - Developer and CI builds (`build.yml`) do not use `-Release`: they stay test-signed and hold
   no secret.
+- `-Release` alone (`-Stage All`) builds and signs in one run, for a PC that holds an Azure
+  login. The workflow uses the two stages so that no build code runs where signing access
+  exists.
 - Locally, `-Release` works only where the PC holds an Azure login that has the signer role
   (for example `az login`); it never opens a browser sign-in and fails instead.
 - **Set-up in Azure and GitHub (done once).** One user-assigned managed identity with a
@@ -108,9 +111,11 @@ process:
 4. `CHANGELOG.md`: the entries under `Unreleased` move under a heading with the version and
    date.
 5. A tag `v<version>` is made on that commit of `main`.
-6. The release workflow's job `test` builds and tests from the tag. Its job `sign`, in the
-   GitHub environment `release`, logs in to Azure by OIDC, builds the package with `-Release`
-   and attaches the signed `.msix` itself, a `.sha256` file with its SHA-256 (no archive),
+6. The release workflow's job `test` builds and tests from the tag. Its job `package` builds
+   the unsigned package (`-Release -Stage Build`) with no access to Azure and hands it over as
+   an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
+   in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
+   pinned package) and attaches the signed `.msix` itself, a `.sha256` file with its SHA-256 (no archive),
    and, until the runtime is carried inside the package, `Microsoft.WindowsAppRuntime.2.msix`
    (install it first), to a **draft** pre-release on GitHub. Release build numbers start at
    5000, so a later release installs over an earlier one. A release has another Publisher

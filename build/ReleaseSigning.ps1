@@ -108,3 +108,93 @@ function Assert-ReleaseSignature {
         throw "$name has no trusted timestamp, so its signature would stop being valid when the short-lived certificate expires."
     }
 }
+
+# The signing stage runs in a job that builds nothing. It gets signtool and makeappx from this
+# pinned package, not from the build job's output, so code that ran during the build cannot
+# supply the tools that hold the signing access.
+$script:SdkBuildToolsVersion = '10.0.28000.3231'
+$script:SdkBuildToolsSha256 = '8a4264ae5b6294fbe74718f954fe276a5ee88c0df2b2483a6e5f53ce2be963d0'
+
+function Install-SigningTools {
+    <#
+    .SYNOPSIS
+        Downloads the pinned Windows SDK build tools and returns the paths of signtool.exe
+        and makeappx.exe.
+    #>
+    param([Parameter(Mandatory)] [string] $DestinationDirectory)
+
+    New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
+    $packagePath = Join-Path $DestinationDirectory 'buildtools.nupkg'
+    $packageUrl = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/$script:SdkBuildToolsVersion/microsoft.windows.sdk.buildtools.$script:SdkBuildToolsVersion.nupkg"
+    Invoke-WebRequest -Uri $packageUrl -OutFile $packagePath -UseBasicParsing
+    $actualHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
+    if ($actualHash -ne $script:SdkBuildToolsSha256.ToUpperInvariant()) {
+        throw "The Windows SDK build tools package has SHA-256 $actualHash, not the pinned $script:SdkBuildToolsSha256. It was not used."
+    }
+
+    $unpackedDirectory = Join-Path $DestinationDirectory 'buildtools'
+    Expand-Archive -Path $packagePath -DestinationPath $unpackedDirectory -Force
+    $toolsDirectory = Get-ChildItem (Join-Path $unpackedDirectory 'bin') -Directory | Select-Object -First 1
+    $signToolPath = Join-Path $toolsDirectory.FullName 'x64\signtool.exe'
+    $makeAppxPath = Join-Path $toolsDirectory.FullName 'x64\makeappx.exe'
+    foreach ($toolPath in $signToolPath, $makeAppxPath) {
+        if (-not (Test-Path $toolPath)) { throw "$toolPath was not found in the Windows SDK build tools package." }
+    }
+    return [pscustomobject]@{ SignToolPath = $signToolPath; MakeAppxPath = $makeAppxPath }
+}
+
+function Invoke-ReleasePackageSigning {
+    <#
+    .SYNOPSIS
+        Unpacks an unsigned release package, signs its five programs, packs it again, signs
+        the package, and checks all six signatures. Replaces the package file in place; on
+        any failure deletes it, so a half-signed package is never mistaken for a release.
+    #>
+    param(
+        [Parameter(Mandatory)] [string] $PackagePath,
+        [Parameter(Mandatory)] [string] $SignToolPath,
+        [Parameter(Mandatory)] [string] $MakeAppxPath,
+        [Parameter(Mandatory)] [string] $WorkDirectory
+    )
+
+    try {
+        $signingClient = Install-ArtifactSigningClient -DestinationDirectory (Join-Path $WorkDirectory '_signing-client')
+        $layoutDirectory = Join-Path $WorkDirectory '_package-layout'
+        & $MakeAppxPath unpack /o /p $PackagePath /d $layoutDirectory | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "makeappx unpack failed with exit code $LASTEXITCODE."
+        }
+
+        $programNames = 'DnsGuardian.App.exe', 'DnsGuardian.App.dll', 'DnsGuardian.Core.dll', 'DnsGuardian.Windows.dll', 'DnsGuardian.ElevatedHelper.exe'
+        $programPaths = foreach ($programName in $programNames) {
+            $programPath = Join-Path $layoutDirectory $programName
+            if (-not (Test-Path $programPath)) {
+                throw "$programName was not found in the package, so it could not be signed."
+            }
+            $programPath
+        }
+        Write-Host 'Signing the programs through Artifact Signing...'
+        Invoke-ReleaseSign -SignToolPath $SignToolPath -SigningClient $signingClient -Path $programPaths
+        foreach ($programPath in $programPaths) { Assert-ReleaseSignature -Path $programPath }
+
+        # makeappx writes a fresh block map and content types, so the old ones are removed.
+        foreach ($generatedName in 'AppxBlockMap.xml', 'AppxSignature.p7x', '[Content_Types].xml') {
+            Remove-Item -LiteralPath (Join-Path $layoutDirectory $generatedName) -Force -ErrorAction SilentlyContinue
+        }
+        Remove-Item $PackagePath
+        & $MakeAppxPath pack /o /d $layoutDirectory /p $PackagePath | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            throw "makeappx pack failed with exit code $LASTEXITCODE."
+        }
+
+        Write-Host 'Signing the package through Artifact Signing...'
+        Invoke-ReleaseSign -SignToolPath $SignToolPath -SigningClient $signingClient -Path @($PackagePath)
+        Assert-ReleaseSignature -Path $PackagePath
+
+        Remove-Item $layoutDirectory, (Join-Path $WorkDirectory '_signing-client') -Recurse -Force
+    }
+    catch {
+        Remove-Item $PackagePath -Force -ErrorAction SilentlyContinue
+        throw
+    }
+}

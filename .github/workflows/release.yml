@@ -5,12 +5,19 @@ name: Draft a signed release
 # signed .msix and its SHA-256. A person reviews the draft and publishes it; nothing becomes
 # public by itself.
 #
-# Two jobs, so that the job holding signing access runs no test or build code of its own
-# choosing beyond the packaging script:
-#   test  - builds and runs the tests. It has no environment and no access to Azure.
-#   sign  - runs in the GitHub environment "release", which is limited to v* tags. It logs in to
-#           Azure with a short-lived OIDC token (no stored secret) as a managed identity
-#           that may sign with the one certificate profile and nothing else.
+# Three jobs, so that no build code runs where signing access exists. Code that runs during
+# a build (the .NET SDK, every package's build targets) could otherwise use the job's token
+# and sign anything as the publisher:
+#   test    - builds and runs the tests. No environment, no access to Azure.
+#   package - builds the package with the release Publisher, unsigned, and hands it over as an
+#             artifact. No environment, no access to Azure.
+#   sign    - runs in the GitHub environment "release", which is limited to v* tags. It builds
+#             nothing: it downloads the artifact, gets signtool from a pinned package, logs in
+#             to Azure with a short-lived OIDC token (no stored secret) as a managed identity
+#             that may sign with the one certificate profile and nothing else, signs the five
+#             programs and the package, and checks all six signatures.
+# What the unsigned package contains is what gets signed, so the build job's code is still
+# trusted for what it ships, never for who may sign it.
 # The repository variables AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID are
 # identifiers, not secrets. Actions are pinned by commit, so a moved tag cannot run other code
 # in the signing job. Who can sign and how to revoke: docs/releasing.md and docs/threat-model.md.
@@ -56,19 +63,17 @@ jobs:
           DNSGUARDIAN_RUN_DNS_CHANGE_TESTS: '1'
         run: dotnet test --solution DnsGuardian.slnx --configuration Release --no-build -p:Platform=x64
 
-  sign:
+  package:
     needs: test
     runs-on: windows-2025
     timeout-minutes: 30
-    environment: release
-    permissions:
-      contents: write
-      id-token: write
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Install the .NET SDK pinned in global.json
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
@@ -82,6 +87,42 @@ jobs:
       - name: Restore
         run: dotnet restore DnsGuardian.slnx -p:Platform=x64 -p:Configuration=Release
 
+      - name: Build the unsigned release package
+        shell: pwsh
+        run: ./build/New-TestPackage.ps1 -Release -Stage Build -BuildNumber ${{ env.DNSGUARDIAN_BUILD_NUMBER }} -Platform x64
+
+      - name: Hand over the unsigned package
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: unsigned-release-package
+          path: artifacts/test-package
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      # Only the scripts are needed. The token stays out of the repository's git config.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Choose the build number
+        shell: pwsh
+        run: '"DNSGUARDIAN_BUILD_NUMBER=$(5000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
+
+      - name: Fetch the unsigned package
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: unsigned-release-package
+          path: artifacts/test-package
+
       # Azure's own identity check: the token is minted for this repository's "release"
       # environment only, so a run from another branch, tag or environment gets none.
       - name: Log in to Azure
@@ -92,10 +133,11 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       # Signs five programs, packs, signs the package, and fails unless all six signatures
-      # are valid, timestamped and by APPTHRIVE.AI LLC.
-      - name: Build and sign the release package
+      # are valid, timestamped and by APPTHRIVE.AI LLC. The .NET runtime the signing plug-in
+      # needs is on the runner image.
+      - name: Sign the release package
         shell: pwsh
-        run: ./build/New-TestPackage.ps1 -Release -BuildNumber ${{ env.DNSGUARDIAN_BUILD_NUMBER }} -Platform x64
+        run: ./build/New-TestPackage.ps1 -Release -Stage Sign -OutputDirectory artifacts/test-package
 
       - name: Create the draft release
         shell: pwsh

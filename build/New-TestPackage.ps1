@@ -35,6 +35,13 @@
     (in CI, the OIDC login of the signing job) that holds the Certificate Profile Signer role.
     Developer and CI builds do not use this switch and need no secret.
 
+.PARAMETER Stage
+    Only with -Release. 'All' (the default) builds and signs, for a PC that holds an Azure
+    login. The release workflow splits it so that no build code runs where signing access
+    exists: 'Build' builds the package with the release Publisher, unsigned, in a job with no
+    Azure access; 'Sign' takes that folder (-OutputDirectory), builds nothing, signs and checks
+    it. Only 'Sign' needs the Azure login.
+
 .PARAMETER BuildNumber
     Third part of the package version. CI passes its run number so every package is unique.
 
@@ -65,7 +72,10 @@ param(
 
     [switch] $AllowManagedHelper,
 
-    [switch] $Release
+    [switch] $Release,
+
+    [ValidateSet('All', 'Build', 'Sign')]
+    [string] $Stage = 'All'
 )
 
 Set-StrictMode -Version Latest
@@ -85,6 +95,44 @@ if ($Release -and $AllowManagedHelper) {
 }
 if ($Release -and $env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
     throw 'DNSGUARDIAN_SCREENSHOT_STATES is set. A release package must never show simulated states.'
+}
+
+if ($Stage -ne 'All' -and -not $Release) {
+    throw '-Stage is only for -Release.'
+}
+
+if ($Release -and $Stage -eq 'Sign') {
+    # Builds nothing: the folder is the output of the Build stage, handed over by the workflow.
+    $packagesToSign = @(Get-ChildItem -Path $OutputDirectory -Filter 'DnsGuardian_*.msix' -ErrorAction SilentlyContinue)
+    if ($packagesToSign.Count -ne 1) {
+        throw "Expected exactly one DnsGuardian_*.msix in $OutputDirectory from the Build stage, found $($packagesToSign.Count)."
+    }
+    $packagePath = $packagesToSign[0].FullName
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
+    try {
+        $manifestReader = New-Object System.IO.StreamReader(($archive.GetEntry('AppxManifest.xml')).Open())
+        $manifestText = $manifestReader.ReadToEnd()
+        $manifestReader.Dispose()
+    }
+    finally { $archive.Dispose() }
+    if ($manifestText -notmatch [regex]::Escape("Publisher=`"$script:ReleasePublisher`"")) {
+        throw 'The package to sign does not have the release Publisher; it was not built by the Build stage of -Release.'
+    }
+
+    $signingTools = Install-SigningTools -DestinationDirectory (Join-Path $OutputDirectory '_signing-tools')
+    Invoke-ReleasePackageSigning -PackagePath $packagePath -SignToolPath $signingTools.SignToolPath -MakeAppxPath $signingTools.MakeAppxPath -WorkDirectory $OutputDirectory
+    Remove-Item (Join-Path $OutputDirectory '_signing-tools') -Recurse -Force
+
+    $buildInfoPath = Join-Path $OutputDirectory 'BUILD-INFO.txt'
+    $signedHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
+    (Get-Content $buildInfoPath) `
+        -replace '^Product:.*', 'Product:        DNS Guardian (release, signed by AppThrive.AI LLC)' `
+        -replace '^SHA-256:.*', "SHA-256:        $signedHash" |
+        Set-Content $buildInfoPath
+    Write-Host "Release package signed in $OutputDirectory"
+    return
 }
 
 # Must equal the Publisher attribute in Package.appxmanifest, or Windows refuses the package.
@@ -292,59 +340,15 @@ if ($builtManifestText -match 'WindowsAppRuntime') {
     throw 'The package declares a dependency on the Windows App Runtime. It must be built with WindowsAppSDKSelfContained.'
 }
 # --- 3: sign -------------------------------------------------------------------------------
-$signToolPath = Find-SignTool
 if ($Release) {
-  try {
-    # Programs are signed before packing: a signature inside the package is what a user sees
-    # on the files after installing, and a package signature alone does not cover them.
-    # makeappx (same NuGet package as signtool) unpacks the unsigned package and packs it
-    # again; it writes a fresh block map and content types, so the old ones are removed.
-    $makeAppxPath = Join-Path (Split-Path $signToolPath -Parent) 'makeappx.exe'
-    if (-not (Test-Path $makeAppxPath)) {
-        throw "makeappx.exe was not found beside signtool.exe at $makeAppxPath."
+    if ($Stage -eq 'All') {
+        $signToolPath = Find-SignTool
+        $makeAppxPath = Join-Path (Split-Path $signToolPath -Parent) 'makeappx.exe'
+        Invoke-ReleasePackageSigning -PackagePath $packagePath -SignToolPath $signToolPath -MakeAppxPath $makeAppxPath -WorkDirectory $OutputDirectory
     }
-
-    $signingClient = Install-ArtifactSigningClient -DestinationDirectory (Join-Path $OutputDirectory '_signing-client')
-    $layoutDirectory = Join-Path $OutputDirectory '_package-layout'
-    & $makeAppxPath unpack /o /p $packagePath /d $layoutDirectory | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "makeappx unpack failed with exit code $LASTEXITCODE."
-    }
-
-    $programNames = 'DnsGuardian.App.exe', 'DnsGuardian.App.dll', 'DnsGuardian.Core.dll', 'DnsGuardian.Windows.dll', $helperFileName
-    $programPaths = foreach ($programName in $programNames) {
-        $programPath = Join-Path $layoutDirectory $programName
-        if (-not (Test-Path $programPath)) {
-            throw "$programName was not found in the package, so it could not be signed."
-        }
-        $programPath
-    }
-    Write-Host 'Signing the programs through Artifact Signing...'
-    Invoke-ReleaseSign -SignToolPath $signToolPath -SigningClient $signingClient -Path $programPaths
-    foreach ($programPath in $programPaths) { Assert-ReleaseSignature -Path $programPath }
-
-    foreach ($generatedName in 'AppxBlockMap.xml', 'AppxSignature.p7x', '[Content_Types].xml') {
-        Remove-Item -LiteralPath (Join-Path $layoutDirectory $generatedName) -Force -ErrorAction SilentlyContinue
-    }
-    Remove-Item $packagePath
-    & $makeAppxPath pack /o /d $layoutDirectory /p $packagePath | Out-Null
-    if ($LASTEXITCODE -ne 0) {
-        throw "makeappx pack failed with exit code $LASTEXITCODE."
-    }
-
-    Write-Host 'Signing the package through Artifact Signing...'
-    Invoke-ReleaseSign -SignToolPath $signToolPath -SigningClient $signingClient -Path @($packagePath)
-    Assert-ReleaseSignature -Path $packagePath
-
-    Remove-Item $layoutDirectory, (Join-Path $OutputDirectory '_signing-client') -Recurse -Force
-  }
-  catch {
-    # A half-signed package must never be mistaken for a release.
-    Remove-Item $packagePath -Force -ErrorAction SilentlyContinue
-    throw
-  }
 }
 else {
+    $signToolPath = Find-SignTool
     $publicCertificatePath = Join-Path $OutputDirectory 'DnsGuardian-TestSigning.cer'
     $testCertificate = $null
 
@@ -403,7 +407,7 @@ if (-not $Release) {
 $sourceCommit = (& git -C $repositoryRoot rev-parse HEAD 2>$null)
 $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
 @(
-    "Product:        $(if ($Release) { 'DNS Guardian (release, signed by AppThrive.AI LLC)' } else { 'DNS Guardian (test package, not a public release)' })"
+    "Product:        $(if ($Release -and $Stage -eq 'Build') { 'DNS Guardian (release, not yet signed)' } elseif ($Release) { 'DNS Guardian (release, signed by AppThrive.AI LLC)' } else { 'DNS Guardian (test package, not a public release)' })"
     "Version:        $packageVersion"
     "Platform:       $Platform"
     "Helper:         $(if ($nativeHelperPath) { 'native (able to change DNS settings)' } else { 'managed (NOT able to change DNS settings)' })"

@@ -321,6 +321,8 @@ A release package is signed so that Windows and winget accept it as published by
   `repo:bogdano2/dns-guardian:environment:release`, so only a job of this repository that runs
   in the GitHub environment `release` (limited to `v*` tags) is accepted. The identity holds
   the signer role on the one profile, not on the account or subscription.
+- **No build code runs in the signing job.** The package is built in a job without Azure
+  access; the signing job only unpacks, signs, packs and checks it.
 - **A wrong signature is refused by the script.** `build/New-TestPackage.ps1 -Release` fails
   unless all six signatures (five programs and the package) are valid, timestamped, and made
   by the exact subject `CN=APPTHRIVE.AI LLC, O=APPTHRIVE.AI LLC, L=Austin, S=Texas, C=US`.
