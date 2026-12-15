@@ -53,7 +53,7 @@ Read from `src/DnsGuardian.App/Package.appxmanifest`.
 | Declaration | Why it is needed |
 |---|---|
 | Capability `runFullTrust` | DNS Guardian is a desktop app: it reads network adapter and DNS settings through Windows functions, shows a notification-area icon, and starts its helper. This is the only capability declared. |
-| Extension `windows.startupTask`, shipped disabled | `Start with Windows` is optional. The user turns it on in the app and can turn it off there or in Windows Settings > Apps > Startup. |
+| Extension `windows.startupTask`, declared disabled | `Start with Windows` lets the app start at sign-in, in the notification area, where it only observes. The manifest declares it disabled; the app turns it on once at its first start, asking Windows as the switch in Preferences does (owner decision 169). Packaged desktop apps get no consent dialog from Windows for this (Microsoft's StartupTask page), so the listing and the notes for certification say it (policy 10.2.8). The user turns it off in Preferences or in Windows Settings > Apps > Startup, and the app never turns it back on. |
 | Extension `windows.toastNotificationActivation` | Lets Windows hand a notification the user selected to the app, also one selected later in the notification center when the app is not running. Windows then starts the app, unelevated like any other start, and the app only opens its window. |
 | Extension `windows.comServer`, one class, served by `DnsGuardian.App.exe` | The registration Windows needs for the line above: the class is the notification activator, its identifier is the app's own, and nothing else is served. |
 | `uap10:PackageIntegrity` with content enforcement on | Windows checks that the package's files have not been changed. The elevated helper relies on being in a folder nobody but administrators can change. |
@@ -101,7 +101,9 @@ submission. The owner sends it; a draft follows.
 > No third party is contacted.
 >
 > **Where elevation comes in.** When the user presses a button to change DNS settings (set
-> a DNS-over-HTTPS provider, go back to automatic DNS, or restore the previous settings),
+> a DNS-over-HTTPS provider with `Use Quad9`, change its malware blocking with `Turn off
+> malware blocking`, go back to Windows' own DNS with `Use Windows Defaults`, or put the
+> earlier settings back with `Restore previous settings`),
 > the app starts a small helper executable from its own package with the `runas` verb.
 > Windows shows the usual approval prompt. The helper performs that one operation through
 > the documented `SetInterfaceDnsSettings` function and exits. If the user declines the
@@ -110,8 +112,8 @@ submission. The owner sends it; a draft follows.
 > **What the package declares.** MSIX, `runFullTrust` only. `allowElevation` is not
 > declared. The helper's manifest requests `asInvoker`, and the app's requests no
 > elevation. Nothing elevates at
-> install, at startup, or without a user action. An optional startup task is shipped
-> disabled.
+> install, at startup, or without a user action. A startup task is declared disabled in the
+> manifest; the app turns it on once at its first start and says so. It only observes.
 >
 > **Our questions.**
 >
@@ -140,7 +142,9 @@ Owner actions unless marked otherwise.
 - [ ] Send the question above and record the answer in this file.
 - [ ] Reserve the app name in Partner Center. Copy the assigned identity name, publisher
       and publisher display name into the manifest for Store builds. Engineering: make this
-      a build parameter, so the test identity stays the default.
+      a build parameter, so the test identity stays the default. The same script passes
+      `-p:DnsGuardianStoreBuild=true` (off by default), which removes the "Preview" subtitle
+      from the title bar (policy 10.1.2); test builds keep it.
 - [ ] Signing. The Store signs the submitted package. For releases outside the Store a real
       code-signing certificate is needed. **A signing certificate or private key is never
       committed to the repository.** It goes into a repository secret or a signing service.
@@ -150,6 +154,7 @@ Owner actions unless marked otherwise.
 - [ ] Privacy policy at a public address. `docs/privacy.md` is the basis.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
 - [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block.
+- [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
 - [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
 - [ ] Terms of use written and published; address set.
 - [ ] License agreement (EULA) written and published; address set in the app and in the listing.
@@ -169,7 +174,9 @@ Owner actions unless marked otherwise.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
-- [ ] Listing text (draft below) and support contact: the repository's issues page.
+- [ ] Listing text (draft below) and support contact: the repository's issues page. The
+      listing names Quad9 in its first sentence (policy 10.2.4) and says the app starts
+      with Windows (policy 10.2.8).
 - [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
       app never changes DNS by itself, and how to restore settings.
 - [ ] Run the Windows App Certification Kit on the Store package. Not yet done.
@@ -183,15 +190,16 @@ Owner actions unless marked otherwise.
 
 Short description:
 
-> See who answers your PC's DNS lookups and whether they are set to be encrypted. Change it with one button, and undo it.
+> See who answers your PC's DNS lookups and whether they are encrypted. Set Quad9 with one button, and undo it.
 
 Description:
 
-> DNS Guardian shows, in plain words, whether Windows is set up to encrypt your DNS
-> lookups, and which provider answers them. It shows one of six states: DNS Secured, DNS
+> DNS Guardian sets up and checks Quad9, a separate non-profit DNS service, for you: it shows,
+> in plain words, whether Windows is set up to encrypt your DNS lookups and which provider
+> answers them, and with one button it sets Quad9. It shows one of six states: DNS Secured, DNS
 > Partly Secured, DNS Not Secured, No Internet, DNS via VPN, or DNS via Rule.
 >
-> If your DNS is not secured, one button sets Quad9, a non-profit provider, with encryption
+> If your DNS is not secured, one button sets Quad9 with encryption
 > required. DNS Guardian is not connected with Quad9. Your previous settings are saved first. If Windows loses Internet access right
 > after the change, DNS Guardian puts them back by itself. You can put them back yourself,
 > or go back to automatic DNS. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
@@ -210,6 +218,10 @@ Description:
 >
 > Changing DNS settings needs administrator approval; Windows asks you each time.
 > Settings you apply stay in place after the app is closed or uninstalled.
+>
+> DNS Guardian starts with Windows, from its first start, and waits in the notification
+> area. It only observes there; it changes nothing and asks for nothing. You can turn that
+> off under Preferences, or in Windows Settings > Apps > Startup.
 >
 > Free and open source.
 

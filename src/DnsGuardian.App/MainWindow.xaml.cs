@@ -225,6 +225,11 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+#if DNSGUARDIAN_STORE_BUILD
+        // A Store listing must not look unfinished (Store policy 10.1.2), so a Store build
+        // (build property DnsGuardianStoreBuild) shows the name alone. Test builds keep "Preview".
+        AppTitleBar.Subtitle = string.Empty;
+#endif
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -3832,13 +3837,18 @@ public sealed partial class MainWindow : Window
     private void TrimTitleBarText()
     {
         // Found once and kept: a collapsed text is no longer among the title bar's
-        // visible parts, and this runs on every layout pass.
-        if (titleBarTitleTextBlock is null || titleBarSubtitleTextBlock is null)
+        // visible parts, and this runs on every layout pass. A Store build has no
+        // subtitle, and an empty one would match some other empty text.
+        bool isSubtitleExpected = AppTitleBar.Subtitle.Length > 0;
+        if (titleBarTitleTextBlock is null || (isSubtitleExpected && titleBarSubtitleTextBlock is null))
         {
             List<TextBlock> textBlocks = [];
             CollectTextBlocks(AppTitleBar, textBlocks);
             titleBarTitleTextBlock ??= textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Title);
-            titleBarSubtitleTextBlock ??= textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Subtitle);
+            if (isSubtitleExpected)
+            {
+                titleBarSubtitleTextBlock ??= textBlocks.FirstOrDefault(textBlock => textBlock.Text == AppTitleBar.Subtitle);
+            }
         }
 
         TextBlock? titleTextBlock = titleBarTitleTextBlock;
