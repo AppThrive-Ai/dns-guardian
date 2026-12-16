@@ -140,6 +140,32 @@ package signed here.
 `Directory.Packages.props`, and there is one packaging script for developers and CI.
 Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
 
+## Winget
+
+Users install the release with `winget install --exact --id AppThrive.DnsGuardian`. The
+winget manifest lives in `microsoft/winget-pkgs` under `manifests/a/AppThrive/DnsGuardian/`
+and points at the installer on the GitHub release `v0.9.0`. Each new version needs its own
+manifest folder in that repository, and a new pull request there.
+
+To publish a new version to winget:
+
+1. Build and sign the release and publish its GitHub release, as above. Note the installer's
+   SHA-256 and its signature hash with `winget hash --msix <file>`.
+2. Copy the newest folder under `manifests/a/AppThrive/DnsGuardian/` in the fork
+   `bogdano2/winget-pkgs` into a new folder named for the new version. Change the version,
+   installer URL, `InstallerSha256`, `SignatureSha256` and `PackageFamilyName` (the family name
+   does not change while the publisher and identity stay the same).
+3. Check it with `winget validate <folder>`.
+4. Fetch only that folder, so the whole winget repository is not downloaded:
+   `git clone --filter=blob:none --sparse https://github.com/bogdano2/winget-pkgs.git`, then
+   inside it `git sparse-checkout set manifests/a/AppThrive/DnsGuardian`. Create a branch,
+   commit, push it to the fork, and open the pull request against `microsoft/winget-pkgs`.
+5. If the bot asks for the contributor agreement comment, post it as the pull request text
+   asks. The agreement was posted for AppThrive.AI LLC on the first pull request.
+
+The pull request's automated checks run on winget's validation pipeline, including an install
+from the manifest. A moderator then reviews the pull request before the version is published.
+
 ## Upgrading
 
 Installing a newer package over an older one keeps the app's data: `preferences.json`
