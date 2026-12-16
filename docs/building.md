@@ -87,5 +87,5 @@ the native helper, so the CI package is the one to install for testing DNS chang
 
 ## Versioning
 
-`0.1.<build number>.0`. The build number is the CI run number, or the `-BuildNumber` given
+`0.9.<build number>.0`. The build number is the CI run number, or the `-BuildNumber` given
 to the packaging script. The same number is used for assemblies and for the package.

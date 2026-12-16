@@ -148,7 +148,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $packageVersion = "0.1.$env:DNSGUARDIAN_BUILD_NUMBER.0"
+          $packageVersion = "0.9.$env:DNSGUARDIAN_BUILD_NUMBER.0"
           $packageName = "DnsGuardian_${packageVersion}_x64.msix"
           Copy-Item "artifacts/test-package/$packageName" $packageName
           $packageHash = (Get-FileHash $packageName -Algorithm SHA256).Hash

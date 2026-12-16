@@ -22,7 +22,7 @@
       CI overrides DnsGuardianBuildNumber so each test package is uniquely identifiable.
     -->
     <DnsGuardianBuildNumber Condition="'$(DnsGuardianBuildNumber)' == ''">0</DnsGuardianBuildNumber>
-    <VersionPrefix>0.1.$(DnsGuardianBuildNumber)</VersionPrefix>
+    <VersionPrefix>0.9.$(DnsGuardianBuildNumber)</VersionPrefix>
   </PropertyGroup>
 
   <PropertyGroup>

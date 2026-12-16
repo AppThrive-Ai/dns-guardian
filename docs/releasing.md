@@ -9,7 +9,7 @@ so far.
 `.github/workflows/build.yml` runs on every pull request, on every push to `main`, and on
 request. It restores, builds with warnings as errors, runs all tests, and runs
 `build/New-TestPackage.ps1`. The result is uploaded as a workflow artifact named
-`DnsGuardian-test-package-0.1.<build number>.0-x64`. The workflow only reads the
+`DnsGuardian-test-package-0.9.<build number>.0-x64`. The workflow only reads the
 repository. It holds no secrets and publishes nothing.
 
 A pull request from a fork is built and tested but gets no installable package, so
@@ -17,7 +17,7 @@ unreviewed code never produces something that could be mistaken for a trusted bu
 
 ## Version numbers
 
-`0.1.<build number>.0`, set in `Directory.Build.props` and stamped into the package
+`0.9.<build number>.0`, set in `Directory.Build.props` and stamped into the package
 manifest for the build.
 
 - In CI the build number is 1000 plus the workflow's run number.
@@ -27,8 +27,9 @@ CI numbers start at 1000 so that a CI package always installs over one built on 
 PC. Windows refuses to install a lower version over a higher one. The same number is used
 for the assemblies and for the package, and the app shows it on the Technical details page.
 
-The first two parts (`0.1`) are changed by hand. **Not done:** the rule for when they change, and
-the version of the first public release. Both are the owner's to decide.
+The first two parts are `0.9`, the first public version the owner chose, and are changed by hand
+in the files named above. A release build's number starts at 5000 (see "A tagged GitHub
+release"). **Not done:** the rule for when the first two parts change next; the owner's to decide.
 
 ## The test package
 
@@ -108,14 +109,14 @@ The workflow `.github/workflows/release.yml` does steps 6 to 8 when a tag is pus
 process:
 
 1. All milestone pull requests are merged to `main` and CI on `main` passes.
-2. The owner's acceptance checks for the release are done
-   (`docs/owner-acceptance-testing.md`).
-3. The license is in the repository. It is not yet chosen; that is the owner's decision,
+2. The license is in the repository. It is not yet chosen; that is the owner's decision,
    and nothing is released publicly before it.
-4. `CHANGELOG.md`: the entries under `Unreleased` move under a heading with the version and
-   date.
-5. A tag `v<version>` is made on that commit of `main`.
-6. The release workflow's job `test` builds and tests from the tag. Its job `package` builds
+3. The release's pull request moves the entries under `CHANGELOG.md`'s `Unreleased` heading
+   under a new heading with the version and date, and sets the version in
+   `Directory.Build.props`, `build/New-TestPackage.ps1`, `build.yml` and `release.yml`.
+   It is merged to `main` by the owner.
+4. A tag `v<version>` is made on that commit of `main`.
+5. The release workflow's job `test` builds and tests from the tag. Its job `package` builds
    the unsigned package (`-Release -Stage Build`) with no access to Azure and hands it over as
    an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
    in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
@@ -124,11 +125,14 @@ process:
    5000, so a later release installs over an earlier one. A release has another Publisher
    than a test or CI package, so it installs **beside** one, never over it: uninstall a test
    package (with its uninstall script) before installing a release. The draft's notes say so.
-7. The draft's notes say that the package is signed by APPTHRIVE.AI LLC and point to
-   `CHANGELOG.md`. The
-   owner adds the `CHANGELOG.md` section for that version, the known limitations, and the
-   items in `docs/threat-model.md` that are not yet tested.
-8. The owner reviews the draft and publishes it. Nothing becomes public before that.
+6. The draft's notes say that the package is signed by APPTHRIVE.AI LLC and point to
+   `CHANGELOG.md`.
+7. The owner's acceptance checks (`docs/owner-acceptance-testing.md`) run on the signed
+   package from the draft, before anything is published. Check the six signatures, install
+   the package on a clean PC or in Windows Sandbox, and start it. Record in the draft's notes
+   the known limitations and the items in `docs/threat-model.md` that are not yet tested.
+8. The owner publishes the draft only when step 7 has passed. Nothing becomes public before
+   that.
 
 What that workflow does not do, and must not: hold a private key or a signing secret in the
 repository, or publish a package signed with the throwaway test certificate as if it were a

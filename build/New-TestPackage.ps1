@@ -10,7 +10,7 @@
     programs and the package through Azure Artifact Signing instead of step 3, -Stage Build
     signs nothing, and step 4 writes only BUILD-INFO.txt):
       0. Publish the elevated helper as native code (ahead-of-time compiled).
-      1. Stamp the package version (0.1.<BuildNumber>.0) into the manifest for this build only.
+      1. Stamp the package version (0.9.<BuildNumber>.0) into the manifest for this build only.
       2. Publish the app as an unsigned MSIX that contains the native helper.
       3. Create a throwaway self-signed code-signing certificate, sign the package with it,
          and delete the certificate and its private key again.
@@ -90,7 +90,7 @@ $appProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\DnsGuardian.App
 $helperProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.ElevatedHelper\DnsGuardian.ElevatedHelper.csproj'
 $helperFileName = 'DnsGuardian.ElevatedHelper.exe'
 $packageManifestPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\Package.appxmanifest'
-$packageVersion = "0.1.$BuildNumber.0"
+$packageVersion = "0.9.$BuildNumber.0"
 $runtimeIdentifier = "win-$($Platform.ToLowerInvariant())"
 
 . (Join-Path $PSScriptRoot 'ReleaseSigning.ps1')

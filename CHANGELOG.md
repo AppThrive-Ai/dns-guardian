@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9 - 2026-12-15
+
 ### After Milestone 9
 
 - **Release packages are signed as APPTHRIVE.AI LLC through Azure Artifact Signing.** `build/New-TestPackage.ps1 -Release` signs the five programs and the package, and fails unless all six signatures are valid, timestamped and by that publisher; the release workflow signs in a protected `release` environment with no stored secret and attaches the signed `.msix` and its SHA-256 to a draft. Developer and CI builds are still test-signed. A release installs beside a test build, not over it. About reads "Published by AppThrive.AI LLC." for every build (`docs/releasing.md`, "Release signing").
