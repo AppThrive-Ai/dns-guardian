@@ -245,6 +245,9 @@ public sealed partial class MainWindow : Window
     /// <summary>How many of each image's kept icons the drawing being made has taken.</summary>
     private readonly Dictionary<string, int> pathImageIconsTaken = [];
 
+    /// <summary>The holder each kept icon of the path was last put in (<see cref="TakePathIcon"/>).</summary>
+    private readonly Dictionary<BitmapIcon, Grid> pathImageIconHolders = [];
+
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
     public MainWindow()
     {
@@ -2935,9 +2938,7 @@ public sealed partial class MainWindow : Window
         if (FindPathEndMarkStateIconName(endMark) is string stateIconName)
         {
             // Smaller than the state at the top, which stays the headline.
-            BitmapIcon lockMark = TakePathIcon(stateIconName, StateMarkImage);
-            lockMark.Width = PathRowHeight * textScale;
-            lockMark.Height = PathRowHeight * textScale;
+            Grid lockMark = TakePathIcon(stateIconName, StateMarkImage, PathRowHeight * textScale);
             if (endMark != PathEndMark.Encrypted)
             {
                 return lockMark;
@@ -3007,12 +3008,15 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// An image icon for the drawing being made: the next of those kept from earlier
-    /// drawings (<see cref="pathImageIcons"/>), or a new one, which is kept from then on.
+    /// An image icon for the drawing being made, in a holder of its own: the next of the
+    /// icons kept from earlier drawings (<see cref="pathImageIcons"/>), or a new one, which
+    /// is kept from then on.
     /// </summary>
     /// <param name="stateIconName">The state's icon name, as <see cref="GetStateIconName"/> gives it.</param>
     /// <param name="imageKind"><see cref="StateMarkImage"/> or <see cref="StateLineIconImage"/>.</param>
-    private BitmapIcon TakePathIcon(string stateIconName, string imageKind)
+    /// <param name="size">The icon's width and height, already multiplied by Text size.</param>
+    /// <returns>The holder, as large as the icon; it takes the icon from the drawing it was last in.</returns>
+    private Grid TakePathIcon(string stateIconName, string imageKind, double size)
     {
         string imageName = stateIconName + imageKind;
         if (!pathImageIcons.TryGetValue(imageName, out List<BitmapIcon>? keptIcons))
@@ -3028,11 +3032,23 @@ public sealed partial class MainWindow : Window
             keptIcons.Add(CreateStateIcon(stateIconName, imageKind));
         }
 
-        // An element has one parent: the icon leaves the drawing it was last in, which the
-        // drawing being made replaces.
+        // An element has one parent, so the icon first leaves the drawing it was last in,
+        // which the drawing being made replaces. Windows does not say where that is: for
+        // an element in a panel made in code and not on screen, as a drawing replaced
+        // before it was drawn is, Parent and VisualTreeHelper.GetParent are null, and
+        // adding it elsewhere fails and closes the app. So the holder is kept here.
         BitmapIcon icon = keptIcons[alreadyTaken];
-        (icon.Parent as Panel)?.Children.Remove(icon);
-        return icon;
+        if (pathImageIconHolders.Remove(icon, out Grid? previousHolder))
+        {
+            previousHolder.Children.Remove(icon);
+        }
+
+        icon.Width = size;
+        icon.Height = size;
+        Grid holder = new() { Width = size, Height = size };
+        holder.Children.Add(icon);
+        pathImageIconHolders[icon] = holder;
+        return holder;
     }
 
     /// <summary>The image of a state's mark, with its letters, at the top of Home and at the end of a path's row.</summary>
@@ -3316,20 +3332,22 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>The lock, the Partly Secured lock, the eye or the question mark, in the color of its state.</summary>
-    private IconElement CreatePathMarkIcon(string stateName, double textScale)
+    private FrameworkElement CreatePathMarkIcon(string stateName, double textScale)
     {
-        IconElement icon = stateName switch
+        double size = 16 * textScale;
+        if (stateName is "Secured" or "PartlySecured")
         {
-            "NotSecured" => CreatePathGlyph("\uE890", 14 * textScale),
-            "NoInternet" => CreatePathGlyph("\uE897", 14 * textScale),
-            _ => TakePathIcon($"State{stateName}", StateLineIconImage),
-        };
+            // Images, which take their state's style when they are made (CreateStateIcon).
+            return TakePathIcon($"State{stateName}", StateLineIconImage, size);
+        }
+
+        IconElement glyph = CreatePathGlyph(stateName == "NotSecured" ? "\uE890" : "\uE897", 14 * textScale);
 
         // A style, not a brush: a style's color follows the theme (App.xaml).
-        icon.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
-        icon.Width = 16 * textScale;
-        icon.Height = 16 * textScale;
-        return icon;
+        glyph.Style = (Style)Application.Current.Resources[$"DnsGuardianState{stateName}IconStyle"];
+        glyph.Width = size;
+        glyph.Height = size;
+        return glyph;
     }
 
     /// <summary>A few letters in a pill: the mark of a stretch the app cannot see into.</summary>
