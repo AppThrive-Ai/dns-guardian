@@ -234,27 +234,28 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, BitmapIcon> stateMarksAtTheTop = [];
 
     /// <summary>
-    /// The icons of the marks at the ends of the path's rows, by state icon name, kept from
-    /// one drawing to the next. The drawing is made anew for every reading, and an icon
-    /// made with it would be blank for a while after each one (<see cref="stateMarksAtTheTop"/>).
-    /// One of each is made with the window; a drawing with more rows ending in the same
-    /// mark makes another, which is then kept too.
+    /// The image icons of Home's path, the marks at the ends of its rows and the locks on
+    /// its stretches, by image name, kept from one drawing to the next. The drawing is made
+    /// anew for every reading, and an icon made with it would be blank for a while after
+    /// each one (<see cref="stateMarksAtTheTop"/>). One of each is made with the window; a
+    /// drawing that shows an image more often makes more, which are then kept too.
     /// </summary>
-    private readonly Dictionary<string, List<BitmapIcon>> pathEndMarkIcons = [];
+    private readonly Dictionary<string, List<BitmapIcon>> pathImageIcons = [];
 
-    /// <summary>How many of each state's kept end mark icons the drawing being made has taken.</summary>
-    private readonly Dictionary<string, int> pathEndMarkIconsTaken = [];
+    /// <summary>How many of each image's kept icons the drawing being made has taken.</summary>
+    private readonly Dictionary<string, int> pathImageIconsTaken = [];
 
     /// <summary>Creates the window and starts observing. Nothing is changed on the system.</summary>
     public MainWindow()
     {
         InitializeComponent();
 
-        // Home's state marks are made now, so that each has its image before it is first
-        // shown (stateMarksAtTheTop, pathEndMarkIcons).
+        // Home's image icons are made now, so that each has its image before it is first
+        // shown (stateMarksAtTheTop, pathImageIcons): the marks at the top, the marks that
+        // end the path's rows, and the two locks drawn on its stretches (CreatePathMarkIcon).
         foreach (string stateIconName in Enum.GetValues<DnsProtectionState>().Select(GetStateIconName).Distinct())
         {
-            BitmapIcon stateMark = CreateStateMarkIcon(stateIconName);
+            BitmapIcon stateMark = CreateStateIcon(stateIconName, StateMarkImage);
             stateMark.Visibility = Visibility.Collapsed;
             AutomationProperties.SetAccessibilityView(stateMark, AccessibilityView.Raw);
             stateMarksAtTheTop[stateIconName] = stateMark;
@@ -265,8 +266,13 @@ public sealed partial class MainWindow : Window
         {
             if (FindPathEndMarkStateIconName(endMark) is string stateIconName)
             {
-                pathEndMarkIcons[stateIconName] = [CreateStateMarkIcon(stateIconName)];
+                pathImageIcons[stateIconName + StateMarkImage] = [CreateStateIcon(stateIconName, StateMarkImage)];
             }
+        }
+
+        foreach (string stateIconName in (string[])["StateSecured", "StatePartlySecured"])
+        {
+            pathImageIcons[stateIconName + StateLineIconImage] = [CreateStateIcon(stateIconName, StateLineIconImage)];
         }
 
 #if DNSGUARDIAN_STORE_BUILD
@@ -2675,7 +2681,7 @@ public sealed partial class MainWindow : Window
     /// <param name="stretchesInTheOrderTheyAreRevealed">Each stretch with its place in the order of the reveal after a reading: across the whole drawing, so row 1 goes before row 2.</param>
     private StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesInTheOrderTheyAreRevealed)
     {
-        pathEndMarkIconsTaken.Clear();
+        pathImageIconsTaken.Clear();
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
         const double ShortestStretch = 36;
@@ -2929,7 +2935,7 @@ public sealed partial class MainWindow : Window
         if (FindPathEndMarkStateIconName(endMark) is string stateIconName)
         {
             // Smaller than the state at the top, which stays the headline.
-            BitmapIcon lockMark = TakePathEndMarkIcon(stateIconName);
+            BitmapIcon lockMark = TakePathIcon(stateIconName, StateMarkImage);
             lockMark.Width = PathRowHeight * textScale;
             lockMark.Height = PathRowHeight * textScale;
             if (endMark != PathEndMark.Encrypted)
@@ -3001,23 +3007,25 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// The icon for a state's mark at the end of a row in the drawing being made: the next
-    /// of those kept from earlier drawings (<see cref="pathEndMarkIcons"/>), or a new one,
-    /// which is kept from then on.
+    /// An image icon for the drawing being made: the next of those kept from earlier
+    /// drawings (<see cref="pathImageIcons"/>), or a new one, which is kept from then on.
     /// </summary>
-    private BitmapIcon TakePathEndMarkIcon(string stateIconName)
+    /// <param name="stateIconName">The state's icon name, as <see cref="GetStateIconName"/> gives it.</param>
+    /// <param name="imageKind"><see cref="StateMarkImage"/> or <see cref="StateLineIconImage"/>.</param>
+    private BitmapIcon TakePathIcon(string stateIconName, string imageKind)
     {
-        if (!pathEndMarkIcons.TryGetValue(stateIconName, out List<BitmapIcon>? keptIcons))
+        string imageName = stateIconName + imageKind;
+        if (!pathImageIcons.TryGetValue(imageName, out List<BitmapIcon>? keptIcons))
         {
             keptIcons = [];
-            pathEndMarkIcons[stateIconName] = keptIcons;
+            pathImageIcons[imageName] = keptIcons;
         }
 
-        int alreadyTaken = pathEndMarkIconsTaken.GetValueOrDefault(stateIconName);
-        pathEndMarkIconsTaken[stateIconName] = alreadyTaken + 1;
+        int alreadyTaken = pathImageIconsTaken.GetValueOrDefault(imageName);
+        pathImageIconsTaken[imageName] = alreadyTaken + 1;
         if (alreadyTaken == keptIcons.Count)
         {
-            keptIcons.Add(CreateStateMarkIcon(stateIconName));
+            keptIcons.Add(CreateStateIcon(stateIconName, imageKind));
         }
 
         // An element has one parent: the icon leaves the drawing it was last in, which the
@@ -3027,16 +3035,23 @@ public sealed partial class MainWindow : Window
         return icon;
     }
 
+    /// <summary>The image of a state's mark, with its letters, at the top of Home and at the end of a path's row.</summary>
+    private const string StateMarkImage = "Mark";
+
+    /// <summary>The image of a state's line icon, without letters, as on the path's stretches.</summary>
+    private const string StateLineIconImage = "LineIcon";
+
     /// <summary>
-    /// A state's mark (<c>build/New-StateIcons.ps1</c>) as an icon that paints the image's
-    /// shape in the state's brush, so its color follows the theme.
+    /// One of a state's images (<c>build/New-StateIcons.ps1</c>) as an icon that paints the
+    /// image's shape in the state's brush, so its color follows the theme.
     /// </summary>
     /// <param name="stateIconName">The state's icon name, as <see cref="GetStateIconName"/> gives it.</param>
-    private static BitmapIcon CreateStateMarkIcon(string stateIconName)
+    /// <param name="imageKind"><see cref="StateMarkImage"/> or <see cref="StateLineIconImage"/>.</param>
+    private static BitmapIcon CreateStateIcon(string stateIconName, string imageKind)
     {
         return new BitmapIcon
         {
-            UriSource = new Uri($"ms-appx:///Assets/{stateIconName}Mark.png"),
+            UriSource = new Uri($"ms-appx:///Assets/{stateIconName}{imageKind}.png"),
             ShowAsMonochrome = true,
             Style = (Style)Application.Current.Resources[$"DnsGuardian{stateIconName}IconStyle"],
         };
@@ -3086,7 +3101,7 @@ public sealed partial class MainWindow : Window
     /// <param name="textScale">Windows' Text size, as a factor: the mark and the row's height grow with it.</param>
     /// <param name="tokenRowHeight">The height above the line kept for the stretch's token.</param>
     /// <returns>The token over the line, and the line with its mark under it: one element, which the reveal after a reading shows as one.</returns>
-    private static Grid CreatePathStretch(PathStretchMark mark, double textScale, double tokenRowHeight)
+    private Grid CreatePathStretch(PathStretchMark mark, double textScale, double tokenRowHeight)
     {
         string lineStyleName = mark switch
         {
@@ -3301,13 +3316,13 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>The lock, the Partly Secured lock, the eye or the question mark, in the color of its state.</summary>
-    private static IconElement CreatePathMarkIcon(string stateName, double textScale)
+    private IconElement CreatePathMarkIcon(string stateName, double textScale)
     {
         IconElement icon = stateName switch
         {
             "NotSecured" => CreatePathGlyph("\uE890", 14 * textScale),
             "NoInternet" => CreatePathGlyph("\uE897", 14 * textScale),
-            _ => new BitmapIcon { UriSource = new Uri($"ms-appx:///Assets/State{stateName}LineIcon.png"), ShowAsMonochrome = true },
+            _ => TakePathIcon($"State{stateName}", StateLineIconImage),
         };
 
         // A style, not a brush: a style's color follows the theme (App.xaml).
