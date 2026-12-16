@@ -49,8 +49,8 @@ About its signature:
   it.
 - **This is public test signing. It proves nothing about who built the package and must
   never be used for a public release.** Every build has a different certificate.
-- The executables inside the package are not signed individually. **Not done:** it needs
-  the owner's release certificate.
+- The executables inside the package are not signed individually. Only a release package
+  (below) is.
 
 The package carries the Windows App SDK runtime inside it (`WindowsAppSDKSelfContained`), so it
 declares no `Microsoft.WindowsAppRuntime` dependency, ships no runtime `.msix`, and installs
@@ -67,10 +67,45 @@ Only a package built in CI, or on a PC with the Visual Studio C++ build tools, c
 natively compiled helper that can change DNS. `BUILD-INFO.txt` says which helper a package
 contains (`docs/building.md`).
 
+## Release signing
+
+A release package is signed through AppThrive's Azure Artifact Signing account, so Windows
+and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to install.
+
+- `./build/New-TestPackage.ps1 -Release` signs the five programs
+  (`DnsGuardian.App.exe`, `DnsGuardian.App.dll`, `DnsGuardian.Core.dll`,
+  `DnsGuardian.Windows.dll`, `DnsGuardian.ElevatedHelper.exe`) before packing, packs the
+  package again, and signs the `.msix`. It uses endpoint `https://eus.codesigning.azure.net`,
+  account `appthrive-cs`, certificate profile `livetech-public`, SHA-256 and the timestamp
+  server `http://timestamp.acs.microsoft.com`. It fails unless all six signatures read Valid,
+  carry a timestamp and have the subject
+  `CN=APPTHRIVE.AI LLC, O=APPTHRIVE.AI LLC, L=Austin, S=Texas, C=US`. The package's Publisher
+  is set to that subject for the build. The signtool plug-in is fetched at a pinned version
+  and SHA-256 (`build/ReleaseSigning.ps1`).
+- The package's PublisherDisplayName is `AppThrive.AI LLC` for every build; About shows it.
+- Developer and CI builds (`build.yml`) do not use `-Release`: they stay test-signed and hold
+  no secret.
+- `-Release` alone (`-Stage All`) builds and signs in one run, for a PC that holds an Azure
+  login. The workflow uses the two stages so that no build code runs where signing access
+  exists.
+- Signing (`-Release` with `-Stage All` or `Sign`) works only where the PC holds an Azure
+  login that has the signer role (for example `az login`); it never opens a browser sign-in
+  and fails instead. `-Stage Build` signs nothing and needs no login. `-Stage Sign` refuses a
+  folder that holds anything beyond the package and `BUILD-INFO.txt`,
+  and unpacks its tools in a new folder outside it.
+- **Set-up in Azure and GitHub (done once).** One user-assigned managed identity with a
+  federated credential for subject `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids, not names), and the
+  role `Artifact Signing Certificate Profile Signer` assigned to it at the scope of the
+  profile `livetech-public` only. In GitHub: the environment `release`, with deployment
+  limited to the tag pattern `v*`, and the repository variables `AZURE_CLIENT_ID`
+  and `AZURE_TENANT_ID` (identifiers, not secrets). No subscription id is used: the identity
+  sees no subscription and the login does not need one.
+- Who can sign and how to revoke: `docs/threat-model.md`, "Who can sign, and how to revoke".
+
 ## A tagged GitHub release
 
-The workflow `.github/workflows/release.yml` does steps 6 to 8 when a tag is pushed. It has
-not run yet: no tag has been made. The process:
+The workflow `.github/workflows/release.yml` does steps 6 to 8 when a tag is pushed. The
+process:
 
 1. All milestone pull requests are merged to `main` and CI on `main` passes.
 2. The owner's acceptance checks for the release are done
@@ -80,21 +115,26 @@ not run yet: no tag has been made. The process:
 4. `CHANGELOG.md`: the entries under `Unreleased` move under a heading with the version and
    date.
 5. A tag `v<version>` is made on that commit of `main`.
-6. The release workflow builds, tests and packages from the tag exactly as the build
-   workflow does, and attaches the package as one archive, with its SHA-256, to a **draft**
-   pre-release on GitHub. Release build numbers start at 5000, so a release installs over
-   any CI or developer build.
-7. The draft's notes say that the package is test-signed and point to `CHANGELOG.md`. The
+6. The release workflow's job `test` builds and tests from the tag. Its job `package` builds
+   the unsigned package (`-Release -Stage Build`) with no access to Azure and hands it over as
+   an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
+   in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
+   pinned package) and attaches the signed `.msix` itself and a `.sha256` file with its SHA-256 (no archive)
+   to a **draft** pre-release on GitHub. Release build numbers start at
+   5000, so a later release installs over an earlier one. A release has another Publisher
+   than a test or CI package, so it installs **beside** one, never over it: uninstall a test
+   package (with its uninstall script) before installing a release. The draft's notes say so.
+7. The draft's notes say that the package is signed by APPTHRIVE.AI LLC and point to
+   `CHANGELOG.md`. The
    owner adds the `CHANGELOG.md` section for that version, the known limitations, and the
    items in `docs/threat-model.md` that are not yet tested.
 8. The owner reviews the draft and publishes it. Nothing becomes public before that.
 
-What that job does not do, and must not: hold a private key in the repository, or publish a
-package signed with the throwaway test certificate as if it were a production build. It
-marks every release as a pre-release for that reason. A public
-release needs a real code-signing certificate, kept in a repository secret or a signing
-service, or distribution through the Microsoft Store, which signs the package itself
-(`docs/store-release.md`). Which of these is used is not decided.
+What that workflow does not do, and must not: hold a private key or a signing secret in the
+repository, or publish a package signed with the throwaway test certificate as if it were a
+release. It marks every release as a pre-release until the owner decides otherwise. The
+Microsoft Store signs its own copy of the package (`docs/store-release.md`); winget uses the
+package signed here.
 
 **Reproducible builds.** The .NET SDK is pinned in `global.json` and package versions in
 `Directory.Packages.props`, and there is one packaging script for developers and CI.
@@ -120,8 +160,8 @@ from one of them leaves `user-dns-providers.json` in the app's data folder and m
 - Windows refuses a downgrade. To go back to an older build, uninstall first. The app's
   data is then removed.
 - A test package can be installed over another test package only because the package
-  identity is the same. A Store build will have a different identity and will not upgrade a
-  test package: uninstall the test package first.
+  identity is the same. A release package and a Store build have a different identity and
+  will not upgrade a test package: uninstall the test package first.
 
 **Not done:** an upgrade test of the release package on a clean PC, from
 the previous released version.
@@ -186,7 +226,7 @@ Not complete:
 - Accessibility: built, and not yet checked by a person with the keyboard, a screen reader,
   a contrast theme, large text, and the light and dark themes
   (`docs/owner-acceptance-testing.md`, the steps marked `Narrator` and `Display`).
-- Signing for release, and the executables inside the package signed.
+- Release signing is built (above); its first real tag is the real exercise.
 - Windows Administrator Protection and standard-user testing.
 - Upgrade and uninstall testing of the release package.
 - Microsoft's answer on on-demand elevation, for the Store (`docs/store-release.md`).

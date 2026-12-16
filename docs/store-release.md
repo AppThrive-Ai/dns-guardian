@@ -145,15 +145,18 @@ Owner actions unless marked otherwise.
       a build parameter, so the test identity stays the default. The same script passes
       `-p:DnsGuardianStoreBuild=true` (off by default), which removes the "Preview" subtitle
       from the title bar (policy 10.1.2); test builds keep it.
-- [ ] Signing. The Store signs the submitted package. For releases outside the Store a real
-      code-signing certificate is needed. **A signing certificate or private key is never
-      committed to the repository.** It goes into a repository secret or a signing service.
-- [ ] Sign the executables inside the package, not only the package. Engineering; not done
-      yet.
+- [ ] Signing. The Store signs the submitted package. Releases outside the Store are signed
+      through Azure Artifact Signing as APPTHRIVE.AI LLC (`docs/releasing.md`, "Release
+      signing"). **A signing certificate or private key is never committed to the
+      repository.** Not decided: whether the Store build is submitted as that signed package.
+- [ ] Sign the executables inside the package, not only the package. Done for release
+      packages (`build/New-TestPackage.ps1 -Release`). The Store signs only the package, so a
+      Store build must have its programs signed the same way; how that build is made is not
+      decided.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [ ] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/bogdano2/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. Enter the same address in Partner Center. Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
-- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The publisher display name is `AppThrive.AI`, as the Kilter package shows; the manifest's `PublisherDisplayName` is set to it for Store builds (it reads `AppThrive` in test builds).
+- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The publisher display name is `AppThrive.AI LLC` in every build, Store included (owner's choice), so Partner Center's publisher display name must read the same; the manifest's `PublisherDisplayName` is set to it.
 - [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
 - [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
 - [x] Terms of use written (`docs/terms-of-use.md`); address set in `PublishedAddresses.cs` to the file's page in the repository. The repository is public; the page opens once the implementation branch reaches main.

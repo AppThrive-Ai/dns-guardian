@@ -307,6 +307,31 @@ helper reads the settings itself, and decides for itself whether anything is cha
   name and a rule set by policy count whatever they are named, and the label never
   decides the state or who is said to have changed DNS.
 
+## Release signing
+
+A release package is signed so that Windows and winget accept it as published by
+`APPTHRIVE.AI LLC`, and so that a changed file in it is detected. Details and the steps:
+`docs/releasing.md`, "Release signing". The security rules:
+
+- **The private key is never on a PC or in the repository.** It stays in Azure Artifact
+  Signing (account `appthrive-cs`, certificate profile `livetech-public`); the signing tool
+  sends a digest and receives a signature. There is no signing secret to leak from GitHub:
+  the signing job logs in to Azure with a short-lived OIDC token.
+- **Only one job can get that token.** The federated credential's subject is
+  `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids), so only a job of this repository that runs
+  in the GitHub environment `release` (limited to `v*` tags) is accepted. The identity holds
+  the signer role on the one profile, not on the account or subscription.
+- **No build code runs in the signing job.** The package is built in a job without Azure
+  access; the signing job only unpacks, signs, packs and checks it.
+- **A wrong signature is refused by the script.** `build/New-TestPackage.ps1 -Release` fails
+  unless all six signatures (five programs and the package) are valid, timestamped, and made
+  by the exact subject `CN=APPTHRIVE.AI LLC, O=APPTHRIVE.AI LLC, L=Austin, S=Texas, C=US`.
+- **Developer and CI builds hold no secret** and remain test-signed with a throwaway
+  certificate whose key is deleted in the same run. They prove nothing about the builder.
+- The signing client (`Azure.CodeSigning.Dlib`) is downloaded by version and checked against a
+  pinned SHA-256 before use.
+- Who can sign and how to revoke: `docs/threat-model.md`, "Who can sign, and how to revoke".
+
 ## Release gates for changing DNS: status
 
 These gates were set in Milestone 0. This is where each stands at the end of Milestone 5.
