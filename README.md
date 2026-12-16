@@ -41,6 +41,16 @@ Technical causes remain available in diagnostics without expanding the simple to
 
 See `PRD.md` for the authoritative product requirements.
 
+## Install
+
+With Windows Package Manager (winget):
+
+```
+winget install --exact --id AppThrive.DnsGuardian
+```
+
+The package is signed by AppThrive.AI LLC. Installing it changes no DNS setting; DNS changes only follow your approval in the app. A Microsoft Store build is planned after the winget release. See `docs/releasing.md` for upgrading and for the steps to publish a new version to winget.
+
 ## Project documents
 
 - `SECURITY.md`: how to report a security problem privately.
