@@ -37,8 +37,8 @@ an elevated terminal, so that it runs without administrator rights as designed.
 
     pwsh ./build/New-TestPackage.ps1 -BuildNumber 1
 
-The result is in `artifacts/test-package`: the signed `.msix`, the Windows App Runtime it
-depends on, the public test certificate, install and uninstall scripts, and `BUILD-INFO.txt`.
+The result is in `artifacts/test-package`: the signed `.msix` (it carries the Windows App
+SDK runtime itself), the public test certificate, install and uninstall scripts, and `BUILD-INFO.txt`.
 
 The script first publishes the elevated helper as native code (ahead-of-time compiled) and
 checks that it runs on its own. Only that helper is able to change DNS
@@ -87,5 +87,5 @@ the native helper, so the CI package is the one to install for testing DNS chang
 
 ## Versioning
 
-`0.1.<build number>.0`. The build number is the CI run number, or the `-BuildNumber` given
+`0.9.<build number>.0`. The build number is the CI run number, or the `-BuildNumber` given
 to the packaging script. The same number is used for assemblies and for the package.

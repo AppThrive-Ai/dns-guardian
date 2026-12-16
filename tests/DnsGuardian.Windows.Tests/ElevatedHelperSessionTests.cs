@@ -66,9 +66,13 @@ public sealed class ElevatedHelperSessionTests
         string pipeName = CreatePipeName();
         using NamedPipeServerStream appSidePipe = CreateAppSidePipe(pipeName);
 
+        // The app side starts waiting before the helper starts. This helper refuses and closes
+        // its end at once, and a wait that Windows only begins after the helper has left fails
+        // with "The pipe is being closed" (ERROR_NO_DATA) instead of reporting the connection.
+        Task appSideConnectionTask = appSidePipe.WaitForConnectionAsync(TestCancellationToken);
         Task<ElevatedHelperExitCode> helperTask = RunHelperAsync(pipeName, @"C:\Program Files\SomewhereElse\DnsGuardian.App.exe", SafeElevatedHelper);
 
-        await appSidePipe.WaitForConnectionAsync(TestCancellationToken);
+        await appSideConnectionTask;
 
         Assert.Equal(ElevatedHelperExitCode.UntrustedCaller, await helperTask);
         Assert.Empty(environment.CallLog);

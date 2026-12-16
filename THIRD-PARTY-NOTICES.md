@@ -150,7 +150,7 @@ The .NET runtime is the one part whose exact version depends on where a build is
 
 The packages read: Microsoft.NETCore.App.Runtime.win-x64 11.0.0; Microsoft.NETCore.App.Runtime.NativeAOT.win-x64 11.0.0 and runtime.win-x64.Microsoft.DotNet.ILCompiler 11.0.0, for the helper; Microsoft.WindowsAppSDK 2.7.0 with its component packages Base, Foundation, InteractiveExperiences, WinUI, Runtime, DWrite, Widgets, Search, AI and ML; Microsoft.Windows.AI.MachineLearning 2.5.96; Microsoft.Web.WebView2 1.0.3719.77; Microsoft.Windows.SDK.NET.Ref 10.0.26100.87; System.Numerics.Tensors 9.0.0; CommunityToolkit.WinUI.Controls.SettingsControls 8.3.261208 with CommunityToolkit.WinUI.Triggers, Helpers and Extensions 8.3.261208 and CommunityToolkit.Common 8.2.1.
 
-A test package also carries Microsoft.WindowsAppRuntime.2.msix beside the DNS Guardian package: the Windows App Runtime, which the install script installs when it is missing. It is Microsoft's, under the Windows App SDK terms named above.
+The Windows App SDK runtime files travel inside the DNS Guardian package itself (the app is built self-contained), under the Windows App SDK terms named above; no separate runtime package ships beside it.
 
 Whether the GPL's terms need an additional permission for the Microsoft components that are distributed under Microsoft's own terms is an open question for a lawyer (docs/store-release.md, release checklist).
 

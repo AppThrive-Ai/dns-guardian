@@ -149,7 +149,7 @@ jobs:
       - name: Upload installable test package
         uses: actions/upload-artifact@v5
         with:
-          name: DnsGuardian-test-package-0.1.${{ env.DNSGUARDIAN_BUILD_NUMBER }}.0-x64
+          name: DnsGuardian-test-package-0.9.${{ env.DNSGUARDIAN_BUILD_NUMBER }}.0-x64
           path: artifacts/test-package
           if-no-files-found: error
           retention-days: 3

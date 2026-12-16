@@ -1,13 +1,16 @@
 <#
 .SYNOPSIS
-    Builds an installable, test-signed DNS Guardian MSIX package.
+    Builds an installable DNS Guardian MSIX package: test-signed by default, release-signed
+    with -Release.
 
 .DESCRIPTION
     Used both by developers and by CI so that there is exactly one way a test package is made.
 
-    Steps:
+    Steps (3 and 4 are the test path. With -Release, -Stage All or Sign signs the five
+    programs and the package through Azure Artifact Signing instead of step 3, -Stage Build
+    signs nothing, and step 4 writes only BUILD-INFO.txt):
       0. Publish the elevated helper as native code (ahead-of-time compiled).
-      1. Stamp the package version (0.1.<BuildNumber>.0) into the manifest for this build only.
+      1. Stamp the package version (0.9.<BuildNumber>.0) into the manifest for this build only.
       2. Publish the app as an unsigned MSIX that contains the native helper.
       3. Create a throwaway self-signed code-signing certificate, sign the package with it,
          and delete the certificate and its private key again.
@@ -19,7 +22,27 @@
     the repository, and is deleted before the script ends. The script fails if it cannot
     confirm the deletion.
     Only the public certificate is exported. This is test signing: it proves nothing about
-    who built the package and must never be used for a public release.
+    who built the package and must never be used for a public release. With -Release no key
+    exists on this PC at all (see the Release parameter).
+
+.PARAMETER Release
+    Release instead of test packaging. With -Stage All (the default) or Sign it is release
+    signing instead of test signing; -Stage Build builds the package unsigned. The five programs in the package
+    (DnsGuardian.App.exe, DnsGuardian.App.dll, DnsGuardian.Core.dll, DnsGuardian.Windows.dll,
+    DnsGuardian.ElevatedHelper.exe) are signed before the package is packed, then the .msix,
+    through AppThrive's Azure Artifact Signing account (build/ReleaseSigning.ps1). The
+    package's Publisher becomes the release publisher, and the script fails unless all six
+    signatures are valid, timestamped and made by that publisher. No test certificate is made.
+    SECURITY: nothing is signed with a key on this PC; the caller needs an Azure credential
+    (in CI, the OIDC login of the signing job) that holds the Certificate Profile Signer role.
+    Developer and CI builds do not use this switch and need no secret.
+
+.PARAMETER Stage
+    Only with -Release. 'All' (the default) builds and signs, for a PC that holds an Azure
+    login. The release workflow splits it so that no build code runs where signing access
+    exists: 'Build' builds the package with the release Publisher, unsigned, in a job with no
+    Azure access; 'Sign' takes that folder (-OutputDirectory), builds nothing, signs and checks
+    it. Only 'Sign' needs the Azure login.
 
 .PARAMETER BuildNumber
     Third part of the package version. CI passes its run number so every package is unique.
@@ -28,7 +51,9 @@
     x64 or ARM64.
 
 .PARAMETER OutputDirectory
-    Folder that receives the finished test package. It is deleted and recreated.
+    Folder that receives the finished package. It is deleted and recreated, except with
+    -Release -Stage Sign, where it is the folder the Build stage produced: it is read, the
+    package in it is signed in place, and nothing else in it is touched.
 
 .PARAMETER AllowManagedHelper
     Builds the package with the ordinary managed helper instead of the native one. Use it
@@ -49,7 +74,12 @@ param(
 
     [string] $OutputDirectory = (Join-Path $PSScriptRoot '..\artifacts\test-package'),
 
-    [switch] $AllowManagedHelper
+    [switch] $AllowManagedHelper,
+
+    [switch] $Release,
+
+    [ValidateSet('All', 'Build', 'Sign')]
+    [string] $Stage = 'All'
 )
 
 Set-StrictMode -Version Latest
@@ -60,8 +90,67 @@ $appProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\DnsGuardian.App
 $helperProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.ElevatedHelper\DnsGuardian.ElevatedHelper.csproj'
 $helperFileName = 'DnsGuardian.ElevatedHelper.exe'
 $packageManifestPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\Package.appxmanifest'
-$packageVersion = "0.1.$BuildNumber.0"
+$packageVersion = "0.9.$BuildNumber.0"
 $runtimeIdentifier = "win-$($Platform.ToLowerInvariant())"
+
+. (Join-Path $PSScriptRoot 'ReleaseSigning.ps1')
+if ($Release -and $AllowManagedHelper) {
+    throw 'A release package must contain the native helper. -Release and -AllowManagedHelper cannot be combined.'
+}
+if ($Release -and $env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
+    throw 'DNSGUARDIAN_SCREENSHOT_STATES is set. A release package must never show simulated states.'
+}
+
+if ($Stage -ne 'All' -and -not $Release) {
+    throw '-Stage is only for -Release.'
+}
+
+if ($Release -and $Stage -eq 'Sign') {
+    # Builds nothing: the folder is the output of the Build stage, handed over by a job that
+    # has no signing access and is not trusted to sign. Anything beyond the two files the
+    # Build stage writes is refused, and everything this stage unpacks or runs lives in a new
+    # folder outside it, so handed-over files can never stand in for the signing tools.
+    $handedOverNames = @(Get-ChildItem -Path $OutputDirectory -Force | ForEach-Object { $_.Name })
+    $packagesToSign = @(Get-ChildItem -Path $OutputDirectory -Force -File -Filter 'DnsGuardian_*.msix')
+    $unexpectedNames = @($handedOverNames | Where-Object {
+            $_ -ne 'BUILD-INFO.txt' -and $_ -notlike 'DnsGuardian_*.msix' })
+    if ($packagesToSign.Count -ne 1 -or $handedOverNames.Count -ne 2 -or $unexpectedNames.Count -ne 0 -or
+        'BUILD-INFO.txt' -notin $handedOverNames) {
+        throw "$OutputDirectory must hold exactly one DnsGuardian_*.msix and BUILD-INFO.txt, and nothing else. Found: $($handedOverNames -join ', ')."
+    }
+    $packagePath = $packagesToSign[0].FullName
+    $signingWorkDirectory = Join-Path ([System.IO.Path]::GetTempPath()) "dnsguardian-signing-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory -Path $signingWorkDirectory | Out-Null
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
+    try {
+        $manifestReader = New-Object System.IO.StreamReader(($archive.GetEntry('AppxManifest.xml')).Open())
+        $manifestText = $manifestReader.ReadToEnd()
+        $manifestReader.Dispose()
+    }
+    finally { $archive.Dispose() }
+    if ($manifestText -notmatch [regex]::Escape("Publisher=`"$script:ReleasePublisher`"")) {
+        throw 'The package to sign does not have the release Publisher; it was not built by the Build stage of -Release.'
+    }
+
+    try {
+        $signingTools = Install-SigningTools -DestinationDirectory (Join-Path $signingWorkDirectory 'tools')
+        Invoke-ReleasePackageSigning -PackagePath $packagePath -SignToolPath $signingTools.SignToolPath -MakeAppxPath $signingTools.MakeAppxPath -WorkDirectory $signingWorkDirectory
+    }
+    finally {
+        Remove-Item $signingWorkDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    $buildInfoPath = Join-Path $OutputDirectory 'BUILD-INFO.txt'
+    $signedHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
+    (Get-Content $buildInfoPath) `
+        -replace '^Product:.*', 'Product:        DNS Guardian (release, signed by AppThrive.AI LLC)' `
+        -replace '^SHA-256:.*', "SHA-256:        $signedHash" |
+        Set-Content $buildInfoPath
+    Write-Host "Release package signed in $OutputDirectory"
+    return
+}
 
 # Must equal the Publisher attribute in Package.appxmanifest, or Windows refuses the package.
 $testCertificateSubject = 'CN=DNS Guardian Test Signing'
@@ -145,6 +234,16 @@ if ($originalManifestText -notmatch $versionPattern) {
 
 try {
     $stampedManifestText = [regex]::Replace($originalManifestText, $versionPattern, "`${1}$packageVersion`${2}")
+
+    # Windows installs a package only when this Publisher equals the signing certificate's
+    # subject, so a release build replaces the test subject for this build only.
+    if ($Release) {
+        $publisherPattern = '(<Identity\b[^>]*?\bPublisher=")[^"]+(")'
+        if ($stampedManifestText -notmatch $publisherPattern) {
+            throw 'Could not find the Identity Publisher attribute in Package.appxmanifest.'
+        }
+        $stampedManifestText = [regex]::Replace($stampedManifestText, $publisherPattern, "`${1}$script:ReleasePublisher`${2}")
+    }
 
     # A build with the screenshot states (ScreenshotStates.cs) is a package of its own,
     # named apart, so that it installs beside the ordinary package: it never replaces
@@ -235,54 +334,77 @@ if ($containsScreenshotStates) {
     Write-Warning 'This package contains ScreenshotStates and can show simulated states. It is for taking screenshots on this PC only. Do not give it to anyone.'
 }
 
-# The Windows App Runtime the app depends on. Windows installs it from the Store
-# automatically for Store apps; a sideloaded test package brings its own copy.
-$runtimeDependency = Join-Path $builtPackage.Directory.FullName "Dependencies\$Platform\Microsoft.WindowsAppRuntime.2.msix"
-if (-not (Test-Path $runtimeDependency)) {
-    throw "The Windows App Runtime dependency package was not found at $runtimeDependency."
-}
-Copy-Item $runtimeDependency (Join-Path $OutputDirectory 'Microsoft.WindowsAppRuntime.2.msix')
-
-# --- 3: sign with a throwaway certificate ---------------------------------------------------
-$signToolPath = Find-SignTool
-$publicCertificatePath = Join-Path $OutputDirectory 'DnsGuardian-TestSigning.cer'
-$testCertificate = $null
-
-function Remove-TestSigningCertificates {
-    # Removes every certificate with the test subject, including one left by an interrupted run.
-    Get-ChildItem 'Cert:\CurrentUser\My' |
-        Where-Object { $_.Subject -eq $testCertificateSubject } |
-        ForEach-Object { Remove-Item -Path $_.PSPath -DeleteKey }
-}
-
-Remove-TestSigningCertificates
-
+# --- 2c: the package must not depend on the Windows App Runtime ------------------------------
+# The app is built with the Windows App SDK self-contained (WindowsAppSDKSelfContained), so the
+# runtime travels inside the package. A package that still declares the framework dependency
+# could not be installed by winget (it installs without administrator rights and its validation
+# cannot install that framework package), so this refuses to produce one.
+$packageArchive = [System.IO.Compression.ZipFile]::OpenRead($packagePath)
 try {
-    $testCertificate = New-SelfSignedCertificate `
-        -Type Custom `
-        -Subject $testCertificateSubject `
-        -FriendlyName 'DNS Guardian test signing (temporary)' `
-        -KeyUsage DigitalSignature `
-        -KeyExportPolicy NonExportable `
-        -CertStoreLocation 'Cert:\CurrentUser\My' `
-        -NotAfter (Get-Date).AddDays(30) `
-        -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-
-    Export-Certificate -Cert $testCertificate -FilePath $publicCertificatePath | Out-Null
-
-    Write-Host 'Signing the package with a temporary test certificate...'
-    & $signToolPath sign /fd SHA256 /sha1 $testCertificate.Thumbprint $packagePath
-    if ($LASTEXITCODE -ne 0) {
-        throw "signtool failed with exit code $LASTEXITCODE."
+    $manifestEntry = $packageArchive.Entries | Where-Object { $_.FullName -eq 'AppxManifest.xml' } | Select-Object -First 1
+    if (-not $manifestEntry) {
+        throw 'AppxManifest.xml was not found in the package.'
     }
+    $manifestReader = New-Object System.IO.StreamReader($manifestEntry.Open())
+    $builtManifestText = $manifestReader.ReadToEnd()
+    $manifestReader.Dispose()
 }
 finally {
-    # The private key is deleted with the certificate, so nothing can be signed with it later.
-    # A key that survives would let anything be signed as this package's publisher, so a
-    # failed deletion stops the script instead of passing silently.
+    $packageArchive.Dispose()
+}
+if ($builtManifestText -match 'WindowsAppRuntime') {
+    Remove-Item $packagePath
+    throw 'The package declares a dependency on the Windows App Runtime. It must be built with WindowsAppSDKSelfContained.'
+}
+# --- 3: sign -------------------------------------------------------------------------------
+if ($Release) {
+    if ($Stage -eq 'All') {
+        $signToolPath = Find-SignTool
+        $makeAppxPath = Join-Path (Split-Path $signToolPath -Parent) 'makeappx.exe'
+        Invoke-ReleasePackageSigning -PackagePath $packagePath -SignToolPath $signToolPath -MakeAppxPath $makeAppxPath -WorkDirectory $OutputDirectory
+    }
+}
+else {
+    $signToolPath = Find-SignTool
+    $publicCertificatePath = Join-Path $OutputDirectory 'DnsGuardian-TestSigning.cer'
+    $testCertificate = $null
+
+    function Remove-TestSigningCertificates {
+        # Removes every certificate with the test subject, including one left by an interrupted run.
+        Get-ChildItem 'Cert:\CurrentUser\My' |
+            Where-Object { $_.Subject -eq $testCertificateSubject } |
+            ForEach-Object { Remove-Item -Path $_.PSPath -DeleteKey }
+    }
+
     Remove-TestSigningCertificates
-    if (Get-ChildItem 'Cert:\CurrentUser\My' | Where-Object { $_.Subject -eq $testCertificateSubject }) {
-        throw "The temporary signing certificate could not be removed. Delete '$testCertificateSubject' from the current user's Personal certificate store."
+
+    try {
+        $testCertificate = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject $testCertificateSubject `
+            -FriendlyName 'DNS Guardian test signing (temporary)' `
+            -KeyUsage DigitalSignature `
+            -KeyExportPolicy NonExportable `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -NotAfter (Get-Date).AddDays(30) `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+
+        Export-Certificate -Cert $testCertificate -FilePath $publicCertificatePath | Out-Null
+
+        Write-Host 'Signing the package with a temporary test certificate...'
+        & $signToolPath sign /fd SHA256 /sha1 $testCertificate.Thumbprint $packagePath
+        if ($LASTEXITCODE -ne 0) {
+            throw "signtool failed with exit code $LASTEXITCODE."
+        }
+    }
+    finally {
+        # The private key is deleted with the certificate, so nothing can be signed with it later.
+        # A key that survives would let anything be signed as this package's publisher, so a
+        # failed deletion stops the script instead of passing silently.
+        Remove-TestSigningCertificates
+        if (Get-ChildItem 'Cert:\CurrentUser\My' | Where-Object { $_.Subject -eq $testCertificateSubject }) {
+            throw "The temporary signing certificate could not be removed. Delete '$testCertificateSubject' from the current user's Personal certificate store."
+        }
     }
 }
 
@@ -292,14 +414,17 @@ if ($nativeHelperPath) {
 }
 
 # --- 4: instructions and build information ----------------------------------------------------
-Copy-Item (Join-Path $PSScriptRoot 'test-package\Install-DnsGuardianTestPackage.ps1') $OutputDirectory
-Copy-Item (Join-Path $PSScriptRoot 'test-package\Uninstall-DnsGuardianTestPackage.ps1') $OutputDirectory
-Copy-Item (Join-Path $PSScriptRoot 'test-package\README.txt') $OutputDirectory
+# A release package needs no certificate installed and no test scripts: Windows trusts it.
+if (-not $Release) {
+    Copy-Item (Join-Path $PSScriptRoot 'test-package\Install-DnsGuardianTestPackage.ps1') $OutputDirectory
+    Copy-Item (Join-Path $PSScriptRoot 'test-package\Uninstall-DnsGuardianTestPackage.ps1') $OutputDirectory
+    Copy-Item (Join-Path $PSScriptRoot 'test-package\README.txt') $OutputDirectory
+}
 
 $sourceCommit = (& git -C $repositoryRoot rev-parse HEAD 2>$null)
 $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
 @(
-    "Product:        DNS Guardian (test package, not a public release)"
+    "Product:        $(if ($Release -and $Stage -eq 'Build') { 'DNS Guardian (release, not yet signed)' } elseif ($Release) { 'DNS Guardian (release, signed by AppThrive.AI LLC)' } else { 'DNS Guardian (test package, not a public release)' })"
     "Version:        $packageVersion"
     "Platform:       $Platform"
     "Helper:         $(if ($nativeHelperPath) { 'native (able to change DNS settings)' } else { 'managed (NOT able to change DNS settings)' })"
@@ -310,5 +435,5 @@ $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
 ) | Set-Content (Join-Path $OutputDirectory 'BUILD-INFO.txt')
 
 Write-Host ''
-Write-Host "Test package ready in $OutputDirectory"
+Write-Host "$(if ($Release) { 'Release' } else { 'Test' }) package ready in $OutputDirectory"
 Get-ChildItem $OutputDirectory | Select-Object Name, @{ Name = 'SizeKB'; Expression = { [int]($_.Length / 1KB) } } | Format-Table -AutoSize

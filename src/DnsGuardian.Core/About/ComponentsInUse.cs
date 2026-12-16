@@ -7,9 +7,8 @@ public sealed record ComponentInUse(string Name, string? Version);
 
 /// <summary>
 /// The line on Technical details that names the components the app runs on, for
-/// someone who reports a problem: the version of each is the one loaded now, which for
-/// the Windows App SDK can differ from the one the app was built with, because Windows
-/// updates that runtime by itself.
+/// someone who reports a problem: the version of each is the one loaded now, read from
+/// the component itself and never typed here.
 /// </summary>
 public static class ComponentsInUse
 {
