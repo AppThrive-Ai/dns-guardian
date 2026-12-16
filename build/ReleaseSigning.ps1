@@ -162,8 +162,9 @@ function Invoke-ReleasePackageSigning {
     try {
         $signingClient = Install-ArtifactSigningClient -DestinationDirectory (Join-Path $WorkDirectory '_signing-client')
         $layoutDirectory = Join-Path $WorkDirectory '_package-layout'
-        & $MakeAppxPath unpack /o /p $PackagePath /d $layoutDirectory | Out-Null
+        $makeAppxOutput = & $MakeAppxPath unpack /o /p $PackagePath /d $layoutDirectory 2>&1
         if ($LASTEXITCODE -ne 0) {
+            $makeAppxOutput | Out-String | Write-Host
             throw "makeappx unpack failed with exit code $LASTEXITCODE."
         }
 
@@ -184,8 +185,9 @@ function Invoke-ReleasePackageSigning {
             Remove-Item -LiteralPath (Join-Path $layoutDirectory $generatedName) -Force -ErrorAction SilentlyContinue
         }
         Remove-Item $PackagePath
-        & $MakeAppxPath pack /o /d $layoutDirectory /p $PackagePath | Out-Null
+        $makeAppxOutput = & $MakeAppxPath pack /o /d $layoutDirectory /p $PackagePath 2>&1
         if ($LASTEXITCODE -ne 0) {
+            $makeAppxOutput | Out-String | Write-Host
             throw "makeappx pack failed with exit code $LASTEXITCODE."
         }
 
