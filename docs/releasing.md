@@ -154,6 +154,11 @@ through GitHub's redirect from the repository's previous owner. The next manifes
 under `https://github.com/AppThrive-Ai/dns-guardian`. GitHub Pages is off for this repository,
 so no Pages site needs moving.
 
+Once pull request #507907 merges, replace the README's line saying the winget package is in
+review with the command `winget install AppThrive.DnsGuardian`, and move it to the top of the
+README's `Install` section. Until then the README gives no winget command, because it would
+not work.
+
 ## Upgrading
 
 Installing a newer package over an older one keeps the app's data: `preferences.json`
