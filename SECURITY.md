@@ -5,9 +5,8 @@ elevated helper. Problems in that area are taken seriously.
 
 ## Supported versions
 
-DNS Guardian is pre-release. Only the latest build is supported: the newest test package
-from the `main` branch, or the newest tagged release once releases exist. Fixes are not
-back-ported to older builds.
+Only the latest build is supported: the newest release, or the newest test package from the
+`main` branch. Fixes are not back-ported to older builds.
 
 ## Reporting a vulnerability
 
