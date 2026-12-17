@@ -86,8 +86,9 @@ public partial class App : Application
         mainWindow.StartObserving();
 
         // A second launch (for example from the Start menu) is redirected here by Program.Main.
+        // A hidden window opens on Home; an open one comes forward on the page it shows.
         AppInstance.GetCurrent().Activated += (_, _) =>
-            mainWindow.DispatcherQueue.TryEnqueue(mainWindow.ShowAndBringToFront);
+            mainWindow.DispatcherQueue.TryEnqueue(mainWindow.ShowAndBringToFrontAfterRelaunch);
 
         // When Windows starts the app at sign-in, stay quietly in the tray. On startup the
         // app only observes; it never changes DNS because it launched (PRD section 26).

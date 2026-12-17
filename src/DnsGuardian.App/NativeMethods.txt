@@ -28,8 +28,13 @@ GetSystemMetrics
 SetMenuDefaultItem
 WM_SETTINGCHANGE
 GetDpiForWindow
-FindWindowEx
-WM_MOUSELEAVE
+WM_NCMOUSEMOVE
+HTNOWHERE
+CoWaitForMultipleObjects
+CreateEvent
+SetEvent
+CloseHandle
+AllowSetForegroundWindow
 NOTIFYICON_VERSION_4
 Shell_NotifyIconGetRect
 WM_MENUSELECT
