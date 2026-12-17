@@ -1,5 +1,7 @@
 # DNS Guardian for Windows
 
+Published by [AppThrive.AI LLC](https://appthrive.ai).
+
 DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
 ## Product promises
