@@ -592,17 +592,33 @@ public sealed partial class MainWindow : Window
         observationMonitor.ObserveNow(ObservationTrigger.Startup);
     }
 
-    /// <summary>Shows the window (it may be hidden in the tray) and brings it to the front.</summary>
+    /// <summary>Shows the window (it may be hidden in the tray), on Home, and brings it to the front.</summary>
     public void ShowAndBringToFront()
+    {
+        ShowAndBringToFront(isRelaunch: false);
+    }
+
+    /// <summary>
+    /// Brings the window forward because DNS Guardian was started again. A window that
+    /// was hidden opens on Home; one that is open or minimized keeps the page it shows.
+    /// </summary>
+    public void ShowAndBringToFrontAfterRelaunch()
+    {
+        ShowAndBringToFront(isRelaunch: true);
+    }
+
+    private void ShowAndBringToFront(bool isRelaunch)
     {
         if (isExiting)
         {
             return;
         }
 
-        // The tray icon and a notification open the window on Home, where the state is.
-        // A change in progress keeps its page, so that its result is not missed.
-        if (!isDnsChangeRunning)
+        // The tray icon and a notification open the window on Home, where the state is;
+        // so does a relaunch when the window was hidden. A relaunch of an open window
+        // keeps its page, and so does a change in progress, so that its result is not missed.
+        bool wasHidden = !AppWindow.IsVisible;
+        if (WindowOpeningPage.ShouldShowHome(isRelaunch, wasHidden, isDnsChangeRunning))
         {
             ShowPage(AppPage.Home);
         }
@@ -619,7 +635,11 @@ public sealed partial class MainWindow : Window
             ShowOneHomeCard();
         }
 
-        bool wasHidden = !AppWindow.IsVisible;
+        if (wasHidden)
+        {
+            TellWindowButtonsThePointerLeft();
+        }
+
         AppWindow.Show();
 
         // Fitted when it is shown: Home may have changed while the window was hidden.
@@ -629,8 +649,6 @@ public sealed partial class MainWindow : Window
         BringInFrontOfOtherWindows();
         if (wasHidden)
         {
-            TellWindowButtonsThePointerLeft();
-
             // A window that was out of sight comes back with a fresh check, so that what
             // it shows is what Windows holds now. Check again is no longer in the tray
             // menu for that reason. Not before the first check, which is already on its
@@ -820,33 +838,39 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Tells the title bar's buttons that the pointer is no longer on them, when the
-    /// window is hidden and when it is shown again.
+    /// Tells the title bar's buttons that the pointer is not on them, just before a
+    /// hidden window is shown again.
     /// </summary>
     /// <remarks>
     /// The window is hidden by a click on its Close button, so the pointer is on that
-    /// button when the window goes, and the button is never told that it left. Shown
-    /// again, it was still drawn as under the pointer, red with a white X, until the
-    /// pointer next passed over one of the three buttons (acceptance runs on builds
-    /// 0.1.1092.0 and 0.1.1099.0). The buttons are drawn by a child window of this
-    /// window that Windows creates, of the class named below; build 0.1.1099.0 told
-    /// the window itself and asked for its frame to be redrawn, which changed nothing.
-    /// This sets nothing on the title bar: its theme is left alone, as it must be
-    /// while a contrast theme is switched (issue 27). When the child window is not
-    /// found, nothing is done.
+    /// button when the window goes. Shown again, the button was still drawn as under
+    /// the pointer, red with a white X, until the pointer next passed over the title bar.
+    /// This is microsoft-ui-xaml issue 12232 (open, no reply from Microsoft): a TitleBar
+    /// with ExtendsContentIntoTitleBar whose window is hidden by a click on Close. Posting
+    /// WM_MOUSELEAVE to the child window of class ReunionWindowingCaptionControls, and
+    /// WM_NCMOUSELEAVE and WM_POINTERLEAVE, changed nothing (builds 0.1.1099.0 to
+    /// 0.9.5003.0). The workaround in that issue works: a non-client mouse move with the
+    /// hit-test code HTNOWHERE, sent to the top-level window with the pointer's screen
+    /// position, so the caption controls re-read where the pointer is. It is sent before
+    /// the window is shown, because afterwards the red button is already drawn. It sets
+    /// nothing on the title bar: its theme is left alone, as it must be while a contrast
+    /// theme is switched (issue 27).
     /// </remarks>
     private void TellWindowButtonsThePointerLeft()
     {
         global::Windows.Win32.Foundation.HWND windowHandle = new(WinRT.Interop.WindowNative.GetWindowHandle(this));
-        global::Windows.Win32.Foundation.HWND windowButtons = global::Windows.Win32.PInvoke.FindWindowEx(
-            windowHandle,
-            default,
-            "ReunionWindowingCaptionControls",
-            null);
-        if (!windowButtons.IsNull)
+        if (!global::Windows.Win32.PInvoke.GetCursorPos(out System.Drawing.Point pointerPosition))
         {
-            global::Windows.Win32.PInvoke.PostMessage(windowButtons, global::Windows.Win32.PInvoke.WM_MOUSELEAVE, 0, 0);
+            return;
         }
+
+        // The message carries the screen position in its low and high words.
+        nint screenPosition = (pointerPosition.Y << 16) | (pointerPosition.X & 0xFFFF);
+        global::Windows.Win32.PInvoke.SendMessage(
+            windowHandle,
+            global::Windows.Win32.PInvoke.WM_NCMOUSEMOVE,
+            (nuint)global::Windows.Win32.PInvoke.HTNOWHERE,
+            screenPosition);
     }
 
     /// <summary>
@@ -1477,7 +1501,6 @@ public sealed partial class MainWindow : Window
 
         // The close button sends DNS Guardian to the tray instead of ending it.
         closingArguments.Cancel = true;
-        TellWindowButtonsThePointerLeft();
         sender.Hide();
 
         // Said once, the first time this happens, so that nobody is left with a

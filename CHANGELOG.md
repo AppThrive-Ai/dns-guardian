@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Starting DNS Guardian again brings the open window forward on the page it shows.** Before, it always jumped to Home. A window hidden in the tray still opens on Home with a fresh read; a minimized one is restored on the same page; while a DNS change runs the window keeps the change's page. The tray icon and notifications still open Home, and a start at sign-in stays quiet. The new copy now hands over as Microsoft's single-instance sample does and lets the running copy take the foreground. Two icons in the tray are two differently signed packages, not two copies of one (`docs/troubleshooting.md`).
+- **The Close button is no longer red after the window is closed with the X and opened again.** It is a Windows App SDK fault (microsoft-ui-xaml issue 12232). DNS Guardian now sends the title bar a mouse move with no part under it, with the pointer's position, just before it shows a hidden window. On a real PC 10 of 10 reopenings were neutral; the earlier attempt (a pointer-left message to the buttons) did nothing.
 - **The repository moved to the AppThrive-Ai organization.** It is now `AppThrive-Ai/dns-guardian`: the About links, `SECURITY.md`, the store and release docs, and the release signing subject name the new address. GitHub redirects the old one.
 - **0.9.5003.0 is a public release, and the README says how to install it.** The GitHub release `v0.9.0` is no longer marked as a pre-release or called a preview (decision 175); its package is unchanged. The release workflow still creates a draft, but no longer marks later releases that way. The README's new `Install` section points to the Releases page, shows how to check that the package is signed by APPTHRIVE.AI LLC, and says to uninstall an earlier test package first.
 
