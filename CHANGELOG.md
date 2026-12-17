@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **The repository moved to the AppThrive-Ai organization.** It is now `AppThrive-Ai/dns-guardian`: the About links, `SECURITY.md`, the store and release docs, and the release signing subject name the new address. GitHub redirects the old one.
+- **0.9.5003.0 is a public release, and the README says how to install it.** The GitHub release `v0.9.0` is no longer marked as a pre-release or called a preview (decision 175); its package is unchanged. The release workflow still creates a draft, but no longer marks later releases that way. The README's new `Install` section points to the Releases page, shows how to check that the package is signed by APPTHRIVE.AI LLC, and says to uninstall an earlier test package first.
 
 ## 0.9 - 2026-12-15
 

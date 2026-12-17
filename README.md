@@ -4,6 +4,23 @@ Published by [AppThrive.AI LLC](https://appthrive.ai).
 
 DNS Guardian is an independent, open-source Windows utility that tells users who answers their DNS lookups and whether Windows is set to encrypt them, and changes that setting on request, without inserting itself into their network traffic.
 
+## Install
+
+Download the signed package, `DnsGuardian_<version>_x64.msix`, from the [Releases page](https://github.com/AppThrive-Ai/dns-guardian/releases) and open it. DNS Guardian runs on Windows 11 only (Windows version 10.0.22000.0 or later).
+
+The package is signed by APPTHRIVE.AI LLC through Azure Artifact Signing. To check the file you downloaded, run this in PowerShell in the folder that holds it:
+
+```powershell
+Get-AuthenticodeSignature .\DnsGuardian_*_x64.msix |
+    Format-List Path, Status, @{ Label = 'Signer'; Expression = { $_.SignerCertificate.Subject } }
+```
+
+`Status` must be `Valid`, and `Signer` must be `CN=APPTHRIVE.AI LLC, O=APPTHRIVE.AI LLC, L=Austin, S=Texas, C=US`. Each release also lists the package's SHA-256, in its notes and in a `.sha256` file beside the package; `(Get-FileHash .\DnsGuardian_*_x64.msix).Hash` shows the SHA-256 of the file you downloaded.
+
+If you installed an earlier test package of DNS Guardian, uninstall it first. It has a different publisher, so Windows would keep it installed beside the release instead of replacing it.
+
+A winget package, `AppThrive.DnsGuardian`, is in review. It cannot be installed with winget yet.
+
 ## Product promises
 
 - No account.
