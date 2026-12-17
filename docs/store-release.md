@@ -143,7 +143,7 @@ Owner actions unless marked otherwise.
 - [ ] Reserve the app name in Partner Center. Copy the assigned identity name, publisher
       and publisher display name into the manifest for Store builds. Engineering: make this
       a build parameter, so the test identity stays the default. The same script passes
-      `-p:DnsGuardianStoreBuild=true` (off by default), which removes the "Preview" subtitle
+      `-p:DnsGuardianPublicPackage=true` (off by default; `-Release` of `build/New-TestPackage.ps1` already sets it), which removes the "Preview" subtitle
       from the title bar (policy 10.1.2); test builds keep it.
 - [ ] Signing. The Store signs the submitted package. Releases outside the Store are signed
       through Azure Artifact Signing as APPTHRIVE.AI LLC (`docs/releasing.md`, "Release

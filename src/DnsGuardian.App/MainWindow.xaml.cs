@@ -278,9 +278,10 @@ public sealed partial class MainWindow : Window
             pathImageIcons[stateIconName + StateLineIconImage] = [CreateStateIcon(stateIconName, StateLineIconImage)];
         }
 
-#if DNSGUARDIAN_STORE_BUILD
-        // A Store listing must not look unfinished (Store policy 10.1.2), so a Store build
-        // (build property DnsGuardianStoreBuild) shows the name alone. Test builds keep "Preview".
+#if DNSGUARDIAN_PUBLIC_PACKAGE
+        // A package for the public, via winget or the Store, must not look unfinished (Store policy
+        // 10.1.2), so it shows the name alone (build property DnsGuardianPublicPackage, off by default).
+        // Test packages and developer builds keep "Preview".
         AppTitleBar.Subtitle = string.Empty;
 #endif
 
