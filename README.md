@@ -6,7 +6,7 @@ DNS Guardian is an independent, open-source Windows utility that tells users who
 
 ## Install
 
-Download the signed package, `DnsGuardian_<version>_x64.msix`, from the [Releases page](https://github.com/AppThrive-Ai/dns-guardian/releases) and open it. DNS Guardian runs on Windows 11 only (Windows version 10.0.22000.0 or later).
+Download the signed package, `DnsGuardian_<version>_x64.msix`, from the [Releases page](https://github.com/AppThrive-Ai/dns-guardian/releases) and open it. DNS Guardian runs on Windows 11 only (Windows version 10.0.22000.0 or later). The installer says the app "uses all system resources". That is Windows' wording for any desktop app. DNS Guardian runs without administrator rights and asks for approval before changing a DNS setting.
 
 The package is signed by APPTHRIVE.AI LLC through Azure Artifact Signing. To check the file you downloaded, run this in PowerShell in the folder that holds it:
 
