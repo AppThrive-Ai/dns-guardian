@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The release workflow runs its test and package jobs at the same time.** Before, the package waited for the tests, so a release took about 3 minutes longer. Signing still waits for both, so a failed test still means no signed package. Neither the test nor the package job has access to the signing environment.
+- **Pull request runs restore the NuGet cache but no longer save it.** Only a run on `main` saves it, and only when its restore was not an exact hit. Before, every pull request run that changed a package saved a cache, which took about 1.5 to 2 minutes and pushed the repository toward GitHub's 10 GB cache limit.
+
 ## 0.9.1 - 2026-12-17
 
 - **Release packages show "DNS Guardian" alone in the title bar.** Before, every release still showed "Preview" after the name (decision 175 (c)). The build property is renamed `DnsGuardianPublicPackage` (was `DnsGuardianStoreBuild`); `build/New-TestPackage.ps1 -Release` now sets it, and fails a release build whose app assembly lacks the marker. Test packages and developer builds keep "Preview"; screenshot builds keep "Simulated". The published 0.9.5003.0 package is not rebuilt (decision 176).

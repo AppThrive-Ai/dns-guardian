@@ -72,6 +72,10 @@ everything under `docs`, and `LICENSE`. Two things keep them from starting one.
 - `[skip ci]` in the commit message, for a documents-only commit on such a pull request.
   Use it only when every file of the commit is in the list above.
 
+Both jobs restore the NuGet package cache on every run, but only a run on `main` saves it, and
+only when the restore was not an exact hit. A pull request therefore never adds a cache entry,
+which keeps the repository under GitHub's 10 GB limit for caches.
+
 A commit that starts no run has no package of its own; the package to use is the one from
 the newest run before it. A run can always be started by hand from the Actions page.
 `build/test-package/README.txt` is not counted as a document, because it ships inside the
