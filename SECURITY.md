@@ -13,7 +13,7 @@ back-ported to older builds.
 
 Report privately. Do not open a public issue for a security problem.
 
-1. Go to the repository `bogdano2/dns-guardian` on GitHub.
+1. Go to the repository `AppThrive-Ai/dns-guardian` on GitHub.
 2. Open the `Security` tab.
 3. Choose `Report a vulnerability`.
 
