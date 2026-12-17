@@ -1,8 +1,8 @@
 # Releasing
 
 How a build of DNS Guardian reaches a user, what a user gets when upgrading, and what is
-left after uninstalling. Steps that do not exist yet are marked **not done**. Nothing has been released publicly
-so far.
+left after uninstalling. Steps that do not exist yet are marked **not done**. The first public
+release is 0.9.5003.0, tag `v0.9.0`.
 
 ## What exists today
 
@@ -121,7 +121,7 @@ process:
    an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
    in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
    pinned package) and attaches the signed `.msix` itself and a `.sha256` file with its SHA-256 (no archive)
-   to a **draft** pre-release on GitHub. Release build numbers start at
+   to a **draft** release on GitHub. Release build numbers start at
    5000, so a later release installs over an earlier one. A release has another Publisher
    than a test or CI package, so it installs **beside** one, never over it: uninstall a test
    package (with its uninstall script) before installing a release. The draft's notes say so.
@@ -136,7 +136,8 @@ process:
 
 What that workflow does not do, and must not: hold a private key or a signing secret in the
 repository, or publish a package signed with the throwaway test certificate as if it were a
-release. It marks every release as a pre-release until the owner decides otherwise. The
+release. It does not mark a release as a pre-release or call it a preview: a published
+release is a public release, the same package winget offers (decision 175). The
 Microsoft Store signs its own copy of the package (`docs/store-release.md`); winget uses the
 package signed here.
 

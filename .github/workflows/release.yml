@@ -156,7 +156,7 @@ jobs:
           "$packageHash  $packageName" | Set-Content -Path $hashFile -Encoding ascii
 
           $notes = @(
-              "DNS Guardian $packageVersion, a preview.",
+              "DNS Guardian $packageVersion.",
               "",
               "The package is signed by APPTHRIVE.AI LLC through Azure Artifact Signing. Windows trusts it without installing any certificate.",
               "",
@@ -168,4 +168,7 @@ jobs:
           ) -join "`n"
           Set-Content -Path release-notes.md -Value $notes -Encoding utf8
 
-          gh release create $env:TAG_NAME $packageName $hashFile --draft --prerelease --title "DNS Guardian $packageVersion (preview)" --notes-file release-notes.md
+          # A draft, so nothing is public until the owner publishes it. Not a pre-release: a
+          # published release is a public release, the same package winget offers
+          # (docs/product-decisions.md, decision 175).
+          gh release create $env:TAG_NAME $packageName $hashFile --draft --title "DNS Guardian $packageVersion" --notes-file release-notes.md
