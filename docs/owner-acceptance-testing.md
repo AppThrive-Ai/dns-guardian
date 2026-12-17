@@ -368,6 +368,10 @@ Every step here is `Changes DNS`, on a guest, on its own Wi-Fi or Ethernet with 
 
 **END-5. Over an old build.** Only where a build from before the window was redesigned (Milestone 9 or earlier) was used: install this one over it. Expected: the app starts normally, the introduction is shown once, the notification choice is as it was, nothing in Windows changed, and files the old build left are ignored.
 
+**NAV-13. Starting DNS Guardian again.** `Display` With DNS Guardian running, start it again from the Start menu (or `shell:AppsFolder`). Expected: no second process and no second tray icon; the first copy's window comes to the front. (a) Hidden in the tray: it opens on Home, in front, and reads Windows again. (b) Open on Preferences, with another window in front of it: it comes to the front, still on Preferences. (c) Minimized on Preferences: it is restored, in front, on Preferences. (d) While a DNS change waits for the Windows prompt or runs: the window keeps the change's page. A left click on the tray icon and a selected notification open Home in each case, and a start by Windows at sign-in leaves the window hidden. Check also with a test build next to the release: they are two apps with two icons (`docs/troubleshooting.md`).
+
+**NAV-14. Close, then open again.** `Display` Close the window with its X, move the pointer away from the title bar, and start DNS Guardian from the Start menu. Expected: the Close button is neutral (not red), at once and 5 seconds later, 10 of 10 times, also after opening from the tray icon; it turns red only with the pointer on it. Build 0.9.5003.0 and earlier showed it red (microsoft-ui-xaml issue 12232).
+
 ## Where the earlier steps went
 
 | Earlier steps | Now |

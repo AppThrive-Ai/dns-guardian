@@ -1151,7 +1151,8 @@ section holds.
       (narrow replay of 2026-12-09). So this attempt does not work on the guests,
       and whether it does anything on a real PC is not known. Open: the owner's
       decision whether this is a matter of the guests or of pointer input sent by
-      the test harness.
+      the test harness. Answered in item 104: it is a platform fault (issue 12232),
+      and `WM_NCMOUSEMOVE` with `HTNOWHERE` mends it.
 
 38. **What the notification-area icon does when clicked** (owner, 2026-12-09; request 7
     of the design session). On the owner's PC a left click appeared to do nothing: the
@@ -2732,6 +2733,40 @@ section holds.
       curve. Stops, labels, the end mark and the state mark never move. Once, never
       looped, and not while "Asking Quad9…" shows. With Windows' animation effects off
       the drawing appears at once, as the rings are still then.
+
+104. **Starting DNS Guardian again brings the window forward where it is; the Close button after a hide (owner, 2026-12-17).**
+    The owner found that each start seemed to open a new copy. Within one package it
+    does not: the second start is handed to the running copy (`Program.cs`, an
+    `AppInstance` key) and ends after about 140 ms. What the owner saw were two
+    differently signed packages on one PC, a test build and a release; Windows treats
+    each as its own app, with its own Start entry, tray icon and start at sign-in. One
+    copy across differently signed packages is out of scope.
+    - **Which page.** Hidden in the tray: Home, in front, with a fresh read, as before.
+      Open on any page: brought to the front on the same page (before, it jumped to
+      Home). Minimized: restored on the same page, in front. While a DNS change is
+      running the window keeps the change's page in every case. The tray icon and a
+      notification still open Home (decision 38), and a start at sign-in stays quiet.
+      The rule is `WindowOpeningPage` (Core), which a test owns. A relaunch keeping the
+      page was behavior that came from code, not from a recorded decision.
+    - **How the start is handed over.** As Microsoft's single-instance sample does: the
+      redirect runs on another thread, the new process waits for it with
+      `CoWaitForMultipleObjects`, lets the running copy take the foreground
+      (`AllowSetForegroundWindow`) before redirecting, and calls `SetForegroundWindow`
+      on the running copy's visible main window after. No mutex: the app carries the
+      Windows App SDK inside its package, so the `AppInstance` key is enough.
+    - **Answer to the open question of item 37.** The red Close button after closing
+      with the X and opening again is a platform fault, not the test harness:
+      microsoft-ui-xaml issue 12232 (open, no reply from Microsoft), the same trigger
+      as here. The pointer's leaving was told to `ReunionWindowingCaptionControls`
+      (item 37) with no effect on a real PC either. What works is the issue's
+      workaround: `WM_NCMOUSEMOVE` with `HTNOWHERE` and the pointer's screen position,
+      sent to the top-level window just before a hidden window is shown. Nothing is sent
+      when the window is hidden. The faded title of issue 12359 was not seen and is not
+      handled here.
+    - **Seen on a real PC** (2026-12-17, with a loose test registration of this
+      change): close with the X, start from Start with the pointer away, 10 of 10 with
+      the Close button neutral at 0.2, 1 and 3 seconds, and red (454 red pixels) only
+      with the pointer on it before the click.
 
 ### Wording from the mock-ups
 

@@ -154,3 +154,17 @@ entry for each server address the provider had, under
 They are not in use, because those servers are no longer set, and Windows Settings does not
 show them. DNS Guardian leaves them (decision 73). An entry would only matter if the same
 server address were set again, and it would then turn encryption on for it.
+
+## Two DNS Guardian icons in the notification area
+
+DNS Guardian runs once for each installed package. Starting the same package again does not
+open a second copy: the new start hands over to the running one, which comes to the front on
+the page it shows and ends the new start within a moment.
+
+Two icons mean two packages. Windows treats a package signed by someone else, such as a
+test build next to the release, as a separate app, with its own Start entry, tray icon,
+start at sign-in, History and preferences. Open Settings > Apps > Installed apps, search for
+`DNS Guardian`, and uninstall the one you do not want; its own History and preferences go
+with it. A winget upgrade replaces only a copy of the same package, never a test build.
+Both copies share one saved snapshot of the previous DNS settings under ProgramData, so
+`Restore previous settings` in either refers to the latest change made from either.
