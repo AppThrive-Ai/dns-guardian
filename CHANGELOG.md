@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The repository moved to the AppThrive-Ai organization.** It is now `AppThrive-Ai/dns-guardian`: the About links, `SECURITY.md`, the store and release docs, and the release signing subject name the new address. GitHub redirects the old one.
+
 ## 0.9 - 2026-12-15
 
 ### After Milestone 9

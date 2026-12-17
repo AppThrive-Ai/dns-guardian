@@ -95,7 +95,7 @@ and winget accept it as published by `APPTHRIVE.AI LLC` with no certificate to i
   folder that holds anything beyond the package and `BUILD-INFO.txt`,
   and unpacks its tools in a new folder outside it.
 - **Set-up in Azure and GitHub (done once).** One user-assigned managed identity with a
-  federated credential for subject `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids, not names), and the
+  federated credential for subject `repo:AppThrive-Ai@181668500/dns-guardian@1485165199:environment:release` (this repository's tokens use GitHub's immutable owner and repository ids, not names), and the
   role `Artifact Signing Certificate Profile Signer` assigned to it at the scope of the
   profile `livetech-public` only. In GitHub: the environment `release`, with deployment
   limited to the tag pattern `v*`, and the repository variables `AZURE_CLIENT_ID`
@@ -143,6 +143,15 @@ package signed here.
 **Reproducible builds.** The .NET SDK is pinned in `global.json` and package versions in
 `Directory.Packages.props`, and there is one packaging script for developers and CI.
 Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
+
+## Winget
+
+The repository is `AppThrive-Ai/dns-guardian`. The winget manifest for 0.9.5003.0 is
+microsoft/winget-pkgs pull request #507907; it stays as it is, and its addresses keep working
+through GitHub's redirect from the repository's previous owner. The next manifest version's
+`InstallerUrl`, `PackageUrl`, `LicenseUrl` and `PrivacyUrl` use the organization's addresses
+under `https://github.com/AppThrive-Ai/dns-guardian`. GitHub Pages is off for this repository,
+so no Pages site needs moving.
 
 ## Upgrading
 
@@ -218,7 +227,7 @@ Done as far as it can be without a person at the PC:
   deferred finding, that another program could cover the helper's confirmation window
   (decision 69), was closed by removing that window (decision 80).
 - Privacy review (`docs/privacy.md`, "Privacy review").
-- The repository `bogdano2/dns-guardian` is public (the license was chosen on 2026-12-08), and private vulnerability reporting is on
+- The repository `AppThrive-Ai/dns-guardian` is public (the license was chosen on 2026-12-08), and private vulnerability reporting is on
   (repository Settings, Security), as `SECURITY.md` tells people. The history was read first for
   secrets, keys, tokens and personal details, across every branch and pull request ref, and none
   was found. GitHub releases of this repository are the public, version-specific HTTPS download

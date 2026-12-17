@@ -55,6 +55,17 @@ public sealed class PublishedAddressesTests
     }
 
     [Fact]
+    public void EveryAddressTheAppShips_IsInTheAppThriveOrganizationsRepository()
+    {
+        Assert.All(
+            PublishedAddresses.All,
+            publishedAddress => Assert.StartsWith(
+                "https://github.com/AppThrive-Ai/dns-guardian",
+                publishedAddress.Address,
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void EveryAddressTheAppShips_IsAnHttpsLink()
     {
         Assert.Empty(PublishedAddresses.FindNotPublished(PublishedAddresses.All));

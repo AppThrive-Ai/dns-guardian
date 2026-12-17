@@ -28,16 +28,16 @@ public sealed record PublishedAddress(string Name, string Address);
 public static class PublishedAddresses
 {
     /// <summary>The privacy policy. The Store requires one for a desktop app.</summary>
-    public static string PrivacyPolicy { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/privacy-policy.md";
+    public static string PrivacyPolicy { get; } = "https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md";
 
     /// <summary>The terms of use.</summary>
-    public static string TermsOfUse { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/docs/terms-of-use.md";
+    public static string TermsOfUse { get; } = "https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/terms-of-use.md";
 
     /// <summary>The license agreement: the repository's LICENSE file, GPL-3.0-only.</summary>
-    public static string LicenseAgreement { get; } = "https://github.com/bogdano2/dns-guardian/blob/main/LICENSE";
+    public static string LicenseAgreement { get; } = "https://github.com/AppThrive-Ai/dns-guardian/blob/main/LICENSE";
 
     /// <summary>The source code: the public repository's page.</summary>
-    public static string SourceCode { get; } = "https://github.com/bogdano2/dns-guardian";
+    public static string SourceCode { get; } = "https://github.com/AppThrive-Ai/dns-guardian";
 
     /// <summary>What the About block says in place of the four names while none has an address.</summary>
     public const string NoneIsPublishedSentence = "Privacy policy, Terms of use, License agreement and Source code: not published yet.";

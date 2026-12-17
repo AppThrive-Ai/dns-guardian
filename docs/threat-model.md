@@ -281,7 +281,7 @@ AppThrive.AI LLC.
 - **Who can sign.** Only a run of `.github/workflows/release.yml`, job `sign`, in the GitHub
   environment `release`, started by a `v*` tag. Azure issues that job a short-lived token
   because of one federated credential whose subject is
-  `repo:bogdano2@22117287/dns-guardian@1485165199:environment:release` (GitHub's immutable owner and repository ids, so a later owner of the account or repository name gets no token); a run from any other branch, tag,
+  `repo:AppThrive-Ai@181668500/dns-guardian@1485165199:environment:release` (GitHub's immutable owner and repository ids, so a later owner of the account or repository name gets no token); a run from any other branch, tag,
   environment or repository gets no token. The token belongs to one user-assigned managed
   identity that holds `Artifact Signing Certificate Profile Signer` on the certificate profile
   `livetech-public` only. No key or secret exists in the repository or on a developer PC; the
