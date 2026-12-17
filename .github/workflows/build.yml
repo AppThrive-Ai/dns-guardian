@@ -65,8 +65,11 @@ jobs:
       # earlier cache is used as the starting point (restore-keys), so only what is new is
       # downloaded. Packages are kept by name and version, and the versions are pinned in
       # Directory.Packages.props, so an older cache can add packages but never substitute one.
-      - name: Cache NuGet packages
-        uses: actions/cache@v5
+      # Only a run on main saves a cache (the step at the end of this job). Saving on every
+      # pull request cost 85 s per run and filled the repository's 10 GB cache limit.
+      - name: Restore NuGet packages
+        id: nuget-cache
+        uses: actions/cache/restore@v5
         with:
           path: ~/.nuget/packages
           key: nuget-build-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
@@ -100,6 +103,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      # Saves the packages only from main, and only when the restore above was not an exact
+      # hit, so a run on main adds a cache when the packages changed and nothing otherwise.
+      # Runs after a successful test only: a failed run saves nothing.
+      - name: Save NuGet packages
+        if: github.ref == 'refs/heads/main' && steps.nuget-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-build-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
+
   # A pull request from a fork is unreviewed code. It is built and tested, but it never
   # produces an "installable test package" that could be mistaken for a trusted one.
   package:
@@ -126,8 +139,9 @@ jobs:
 
       # A cache of its own: publishing needs packages the build job does not (the native
       # compiler for the helper, the runtime packs), and does not need the test packages.
-      - name: Cache NuGet packages
-        uses: actions/cache@v5
+      - name: Restore NuGet packages
+        id: nuget-cache
+        uses: actions/cache/restore@v5
         with:
           path: ~/.nuget/packages
           key: nuget-package-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
@@ -153,3 +167,12 @@ jobs:
           path: artifacts/test-package
           if-no-files-found: error
           retention-days: 3
+
+      # As in the build job: only a run on main saves, and only when the restore was not an
+      # exact hit. Runs after a successful package only.
+      - name: Save NuGet packages
+        if: github.ref == 'refs/heads/main' && steps.nuget-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-package-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}

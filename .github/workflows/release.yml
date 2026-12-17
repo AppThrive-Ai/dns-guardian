@@ -10,12 +10,15 @@ name: Draft a signed release
 # and sign anything as the publisher:
 #   test    - builds and runs the tests. No environment, no access to Azure.
 #   package - builds the package with the release Publisher, unsigned, and hands it over as an
-#             artifact. No environment, no access to Azure.
-#   sign    - runs in the GitHub environment "release", which is limited to v* tags. It builds
-#             nothing: it downloads the artifact, gets signtool from a pinned package, logs in
-#             to Azure with a short-lived OIDC token (no stored secret) as a managed identity
-#             that may sign with the one certificate profile and nothing else, signs the five
-#             programs and the package, and checks all six signatures.
+#             artifact. No environment, no access to Azure. It runs at the same time as
+#             test, not after it: a package may be built although a test fails, and sign
+#             below still waits for both, so no failed release is signed.
+#   sign    - runs in the GitHub environment "release", which is limited to v* tags. It needs
+#             test and package, and builds nothing: it downloads the artifact, gets signtool
+#             from a pinned package, logs in to Azure with a short-lived OIDC token (no stored
+#             secret) as a managed identity that may sign with the one certificate profile and
+#             nothing else, signs the five programs and the package, and checks all six
+#             signatures.
 # What the unsigned package contains is what gets signed, so the build job's code is still
 # trusted for what it ships, never for who may sign it.
 # The repository variables AZURE_CLIENT_ID and AZURE_TENANT_ID are
@@ -64,7 +67,6 @@ jobs:
         run: dotnet test --solution DnsGuardian.slnx --configuration Release --no-build -p:Platform=x64
 
   package:
-    needs: test
     runs-on: windows-2025
     timeout-minutes: 30
     env:
@@ -100,7 +102,7 @@ jobs:
           retention-days: 1
 
   sign:
-    needs: package
+    needs: [test, package]
     runs-on: windows-2025
     timeout-minutes: 30
     environment: release

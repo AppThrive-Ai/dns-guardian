@@ -116,9 +116,10 @@ process:
    `Directory.Build.props`, `build/New-TestPackage.ps1`, `build.yml` and `release.yml`.
    It is merged to `main` by the owner.
 4. A tag `v<version>` is made on that commit of `main`.
-5. The release workflow's job `test` builds and tests from the tag. Its job `package` builds
-   the unsigned package (`-Release -Stage Build`) with no access to Azure and hands it over as
-   an artifact. Its job `sign`, in the GitHub environment `release`, builds nothing: it logs
+5. The release workflow's job `test` builds and tests from the tag, and its job `package` builds
+   the unsigned package (`-Release -Stage Build`) at the same time, with no access to Azure, and
+   hands it over as an artifact. The job `sign` starts only when both have succeeded. It runs in
+   the GitHub environment `release` and builds nothing: it logs
    in to Azure by OIDC, signs that package (`-Release -Stage Sign`, with signtool from a
    pinned package) and attaches the signed `.msix` itself and a `.sha256` file with its SHA-256 (no archive)
    to a **draft** release on GitHub. Release build numbers start at
