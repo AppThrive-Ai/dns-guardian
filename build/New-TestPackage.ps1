@@ -270,6 +270,10 @@ try {
         '-p:UapAppxPackageBuildMode=SideloadOnly',
         "-p:AppxPackageDir=$buildOutputDirectory\",
         '--nologo')
+    if ($Release) {
+        # A release package is for the public (winget, the Store): the title bar shows the name alone.
+        $publishArguments += '-p:DnsGuardianPublicPackage=true'
+    }
     if ($nativeHelperPath) {
         $publishArguments += "-p:DnsGuardianNativeHelperPath=$nativeHelperPath"
     }
@@ -311,7 +315,10 @@ try {
     $assemblyBytes = New-Object System.IO.MemoryStream
     $assemblyStream.CopyTo($assemblyBytes)
     $assemblyStream.Dispose()
-    $containsScreenshotStates = [System.Text.Encoding]::ASCII.GetString($assemblyBytes.ToArray()).Contains('ScreenshotStates')
+    $assemblyText = [System.Text.Encoding]::ASCII.GetString($assemblyBytes.ToArray())
+    $containsScreenshotStates = $assemblyText.Contains('ScreenshotStates')
+    # The AssemblyMetadata key the project adds under DnsGuardianPublicPackage; ASCII, as its blob is UTF-8.
+    $isMarkedPublicPackage = $assemblyText.Contains('DnsGuardianPublicPackage')
 }
 finally {
     $packageArchive.Dispose()
@@ -329,6 +336,10 @@ if ($isBuiltByCi -and $env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
 if ($containsScreenshotStates -and $BuildNumber -ge 1000) {
     Remove-Item $packagePath
     throw "A local build with ScreenshotStates must have a build number below 1000 (this one: $BuildNumber), so that every CI package installs over it."
+}
+if ($Release -and -not $isMarkedPublicPackage) {
+    Remove-Item $packagePath
+    throw 'This release package is not marked as a public package, so its title bar would show "Preview". Check that -p:DnsGuardianPublicPackage=true reached the build.'
 }
 if ($containsScreenshotStates) {
     Write-Warning 'This package contains ScreenshotStates and can show simulated states. It is for taking screenshots on this PC only. Do not give it to anyone.'

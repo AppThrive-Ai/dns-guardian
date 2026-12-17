@@ -38,14 +38,23 @@
     -->
     <DefineConstants Condition="'$(DNSGUARDIAN_SCREENSHOT_STATES)' == 'true'">$(DefineConstants);DNSGUARDIAN_SCREENSHOT_STATES</DefineConstants>
     <!--
-      Off by default, so test builds keep the "Preview" subtitle in the title bar. The Store
-      package script turns it on (-p:DnsGuardianStoreBuild=true), because Store policy 10.1.2
-      asks for a finished-looking product.
+      A package for the public, through winget or the Store: the title bar shows the name
+      alone. Off by default, so a build that misses it shows "Preview". build/New-TestPackage.ps1
+      turns it on for -Release (-p:DnsGuardianPublicPackage=true) and fails a release build
+      whose assembly lacks the marker below.
     -->
-    <DefineConstants Condition="'$(DnsGuardianStoreBuild)' == 'true'">$(DefineConstants);DNSGUARDIAN_STORE_BUILD</DefineConstants>
+    <DefineConstants Condition="'$(DnsGuardianPublicPackage)' == 'true'">$(DefineConstants);DNSGUARDIAN_PUBLIC_PACKAGE</DefineConstants>
     <!-- Required by the CsWin32-generated P/Invoke declarations used for the tray icon. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(DnsGuardianPublicPackage)' == 'true'">
+    <!-- Read back by build/New-TestPackage.ps1 from the built assembly, to prove the switch took effect. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DnsGuardianPublicPackage</_Parameter1>
+      <_Parameter2>true</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
   <ItemGroup>
     <!--

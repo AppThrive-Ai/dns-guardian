@@ -519,7 +519,9 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
     router" and "DNS is not judged without a connection" are new wording. Approved by the
     owner on 2026-12-07. `DNS Not Secured` has other causes, with their own provider line
     (section 3).
-11. **`Preview` in the title bar:** decided 2026-12-07: keep until release.
+11. **`Preview` in the title bar:** decided 2026-12-07: keep until release. Release came
+    with decision 176 (2026-12-17): a package for the public (`-Release`, through winget or
+    the Store) shows `DNS Guardian` alone; test packages and developer builds keep `Preview`.
 
 Decided in the interview, for the record: evidence on the first screen in every state; no
 flyout; state line in the tray menu replaces `Open DNS Guardian`; `Check again` in the tray
@@ -1295,7 +1297,9 @@ section holds.
       bar; it stays in the window's title ("DNS Guardian - DNS Secured"), which the
       taskbar, Alt+Tab and a screen reader use. Checked on local build 0.1.717.0: the
       window's title keeps the state after the title bar's text is the name alone.
-    - `Preview` or `Simulated` stays as the subtitle.
+    - `Preview` or `Simulated` stays as the subtitle, except in a package for the public
+      (build property `DnsGuardianPublicPackage`, set by `-Release`), which shows the name
+      alone (decision 176). `Simulated` is never removed.
     - Back is the title bar control's own back button: shown on a page, hidden on
       Home, named "Back to Home" or "Back to Details" with the tooltip "… (Alt+Left)".
       The page's own Back button is gone. Alt+Left works as before. The mouse's back
