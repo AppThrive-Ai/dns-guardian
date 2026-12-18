@@ -33,6 +33,16 @@ Developer Mode must be on (Windows Settings > System > For developers).
 Then start DNS Guardian from the Start menu. Start it from the Start menu rather than from
 an elevated terminal, so that it runs without administrator rights as designed.
 
+## Build the Microsoft Store upload package
+
+    pwsh ./build/New-StorePackage.ps1 -IdentityName <reserved name> -Publisher <reserved publisher> -BuildNumber <n>
+
+Run it from an elevated PowerShell. It checks the published addresses, builds the unsigned x64
+package (version `1.0.<n>.0`, no "Preview" in the title bar), runs the Windows App
+Certification Kit on it and records the result in `docs/store-release.md`. The identity
+values come from the Partner Center reservation; without them the package keeps the test
+identity, which Partner Center refuses. `docs/store-release.md` has the details.
+
 ## Build an installable test package
 
     pwsh ./build/New-TestPackage.ps1 -BuildNumber 1
