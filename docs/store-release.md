@@ -140,7 +140,7 @@ Owner actions unless marked otherwise.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
-- [ ] Listing text (draft below) and support contact: the repository's issues page. The
+- [ ] Listing text (`docs/store/listing.md`) and support contact: the repository's issues page. The
       listing names Quad9 in its first sentence (policy 10.2.4) and says the app starts
       with Windows (policy 10.2.8).
 - [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
@@ -152,46 +152,10 @@ Owner actions unless marked otherwise.
       PCs `Use Quad9` was seen to work once in each case (acceptance run on build 0.1.1150.0,
       2026-12-12); nothing else was looked at (`docs/threat-model.md`).
 
-### Draft listing text
+### Listing text
 
-Short description:
-
-> See who answers your PC's DNS lookups and whether they are encrypted. Set Quad9 with one button, and undo it.
-
-Description:
-
-> DNS Guardian sets up and checks Quad9, a separate non-profit DNS service, for you: it shows,
-> in plain words, whether Windows is set up to encrypt your DNS lookups and which provider
-> answers them, and with one button it sets Quad9. It shows one of six states: DNS Secured, DNS
-> Partly Secured, DNS Not Secured, No Internet, DNS via VPN, or DNS via Rule.
->
-> If your DNS is not secured, one button sets Quad9 with encryption
-> required. DNS Guardian is not connected with Quad9. Your previous settings are saved first. If Windows loses Internet access right
-> after the change, DNS Guardian puts them back by itself. You can put them back yourself,
-> or go back to automatic DNS. DNS Guardian sets Quad9 only; if you set another provider in Windows Settings, it
-> still tells you whether your DNS is secured.
->
-> DNS Guardian uses the encrypted DNS (DNS over HTTPS) built into Windows 11. It is not a VPN, a proxy or a
-> filter, and your lookups never pass through it. It has no account, no ads and no
-> telemetry. It makes no network connection of its own. Windows makes a test lookup for it
-> right after you set Quad9, when it starts, after a network change, and when you choose
-> Check again.
->
-> It never changes your settings without being asked. It tells you when they change, and
-> it never applies a setting again by itself. On guest Wi-Fi that needs sign-in, required
-> encryption can stop the sign-in page from opening; `Use Windows Defaults` is there for
-> that. On a PC that shows signs of a VPN or an organization it asks before setting Quad9.
->
-> Changing DNS settings needs administrator approval; Windows asks you each time.
-> Settings you apply stay in place after the app is closed or uninstalled. A small file with
-> your earlier settings also stays in `C:\ProgramData\AppThrive DNS Guardian` after uninstalling;
-> an administrator can delete that folder.
->
-> DNS Guardian starts with Windows, from its first start, and waits in the notification
-> area. It only observes there; it changes nothing and asks for nothing. You can turn that
-> off under Preferences, or in Windows Settings > Apps > Startup.
->
-> Free and open source.
+The text for every field of the listing, the screenshot captions and the age rating
+answers are in `docs/store/listing.md`.
 
 ### Still unknown
 

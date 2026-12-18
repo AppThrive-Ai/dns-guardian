@@ -62,7 +62,9 @@ own. The privacy statement lists every file it writes and every lookup it causes
   for any part of its functionality is not accepted. Changing the DNS setting (the five buttons above) is an optional
   part of an app that is useful without it, each prompt follows a click, and nothing
   auto-elevates.
-  Whether that is acceptable is the question in `partner-center-question.md`.
+  The question in `partner-center-question.md` was not sent (the owner's choice of
+  2026-12-17): the submission itself tests whether this is accepted, so the notes above
+  explain the helper plainly.
 - **Not tested yet:** a Store-signed package (all tests used a sideloaded, test-signed
   one); Windows in S mode. For a standard user who types an administrator's password, and
   with Administrator Protection on, `Use Quad9` was seen to work once each on test PCs
