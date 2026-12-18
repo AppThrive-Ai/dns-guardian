@@ -83,16 +83,13 @@ both with the values Partner Center assigns.
 Microsoft's guidance says apps that require elevation are not accepted in the Store, while
 apps in the Store do start an elevated process on demand. DNS Guardian works without
 elevation for everything except changing DNS. This needs an answer from Microsoft before
-submission. The owner sends it. The text to send is `docs/store/partner-center-question.md`,
-the only draft; this section keeps the record of it.
+The draft is `docs/store/partner-center-question.md`, the only copy. It was not sent: the
+owner chose not to ask Microsoft on 2026-12-17, and the Store submission is the test of the
+administrator helper instead. No answer exists.
 
-**Record (fill in when sent and answered):**
-
-- Sent: not yet. Sent by: the owner. Date and channel: to fill in.
-- Microsoft's answer: not received. Quote it here with its date and where it came from.
-- Forum advice, not policy: a Microsoft staff member on Microsoft Q&A (July 2026) suggested
-  asking reportapp@microsoft.com for pre-approval of `allowElevation`. Whether to send there
-  as well is the owner's decision.
+- A Microsoft staff member on Microsoft Q&A (July 2026) suggested asking
+  reportapp@microsoft.com for pre-approval of `allowElevation`. This is forum advice, not
+  policy, and it was not acted on.
 
 If the answer to the first question is no, the options are in `docs/feasibility-report.md`.
 That would change how the product is distributed and is a decision for the owner.
@@ -101,7 +98,7 @@ That would change how the product is distributed and is a decision for the owner
 
 Owner actions unless marked otherwise.
 
-- [ ] Send the question above and record the answer in this file.
+- [ ] Not sent by the owner's choice on 2026-12-17; the Store submission tests the helper.
 - [ ] Reserve the app name in Partner Center. Copy the assigned identity name, publisher
       and publisher display name into the manifest for Store builds. Engineering: make this
       a build parameter, so the test identity stays the default. The same script passes
