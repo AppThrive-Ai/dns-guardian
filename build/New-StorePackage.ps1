@@ -25,8 +25,8 @@
     is the test identity.
 
 .PARAMETER PublisherDisplayName
-    Must equal the publisher name of the Partner Center account. Chosen by the owner:
-    AppThrive.AI.
+    Must equal the publisher name of the Partner Center account, letter for letter. That
+    account was registered as AppThrive.Ai, and the owner chose to keep it (2026-12-17).
 
 .PARAMETER MajorVersion
     First part of the package version. Microsoft requires 1 or more. The fourth part is 0.
@@ -50,7 +50,7 @@ param(
     [string] $Publisher = 'CN=DNS Guardian Test Signing',
 
     [ValidateNotNullOrEmpty()]
-    [string] $PublisherDisplayName = 'AppThrive.AI',
+    [string] $PublisherDisplayName = 'AppThrive.Ai',
 
     [ValidateRange(1, 65535)]
     [int] $MajorVersion = 1,

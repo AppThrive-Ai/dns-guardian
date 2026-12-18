@@ -95,7 +95,7 @@ param(
 
     [string] $StorePublisher = 'CN=DNS Guardian Test Signing',
 
-    [string] $StorePublisherDisplayName = 'AppThrive.AI',
+    [string] $StorePublisherDisplayName = 'AppThrive.Ai',
 
     [ValidateRange(1, 65535)]
     [int] $StoreMajorVersion = 1,
