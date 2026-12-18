@@ -83,54 +83,13 @@ both with the values Partner Center assigns.
 Microsoft's guidance says apps that require elevation are not accepted in the Store, while
 apps in the Store do start an elevated process on demand. DNS Guardian works without
 elevation for everything except changing DNS. This needs an answer from Microsoft before
-submission. The owner sends it; a draft follows.
+The draft is `docs/store/partner-center-question.md`, the only copy. It was not sent: the
+owner chose not to ask Microsoft on 2026-12-17, and the Store submission is the test of the
+administrator helper instead. No answer exists.
 
-> **Subject: Pre-submission question: packaged desktop app that starts an elevated helper only on user request**
->
-> We are preparing a free, open-source Windows 11 desktop app for the Microsoft Store and
-> would like to confirm that its design is acceptable before we submit.
->
-> **What the app does.** It shows whether the PC's DNS is set up for encrypted lookups and
-> by which provider. It reads this through documented Windows functions, unelevated. It has
-> no account, no telemetry, no driver, no service and no background task. Its only network
-> contacts are DNS lookups made by Windows: of Quad9's own name right after the user sets
-> Quad9; of Quad9's documented test name then, when the app starts, when the user chooses
-> Check again, and after a network or DNS change, only while its window is open, at most once
-> in ten seconds and never on a timer; and with it, only if Quad9 did not answer and the router is asked
-> first, one lookup that asks the DNS service already in use to name itself (RFC 9462).
-> No third party is contacted.
->
-> **Where elevation comes in.** When the user presses a button to change DNS settings (set
-> a DNS-over-HTTPS provider with `Use Quad9`, change its malware blocking with `Turn off
-> malware blocking`, go back to Windows' own DNS with `Use Windows Defaults`, or put the
-> earlier settings back with `Restore previous settings`),
-> the app starts a small helper executable from its own package with the `runas` verb.
-> Windows shows the usual approval prompt. The helper performs that one operation through
-> the documented `SetInterfaceDnsSettings` function and exits. If the user declines the
-> prompt, nothing happens and the app keeps working.
->
-> **What the package declares.** MSIX, `runFullTrust` only. `allowElevation` is not
-> declared. The helper's manifest requests `asInvoker`, and the app's requests no
-> elevation. Nothing elevates at
-> install, at startup, or without a user action. A startup task is declared disabled in the
-> manifest; the app turns it on once at its first start and says so. It only observes.
->
-> **Our questions.**
->
-> 1. Is a packaged app that is fully usable without elevation, and that starts an elevated
->    helper from its own package only on an explicit user action, acceptable under the
->    current Store policies?
-> 2. If so, is there a declaration or a certification note you would like us to include?
-> 3. Policy 10.2.8 asks for documented methods and user consent when changing Windows
->    settings. The change is made through `SetInterfaceDnsSettings` after the user presses
->    a button and approves the Windows prompt; the previous settings are saved and can be
->    restored from the app. Is that sufficient?
-> 4. An MSIX package cannot run code at uninstall, so DNS settings the user applied stay in
->    place after uninstalling. The app says so when a setting is applied and on its Preferences page, and offers
->    `Restore previous settings` and `Use Windows Defaults`. Is that sufficient under policy
->    10.2.7, or do you expect something further?
->
-> The source code is public and we can provide a test package.
+- A Microsoft staff member on Microsoft Q&A (July 2026) suggested asking
+  reportapp@microsoft.com for pre-approval of `allowElevation`. This is forum advice, not
+  policy, and it was not acted on.
 
 If the answer to the first question is no, the options are in `docs/feasibility-report.md`.
 That would change how the product is distributed and is a decision for the owner.
@@ -139,7 +98,7 @@ That would change how the product is distributed and is a decision for the owner
 
 Owner actions unless marked otherwise.
 
-- [ ] Send the question above and record the answer in this file.
+- [ ] Not sent by the owner's choice on 2026-12-17; the Store submission tests the helper.
 - [ ] Reserve the app name in Partner Center. Copy the assigned identity name, publisher
       and publisher display name into the manifest for Store builds. Engineering: make this
       a build parameter, so the test identity stays the default. The same script passes
