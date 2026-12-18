@@ -99,11 +99,15 @@ That would change how the product is distributed and is a decision for the owner
 Owner actions unless marked otherwise.
 
 - [ ] Not sent by the owner's choice on 2026-12-17; the Store submission tests the helper.
-- [ ] Reserve the app name in Partner Center. Copy the assigned identity name, publisher
-      and publisher display name into the manifest for Store builds. Engineering: make this
-      a build parameter, so the test identity stays the default. The same script passes
-      `-p:DnsGuardianPublicPackage=true` (off by default; `-Release` of `build/New-TestPackage.ps1` already sets it), which removes the "Preview" subtitle
-      from the title bar (policy 10.1.2); test builds keep it.
+- [ ] Reserve the app name in Partner Center (owner action; it needs the account below).
+      Then build the upload package with `build/New-StorePackage.ps1 -IdentityName <Package/Identity/Name>
+      -Publisher <Package/Identity/Publisher> -BuildNumber <n>` (from an elevated PowerShell,
+      which the kit needs). The identity parameters default to the test identity, which
+      Partner Center refuses, so the script warns while they are not given. The script
+      stamps the values into the manifest for that build only, sets the version to
+      `1.0.<n>.0` (first part 1 or more, fourth part 0; `-MajorVersion` and `-MinorVersion`
+      change the first two), and passes `-p:DnsGuardianPublicPackage=true`, which removes the
+      "Preview" subtitle from the title bar (policy 10.1.2). Test builds keep it.
 - [ ] Signing. The Store signs the submitted package. Releases outside the Store are signed
       through Azure Artifact Signing as APPTHRIVE.AI LLC (`docs/releasing.md`, "Release
       signing"). **A signing certificate or private key is never committed to the
@@ -115,7 +119,7 @@ Owner actions unless marked otherwise.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [ ] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. Enter the same address in Partner Center. Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
 - [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
-- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The publisher display name is `AppThrive.AI LLC` in every build, Store included (owner's choice), so Partner Center's publisher display name must read the same; the manifest's `PublisherDisplayName` is set to it.
+- [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The Store package's publisher display name is `AppThrive.AI`, as the Kilter package shows (owner's choice of 2026-12-16), and must read the same as the publisher name of the Partner Center account; `build/New-StorePackage.ps1` stamps it (`-PublisherDisplayName`). Other builds keep `AppThrive.AI LLC` from the manifest, so About shows the shorter name only in the Store build.
 - [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
 - [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
 - [x] Terms of use written (`docs/terms-of-use.md`); address set in `PublishedAddresses.cs` to the file's page in the repository. The repository is public; the page opens once the implementation branch reaches main.
@@ -127,7 +131,7 @@ Owner actions unless marked otherwise.
 - [ ] The Microsoft Store's developer agreement allows the owner to list an app under GPL 3.0; the licence terms field of the listing points to the GPL.
 - [ ] A contributor agreement exists before any outside contribution is merged.
 - [ ] The README names an address for asking about other licence terms.
-- [ ] `build/Assert-PublishedAddresses.ps1` passes. It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. No script builds the Store package yet; when one is written, this is its first step. Test packages do not run it.
+- [ ] `build/Assert-PublishedAddresses.ps1` passes. It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. It is the first step of `build/New-StorePackage.ps1`. Test packages do not run it.
 - [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
       communication between users and no advertising.
 - [ ] Screenshots: the main window in each of the six states (DNS Secured, DNS Partly Secured, DNS
@@ -141,7 +145,7 @@ Owner actions unless marked otherwise.
       with Windows (policy 10.2.8).
 - [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
       app never changes DNS by itself, and how to restore settings.
-- [ ] Run the Windows App Certification Kit on the Store package. Not yet done.
+- [ ] Run the Windows App Certification Kit on the Store package. `build/New-StorePackage.ps1` runs it after building and writes the result under "Run on the Store package" below. Not yet run.
 - [ ] Test install, upgrade over an older version, and uninstall of the Store-signed
       package on a clean PC.
 - [ ] Test with Windows Administrator Protection turned on, and as a standard user. On test
@@ -236,3 +240,9 @@ security permissions are not supported." The test reads the run level in the pro
 manifests, which ask for none. It does not see that the app starts its helper with the
 `runas` verb when the person chooses an action. The sentence is the policy the question in
 `docs/store/partner-center-question.md` is about.
+
+<!-- store-package-kit-run:begin -->
+### Run on the Store package
+
+Not run yet. `build/New-StorePackage.ps1` replaces this section with the kit's result.
+<!-- store-package-kit-run:end -->

@@ -44,6 +44,14 @@
     Azure access; 'Sign' takes that folder (-OutputDirectory), builds nothing, signs and checks
     it. Only 'Sign' needs the Azure login.
 
+.PARAMETER Store
+    Builds the unsigned upload package for the Microsoft Store (use build/New-StorePackage.ps1,
+    which wraps it). The manifest takes the identity from -StoreIdentityName, -StorePublisher
+    and -StorePublisherDisplayName, whose defaults are the test identity and which must be
+    the values Partner Center reserved; the version is
+    <StoreMajorVersion>.<StoreMinorVersion>.<BuildNumber>.0; the title bar shows the name
+    alone. Nothing is signed: the Store signs the package. Not with -Release.
+
 .PARAMETER BuildNumber
     Third part of the package version. CI passes its run number so every package is unique.
 
@@ -79,7 +87,21 @@ param(
     [switch] $Release,
 
     [ValidateSet('All', 'Build', 'Sign')]
-    [string] $Stage = 'All'
+    [string] $Stage = 'All',
+
+    [switch] $Store,
+
+    [string] $StoreIdentityName = 'AppThrive.DnsGuardian',
+
+    [string] $StorePublisher = 'CN=DNS Guardian Test Signing',
+
+    [string] $StorePublisherDisplayName = 'AppThrive.AI',
+
+    [ValidateRange(1, 65535)]
+    [int] $StoreMajorVersion = 1,
+
+    [ValidateRange(0, 65535)]
+    [int] $StoreMinorVersion = 0
 )
 
 Set-StrictMode -Version Latest
@@ -90,7 +112,9 @@ $appProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\DnsGuardian.App
 $helperProjectPath = Join-Path $repositoryRoot 'src\DnsGuardian.ElevatedHelper\DnsGuardian.ElevatedHelper.csproj'
 $helperFileName = 'DnsGuardian.ElevatedHelper.exe'
 $packageManifestPath = Join-Path $repositoryRoot 'src\DnsGuardian.App\Package.appxmanifest'
-$packageVersion = "0.9.$BuildNumber.0"
+# A Store package's first part must be 1 or more and its fourth part 0 (Microsoft's package
+# version rules); the Store uses the fourth part itself. The build number stays the third part.
+$packageVersion = if ($Store) { "$StoreMajorVersion.$StoreMinorVersion.$BuildNumber.0" } else { "0.9.$BuildNumber.0" }
 $runtimeIdentifier = "win-$($Platform.ToLowerInvariant())"
 
 . (Join-Path $PSScriptRoot 'ReleaseSigning.ps1')
@@ -104,6 +128,13 @@ if ($Release -and $env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
 if ($Stage -ne 'All' -and -not $Release) {
     throw '-Stage is only for -Release.'
 }
+if ($Store -and ($Release -or $AllowManagedHelper)) {
+    throw '-Store cannot be combined with -Release or -AllowManagedHelper. A Store package is unsigned (the Store signs it) and must contain the native helper.'
+}
+if ($Store -and $env:DNSGUARDIAN_SCREENSHOT_STATES -eq 'true') {
+    throw 'DNSGUARDIAN_SCREENSHOT_STATES is set. A Store package must never show simulated states.'
+}
+$isPublicPackage = $Release -or $Store
 
 if ($Release -and $Stage -eq 'Sign') {
     # Builds nothing: the folder is the output of the Build stage, handed over by a job that
@@ -237,6 +268,23 @@ try {
 
     # Windows installs a package only when this Publisher equals the signing certificate's
     # subject, so a release build replaces the test subject for this build only.
+    # A Store build takes the identity Partner Center reserved. The test identity stays the
+    # default, so a package built without those values is recognisable and cannot be uploaded.
+    if ($Store) {
+        foreach ($identityAttribute in @(@('Name', $StoreIdentityName), @('Publisher', $StorePublisher))) {
+            $attributePattern = "(<Identity\b[^>]*?\b$($identityAttribute[0])=`")[^`"]+(`")"
+            if ($stampedManifestText -notmatch $attributePattern) {
+                throw "Could not find the Identity $($identityAttribute[0]) attribute in Package.appxmanifest."
+            }
+            $stampedManifestText = [regex]::Replace($stampedManifestText, $attributePattern, { param($match) $match.Groups[1].Value + [System.Security.SecurityElement]::Escape($identityAttribute[1]) + $match.Groups[2].Value })
+        }
+        $displayNamePattern = '(<PublisherDisplayName>)[^<]*(</PublisherDisplayName>)'
+        if ($stampedManifestText -notmatch $displayNamePattern) {
+            throw 'Could not find PublisherDisplayName in Package.appxmanifest.'
+        }
+        $stampedManifestText = [regex]::Replace($stampedManifestText, $displayNamePattern, { param($match) $match.Groups[1].Value + [System.Security.SecurityElement]::Escape($StorePublisherDisplayName) + $match.Groups[2].Value })
+    }
+
     if ($Release) {
         $publisherPattern = '(<Identity\b[^>]*?\bPublisher=")[^"]+(")'
         if ($stampedManifestText -notmatch $publisherPattern) {
@@ -270,8 +318,8 @@ try {
         '-p:UapAppxPackageBuildMode=SideloadOnly',
         "-p:AppxPackageDir=$buildOutputDirectory\",
         '--nologo')
-    if ($Release) {
-        # A release package is for the public (winget, the Store): the title bar shows the name alone.
+    if ($isPublicPackage) {
+        # A release or Store package is for the public: the title bar shows the name alone.
         $publishArguments += '-p:DnsGuardianPublicPackage=true'
     }
     if ($nativeHelperPath) {
@@ -337,9 +385,9 @@ if ($containsScreenshotStates -and $BuildNumber -ge 1000) {
     Remove-Item $packagePath
     throw "A local build with ScreenshotStates must have a build number below 1000 (this one: $BuildNumber), so that every CI package installs over it."
 }
-if ($Release -and -not $isMarkedPublicPackage) {
+if ($isPublicPackage -and -not $isMarkedPublicPackage) {
     Remove-Item $packagePath
-    throw 'This release package is not marked as a public package, so its title bar would show "Preview". Check that -p:DnsGuardianPublicPackage=true reached the build.'
+    throw 'This public package is not marked as a public package, so its title bar would show "Preview". Check that -p:DnsGuardianPublicPackage=true reached the build.'
 }
 if ($containsScreenshotStates) {
     Write-Warning 'This package contains ScreenshotStates and can show simulated states. It is for taking screenshots on this PC only. Do not give it to anyone.'
@@ -368,7 +416,10 @@ if ($builtManifestText -match 'WindowsAppRuntime') {
     throw 'The package declares a dependency on the Windows App Runtime. It must be built with WindowsAppSDKSelfContained.'
 }
 # --- 3: sign -------------------------------------------------------------------------------
-if ($Release) {
+if ($Store) {
+    # Nothing to sign: the Store signs the uploaded package with its own certificate.
+}
+elseif ($Release) {
     if ($Stage -eq 'All') {
         $signToolPath = Find-SignTool
         $makeAppxPath = Join-Path (Split-Path $signToolPath -Parent) 'makeappx.exe'
@@ -426,7 +477,7 @@ if ($nativeHelperPath) {
 
 # --- 4: instructions and build information ----------------------------------------------------
 # A release package needs no certificate installed and no test scripts: Windows trusts it.
-if (-not $Release) {
+if (-not $isPublicPackage) {
     Copy-Item (Join-Path $PSScriptRoot 'test-package\Install-DnsGuardianTestPackage.ps1') $OutputDirectory
     Copy-Item (Join-Path $PSScriptRoot 'test-package\Uninstall-DnsGuardianTestPackage.ps1') $OutputDirectory
     Copy-Item (Join-Path $PSScriptRoot 'test-package\README.txt') $OutputDirectory
@@ -435,7 +486,7 @@ if (-not $Release) {
 $sourceCommit = (& git -C $repositoryRoot rev-parse HEAD 2>$null)
 $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
 @(
-    "Product:        $(if ($Release -and $Stage -eq 'Build') { 'DNS Guardian (release, not yet signed)' } elseif ($Release) { 'DNS Guardian (release, signed by AppThrive.AI LLC)' } else { 'DNS Guardian (test package, not a public release)' })"
+    "Product:        $(if ($Store) { 'DNS Guardian (Store upload package, unsigned: the Store signs it)' } elseif ($Release -and $Stage -eq 'Build') { 'DNS Guardian (release, not yet signed)' } elseif ($Release) { 'DNS Guardian (release, signed by AppThrive.AI LLC)' } else { 'DNS Guardian (test package, not a public release)' })"
     "Version:        $packageVersion"
     "Platform:       $Platform"
     "Helper:         $(if ($nativeHelperPath) { 'native (able to change DNS settings)' } else { 'managed (NOT able to change DNS settings)' })"
@@ -446,5 +497,5 @@ $packageHash = (Get-FileHash $packagePath -Algorithm SHA256).Hash
 ) | Set-Content (Join-Path $OutputDirectory 'BUILD-INFO.txt')
 
 Write-Host ''
-Write-Host "$(if ($Release) { 'Release' } else { 'Test' }) package ready in $OutputDirectory"
+Write-Host "$(if ($Store) { 'Store' } elseif ($Release) { 'Release' } else { 'Test' }) package ready in $OutputDirectory"
 Get-ChildItem $OutputDirectory | Select-Object Name, @{ Name = 'SizeKB'; Expression = { [int]($_.Length / 1KB) } } | Format-Table -AutoSize
