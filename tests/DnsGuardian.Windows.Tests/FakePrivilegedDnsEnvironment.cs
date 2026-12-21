@@ -1,4 +1,4 @@
-﻿using DnsGuardian.Core.Adapters;
+using DnsGuardian.Core.Adapters;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.ElevatedHelper;

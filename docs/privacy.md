@@ -97,7 +97,7 @@ The file holds:
   network change or the app starting), and what is known about who made the change (DNS
   Guardian, the network, or not known).
 
-It never holds DNS lookups, websites, or the names of Wi-Fi networks. To say once that a Wi-Fi network is new, it holds up to 200 one-way digests (SHA-256) of the saved names of the Wi-Fi networks seen with Internet access: a digest cannot be turned back into the name, and nothing else about the network is kept. A DNS server address
+It never holds DNS lookups, websites, or the names of Wi-Fi networks. To say once that a Wi-Fi network is new, it holds up to 200 one-way digests (SHA-256) of the saved names of the Wi-Fi networks seen with Internet access: the name itself is not stored and nothing else about the network is kept. A digest is not a secret, though: Wi-Fi names are easy to guess, so someone who can read this file and guesses a name can check whether that network is on the list. A DNS server address
 supplied by a network, such as a router's address, is a setting and is recorded.
 
 The list is limited to the 100 most recent changes, and at most 32 adapters are remembered.
