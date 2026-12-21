@@ -269,7 +269,7 @@ A DNS profile should contain at least:
 
 (Revised 2026-12-07 by the owner; this replaces the revision of 2026-12-05 and the earlier sentence that Quad9 is "not the product identity".) DNS Guardian sets Quad9 and no other provider: Quad9 with malware blocking, which is recommended, and Quad9 without it. The user cannot add a provider to DNS Guardian. A user who wants another provider sets it in Windows Settings; DNS Guardian then reports on it as on any other, by the rule of section 5, and names it when it recognizes it. The app recognizes the addresses of a few well-known providers so that it can name them. Recognizing a provider is not offering it.
 
-Quad9 was chosen because it is a non-profit that states it does not keep a record of the user's IP address. DNS Guardian cannot verify what any provider does with lookups. (Revised 2026-12-21, decision 177: where a provider is named, the app says what that provider's own policy states about logging IP addresses, as "states", with the quote, the page and the day it was read from `docs/dns-providers.md`; it still does not rank providers, and says "Not known" where it cannot name who answers.)
+Quad9 was chosen because it is a non-profit that states it does not keep a record of the user's IP address. DNS Guardian cannot verify what any provider does with lookups. (Revised 2026-12-21, decision 178: where a provider is named, the app says what that provider's own policy states about logging IP addresses, as "states", with the quote, the page and the day it was read from `docs/dns-providers.md`; it still does not rank providers, and says "Not known" where it cannot name who answers.)
 
 ## 13. Encryption policy
 

@@ -10,7 +10,7 @@ using DnsGuardian.Core.Quad9Test;
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// The connections and readings the tests of the three lessons share (decision 177): a
+/// The connections and readings the tests of the three lessons share (decision 178): a
 /// wired connection and a Wi-Fi connection behind one home router, and a tunnel, built the
 /// way <c>LookupPathTests</c> builds them.
 /// </summary>

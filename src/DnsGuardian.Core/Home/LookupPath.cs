@@ -282,7 +282,7 @@ public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int Li
 
     /// <summary>
     /// Under a path whose first row is readable on its first stretch: who can record each
-    /// name there, as a sentence of its own under the explainer (decision 177). Empty for
+    /// name there, as a sentence of its own under the explainer (decision 178). Empty for
     /// any other path. It says who is on the stretch, which is true of any unencrypted
     /// lookup, and nothing of what any of them does.
     /// </summary>

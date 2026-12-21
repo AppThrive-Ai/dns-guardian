@@ -6,7 +6,7 @@ namespace DnsGuardian.Core.Tests;
 
 /// <summary>
 /// What each recognized provider's own policy states about logging IP addresses
-/// (who-records lesson, decision 177). docs/dns-providers.md owns the table.
+/// (who-records lesson, decision 178). docs/dns-providers.md owns the table.
 /// </summary>
 public sealed partial class ProviderLoggingStatementTests
 {

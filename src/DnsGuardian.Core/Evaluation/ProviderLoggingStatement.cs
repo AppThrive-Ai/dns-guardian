@@ -16,7 +16,7 @@ public enum IpLoggingVerdict
 /// <summary>
 /// What one provider's own published policy states about logging the IP addresses of the
 /// queries it answers, with the policy's words, its page and the day it was read
-/// (decision 177). DNS Guardian cannot verify a policy, so every sentence it builds from
+/// (decision 178). DNS Guardian cannot verify a policy, so every sentence it builds from
 /// this says "states"; none is the app's own claim.
 /// </summary>
 /// <remarks>

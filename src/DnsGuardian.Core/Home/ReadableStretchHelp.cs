@@ -39,7 +39,7 @@ public sealed record ReadableStretchSituation(
 /// <summary>
 /// What the eye on a row's first readable stretch shows when the person presses it: who can
 /// read and record a lookup there, and how to encrypt it on this PC, as one of five cases
-/// (lesson A of the Mac app's, as decision 177). The window only draws what is chosen here.
+/// (lesson A of the Mac app's, as decision 178). The window only draws what is chosen here.
 /// </summary>
 /// <remarks>
 /// The panel opens only on a press, never by itself, and presses nothing: <c>Use Quad9</c>

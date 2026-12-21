@@ -2772,7 +2772,7 @@ section holds.
       the Close button neutral at 0.2, 1 and 3 seconds, and red (454 red pixels) only
       with the pointer on it before the click.
 
-105. **Who can read a lookup, taught where it is drawn (owner, 2026-12-21; decision 177).**
+105. **Who can read a lookup, taught where it is drawn (owner, 2026-12-21; decision 178).**
     The owner ticked three lessons the Mac app had iterated on.
     - **The eye is a button.** On a row's first readable stretch only. Name "How to
       encrypt this stretch", hover text "Not encrypted on this stretch: someone here can

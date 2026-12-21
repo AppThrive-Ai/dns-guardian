@@ -12,7 +12,7 @@ using Microsoft.UI.Xaml.Input;
 namespace DnsGuardian.App;
 
 /// <summary>
-/// What the window teaches where lookups can be read (decision 177): the panel the eye on
+/// What the window teaches where lookups can be read (decision 178): the panel the eye on
 /// a readable stretch opens, the line that says what a named provider's own policy states
 /// about logging IP addresses, and the statement on Details. The words are chosen in Core;
 /// this file only draws them. Nothing here changes a DNS setting or contacts a network:

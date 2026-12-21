@@ -45,7 +45,7 @@ each through the Windows launcher, and each a fixed address compiled into the ap
 Windows Settings pages `ms-settings:startupapps` and `ms-settings:network`, Quad9's
 check page `https://on.quad9.net/`, and the four privacy-policy pages listed in
 `docs/dns-providers.md` (Quad9, Cloudflare, Google Public DNS and AdGuard), each opened by
-the link "Read the policy" in the quote a person has pressed open (decision 177). The quote
+the link "Read the policy" in the quote a person has pressed open (decision 178). The quote
 itself is compiled in: the app never fetches a policy. Nothing typed, nothing read from the PC and nothing
 received from the network goes into an address. The app starts no program by a path
 except its own elevated helper. "Try another browser" passes the same fixed address with

@@ -6,7 +6,7 @@ namespace DnsGuardian.Core.Home;
 /// The line of its own that Home and Details show wherever a DNS provider is named: what
 /// that provider's own policy states about logging the IP addresses of the queries it
 /// answers, with a press that opens the quote, the page and the day it was read; or
-/// "Not known" and why, where the app cannot name who answers (decision 177).
+/// "Not known" and why, where the app cannot name who answers (decision 178).
 /// </summary>
 /// <remarks>
 /// The app never says a provider logs or does not log as its own claim: it cannot verify

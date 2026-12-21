@@ -10,7 +10,7 @@ namespace DnsGuardian.Core.Tests;
 /// <summary>
 /// The line that says what the named provider's own policy states about logging IP
 /// addresses, and "Not known" where no provider can be named (who-records lesson,
-/// decision 177, which replaces decision 58's silence).
+/// decision 178, which replaces decision 58's silence).
 /// </summary>
 public sealed class IpLoggingLineTests
 {

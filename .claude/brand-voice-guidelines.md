@@ -159,7 +159,7 @@ Quad9's second service is always `Quad9 (no malware blocking)`.
 - Any statement about what a provider does with data, stated as fact. Every provider
   "states": the line says what its own policy states about logging IP addresses, with the
   quote, page and day read from `docs/dns-providers.md`; nothing else is said about what a
-  provider does, and none is ranked (owner decisions 56, 58, 80, 177).
+  provider does, and none is ranked (owner decisions 56, 58, 80, 178).
 - "Only Quad9 ..." comparisons.
 - Naming a program as the cause of a change without evidence. "Not known" is the answer.
 - "Automatically fixed", "auto-protect", "always on": the app changes nothing by itself,

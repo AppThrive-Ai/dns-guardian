@@ -8,7 +8,7 @@ Every profile must be grounded in official provider documentation before release
 
 Do not imply a commercial relationship with a provider unless one exists.
 
-DNS Guardian sets Quad9 and no other provider (owner decision 80, 2026-12-07). Quad9 is a non-profit that states it does not keep a record of the user's IP address. DNS Guardian cannot verify what any provider does with lookups. Where it names a provider it says only what that provider's own policy states about logging IP addresses, with the quote, the page and the day it was read (decision 177, `docs/dns-providers.md`).
+DNS Guardian sets Quad9 and no other provider (owner decision 80, 2026-12-07). Quad9 is a non-profit that states it does not keep a record of the user's IP address. DNS Guardian cannot verify what any provider does with lookups. Where it names a provider it says only what that provider's own policy states about logging IP addresses, with the quote, the page and the day it was read (decision 178, `docs/dns-providers.md`).
 
 From Milestone 4 until that decision a user could add a provider of their own, and from Milestone 5 apply it after confirming its servers in a second window. Both are removed, together with `Add a provider`, the `Use <name>` buttons, and the confirmation window. A user who wants another provider sets it in Windows Settings (Network & internet, the connection, DNS server assignment). DNS Guardian does not change such a setting unless the user chooses one of its own actions.
 

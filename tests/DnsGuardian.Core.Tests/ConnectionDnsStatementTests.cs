@@ -8,7 +8,7 @@ namespace DnsGuardian.Core.Tests;
 
 /// <summary>
 /// The statement under each connection's DNS servers on Details (lesson C of the Mac app,
-/// decision 177): first match wins, a VPN asked first, a rule for every name, then the
+/// decision 178): first match wins, a VPN asked first, a rule for every name, then the
 /// connection's own setting.
 /// </summary>
 public sealed class ConnectionDnsStatementTests

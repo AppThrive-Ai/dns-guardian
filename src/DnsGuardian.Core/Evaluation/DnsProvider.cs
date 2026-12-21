@@ -35,7 +35,7 @@ public sealed record DnsProvider(
 
     /// <summary>
     /// What the provider's own policy states about logging IP addresses, which Home and
-    /// Details show wherever the provider is named (decision 177). Every provider in
+    /// Details show wherever the provider is named (decision 178). Every provider in
     /// <see cref="BuiltIn"/> has one; a provider added by hand has none.
     /// </summary>
     public ProviderLoggingStatement? LoggingStatement { get; init; }

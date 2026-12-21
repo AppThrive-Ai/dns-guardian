@@ -40,7 +40,7 @@ Looked at and not added:
 ## What each provider's own policy states about logging IP addresses
 
 Home and Details show one line for a provider the app names: what that provider's own
-policy states about logging the IP addresses of the queries it answers (decision 177).
+policy states about logging the IP addresses of the queries it answers (decision 178).
 DNS Guardian cannot verify a policy, so every line says "states", never that the provider
 does or does not log. A press on the line opens the quote below, the page and the day it
 was read. Where no provider can be named (a router or a DNS server on the network that

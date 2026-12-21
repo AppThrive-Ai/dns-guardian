@@ -4,7 +4,7 @@ namespace DnsGuardian.Core.Home;
 
 /// <summary>
 /// The one statement Details gives under a connection's DNS servers: what Windows does
-/// with them now (lesson C of the Mac app's, as decision 177). Which statement holds depends
+/// with them now (lesson C of the Mac app's, as decision 178). Which statement holds depends
 /// on who is asked first as much as on the servers themselves, so the first match wins:
 /// a VPN asked first, a rule for every name, then the connection's own setting.
 /// </summary>

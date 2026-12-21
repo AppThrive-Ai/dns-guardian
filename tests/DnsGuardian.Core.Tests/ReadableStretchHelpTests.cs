@@ -9,7 +9,7 @@ namespace DnsGuardian.Core.Tests;
 
 /// <summary>
 /// The panel the eye on a readable stretch opens (lesson A of the Mac app, taken as part of
-/// decision 177). One test per case, on a home router with a wired and a Wi-Fi connection.
+/// decision 178). One test per case, on a home router with a wired and a Wi-Fi connection.
 /// </summary>
 public sealed class ReadableStretchHelpTests
 {
