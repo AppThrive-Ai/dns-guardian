@@ -36,3 +36,31 @@ Looked at and not added:
   forum; the entries could not be read from the operator on 2026-12-10.
 - **Mullvad.** Its page says the public encrypted DNS service was to be discontinued on
   2 November 2026.
+
+## What each provider's own policy states about logging IP addresses
+
+Home and Details show one line for a provider the app names: what that provider's own
+policy states about logging the IP addresses of the queries it answers (decision 177).
+DNS Guardian cannot verify a policy, so every line says "states", never that the provider
+does or does not log. A press on the line opens the quote below, the page and the day it
+was read. Where no provider can be named (a router or a DNS server on the network that
+passes lookups on, a VPN, a rule for every name, an unrecognized server), the line reads
+"Not known" with the reason.
+
+Variants of one service share their service's row: the four Quad9 services, the three
+Cloudflare services and the three AdGuard services. Google Public DNS has one.
+
+A test fails when a recognized provider has no verdict, quote, page or date, and when the
+sentence, quote, page or date in the code differs from its row here. Read each page again
+and update its row and the day before each release: a policy can change.
+
+| Service | Verdict Home shows | Source page | Read on | Quote |
+|---|---|---|---|---|
+| Quad9 | Quad9 states it does not log your IP address. | https://quad9.net/privacy/policy/ | December 21, 2026 | "Quad9 does not collect or record user IP addresses, nor does it collect or hold any proxy for or representation of user IP addresses, nor does it collect or hold any other unique identifier of individuals in lieu of IP addresses." |
+| Cloudflare | Cloudflare states it logs a shortened IP address for up to 25 hours. | https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/ | December 21, 2026 | "Cloudflare will anonymize source IP addresses via IP truncation methods (last octet for IPv4 and last 80 bits for IPv6). Cloudflare will delete the truncated IP address within 25 hours." |
+| Google Public DNS | Google Public DNS states it logs your full IP address for 24 to 48 hours. | https://developers.google.com/speed/public-dns/privacy | December 21, 2026 | "Temporary logs are the only logs that store both your IP address and your DNS query. … These logs are subject to our deletion processes within 24-48 hours." |
+| AdGuard | AdGuard's policy does not say whether it logs IP addresses. | https://adguard-dns.io/en/privacy.html | December 21, 2026 | "We keep and store an anonymous database of domains requested in the last 24 hours. There is no information whatsoever that could link any of these domain names to the original user who sent the request." |
+
+The "…" in Google's row joins two passages of the same page. AdGuard's row says its policy
+does not say: it describes a database of domains with nothing that links them to a person,
+and holds nothing about IP addresses.

@@ -279,6 +279,7 @@
                                 </StackPanel>
                             </Border>
                             <StackPanel x:Name="HomeConnectionCardsPanel" Spacing="{StaticResource DnsGuardianCardSpacing}" />
+                            <Border x:Name="HomeLoggingLineHost" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" Padding="16,0,16,12" Visibility="Collapsed" />
                             <controls:PageLinkCard x:Name="DetailsHomeCard" Header="Details" BorderThickness="0" CornerRadius="0" Tag="Details" Chosen="OnPageLinkClicked" Visibility="Collapsed">
                                 <controls:PageLinkCard.HeaderIcon>
                                     <FontIcon Glyph="&#xE946;" />

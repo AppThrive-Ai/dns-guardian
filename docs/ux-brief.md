@@ -2772,6 +2772,38 @@ section holds.
       the Close button neutral at 0.2, 1 and 3 seconds, and red (454 red pixels) only
       with the pointer on it before the click.
 
+105. **Who can read a lookup, taught where it is drawn (owner, 2026-12-21; decision 177).**
+    The owner ticked three lessons the Mac app had iterated on.
+    - **The eye is a button.** On a row's first readable stretch only. Name "How to
+      encrypt this stretch", hover text "Not encrypted on this stretch: someone here can
+      read each name looked up, such as example.com. Press to see how to encrypt it on this
+      PC." A panel opens on a press (Enter, Space, touch, Narrator) and never by itself:
+      title "Not encrypted between <connection> and <first stop>", "Someone on this network
+      can read and record each name this PC looks up here, such as example.com.", the
+      heading "To encrypt it on this PC", three numbered steps (Press Use Quad9. Windows
+      asks for your approval. DNS Guardian checks that the Internet still works, for less
+      than a minute. If it stops, your previous settings are put back.) and the Use Quad9
+      button with the shield. Five cases (`ReadableStretchHelp`, Core): the steps; signs of
+      an organization or a VPN or a rule, where a caution comes first, the button is
+      plain and the second step reads "DNS Guardian asks you to confirm, then Windows asks
+      for your approval."; Quad9 set on another connection while this one still leaves
+      unencrypted; a change running; Home offering nothing to press. The panel scrolls
+      where Text size 200% makes it taller than the window.
+    - **Who records.** Under a readable path Home says "Anyone on this network can record
+      each name." (or "Anyone on the way to <service> can record each name."). One line of
+      what the named provider's own policy states about logging IP addresses follows on
+      Home, and on each connection on Details: "Quad9 states it does not log your IP
+      address." and so on. A press, "What the policy says", opens the quote, a link to the
+      page, the day it was read and "DNS Guardian cannot verify what a provider does."
+      Where no provider can be named the line is "Logging of your IP address: Not known."
+      with the reason, and no press. Never "does" or "does not", always "states" (rule 6).
+    - **Details' statement.** One sentence under each connection's facts (rule 2: it is
+      true of what Windows holds, and there is none where the setting is not confirmed).
+    - Rules 1 to 9 hold: nothing is hidden, nothing alarms, and the panel says less in
+      plain words and the precise term (DNS over HTTPS) stays one step down on Details.
+    - **Untouched:** states, marks, colors, the helper, when DNS changes, every network
+      contact, notifications.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

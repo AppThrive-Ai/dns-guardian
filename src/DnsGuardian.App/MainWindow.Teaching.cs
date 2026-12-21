@@ -1,0 +1,263 @@
+using DnsGuardian.Core.Evaluation;
+using DnsGuardian.Core.Home;
+using DnsGuardian.Core.ManagedEnvironment;
+using DnsGuardian.Core.Profiles;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+
+namespace DnsGuardian.App;
+
+/// <summary>
+/// What the window teaches where lookups can be read (decision 177): the panel the eye on
+/// a readable stretch opens, the line that says what a named provider's own policy states
+/// about logging IP addresses, and the statement on Details. The words are chosen in Core;
+/// this file only draws them. Nothing here changes a DNS setting or contacts a network:
+/// the panel's Use Quad9 is Home's own button, and the policy's page opens in the
+/// person's browser only when they press its link.
+/// </summary>
+public sealed partial class MainWindow
+{
+    /// <summary>The signs of an organization found at the last reading, one sentence each.</summary>
+    private string[] organizationSignsShown = [];
+
+    /// <summary>The words of the app's two small prints: one for the quote's source, one for what the app cannot do.</summary>
+    private const string CannotVerifyAPolicy = "DNS Guardian cannot verify what a provider does.";
+
+    /// <summary>
+    /// The eye on a row's first readable stretch, as a button. The panel is built when it
+    /// opens, from what is true then, and opens only on a press: the eye takes the keyboard's
+    /// Enter and Space, a touch and a screen reader's invoke alike.
+    /// </summary>
+    private Button CreateReadableStretchEye(UIElement glyph, LookupPathLine line)
+    {
+        Flyout flyout = new() { Placement = FlyoutPlacementMode.Bottom };
+        flyout.Opening += (_, _) =>
+        {
+            ReadableStretchHelp? help = homeSummaryShown is null
+                ? null
+                : ReadableStretchHelp.Make(line, homeSummaryShown, CreateReadableStretchSituation());
+            flyout.Content = help is null ? new TextBlock { Text = string.Empty } : CreateReadableStretchPanel(help, flyout);
+        };
+
+        Button eye = new()
+        {
+            Content = glyph,
+            Style = (Style)Application.Current.Resources["DnsGuardianQuietButtonStyle"],
+            Padding = new Thickness(2),
+            MinWidth = 0,
+            MinHeight = 0,
+            Flyout = flyout,
+        };
+        AutomationProperties.SetName(eye, ReadableStretchHelp.AccessibilityName);
+        AutomationProperties.SetHelpText(eye, ReadableStretchHelp.HoverText);
+        ToolTipService.SetToolTip(eye, ReadableStretchHelp.HoverText);
+        return eye;
+    }
+
+    private ReadableStretchSituation CreateReadableStretchSituation()
+    {
+        HomeRecommendation? recommendation = homeSummaryShown is null
+            ? null
+            : HomeRecommendationDescriber.Describe(homeSummaryShown, FindQuad9TestReportForWhatIsObserved(out _), isUseQuad9ConfirmedFirst);
+        bool isUseQuad9Offered = recommendation is { Action: HomeRecommendationAction.UseQuad9 }
+            && !isDnsChangeRunning
+            && !isActionHeldBackByResult;
+        string? changeInProgress = isDnsChangeRunning
+            ? $"{ChangeProgressTitleText.Text} {ChangeProgressMessageText.Text}".Trim()
+            : null;
+        return new ReadableStretchSituation(isUseQuad9Offered, recommendation?.IsRecommended ?? false, organizationSignsShown, changeInProgress);
+    }
+
+    private ScrollViewer CreateReadableStretchPanel(ReadableStretchHelp help, Flyout flyout)
+    {
+        Style secondaryTextStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryTextBlockStyle"];
+        StackPanel panel = new() { Spacing = 10, MaxWidth = 420 };
+
+        TextBlock title = new() { Text = help.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
+        panel.Children.Add(title);
+        panel.Children.Add(new TextBlock { Text = help.Sentence, TextWrapping = TextWrapping.Wrap });
+        if (help.FarEndSentence is not null)
+        {
+            panel.Children.Add(new TextBlock { Text = help.FarEndSentence, Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap });
+        }
+
+        if (help.PhaseMessage is not null)
+        {
+            panel.Children.Add(new TextBlock { Text = help.PhaseMessage, TextWrapping = TextWrapping.Wrap });
+        }
+
+        if (help.Caution.Count > 0)
+        {
+            StackPanel caution = new() { Spacing = 4 };
+            foreach (string sentence in help.Caution)
+            {
+                caution.Children.Add(new TextBlock { Text = sentence, TextWrapping = TextWrapping.Wrap });
+            }
+
+            panel.Children.Add(new Border
+            {
+                Style = (Style)Application.Current.Resources["DnsGuardianCardStyle"],
+                Child = caution,
+            });
+        }
+
+        if (help.Steps.Count > 0)
+        {
+            TextBlock heading = new() { Text = help.Heading, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+            panel.Children.Add(heading);
+            for (int index = 0; index < help.Steps.Count; index++)
+            {
+                panel.Children.Add(new TextBlock { Text = $"{index + 1}. {help.Steps[index]}", TextWrapping = TextWrapping.Wrap });
+            }
+        }
+
+        if (help.Paragraph is not null)
+        {
+            panel.Children.Add(new TextBlock { Text = help.Paragraph, TextWrapping = TextWrapping.Wrap });
+        }
+
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (help.ShowsUseQuad9)
+        {
+            Button useQuad9 = new()
+            {
+                Style = (Style)Application.Current.Resources[help.IsUseQuad9Accent ? "AccentButtonStyle" : "DefaultButtonStyle"],
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    HighContrastAdjustment = ElementHighContrastAdjustment.None,
+                    Children =
+                    {
+                        new Controls.UacShield(),
+                        new TextBlock { Text = "Use Quad9" },
+                    },
+                },
+            };
+            AutomationProperties.SetName(useQuad9, "Use Quad9");
+            useQuad9.Click += async (_, _) =>
+            {
+                flyout.Hide();
+                await ApplyProfileChosenByUserAsync(DnsProfile.Quad9Secure);
+            };
+            buttons.Children.Add(useQuad9);
+        }
+
+        if (help.ShowsCheckAgainAndDetails)
+        {
+            Button checkAgain = new() { Content = "Check again" };
+            checkAgain.Click += (_, _) =>
+            {
+                flyout.Hide();
+                CheckAgain();
+            };
+            Button details = new() { Content = "Details", Tag = nameof(AppPage.Details) };
+            details.Click += (sender, arguments) =>
+            {
+                flyout.Hide();
+                OnPageLinkClicked(sender, arguments);
+            };
+            buttons.Children.Add(checkAgain);
+            buttons.Children.Add(details);
+        }
+
+        if (help.UseQuad9Caption is not null)
+        {
+            panel.Children.Add(new TextBlock { Text = help.UseQuad9Caption, Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap });
+        }
+
+        if (buttons.Children.Count > 0)
+        {
+            panel.Children.Add(buttons);
+        }
+
+        // Taller than the window at a large Text size: the panel scrolls rather than being cut off.
+        return new ScrollViewer
+        {
+            Content = panel,
+            MaxHeight = 480,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollMode = ScrollMode.Disabled,
+        };
+    }
+
+    /// <summary>
+    /// One line of what the named provider's own policy states about logging IP addresses,
+    /// with a press that opens the quote, the page and the day it was read; or "Not known"
+    /// and why. The sentence says "states" and never the app's own claim.
+    /// </summary>
+    private static StackPanel CreateIpLoggingLineView(IpLoggingLine line, TextAlignment alignment)
+    {
+        Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
+        StackPanel view = new() { Spacing = 2 };
+        HorizontalAlignment horizontal = alignment == TextAlignment.Center ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        view.Children.Add(new TextBlock { Text = line.Sentence, TextWrapping = TextWrapping.Wrap, TextAlignment = alignment, HorizontalAlignment = horizontal });
+
+        if (line.Statement is null)
+        {
+            view.Children.Add(new TextBlock { Text = line.Why, Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap, TextAlignment = alignment, HorizontalAlignment = horizontal });
+            return view;
+        }
+
+        ProviderLoggingStatement statement = line.Statement;
+        StackPanel quote = new() { Spacing = 8, MaxWidth = 420 };
+        quote.Children.Add(new TextBlock { Text = $"\u201C{statement.Quote}\u201D", TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        quote.Children.Add(new HyperlinkButton { Content = "Read the policy", NavigateUri = statement.PrivacyPage, Padding = new Thickness(0) });
+        quote.Children.Add(new TextBlock { Text = $"Read {statement.DateRead}. {CannotVerifyAPolicy}", Style = secondaryCaptionStyle, TextWrapping = TextWrapping.Wrap });
+
+        HyperlinkButton press = new()
+        {
+            Content = IpLoggingLine.PressToOpenTheQuote,
+            Padding = new Thickness(0),
+            HorizontalAlignment = horizontal,
+        };
+        FlyoutBase.SetAttachedFlyout(press, new Flyout { Content = new ScrollViewer { Content = quote, MaxHeight = 400, HorizontalScrollMode = ScrollMode.Disabled } });
+        press.Click += (_, _) => FlyoutBase.ShowAttachedFlyout(press);
+        AutomationProperties.SetName(press, $"{IpLoggingLine.PressToOpenTheQuote}: {statement.Speaker}");
+        view.Children.Add(press);
+        return view;
+    }
+
+    /// <summary>Home's line under the path: who can record each name, then what the named provider states.</summary>
+    private void ShowHomeLoggingLine(LookupPathStrip strip)
+    {
+        IpLoggingLine? line = IpLoggingLine.Make(strip);
+        HomeLoggingLineHost.Child = null;
+        if (line is null)
+        {
+            HomeLoggingLineHost.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        HomeLoggingLineHost.Child = CreateIpLoggingLineView(line, TextAlignment.Center);
+        HomeLoggingLineHost.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>The statement and the logging line under a connection's facts on Details.</summary>
+    private static void AddWhatWindowsDoesWithTheServers(StackPanel cardPanel, HomeSummary homeSummary, HomeEvidenceRow evidenceRow)
+    {
+        string statement = ConnectionDnsStatement.Describe(homeSummary, evidenceRow);
+        if (statement.Length > 0)
+        {
+            cardPanel.Children.Add(new TextBlock { Text = statement, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+        }
+
+        // Where a VPN or a rule is asked first, the connection's own servers are not
+        // where lookups go, so the provider's policy is not what applies to them.
+        bool isAskedAfterSomethingElse = homeSummary.StateAtTheTop is DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule;
+        if (!isAskedAfterSomethingElse && IpLoggingLine.ForConnection(evidenceRow) is IpLoggingLine line)
+        {
+            cardPanel.Children.Add(CreateIpLoggingLineView(line, TextAlignment.Left));
+        }
+    }
+
+    private static string[] DescribeSignsOfAnOrganization(OrganizationManagementAssessment assessment)
+    {
+        return [.. assessment.Findings.Select(OrganizationManagementDescriber.DescribeFinding)];
+    }
+}

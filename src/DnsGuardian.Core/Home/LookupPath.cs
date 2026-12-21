@@ -280,6 +280,34 @@ public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int Li
     /// <summary>The explainer as one piece of text.</summary>
     public string Sentence => string.Join(" ", Explainer);
 
+    /// <summary>
+    /// Under a path whose first row is readable on its first stretch: who can record each
+    /// name there, as a sentence of its own under the explainer (decision 177). Empty for
+    /// any other path. It says who is on the stretch, which is true of any unencrypted
+    /// lookup, and nothing of what any of them does.
+    /// </summary>
+    public string WhoCanRecordEachName
+    {
+        get
+        {
+            if (Lines.Count == 0 || Lines[0].Stretches[0] != PathStretchMark.Readable)
+            {
+                return string.Empty;
+            }
+
+            LookupPathLine first = Lines[0];
+            if (first.Stops[0].Kind == PathStopKind.LocalNetwork)
+            {
+                return "Anyone on this network can record each name.";
+            }
+
+            PathStop end = first.Stops[^1];
+            return end.Kind == PathStopKind.DnsService
+                ? $"Anyone on the way to {end.Label} can record each name."
+                : "Anyone on the way can record each name.";
+        }
+    }
+
     /// <summary>True when the rows carry numbers, which the explainer then refers to.</summary>
     public bool HasOrderNumbers => Lines.Any(line => line.OrderNumber is not null);
 
