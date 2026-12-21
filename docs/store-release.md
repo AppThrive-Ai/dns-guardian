@@ -99,7 +99,10 @@ That would change how the product is distributed and is a decision for the owner
 Owner actions unless marked otherwise.
 
 - [ ] Not sent by the owner's choice on 2026-12-17; the Store submission tests the helper.
-- [ ] Reserve the app name in Partner Center (owner action; it needs the account below).
+- [x] Reserve the app name in Partner Center (owner action; it needs the account below).
+      Reserved on 2026-12-21: DNS Guardian, Store ID `9PCCX9SJX4HS`, Package/Identity/Name
+      `AppThrive.Ai.DNSGuardian`, Package/Identity/Publisher
+      `CN=13D6FD45-0426-4749-BDEC-CA414C1F7BA9`, publisher display name `AppThrive.Ai`.
       Then build the upload package with `build/New-StorePackage.ps1 -IdentityName <Package/Identity/Name>
       -Publisher <Package/Identity/Publisher> -BuildNumber <n>` (from an elevated PowerShell,
       which the kit needs). The identity parameters default to the test identity, which
@@ -117,13 +120,13 @@ Owner actions unless marked otherwise.
       Store build must have its programs signed the same way; how that build is made is not
       decided.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
-- [ ] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. Enter the same address in Partner Center. Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
+- [x] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. The same address is entered in Partner Center (Properties, 2026-12-21). Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
 - [ ] The sentences "DNS Guardian is not connected with Quad9" (the app and the privacy page) and "not affiliated with Quad9" (the listing's short description and first paragraph, by the owner's direction of 2026-12-21) are still true. If any relationship has begun, change them in the app, the privacy page and the listing before this release.
 - [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The Store package's publisher display name is `AppThrive.Ai`, the publisher name the Partner Center company account was registered with (owner's choice of 2026-12-17, replacing `AppThrive.AI` of 2026-12-16), and must read the same as that account's publisher name, letter for letter; `build/New-StorePackage.ps1` stamps it (`-PublisherDisplayName`). Other builds keep `AppThrive.AI LLC` from the manifest, so About shows the shorter name only in the Store build.
-- [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
-- [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
+- [x] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above. Done: Microsoft verified the company account (email, business and employment) by 2026-12-21; company name AppThrive.Ai LLC, publisher name AppThrive.Ai. The Store page's support details (address, support email, website and phone, as the EU Digital Services Act requires) come from this account.
+- [x] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
 - [x] Terms of use written (`docs/terms-of-use.md`); address set in `PublishedAddresses.cs` to the file's page in the repository. The repository is public; the page opens once the implementation branch reaches main.
-- [ ] License agreement (EULA) written and published; address set in the app and in the listing. The app's address is set to the repository's `LICENSE` (GPL-3.0-only); the listing's is not yet.
+- [x] License agreement (EULA) written and published; address set in the app and in the listing. The app's address is set to the repository's `LICENSE` (GPL-3.0-only); the listing's Additional license terms field names the same address (2026-12-21).
 - [x] Source code: licence chosen, licence file in the repository, repository public; address set (the repository page, in `PublishedAddresses.cs`).
 - [x] The repository is public before the listing, the letter to Microsoft or the app says "open source". Private vulnerability reporting is on.
 - [x] The package carries the notices and licence texts of the components in it that others wrote, and the app shows the notices, with links to where each component is published (the page Third-party licenses, reached from About; decisions 147, 153 and 155, 2026-12-14). When a component's version changes, `THIRD-PARTY-NOTICES.md` and the copies in `third-party-licenses` are read again.
@@ -131,29 +134,41 @@ Owner actions unless marked otherwise.
 - [ ] The Microsoft Store's developer agreement allows the owner to list an app under GPL 3.0; the licence terms field of the listing points to the GPL.
 - [ ] A contributor agreement exists before any outside contribution is merged.
 - [ ] The README names an address for asking about other licence terms.
-- [ ] `build/Assert-PublishedAddresses.ps1` passes. It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. It is the first step of `build/New-StorePackage.ps1`. Test packages do not run it.
-- [ ] Age rating questionnaire. The app has no user-generated content, no purchases, no
-      communication between users and no advertising.
+- [x] `build/Assert-PublishedAddresses.ps1` passes (2026-12-21, as the first step of the Store package build). It fails while any of the four addresses of the About block (`src/DnsGuardian.Core/About/PublishedAddresses.cs`) is empty, and names the missing ones. It is the first step of `build/New-StorePackage.ps1`. Test packages do not run it.
+- [x] Age rating questionnaire. The app has no user-generated content, no purchases, no
+      communication between users and no advertising. Answered on 2026-12-21 (all no, as in
+      `docs/store/listing.md`): IARC 3+, ESRB Everyone, PEGI 3, USK Everyone.
 - [ ] Screenshots: the main window in each of the six states (DNS Secured, DNS Partly Secured, DNS
       Not Secured, No Internet, DNS via VPN, DNS via Rule) where practical, `Details`,
-      `DNS options`, and the notification-area menu, in light and dark themes.
+      `DNS options`, and the notification-area menu, in light and dark themes. Ten were
+      submitted on 2026-12-21 (`docs/store/listing.md`); none shows the notification-area
+      menu.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
-- [ ] Listing text (`docs/store/listing.md`) and support contact: the repository's issues page. The
-      listing names Quad9 in its first sentence (policy 10.2.4) and says the app starts
-      with Windows (policy 10.2.8).
-- [ ] Notes for certification (`docs/store/certification-notes.md`): explain the elevation
+- [x] Listing text (`docs/store/listing.md`). The listing names Quad9 in its first sentence
+      (policy 10.2.4) and says the app starts with Windows (policy 10.2.8). Entered in
+      Partner Center on 2026-12-21. Partner Center's listing page has no support address
+      field; the support details come from the company account (above).
+- [x] Notes for certification (`docs/store/certification-notes.md`), entered in Partner Center on 2026-12-21: explain the elevation
       prompt and how to reach it, that the app never changes DNS by itself, and how to
       restore settings; and, in the runFullTrust field, why the package declares full trust
       and that it elevates only for specific actions, one change at a time (owner's
       direction of 2026-12-21).
-- [ ] Run the Windows App Certification Kit on the Store package. `build/New-StorePackage.ps1` runs it after building and writes the result under "Run on the Store package" below. Not yet run.
+- [ ] Run the Windows App Certification Kit on the Store package. `build/New-StorePackage.ps1` runs it after building and writes the result under "Run on the Store package" below. Not yet run: the kit needs an elevated PowerShell. Microsoft's certification of submission 1 runs its own checks.
 - [ ] Test install, upgrade over an older version, and uninstall of the Store-signed
       package on a clean PC.
 - [ ] Test with Windows Administrator Protection turned on, and as a standard user. On test
       PCs `Use Quad9` was seen to work once in each case (acceptance run on build 0.1.1150.0,
       2026-12-12); nothing else was looked at (`docs/threat-model.md`).
+
+### Submission 1
+
+Sent for certification on 2026-12-21: `DnsGuardian_1.0.5004.0_x64.msix` (version 1.0.5004.0,
+x64, built by `build/New-StorePackage.ps1 -BuildNumber 5004` from the same code as release
+v0.9.1, SHA-256 `3F352B02257C1CBF73C2EBD194D37A66006949FF19CBD4CB094E78DBB3BBBD71`). Free in
+all markets; category Security, subcategory Personal security. Publishing is held until the
+owner selects Publish now in Partner Center after certification passes.
 
 ### Listing text
 
@@ -162,11 +177,10 @@ answers are in `docs/store/listing.md`.
 
 ### Still unknown
 
-- Microsoft's answer on on-demand elevation.
+- Microsoft's answer on on-demand elevation. Submission 1 (2026-12-21) is the test.
 - Whether certification accepts DNS settings that remain after uninstall, as explained.
 - Behaviour with Windows Administrator Protection and for standard users.
 - Whether the Store package needs changes for ARM64. Only x64 is built and tested.
-- The license, the publisher identity, and the final name in the Store.
 
 ## Windows App Certification Kit, run of 2026-12-11
 

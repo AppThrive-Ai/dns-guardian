@@ -100,17 +100,24 @@ DNS, encrypted DNS, DNS over HTTPS, Quad9, DNS privacy, DoH, network privacy
 
 ## Category
 
-Security
+Security, subcategory Personal security.
 
 ## Addresses and contacts
 
 | Field | Value |
 |---|---|
-| Privacy policy | https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md |
-| Website | https://github.com/AppThrive-Ai/dns-guardian |
-| Support contact | https://github.com/AppThrive-Ai/dns-guardian/issues |
-| Additional license terms | https://github.com/AppThrive-Ai/dns-guardian/blob/main/LICENSE (GPL-3.0-only) |
+| Privacy policy (Properties) | https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md |
+| Additional license terms | GNU General Public License, version 3 only (GPL-3.0-only): https://github.com/AppThrive-Ai/dns-guardian/blob/main/LICENSE |
 | Copyright and trademark info | Copyright (C) 2026 AppThrive.Ai LLC. Licensed under GPL-3.0-only. |
+
+Properties asks whether the product accesses, collects or transmits personal information;
+the answer is yes, because the app reads details of the PC's network adapters
+(`docs/privacy-policy.md`), and that answer is the one that takes the privacy policy
+address. Partner Center's listing page has no website or support address field. The
+support details on the Store page (address, support email, website and phone, as the EU
+Digital Services Act requires) come from the company account. The app's About page links
+the repository (https://github.com/AppThrive-Ai/dns-guardian), whose issues page is open for
+questions.
 
 ## Pricing and availability
 
