@@ -14,13 +14,14 @@ public sealed partial class ProviderLoggingStatementTests
     private static partial Regex DayRead();
 
     [Fact]
-    public void EveryRecognizedProvider_HasAVerdictAQuoteAnHttpsPageAndADayRead()
+    public void EveryRecognizedProvider_HasAStatementWithAKnownVerdictAQuoteAnHttpsPageAndADayRead()
     {
         foreach (DnsProvider provider in DnsProvider.BuiltIn)
         {
             ProviderLoggingStatement? statement = provider.LoggingStatement;
 
             Assert.True(statement is not null, $"{provider.ProviderName} has no logging statement.");
+            Assert.True(Enum.IsDefined(statement.Verdict), $"{provider.ProviderName} has no verdict.");
             Assert.False(string.IsNullOrWhiteSpace(statement.Quote), $"{provider.ProviderName} has no quote.");
             Assert.Equal(Uri.UriSchemeHttps, statement.PrivacyPage.Scheme);
             Assert.Matches(DayRead(), statement.DateRead);

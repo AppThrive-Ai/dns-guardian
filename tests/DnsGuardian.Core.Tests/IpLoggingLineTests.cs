@@ -14,6 +14,12 @@ namespace DnsGuardian.Core.Tests;
 /// </summary>
 public sealed class IpLoggingLineTests
 {
+    private static IpLoggingLine? DetailsLine(NetworkAdapterDnsConfiguration[] adapters, Quad9TestOutcome? test = null)
+    {
+        HomeSummary summary = TeachingTestData.Summarize(adapters);
+        return IpLoggingLine.ForConnection(TeachingTestData.Describe(summary, test), summary.EvidenceRows.Single());
+    }
+
     private static IpLoggingLine? LineFor(NetworkAdapterDnsConfiguration[] adapters, Quad9TestOutcome? test = null, bool isTestPending = false, NameResolutionRule[]? rules = null)
     {
         return IpLoggingLine.Make(TeachingTestData.Describe(TeachingTestData.Summarize(adapters, rules: rules), test, isTestPending));
@@ -122,11 +128,8 @@ public sealed class IpLoggingLineTests
     [Fact]
     public void OnDetails_AConnectionSetToCloudflareNamesCloudflare_AndOneBehindARouterIsNotKnown()
     {
-        HomeSummary named = TeachingTestData.Summarize([TeachingTestData.EthernetWithCloudflare]);
-        HomeSummary behindRouter = TeachingTestData.Summarize([TeachingTestData.EthernetOnRouter]);
-
-        Assert.Equal("Cloudflare states it logs a shortened IP address for up to 25 hours.", IpLoggingLine.ForConnection(named.EvidenceRows.Single())!.Sentence);
-        Assert.Equal(IpLoggingLine.RouterPassesLookupsOn, IpLoggingLine.ForConnection(behindRouter.EvidenceRows.Single())!.Why);
+        Assert.Equal("Cloudflare states it logs a shortened IP address for up to 25 hours.", DetailsLine([TeachingTestData.EthernetWithCloudflare])!.Sentence);
+        Assert.Equal(IpLoggingLine.RouterPassesLookupsOn, DetailsLine([TeachingTestData.EthernetOnRouter])!.Why);
     }
 
     [Fact]
@@ -136,7 +139,56 @@ public sealed class IpLoggingLineTests
 
         HomeEvidenceRow vpnRow = summary.EvidenceRows.Single(row => row.Group != HomeConnectionGroup.WifiAndEthernet);
 
-        Assert.Null(IpLoggingLine.ForConnection(vpnRow));
+        Assert.Null(IpLoggingLine.ForConnection(TeachingTestData.Describe(summary), vpnRow));
+    }
+
+    [Fact]
+    public void OnDetails_ARouterThatQuad9sTestFoundQuad9Behind_SaysWhatHomeSays()
+    {
+        NetworkAdapterDnsConfiguration[] adapters = [TeachingTestData.EthernetOnRouter];
+
+        Assert.Equal(LineFor(adapters, Quad9TestOutcome.AnsweredOverPlainDns), DetailsLine(adapters, Quad9TestOutcome.AnsweredOverPlainDns));
+        Assert.Equal("Quad9 states it does not log your IP address.", DetailsLine(adapters, Quad9TestOutcome.AnsweredOverPlainDns)!.Sentence);
+    }
+
+    [Fact]
+    public void OnDetails_AConnectionWithoutInternetAccess_HasNoLineWhereItsStatementIsEmptyToo()
+    {
+        HomeSummary summary = TeachingTestData.Summarize([TeachingTestData.EthernetWithQuad9], DnsGuardian.Core.Connectivity.WindowsConnectivityLevel.None);
+        HomeEvidenceRow row = summary.EvidenceRows.Single();
+
+        Assert.Equal(string.Empty, ConnectionDnsStatement.Describe(summary, row));
+        Assert.Null(IpLoggingLine.ForConnection(TeachingTestData.Describe(summary), row));
+    }
+
+    [Fact]
+    public void ServersOfTwoRecognizedServices_AreNotKnownAndSayWhy_NeverNotRecognized()
+    {
+        NetworkAdapterDnsConfiguration cloudflareAndGoogle = TeachingTestData.EthernetWithPlainCloudflare with
+        {
+            EffectiveIpv4DnsServers = [IPAddress.Parse("1.1.1.1"), IPAddress.Parse("8.8.8.8")],
+        };
+
+        IpLoggingLine home = LineFor([cloudflareAndGoogle])!;
+
+        Assert.Null(home.Statement);
+        Assert.Equal(IpLoggingLine.MoreThanOneService, home.Why);
+        Assert.Equal(home, DetailsLine([cloudflareAndGoogle]));
+    }
+
+    [Fact]
+    public void BehindARouter_WhereAnUnrecognizedServiceNamedItself_TheLineIsNotRecognizedNotTheRouterReason()
+    {
+        HomeSummary summary = TeachingTestData.Summarize([TeachingTestData.EthernetOnRouter]);
+        Quad9TestReport report = new(Quad9TestOutcome.AnotherServiceAnswered, "Quad9 did not answer.", [])
+        {
+            NameTheDnsServiceGivesItself = "resolver.example.net",
+        };
+
+        IpLoggingLine line = IpLoggingLine.Make(TeachingTestData.Describe(summary, report))!;
+
+        Assert.Null(line.Statement);
+        Assert.Equal(IpLoggingLine.ServiceNotRecognized, line.Why);
     }
 
     [Fact]

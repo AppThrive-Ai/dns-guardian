@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 
 namespace DnsGuardian.App;
 
@@ -22,6 +23,12 @@ public sealed partial class MainWindow
 {
     /// <summary>The signs of an organization found at the last reading, one sentence each.</summary>
     private string[] organizationSignsShown = [];
+
+    /// <summary>The eyes of the drawing now shown, in the order of its rows.</summary>
+    private List<Button> readableEyesDrawn = [];
+
+    /// <summary>The line last drawn under Home's path, so that an unchanged one is not drawn again and the press in it keeps the keyboard focus.</summary>
+    private IpLoggingLine? ipLoggingLineShown;
 
     /// <summary>The words of the app's two small prints: one for the quote's source, one for what the app cannot do.</summary>
     private const string CannotVerifyAPolicy = "DNS Guardian cannot verify what a provider does.";
@@ -51,10 +58,38 @@ public sealed partial class MainWindow
             MinHeight = 0,
             Flyout = flyout,
         };
+        readableEyesDrawn.Add(eye);
         AutomationProperties.SetName(eye, ReadableStretchHelp.AccessibilityName);
         AutomationProperties.SetHelpText(eye, ReadableStretchHelp.HoverText);
         ToolTipService.SetToolTip(eye, ReadableStretchHelp.HoverText);
         return eye;
+    }
+
+    /// <summary>
+    /// The place in the drawing of the eye that has the keyboard focus, or -1. The drawing
+    /// is made again at every reading, and an eye that had the focus is taken away with the
+    /// old one (acceptance point FS, decision 158 b).
+    /// </summary>
+    private int FindIndexOfEyeWithFocus()
+    {
+        if (Content?.XamlRoot is null)
+        {
+            return -1;
+        }
+
+        return readableEyesDrawn.IndexOf(FocusManager.GetFocusedElement(Content.XamlRoot) as Button ?? new Button());
+    }
+
+    /// <summary>Gives the focus to the eye that takes the place of the one that had it, once it is laid out.</summary>
+    private void GiveFocusToTheNewEye(int indexOfEyeThatHadFocus)
+    {
+        if (indexOfEyeThatHadFocus < 0 || indexOfEyeThatHadFocus >= readableEyesDrawn.Count)
+        {
+            return;
+        }
+
+        Button newEye = readableEyesDrawn[indexOfEyeThatHadFocus];
+        newEye.Loaded += (_, _) => newEye.Focus(FocusState.Programmatic);
     }
 
     private ReadableStretchSituation CreateReadableStretchSituation()
@@ -85,7 +120,7 @@ public sealed partial class MainWindow
             panel.Children.Add(new TextBlock { Text = help.FarEndSentence, Style = secondaryTextStyle, TextWrapping = TextWrapping.Wrap });
         }
 
-        if (help.PhaseMessage is not null)
+        if (!string.IsNullOrWhiteSpace(help.PhaseMessage))
         {
             panel.Children.Add(new TextBlock { Text = help.PhaseMessage, TextWrapping = TextWrapping.Wrap });
         }
@@ -227,6 +262,12 @@ public sealed partial class MainWindow
     private void ShowHomeLoggingLine(LookupPathStrip strip)
     {
         IpLoggingLine? line = IpLoggingLine.Make(strip);
+        if (line is not null && line == ipLoggingLineShown && HomeLoggingLineHost.Visibility == Visibility.Visible)
+        {
+            return;
+        }
+
+        ipLoggingLineShown = line;
         HomeLoggingLineHost.Child = null;
         if (line is null)
         {
@@ -239,7 +280,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The statement and the logging line under a connection's facts on Details.</summary>
-    private static void AddWhatWindowsDoesWithTheServers(StackPanel cardPanel, HomeSummary homeSummary, HomeEvidenceRow evidenceRow)
+    /// <summary>The strip of paths as Home shows it now, for the lines Details gives beside it.</summary>
+    private LookupPathStrip DescribeThePathNow(HomeSummary homeSummary)
+    {
+        DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestPending);
+        string testedAt = quad9TestedAt?.ToString("t", System.Globalization.CultureInfo.CurrentCulture) ?? string.Empty;
+        return LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestPending);
+    }
+
+    private static void AddWhatWindowsDoesWithTheServers(StackPanel cardPanel, HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
     {
         string statement = ConnectionDnsStatement.Describe(homeSummary, evidenceRow);
         if (statement.Length > 0)
@@ -248,9 +297,9 @@ public sealed partial class MainWindow
         }
 
         // Where a VPN or a rule is asked first, the connection's own servers are not
-        // where lookups go, so the provider's policy is not what applies to them.
+        // asked first, so the provider's policy is not the one that applies to its lookups.
         bool isAskedAfterSomethingElse = homeSummary.StateAtTheTop is DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule;
-        if (!isAskedAfterSomethingElse && IpLoggingLine.ForConnection(evidenceRow) is IpLoggingLine line)
+        if (!isAskedAfterSomethingElse && IpLoggingLine.ForConnection(pathStrip, evidenceRow) is IpLoggingLine line)
         {
             cardPanel.Children.Add(CreateIpLoggingLineView(line, TextAlignment.Left));
         }

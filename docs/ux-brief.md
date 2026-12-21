@@ -2786,8 +2786,8 @@ section holds.
       button with the shield. Five cases (`ReadableStretchHelp`, Core): the steps; signs of
       an organization or a VPN or a rule, where a caution comes first, the button is
       plain and the second step reads "DNS Guardian asks you to confirm, then Windows asks
-      for your approval."; Quad9 set on another connection while this one still leaves
-      unencrypted; a change running; Home offering nothing to press. The panel scrolls
+      for your approval."; Quad9 set on another connection while this one uses its own
+      setting (said, and the steps stay where Home offers Use Quad9); a change running; Home offering nothing to press. The panel scrolls
       where Text size 200% makes it taller than the window.
     - **Who records.** Under a readable path Home says "Anyone on this network can record
       each name." (or "Anyone on the way to <service> can record each name."). One line of
@@ -2795,8 +2795,8 @@ section holds.
       Home, and on each connection on Details: "Quad9 states it does not log your IP
       address." and so on. A press, "What the policy says", opens the quote, a link to the
       page, the day it was read and "DNS Guardian cannot verify what a provider does."
-      Where no provider can be named the line is "Logging of your IP address: Not known."
-      with the reason, and no press. Never "does" or "does not", always "states" (rule 6).
+      Where no single provider can be named (several services, a router, a VPN, a rule) the line is "Logging of your IP address: Not known."
+      with the reason, and no press. Details gives each connection the line Home's strip gives its row, so the two never name different services. Never "does" or "does not", always "states" (rule 6).
     - **Details' statement.** One sentence under each connection's facts (rule 2: it is
       true of what Windows holds, and there is none where the setting is not confirmed).
     - Rules 1 to 9 hold: nothing is hidden, nothing alarms, and the panel says less in

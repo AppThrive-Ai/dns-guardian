@@ -11,7 +11,7 @@ public enum ReadableStretchCase
     /// <summary>Signs of an organization or a VPN, or a rule for every name: the steps, with a caution first and a plain <c>Use Quad9</c> that asks first.</summary>
     OrganizationOrVpn = 1,
 
-    /// <summary>Quad9 is set on another connection, yet this one still sends lookups unencrypted.</summary>
+    /// <summary>Quad9 is set on another connection, yet this one still uses its own DNS setting and sends lookups unencrypted.</summary>
     Quad9SetOnAnotherConnection = 2,
 
     /// <summary>A DNS change is running: its own message, and no button.</summary>
@@ -147,7 +147,8 @@ public sealed record ReadableStretchHelp(
             string where = JoinWithAnd(namesOfConnectionsWithQuad9);
             return Build(
                 ReadableStretchCase.Quad9SetOnAnotherConnection,
-                paragraph: $"Quad9 is set on {where}, but this lookup still left {line.StartLabel} unencrypted. Another connection or a rule may be asked first.",
+                paragraph: $"Quad9 is set on {where}. {line.StartLabel} still uses its own DNS setting, so its lookups are not encrypted.",
+                steps: situation.IsUseQuad9OfferedOnHome ? [PressUseQuad9, WindowsAsksForApproval, TheAppsOwnCheck] : null,
                 showsUseQuad9: situation.IsUseQuad9OfferedOnHome,
                 isAccent: situation.IsUseQuad9OfferedOnHome && situation.IsUseQuad9Recommended,
                 showsCheckAgainAndDetails: true);

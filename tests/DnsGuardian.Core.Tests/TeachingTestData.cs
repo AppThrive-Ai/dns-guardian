@@ -118,6 +118,11 @@ internal static class TeachingTestData
         return LookupPathDescriber.Describe(summary, report, "11:17 AM", isTestPending);
     }
 
+    internal static LookupPathStrip Describe(HomeSummary summary, Quad9TestReport report)
+    {
+        return LookupPathDescriber.Describe(summary, report, "11:17 AM", false);
+    }
+
     internal static LookupPathStrip Describe(
         NetworkAdapterDnsConfiguration[] adapters,
         Quad9TestOutcome? testOutcome = null,

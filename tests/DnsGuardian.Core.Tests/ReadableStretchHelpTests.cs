@@ -121,7 +121,7 @@ public sealed class ReadableStretchHelpTests
     }
 
     [Fact]
-    public void Quad9SetOnAnotherConnection_WhileThisOneStillLeavesUnencrypted_SaysSo()
+    public void Quad9SetOnAnotherConnection_WhileThisOneUsesItsOwnSetting_SaysSoAndKeepsTheSteps()
     {
         ReadableStretchHelp help = HelpFor(
             [TeachingTestData.EthernetWithQuad9, TeachingTestData.WifiOnRouter],
@@ -130,9 +130,10 @@ public sealed class ReadableStretchHelpTests
 
         Assert.Equal(ReadableStretchCase.Quad9SetOnAnotherConnection, help.Kind);
         Assert.Equal(
-            "Quad9 is set on Ethernet 2, but this lookup still left Wi-Fi unencrypted. Another connection or a rule may be asked first.",
+            "Quad9 is set on Ethernet 2. Wi-Fi still uses its own DNS setting, so its lookups are not encrypted.",
             help.Paragraph);
-        Assert.Empty(help.Steps);
+        Assert.Equal(TheThreeSteps, help.Steps);
+        Assert.True(help.ShowsUseQuad9);
         Assert.True(help.ShowsCheckAgainAndDetails);
     }
 

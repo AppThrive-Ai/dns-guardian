@@ -67,8 +67,7 @@ public sealed class ConnectionDnsStatementTests
     [Fact]
     public void ServersSetWithoutEncryption_WhereHomeOffersNoUseQuad9_AreOnlyDescribed()
     {
-        // Quad9 set on the wired connection and a Wi-Fi connection that is not encrypted: Home
-        // may offer nothing; either way the statement must not promise a button.
+        // Home offers nothing: the statement must not promise a button.
         HomeSummary summary = TeachingTestData.Summarize([TeachingTestData.EthernetOnRouter]);
         HomeEvidenceRow row = summary.EvidenceRows.Single();
         string statement = ConnectionDnsStatement.Describe(summary with { OffersUseQuad9 = false }, row);
@@ -85,7 +84,7 @@ public sealed class ConnectionDnsStatementTests
         string statement = StatementFor(adapters, "Ethernet 2");
 
         Assert.Equal(DnsGuardian.Core.Evaluation.DnsProtectionState.DnsViaVpn, summary.StateAtTheTop);
-        Assert.EndsWith(" is asked first, so Windows sends lookups to its DNS servers, not to these.", statement, StringComparison.Ordinal);
+        Assert.EndsWith(" is asked first, before these servers.", statement, StringComparison.Ordinal);
         Assert.DoesNotContain("encrypted", statement, StringComparison.Ordinal);
     }
 
@@ -97,7 +96,7 @@ public sealed class ConnectionDnsStatementTests
         string statement = StatementFor([TeachingTestData.EthernetWithQuad9], "Ethernet 2", [rule]);
 
         Assert.Equal(
-            "A rule for every name is asked first, so Windows sends lookups to a program on this PC (127.0.0.1), not to these.",
+            "A rule for every name is asked first, and it sends lookups to a program on this PC (127.0.0.1), before these servers.",
             statement);
     }
 

@@ -2352,6 +2352,7 @@ public sealed partial class MainWindow : Window
             });
         }
 
+        LookupPathStrip stripForConnectionLines = DescribeThePathNow(homeSummary);
         HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
         {
@@ -2362,7 +2363,7 @@ public sealed partial class MainWindow : Window
             }
 
             groupOfCardBefore = evidenceRow.Group;
-            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, evidenceRow));
+            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, stripForConnectionLines, evidenceRow));
         }
 
         // Rules for particular names that lead to no VPN: listed here, and nowhere else.
@@ -2420,6 +2421,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        int indexOfEyeWithFocus = FindIndexOfEyeWithFocus();
         FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesToReveal);
         StackPanel stripContent = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         stripContent.Children.Add(drawing);
@@ -2504,6 +2506,7 @@ public sealed partial class MainWindow : Window
         HideTextsFromScreenReader(stripContent);
         homeStripCard.Header = stripContent;
         AutomationProperties.SetFullDescription(homeStripCard, $"{strip.SpokenSentence} {strip.WhoCanRecordEachName}".Trim());
+        GiveFocusToTheNewEye(indexOfEyeWithFocus);
         ShowHomeLoggingLine(strip);
         if (!HomeConnectionCardsPanel.Children.Contains(homeStripCard))
         {
@@ -2717,6 +2720,7 @@ public sealed partial class MainWindow : Window
     private StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesInTheOrderTheyAreRevealed)
     {
         pathImageIconsTaken.Clear();
+        readableEyesDrawn = [];
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
         const double ShortestStretch = 36;
@@ -4226,7 +4230,7 @@ public sealed partial class MainWindow : Window
     /// left, so that a VPN's card and a Wi-Fi or Ethernet card can be compared line by
     /// line. A screen reader gets the whole card as one sentence.
     /// </summary>
-    private static Border CreateConnectionCard(HomeSummary homeSummary, HomeEvidenceRow evidenceRow)
+    private static Border CreateConnectionCard(HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
     {
         // Styles, not brushes: a style's color follows the theme (App.xaml).
         Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
@@ -4304,7 +4308,7 @@ public sealed partial class MainWindow : Window
         }
 
         cardPanel.Children.Add(factsGrid);
-        AddWhatWindowsDoesWithTheServers(cardPanel, homeSummary, evidenceRow);
+        AddWhatWindowsDoesWithTheServers(cardPanel, homeSummary, pathStrip, evidenceRow);
 
         if (evidenceRow.NamesAskedFor.Count > 0)
         {

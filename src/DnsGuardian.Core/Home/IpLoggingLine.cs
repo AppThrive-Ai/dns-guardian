@@ -39,6 +39,9 @@ public sealed record IpLoggingLine(ProviderLoggingStatement? Statement, string W
     /// <summary>The reason while Quad9's test, which will name the service, is running or still to be made.</summary>
     public const string AskingWhichServiceAnswers = "DNS Guardian is asking Quad9 which service answers beyond your router.";
 
+    /// <summary>The reason where lookups can go to several services, or to a service and something else.</summary>
+    public const string MoreThanOneService = "Lookups on this connection can go to more than one place, so DNS Guardian cannot say which policy applies.";
+
     /// <summary>The reason where nothing is known of how lookups leave this PC.</summary>
     public const string NothingKnownYet = "DNS Guardian has not found who answers: how lookups leave this PC is not known.";
 
@@ -64,63 +67,94 @@ public sealed record IpLoggingLine(ProviderLoggingStatement? Statement, string W
             return null;
         }
 
-        LookupPathLine first = strip.Lines[0];
-        PathStop end = first.Stops[^1];
-        switch (first.Stretches[0])
+        return Make(strip.Lines[0]);
+    }
+
+    /// <summary>
+    /// The line for one of the person's own connections on Details: what the strip on Home
+    /// says for that connection's row, so that the two never name different services. Null
+    /// for a VPN or virtual network, whose DNS the app does not read into, for a connection
+    /// whose setting was not confirmed or reached (as <see cref="ConnectionDnsStatement"/>
+    /// says nothing then), and where the strip has no row for it.
+    /// </summary>
+    /// <param name="strip">Home's strip of the paths a lookup takes.</param>
+    /// <param name="row">The connection's row.</param>
+    public static IpLoggingLine? ForConnection(LookupPathStrip strip, HomeEvidenceRow row)
+    {
+        ArgumentNullException.ThrowIfNull(strip);
+        ArgumentNullException.ThrowIfNull(row);
+        if (row.Group != HomeConnectionGroup.WifiAndEthernet
+            || row.LineKind is EvidenceLineKind.NotConfirmed or EvidenceLineKind.NotReached)
+        {
+            return null;
+        }
+
+        LookupPathLine? ownLine = strip.Lines.FirstOrDefault(line => line.StartLabel == row.ConnectionName);
+        return ownLine is null ? null : Make(ownLine);
+    }
+
+    private static IpLoggingLine Make(LookupPathLine line)
+    {
+        switch (line.Stretches[0])
         {
             case PathStretchMark.InsideVpn or PathStretchMark.InsideEncryptingVpn:
                 return NotKnown(CannotSeeInsideThisVpn);
             case PathStretchMark.ByRule:
-                return NotKnown($"A rule sends lookups to {end.SpokenLabel ?? end.Label} first, which DNS Guardian cannot see into.");
-            case PathStretchMark.NotKnown when end.Kind != PathStopKind.DnsService:
+                return NotKnown($"A rule sends lookups to {line.Stops[^1].SpokenLabel ?? line.Stops[^1].Label} first, which DNS Guardian cannot see into.");
+            case PathStretchMark.NotKnown when line.Stops[^1].Kind != PathStopKind.DnsService:
                 return NotKnown(NothingKnownYet);
         }
 
+        PathStop end = line.Stops[^1];
         if (end.Kind == PathStopKind.BeingChecked)
         {
             return NotKnown(AskingWhichServiceAnswers);
         }
 
-        if (end.Kind == PathStopKind.DnsService && FindStatement(end.Label) is ProviderLoggingStatement statement)
+        if (end.Kind == PathStopKind.DnsService)
         {
-            return Named(statement);
+            // A service the strip names is named here, also behind a router: the router
+            // reason below is for a service nobody has named.
+            (List<ProviderLoggingStatement> statements, bool isAnythingElseAsked) = Recognize(end.Label);
+            if (statements.Count == 1 && !isAnythingElseAsked)
+            {
+                return Named(statements[0]);
+            }
+
+            return NotKnown(statements.Count > 0 ? MoreThanOneService : ServiceNotRecognized);
         }
 
-        PathStop firstStop = first.Stops[0];
-        if (firstStop.Kind == PathStopKind.LocalNetwork)
+        if (line.Stops[0].Kind == PathStopKind.LocalNetwork)
         {
-            return NotKnown(firstStop.Place == PathStopPlace.Router ? RouterPassesLookupsOn : DnsServerOnTheNetworkPassesLookupsOn);
+            return NotKnown(line.Stops[0].Place == PathStopPlace.Router ? RouterPassesLookupsOn : DnsServerOnTheNetworkPassesLookupsOn);
         }
 
-        return NotKnown(ServiceNotRecognized);
+        return NotKnown(Recognize(end.Label).Statements.Count > 0 ? MoreThanOneService : ServiceNotRecognized);
     }
 
     /// <summary>
-    /// The line for one of the person's own connections on Details, from where its DNS
-    /// servers lead. Null for a VPN or virtual network, whose DNS the app does not read
-    /// into.
+    /// The statements of the built-in providers a label names, such as "Cloudflare and Google
+    /// Public DNS", each once, and whether the label also names something else ("your
+    /// router"). A label joins names with "and", and some names hold "and" themselves, so
+    /// the names are taken out longest first.
     /// </summary>
-    /// <param name="row">The connection's row.</param>
-    public static IpLoggingLine? ForConnection(HomeEvidenceRow row)
+    private static (List<ProviderLoggingStatement> Statements, bool IsAnythingElseAsked) Recognize(string label)
     {
-        ArgumentNullException.ThrowIfNull(row);
-        if (row.Group != HomeConnectionGroup.WifiAndEthernet)
+        List<ProviderLoggingStatement> statements = [];
+        string remainder = label;
+        foreach (DnsProvider provider in DnsProvider.BuiltIn.OrderByDescending(candidate => candidate.ProviderName.Length))
         {
-            return null;
+            if (provider.LoggingStatement is ProviderLoggingStatement statement && remainder.Contains(provider.ProviderName, StringComparison.Ordinal))
+            {
+                remainder = remainder.Replace(provider.ProviderName, string.Empty, StringComparison.Ordinal);
+                if (!statements.Contains(statement))
+                {
+                    statements.Add(statement);
+                }
+            }
         }
 
-        if (row.DestinationKind == HomeDestinationKind.DnsProvider && FindStatement(row.ProviderLabel) is ProviderLoggingStatement statement)
-        {
-            return Named(statement);
-        }
-
-        return row.DestinationKind == HomeDestinationKind.LocalNetwork
-            ? NotKnown(row.FirstStop == HomeFirstStopKind.RouterAnswers ? RouterPassesLookupsOn : DnsServerOnTheNetworkPassesLookupsOn)
-            : NotKnown(ServiceNotRecognized);
-    }
-
-    private static ProviderLoggingStatement? FindStatement(string providerName)
-    {
-        return DnsProvider.BuiltIn.FirstOrDefault(provider => provider.ProviderName == providerName)?.LoggingStatement;
+        string[] leftOver = remainder.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+        return (statements, leftOver.Any(word => word != "and"));
     }
 }

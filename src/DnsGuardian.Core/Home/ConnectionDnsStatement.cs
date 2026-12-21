@@ -47,12 +47,12 @@ public static class ConnectionDnsStatement
         HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(other => other.LookupsTag == HomeEvidenceRow.AskedFirstTag);
         if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaVpn && vpnAskedFirst is not null)
         {
-            return $"{homeSummary.DescribeVpnOnHome(vpnAskedFirst)} is asked first, so Windows sends lookups to its DNS servers, not to these.";
+            return $"{homeSummary.DescribeVpnOnHome(vpnAskedFirst)} is asked first, before these servers.";
         }
 
         if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaRule && homeSummary.WhereTheRuleForEveryNameSends is string whereTheRuleSends)
         {
-            return $"A rule for every name is asked first, so Windows sends lookups to {whereTheRuleSends}, not to these.";
+            return $"A rule for every name is asked first, and it sends lookups to {whereTheRuleSends}, before these servers.";
         }
 
         bool isQuad9 = row.ProviderLabel.StartsWith("Quad9", StringComparison.Ordinal);
