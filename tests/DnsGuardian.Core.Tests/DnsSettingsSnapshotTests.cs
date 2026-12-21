@@ -115,6 +115,86 @@ public sealed class DnsSettingsSnapshotTests
         AssertSameEntry(ethernetEntry, readSnapshot.Adapters[1]);
     }
 
+    // ---- The connected network's own setting ----------------------------------------
+
+    private static AdapterDnsSettings CreateSettingsWithQuad9ForTheConnectedNetworkOnly()
+    {
+        return AdapterDnsSettings.ForProfile(DnsProfile.Quad9Secure).ForConnectedNetworkOnly();
+    }
+
+    [Fact]
+    public void NetworkPartOfAnEntry_IsReadBackWithEveryFieldUnchanged()
+    {
+        AdapterDnsSnapshot wifiEntry = CreateEntry(settingsBeforeChange: CreateSettingsWithQuad9ForTheConnectedNetworkOnly());
+        AdapterDnsSnapshot ethernetEntry = CreateEntry(
+            adapterDisplayName: "Ethernet",
+            settingsBeforeChange: AdapterDnsSettings.ForProfile(DnsProfile.Quad9Secure));
+
+        DnsSettingsSnapshot readSnapshot = SerializeAndReadBack(new DnsSettingsSnapshot([wifiEntry, ethernetEntry]));
+
+        AssertSameEntry(wifiEntry, readSnapshot.Adapters[0]);
+        Assert.NotNull(readSnapshot.Adapters[0].SettingsBeforeChange.NetworkProfile);
+        Assert.Empty(readSnapshot.Adapters[0].SettingsBeforeChange.Ipv4Servers);
+        Assert.Equal(2, readSnapshot.Adapters[0].SettingsBeforeChange.NetworkProfile!.Ipv4Servers.Count);
+        Assert.Null(readSnapshot.Adapters[1].SettingsBeforeChange.NetworkProfile);
+    }
+
+    [Fact]
+    public void EmptyNetworkPart_IsReadBackAsAnEmptyNetworkPartNotAsNone()
+    {
+        AdapterDnsSettings automaticForBoth = AdapterDnsSettings.Automatic.ForConnectedNetworkOnly();
+
+        DnsSettingsSnapshot readSnapshot = SerializeAndReadBack(new DnsSettingsSnapshot([CreateEntry(settingsBeforeChange: automaticForBoth)]));
+
+        AdapterDnsSettings readSettings = Assert.Single(readSnapshot.Adapters).SettingsBeforeChange;
+        Assert.NotNull(readSettings.NetworkProfile);
+        Assert.True(automaticForBoth.HasSameSettingsAs(readSettings));
+    }
+
+    // An earlier build reads only format 1, so a PC with no per-network change keeps a file it can read.
+    [Fact]
+    public void SnapshotWithoutAnyNetworkPart_IsWrittenAsFormat1()
+    {
+        DnsSettingsSnapshot snapshot = new([CreateEntry(settingsBeforeChange: AdapterDnsSettings.ForProfile(DnsProfile.Quad9Secure))]);
+
+        JsonNode? written = JsonNode.Parse(DnsSettingsSnapshotSerializer.Serialize(snapshot));
+
+        Assert.Equal(1, written!["FormatVersion"]!.GetValue<int>());
+        Assert.Null(written["Adapters"]![0]!["NetworkProfile"]);
+    }
+
+    [Fact]
+    public void SnapshotWithANetworkPart_IsWrittenAsFormat2()
+    {
+        DnsSettingsSnapshot snapshot = new([CreateEntry(settingsBeforeChange: CreateSettingsWithQuad9ForTheConnectedNetworkOnly())]);
+
+        JsonNode? written = JsonNode.Parse(DnsSettingsSnapshotSerializer.Serialize(snapshot));
+
+        Assert.Equal(2, written!["FormatVersion"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void NetworkPartInAFormat1File_IsNotRead()
+    {
+        string format2Text = JsonNode.Parse(DnsSettingsSnapshotSerializer.Serialize(
+            new DnsSettingsSnapshot([CreateEntry(settingsBeforeChange: CreateSettingsWithQuad9ForTheConnectedNetworkOnly())])))!.ToJsonString();
+
+        string editedText = ReplaceTheOnlyOccurrence(format2Text, "\"FormatVersion\":2", "\"FormatVersion\":1");
+
+        Assert.Null(TryDeserializeText(editedText));
+    }
+
+    [Fact]
+    public void NetworkPartWithAnIpv6AddressInItsIpv4List_IsNotRead()
+    {
+        string format2Text = JsonNode.Parse(DnsSettingsSnapshotSerializer.Serialize(
+            new DnsSettingsSnapshot([CreateEntry(settingsBeforeChange: CreateSettingsWithQuad9ForTheConnectedNetworkOnly())])))!.ToJsonString();
+
+        string editedText = ReplaceTheOnlyOccurrence(format2Text, "\"Ipv4Servers\":[\"9.9.9.9\",\"149.112.112.112\"]", "\"Ipv4Servers\":[\"2620:fe::fe\"]");
+
+        Assert.Null(TryDeserializeText(editedText));
+    }
+
     [Fact]
     public void WrittenAutomaticSettings_AreReadBackAsAutomatic()
     {
@@ -234,7 +314,7 @@ public sealed class DnsSettingsSnapshotTests
 
     [Theory]
     [InlineData("\"FormatVersion\":0")]
-    [InlineData("\"FormatVersion\":2")]
+    [InlineData("\"FormatVersion\":3")]
     [InlineData("\"FormatVersion\":-1")]
     [InlineData("\"FormatVersion\":\"1\"")]
     [InlineData("\"FormatVersion\":null")]

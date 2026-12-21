@@ -10,9 +10,18 @@ namespace DnsGuardian.Core.DnsChange;
 /// for IPv4 and IPv6, and the DNS-over-HTTPS setting of each.
 /// </summary>
 /// <remarks>
+/// <para>
 /// This is both what DNS Guardian writes to an adapter and what it captures before a change
 /// so the change can be undone. An empty server list means the adapter takes its DNS servers
 /// from the network for that address family.
+/// </para>
+/// <para>
+/// Windows holds a second list for a Wi-Fi adapter: the one of the network it is connected
+/// to, kept with that network's profile. The adapter's own list is for every network and,
+/// while it is set, Windows uses it instead. <see cref="NetworkProfile"/> is that second
+/// list. It is null for an adapter whose network setting DNS Guardian does not manage
+/// (wired connections), which means "not read, not written".
+/// </para>
 /// </remarks>
 /// <param name="Ipv4Servers">The manually entered IPv4 DNS servers, in order. Empty means automatic.</param>
 /// <param name="Ipv6Servers">The manually entered IPv6 DNS servers, in order. Empty means automatic.</param>
@@ -30,6 +39,27 @@ public sealed record AdapterDnsSettings(
 
     /// <summary>The adapter takes its DNS servers from the network, for IPv4 and IPv6.</summary>
     public static AdapterDnsSettings Automatic { get; } = new([], [], []);
+
+    /// <summary>
+    /// The settings Windows holds for the network the adapter is connected to, as a part of
+    /// these settings, or null when only the adapter's own settings are meant. Such a part
+    /// never has a network part of its own.
+    /// </summary>
+    public AdapterDnsSettings? NetworkProfile { get; init; }
+
+    /// <summary>
+    /// These servers and encryption settings kept for the connected network only: the
+    /// adapter's own lists are empty, so that every other network uses its own DNS, and the
+    /// network's list holds what these settings hold. Applied to <see cref="Automatic"/> it
+    /// clears both lists.
+    /// </summary>
+    public AdapterDnsSettings ForConnectedNetworkOnly()
+    {
+        return new AdapterDnsSettings([], [], [])
+        {
+            NetworkProfile = this with { NetworkProfile = null },
+        };
+    }
 
     /// <summary>
     /// The settings that put a profile into effect: its servers, each reached through the
@@ -69,9 +99,14 @@ public sealed record AdapterDnsSettings(
             return false;
         }
 
+        bool haveSameNetworkPart = NetworkProfile is null
+            ? other.NetworkProfile is null
+            : NetworkProfile.HasSameSettingsAs(other.NetworkProfile);
+
         return Ipv4Servers.SequenceEqual(other.Ipv4Servers)
             && Ipv6Servers.SequenceEqual(other.Ipv6Servers)
-            && HasSameDnsOverHttpsSettingsAs(other);
+            && HasSameDnsOverHttpsSettingsAs(other)
+            && haveSameNetworkPart;
     }
 
     /// <summary>
@@ -85,6 +120,20 @@ public sealed record AdapterDnsSettings(
     /// </remarks>
     public string? FindProblem()
     {
+        if (NetworkProfile is not null)
+        {
+            if (NetworkProfile.NetworkProfile is not null)
+            {
+                return "The settings of a network have a network part of their own.";
+            }
+
+            string? networkProblem = NetworkProfile.FindProblem();
+            if (networkProblem is not null)
+            {
+                return networkProblem;
+            }
+        }
+
         string? serverProblem =
             FindServerListProblem(Ipv4Servers, AddressFamily.InterNetwork)
             ?? FindServerListProblem(Ipv6Servers, AddressFamily.InterNetworkV6);

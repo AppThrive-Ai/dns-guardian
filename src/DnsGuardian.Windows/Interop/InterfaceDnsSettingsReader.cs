@@ -10,11 +10,18 @@ namespace DnsGuardian.Windows.Interop;
 /// <summary>
 /// The manually configured DNS settings Windows holds for one adapter and one address family.
 /// </summary>
-/// <param name="ManuallyConfiguredDnsServers">Empty when the adapter uses network-provided DNS.</param>
+/// <param name="ManuallyConfiguredDnsServers">Empty when the adapter has no list of its own.</param>
 /// <param name="DnsOverHttpsServerSettings">DoH settings attached to the manual servers.</param>
 internal sealed record InterfaceDnsSettings(
     IReadOnlyList<IPAddress> ManuallyConfiguredDnsServers,
-    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings);
+    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings)
+{
+    /// <summary>
+    /// The servers and DoH settings Windows keeps for the network the adapter is connected
+    /// to. Empty lists when the network has none; its own network part is always null.
+    /// </summary>
+    public InterfaceDnsSettings? NetworkProfile { get; init; }
+}
 
 /// <summary>
 /// Reads per-adapter DNS settings with the IP Helper function <c>GetInterfaceDnsSettings</c>.
@@ -57,10 +64,22 @@ internal static class InterfaceDnsSettingsReader
                 return null;
             }
 
-            IReadOnlyList<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings =
-                ReadDnsOverHttpsServerSettings(nativeSettings, manuallyConfiguredDnsServers);
+            IReadOnlyList<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings = ReadDnsOverHttpsServerSettings(
+                nativeSettings.ServerProperties, nativeSettings.cServerProperties, manuallyConfiguredDnsServers);
 
-            return new InterfaceDnsSettings(manuallyConfiguredDnsServers, dnsOverHttpsServerSettings);
+            // The connected network's own list. A network whose list cannot be parsed makes the
+            // whole reading untrustworthy, as for the adapter's list.
+            IReadOnlyList<IPAddress>? networkServers = ParseServerList(nativeSettings.ProfileNameServer.ToString());
+            if (networkServers is null)
+            {
+                return null;
+            }
+
+            InterfaceDnsSettings networkProfile = new(
+                networkServers,
+                ReadDnsOverHttpsServerSettings(nativeSettings.ProfileServerProperties, nativeSettings.cProfileServerProperties, networkServers));
+
+            return new InterfaceDnsSettings(manuallyConfiguredDnsServers, dnsOverHttpsServerSettings) { NetworkProfile = networkProfile };
         }
         finally
         {
@@ -114,18 +133,19 @@ internal static class InterfaceDnsSettingsReader
     }
 
     private static unsafe List<DnsOverHttpsServerSetting> ReadDnsOverHttpsServerSettings(
-        in DNS_INTERFACE_SETTINGS3 nativeSettings,
+        DNS_SERVER_PROPERTY* serverProperties,
+        uint serverPropertyCount,
         IReadOnlyList<IPAddress> manuallyConfiguredDnsServers)
     {
-        if (nativeSettings.cServerProperties == 0 || nativeSettings.ServerProperties is null)
+        if (serverPropertyCount == 0 || serverProperties is null)
         {
             return [];
         }
 
         List<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings = [];
-        for (uint propertyIndex = 0; propertyIndex < nativeSettings.cServerProperties; propertyIndex++)
+        for (uint propertyIndex = 0; propertyIndex < serverPropertyCount; propertyIndex++)
         {
-            DNS_SERVER_PROPERTY serverProperty = nativeSettings.ServerProperties[propertyIndex];
+            DNS_SERVER_PROPERTY serverProperty = serverProperties[propertyIndex];
 
             bool isDnsOverHttpsProperty =
                 serverProperty.Type == DNS_SERVER_PROPERTY_TYPE.DnsServerDohProperty

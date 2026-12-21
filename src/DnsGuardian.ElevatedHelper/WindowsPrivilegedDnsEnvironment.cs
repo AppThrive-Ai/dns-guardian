@@ -23,7 +23,7 @@ internal sealed class WindowsPrivilegedDnsEnvironment : IPrivilegedDnsEnvironmen
     public IReadOnlyList<NetworkAdapterDnsConfiguration> ReadAllAdapters() => NetworkAdapterDnsReader.ReadAllAdapters();
 
     /// <inheritdoc />
-    public AdapterDnsSettings? TryReadSettings(Guid adapterId) => WindowsAdapterDnsSettingsAccess.TryRead(adapterId);
+    public AdapterDnsSettings? TryReadSettings(Guid adapterId, bool includeNetworkProfile) => WindowsAdapterDnsSettingsAccess.TryRead(adapterId, includeNetworkProfile);
 
     /// <inheritdoc />
     public string? TryWriteSettings(Guid adapterId, AdapterDnsSettings settings) => WindowsAdapterDnsSettingsAccess.TryWrite(adapterId, settings);

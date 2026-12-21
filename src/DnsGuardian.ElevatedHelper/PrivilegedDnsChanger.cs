@@ -19,10 +19,17 @@ internal interface IPrivilegedDnsEnvironment
     /// <summary>Reads every adapter Windows reports.</summary>
     IReadOnlyList<NetworkAdapterDnsConfiguration> ReadAllAdapters();
 
-    /// <summary>Reads one adapter's manually entered DNS settings, or null when Windows cannot report them.</summary>
-    AdapterDnsSettings? TryReadSettings(Guid adapterId);
+    /// <summary>
+    /// Reads one adapter's manually entered DNS settings, or null when Windows cannot report
+    /// them. With <paramref name="includeNetworkProfile"/> the setting Windows keeps for the
+    /// connected Wi-Fi network is read too, as <see cref="AdapterDnsSettings.NetworkProfile"/>.
+    /// </summary>
+    AdapterDnsSettings? TryReadSettings(Guid adapterId, bool includeNetworkProfile);
 
-    /// <summary>Writes one adapter's DNS settings. Returns null on success, otherwise what failed.</summary>
+    /// <summary>
+    /// Writes one adapter's DNS settings, and the connected network's when the settings have
+    /// a network part. Returns null on success, otherwise what failed.
+    /// </summary>
     string? TryWriteSettings(Guid adapterId, AdapterDnsSettings settings);
 
     /// <summary>Loads the stored snapshot: empty when there is none, null when it cannot be trusted.</summary>
@@ -66,6 +73,12 @@ internal sealed record PrivilegedDnsChangeResult(
 /// itself.
 /// </para>
 /// <para>
+/// WI-FI SCOPE: on a Wi-Fi adapter the approved settings go to the setting Windows keeps for
+/// the connected network, and the adapter's own list, which applies to every network, is left
+/// automatic. A wired adapter gets the approved settings on the adapter, as before. The
+/// snapshot, the read-back and the rollback hold both lists of a Wi-Fi adapter.
+/// </para>
+/// <para>
 /// ROLLBACK RULE: no adapter is changed until its current settings are in the snapshot file
 /// on disk. Every write is read back. If any step of a change fails, every adapter touched
 /// so far is put back before the helper answers.
@@ -103,18 +116,23 @@ internal sealed class PrivilegedDnsChanger
         // Step 1: read everything first. If any adapter cannot be read, or its settings
         // could not be written back faithfully later, nothing at all is changed.
         List<AdapterDnsSnapshot> adaptersToChange = [];
+        Dictionary<Guid, AdapterDnsSettings> targetByAdapterId = [];
         foreach (NetworkAdapterDnsConfiguration adapter in adaptersToManage)
         {
-            AdapterDnsSettings? currentSettings = environment.TryReadSettings(adapter.AdapterId);
+            bool isWifi = AdapterPolicy.Assess(adapter).Category == AdapterCategory.PhysicalWifi;
+            AdapterDnsSettings targetForAdapter = isWifi ? targetSettings.ForConnectedNetworkOnly() : targetSettings;
+            AdapterDnsSettings? currentSettings = environment.TryReadSettings(adapter.AdapterId, includeNetworkProfile: isWifi);
             if (currentSettings is null)
             {
                 return Failed($"Windows could not report the current DNS settings of \"{adapter.AdapterDisplayName}\". Nothing was changed.");
             }
 
-            if (currentSettings.HasSameSettingsAs(targetSettings))
+            if (currentSettings.HasSameSettingsAs(targetForAdapter))
             {
                 continue;
             }
+
+            targetByAdapterId[adapter.AdapterId] = targetForAdapter;
 
             if (currentSettings.FindProblem() is not null)
             {
@@ -152,7 +170,7 @@ internal sealed class PrivilegedDnsChanger
         // Step 3: write, and read back each write.
         foreach (AdapterDnsSnapshot adapterToChange in adaptersToChange)
         {
-            string? writeProblem = WriteAndConfirm(adapterToChange.AdapterId, targetSettings);
+            string? writeProblem = WriteAndConfirm(adapterToChange.AdapterId, targetByAdapterId[adapterToChange.AdapterId]);
             if (writeProblem is not null)
             {
                 PrivilegedDnsChangeResult rollbackResult = RollBack(appliedChange);
@@ -268,7 +286,9 @@ internal sealed class PrivilegedDnsChanger
                 return writeProblem;
             }
 
-            AdapterDnsSettings? settingsReadBack = environment.TryReadSettings(adapterId);
+            // The network's list is read back whenever it was written, and only then: a
+            // setting without a network part says nothing about it.
+            AdapterDnsSettings? settingsReadBack = environment.TryReadSettings(adapterId, settings.NetworkProfile is not null);
             return settings.HasSameSettingsAs(settingsReadBack)
                 ? null
                 : "Windows accepted the settings but does not report them as set.";
@@ -290,7 +310,7 @@ internal sealed class PrivilegedDnsChanger
     {
         try
         {
-            if (settingsBeforeChange.HasSameSettingsAs(environment.TryReadSettings(adapterId)))
+            if (settingsBeforeChange.HasSameSettingsAs(environment.TryReadSettings(adapterId, settingsBeforeChange.NetworkProfile is not null)))
             {
                 return null;
             }

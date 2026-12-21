@@ -1,4 +1,4 @@
-using DnsGuardian.Core.Adapters;
+﻿using DnsGuardian.Core.Adapters;
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.ElevatedHelper;
@@ -18,13 +18,15 @@ internal enum FakeEnvironmentCallKind
 /// <summary>One call the privileged code made, in the order it was made.</summary>
 /// <param name="Kind">Which member was called.</param>
 /// <param name="AdapterId">The adapter read or written, for the two per-adapter calls.</param>
+/// <param name="IncludedNetworkProfile">For a read: whether the connected network's setting was asked for.</param>
 /// <param name="Settings">The settings the caller asked to write.</param>
 /// <param name="Snapshot">The snapshot the caller asked to save.</param>
 internal sealed record FakeEnvironmentCall(
     FakeEnvironmentCallKind Kind,
     Guid? AdapterId = null,
     AdapterDnsSettings? Settings = null,
-    DnsSettingsSnapshot? Snapshot = null);
+    DnsSettingsSnapshot? Snapshot = null,
+    bool IncludedNetworkProfile = false);
 
 /// <summary>
 /// An in-memory stand-in for Windows' adapters, their DNS settings, and the snapshot file.
@@ -48,6 +50,7 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
     private readonly Dictionary<Guid, HashSet<int>> refusedWriteNumbersByAdapterId = [];
     private readonly HashSet<Guid> adaptersIgnoringAcceptedWrites = [];
     private readonly Dictionary<Guid, int> writeAttemptCountByAdapterId = [];
+    private readonly HashSet<Guid> adaptersKeepingTheirNetworkPartOnWrites = [];
 
     private DnsSettingsSnapshot storedSnapshot = DnsSettingsSnapshot.Empty;
     private DateTimeOffset utcNow = new(2026, 12, 6, 9, 0, 0, TimeSpan.Zero);
@@ -124,7 +127,10 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
     internal Guid AddActiveHardwareWifiAdapter(string adapterDisplayName, AdapterDnsSettings currentSettings)
     {
         NetworkAdapterHardwareFacts hardwareFacts = new(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false);
-        return AddAdapter(adapterDisplayName, hardwareFacts, isOperational: true, currentSettings);
+
+        // Windows always has a setting for the connected network of a Wi-Fi adapter, if only
+        // an empty one, so a Wi-Fi adapter without one given starts with an empty one.
+        return AddAdapter(adapterDisplayName, hardwareFacts, isOperational: true, currentSettings with { NetworkProfile = currentSettings.NetworkProfile ?? AdapterDnsSettings.Automatic });
     }
 
     /// <summary>An active hardware Ethernet adapter: a management candidate.</summary>
@@ -260,6 +266,18 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
         }
     }
 
+    /// <summary>
+    /// Writes to this adapter change its own list but report success without changing the
+    /// connected network's list, which only reading the network's list back can detect.
+    /// </summary>
+    internal void AcceptWritesWithoutApplyingTheNetworkPart(Guid adapterId)
+    {
+        lock (stateLock)
+        {
+            adaptersKeepingTheirNetworkPartOnWrites.Add(adapterId);
+        }
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<NetworkAdapterDnsConfiguration> ReadAllAdapters()
     {
@@ -271,18 +289,19 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
     }
 
     /// <inheritdoc />
-    public AdapterDnsSettings? TryReadSettings(Guid adapterId)
+    public AdapterDnsSettings? TryReadSettings(Guid adapterId, bool includeNetworkProfile)
     {
         lock (stateLock)
         {
-            callLog.Add(new FakeEnvironmentCall(FakeEnvironmentCallKind.ReadSettings, adapterId));
+            callLog.Add(new FakeEnvironmentCall(FakeEnvironmentCallKind.ReadSettings, adapterId, IncludedNetworkProfile: includeNetworkProfile));
 
             if (adaptersWithUnreadableSettings.Contains(adapterId))
             {
                 return null;
             }
 
-            return currentSettingsByAdapterId.GetValueOrDefault(adapterId);
+            AdapterDnsSettings? currentSettings = currentSettingsByAdapterId.GetValueOrDefault(adapterId);
+            return includeNetworkProfile || currentSettings is null ? currentSettings : currentSettings with { NetworkProfile = null };
         }
     }
 
@@ -304,7 +323,7 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
                 return RefusedWriteMessage;
             }
 
-            if (!currentSettingsByAdapterId.ContainsKey(adapterId))
+            if (!currentSettingsByAdapterId.TryGetValue(adapterId, out AdapterDnsSettings? settingsBeforeWrite))
             {
                 return "The fake has no such adapter.";
             }
@@ -318,7 +337,11 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
 
             if (!adaptersIgnoringAcceptedWrites.Contains(adapterId))
             {
-                currentSettingsByAdapterId[adapterId] = settings;
+                // As in Windows, settings without a network part leave the network's own
+                // setting as it is, and a network part replaces it.
+                currentSettingsByAdapterId[adapterId] = settings.NetworkProfile is null || adaptersKeepingTheirNetworkPartOnWrites.Contains(adapterId)
+                    ? settings with { NetworkProfile = settingsBeforeWrite.NetworkProfile }
+                    : settings;
             }
 
             return null;

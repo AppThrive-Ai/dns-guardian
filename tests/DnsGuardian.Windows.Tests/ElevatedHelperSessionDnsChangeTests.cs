@@ -93,7 +93,7 @@ public sealed class ElevatedHelperSessionDnsChangeTests : IDisposable
         ElevatedHelperResponse applyResponse = await SendAndReceiveAsync(CreateRequest(ElevatedHelperOperation.ApplyApprovedDnsProfile));
 
         Assert.Equal(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, applyResponse.Outcome);
-        DnsChangeTestData.AssertSameSettings(AdapterDnsSettings.ForProfile(DnsProfile.Quad9Secure), environment.GetCurrentSettings(wifiAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
         return helperTask;
     }
 
@@ -116,7 +116,7 @@ public sealed class ElevatedHelperSessionDnsChangeTests : IDisposable
 
         Assert.Equal(ElevatedHelperOutcome.Succeeded, keepResponse.Outcome);
         Assert.Equal(ElevatedHelperExitCode.ResponseSent, await WaitForHelperToEndAsync(helperTask));
-        DnsChangeTestData.AssertSameSettings(AdapterDnsSettings.ForProfile(DnsProfile.Quad9Secure), environment.GetCurrentSettings(wifiAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
 
         // The previous settings stay saved so that they can be restored later.
         AdapterDnsSnapshot savedEntry = Assert.Single(environment.StoredSnapshot.Adapters);

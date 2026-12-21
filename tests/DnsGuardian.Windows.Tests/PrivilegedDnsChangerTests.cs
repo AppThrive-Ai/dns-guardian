@@ -43,7 +43,7 @@ public sealed class PrivilegedDnsChangerTests
 
         Assert.Equal(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, result.Outcome);
         Assert.Equal([wifiAdapterId, ethernetAdapterId], environment.AdapterIdsOfWriteAttempts);
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(wifiAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
         DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(ethernetAdapterId));
 
         // Changing DNS on these can break the product that owns them, so they keep their servers.
@@ -188,7 +188,7 @@ public sealed class PrivilegedDnsChangerTests
     [Fact]
     public void Apply_SkipsAnAdapterThatAlreadyHasTheTargetSettings()
     {
-        Guid adapterAlreadyAtTargetId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+        Guid adapterAlreadyAtTargetId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", DnsChangeTestData.Quad9SettingsOnWifi);
         Guid adapterToChangeId = environment.AddActiveHardwareEthernetAdapter("Ethernet", DnsChangeTestData.ManualRouterSettings);
 
         PrivilegedDnsChangeResult result = dnsChanger.Apply(TargetSettings);
@@ -202,7 +202,7 @@ public sealed class PrivilegedDnsChangerTests
     [Fact]
     public void Apply_WhenEveryAdapterAlreadyHasTheTargetSettings_ReportsNoChangeNeededAndLeavesTheSnapshotAlone()
     {
-        environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", DnsChangeTestData.Quad9SettingsOnWifi);
         environment.AddActiveHardwareEthernetAdapter("Ethernet", TargetSettings);
         DnsSettingsSnapshot snapshotFromAnEarlierChange = new([DnsChangeTestData.CreateSnapshotEntry(Guid.NewGuid(), DnsChangeTestData.ManualRouterSettings)]);
         environment.StoredSnapshot = snapshotFromAnEarlierChange;
@@ -235,7 +235,7 @@ public sealed class PrivilegedDnsChangerTests
         DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualEncryptedSettings, appliedChange.ChangedAdapters[1].SettingsBeforeChange);
         Assert.Same(snapshotFromAnEarlierChange, appliedChange.StoredSnapshotBeforeChange);
 
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(wifiAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
         DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(ethernetAdapterId));
         Assert.Equal(3, environment.StoredSnapshot.Adapters.Count);
     }
@@ -276,7 +276,7 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Equal(ElevatedHelperOutcome.RollbackFailed, result.Outcome);
         Assert.Null(result.AppliedChange);
         Assert.Contains("Wi-Fi", result.Detail, StringComparison.Ordinal);
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(firstAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(firstAdapterId));
 
         // The entries stay so that "Restore previous settings" can try again later.
         AdapterDnsSnapshot entryOfAdapterLeftChanged = environment.StoredSnapshot.Adapters.Single(entry => entry.AdapterId == firstAdapterId);
@@ -350,7 +350,7 @@ public sealed class PrivilegedDnsChangerTests
 
         // The adapter that could be restored was still restored.
         DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualRouterSettings, environment.GetCurrentSettings(restorableAdapterId));
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(adapterRefusingRestoreId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9Settings, environment.GetCurrentSettings(adapterRefusingRestoreId));
 
         AdapterDnsSnapshot entryOfAdapterLeftChanged = environment.StoredSnapshot.Adapters.Single(entry => entry.AdapterId == adapterRefusingRestoreId);
         DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualEncryptedSettings, entryOfAdapterLeftChanged.SettingsBeforeChange);
@@ -386,7 +386,7 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Null(result.AppliedChange);
         Assert.Equal(callCountBeforeKeep, environment.CallLog.Count);
         Assert.Same(storedSnapshotBeforeKeep, environment.StoredSnapshot);
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(wifiAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
         AdapterDnsSnapshot keptEntry = Assert.Single(environment.StoredSnapshot.Adapters);
         DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualRouterSettings, keptEntry.SettingsBeforeChange);
     }
@@ -409,7 +409,7 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Equal(2, environment.StoredSnapshot.Adapters.Count);
 
         AdapterDnsSnapshot wifiEntry = environment.StoredSnapshot.Adapters.Single(entry => entry.AdapterId == wifiAdapterId);
-        DnsChangeTestData.AssertSameSettings(TargetSettings, wifiEntry.SettingsBeforeChange);
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, wifiEntry.SettingsBeforeChange);
         Assert.Equal(timeOfSecondChange, wifiEntry.CapturedAtUtc);
 
         AdapterDnsSnapshot ethernetEntry = environment.StoredSnapshot.Adapters.Single(entry => entry.AdapterId == ethernetAdapterId);
@@ -421,7 +421,7 @@ public sealed class PrivilegedDnsChangerTests
     [Fact]
     public void RestorePrevious_WithNothingSaved_ReportsNoChangeNeeded()
     {
-        environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", DnsChangeTestData.Quad9SettingsOnWifi);
 
         PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
 
@@ -433,7 +433,7 @@ public sealed class PrivilegedDnsChangerTests
     [Fact]
     public void RestorePrevious_WhenTheStoredSnapshotCannotBeTrusted_FailsWithoutWriting()
     {
-        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", DnsChangeTestData.Quad9SettingsOnWifi);
         environment.StoredSnapshot = new DnsSettingsSnapshot([DnsChangeTestData.CreateSnapshotEntry(wifiAdapterId, DnsChangeTestData.ManualRouterSettings)]);
         environment.CanSnapshotBeLoaded = false;
 
@@ -442,7 +442,7 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Equal(ElevatedHelperOutcome.Failed, result.Outcome);
         Assert.Empty(environment.AdapterIdsOfWriteAttempts);
         Assert.Empty(environment.SnapshotsOfSaveAttempts);
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(wifiAdapterId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
     }
 
     [Fact]
@@ -482,7 +482,7 @@ public sealed class PrivilegedDnsChangerTests
     [Fact]
     public void RestorePrevious_WhenOnlyAbsentAdaptersAreSaved_ReportsNoChangeNeededAndKeepsTheirEntries()
     {
-        environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", DnsChangeTestData.Quad9SettingsOnWifi);
         DnsSettingsSnapshot snapshotOfAnAbsentAdapter = new([DnsChangeTestData.CreateSnapshotEntry(Guid.NewGuid(), DnsChangeTestData.ManualRouterSettings)]);
         environment.StoredSnapshot = snapshotOfAnAbsentAdapter;
 
@@ -506,7 +506,7 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Equal(ElevatedHelperOutcome.Failed, result.Outcome);
         Assert.Contains("Ethernet", result.Detail, StringComparison.Ordinal);
         DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualRouterSettings, environment.GetCurrentSettings(restorableAdapterId));
-        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(adapterRefusingRestoreId));
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9Settings, environment.GetCurrentSettings(adapterRefusingRestoreId));
 
         AdapterDnsSnapshot keptEntry = Assert.Single(environment.StoredSnapshot.Adapters);
         Assert.Equal(adapterRefusingRestoreId, keptEntry.AdapterId);
@@ -540,4 +540,151 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Equal(ElevatedHelperOutcome.Failed, result.Outcome);
         DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualRouterSettings, environment.GetCurrentSettings(wifiAdapterId));
     }
+
+    // ---- Wi-Fi: Quad9 for the connected network only ----
+
+    /// <summary>What the network's own list held before the change: servers handed out by a hotel's network, say.</summary>
+    private static AdapterDnsSettings NetworkProvidedSettings => new([IPAddress.Parse("10.20.0.1")], [], []);
+
+    private static AdapterDnsSettings WifiSettingsWithOwnNetworkList => new([], [], []) { NetworkProfile = NetworkProvidedSettings };
+
+    [Fact]
+    public void Apply_OnWifi_WritesQuad9ToTheNetworkAndLeavesTheAdapterListAutomatic()
+    {
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", AdapterDnsSettings.Automatic);
+
+        PrivilegedDnsChangeResult result = dnsChanger.Apply(TargetSettings);
+
+        Assert.Equal(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, result.Outcome);
+        AdapterDnsSettings written = environment.GetCurrentSettings(wifiAdapterId);
+        Assert.Empty(written.Ipv4Servers);
+        Assert.Empty(written.Ipv6Servers);
+        Assert.Empty(written.DnsOverHttpsServerSettings);
+        AdapterDnsSettings networkPart = Assert.IsType<AdapterDnsSettings>(written.NetworkProfile);
+        Assert.Equal(["9.9.9.9", "149.112.112.112"], networkPart.Ipv4Servers.Select(server => server.ToString()));
+        Assert.Equal(["2620:fe::fe", "2620:fe::9"], networkPart.Ipv6Servers.Select(server => server.ToString()));
+        Assert.All(networkPart.DnsOverHttpsServerSettings, setting =>
+        {
+            Assert.Equal("https://dns.quad9.net/dns-query", setting.DnsOverHttpsTemplate);
+            Assert.False(setting.AllowsFallbackToPlaintext);
+        });
+        Assert.Equal(4, networkPart.DnsOverHttpsServerSettings.Count);
+    }
+
+    [Fact]
+    public void Apply_OnEthernet_KeepsQuad9OnTheAdapterAndNeverTouchesANetworkPart()
+    {
+        Guid ethernetAdapterId = environment.AddActiveHardwareEthernetAdapter("Ethernet", AdapterDnsSettings.Automatic);
+
+        dnsChanger.Apply(TargetSettings);
+
+        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(ethernetAdapterId));
+        Assert.Null(environment.GetCurrentSettings(ethernetAdapterId).NetworkProfile);
+        Assert.DoesNotContain(
+            environment.CallLog,
+            call => call.Kind == FakeEnvironmentCallKind.ReadSettings && call.AdapterId == ethernetAdapterId && call.IncludedNetworkProfile);
+    }
+
+    [Fact]
+    public void Apply_OnWifiThatHasQuad9ForEveryNetwork_MovesItToTheNetworkOnly()
+    {
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+
+        PrivilegedDnsChangeResult result = dnsChanger.Apply(TargetSettings);
+
+        Assert.Equal(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, result.Outcome);
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.Quad9SettingsOnWifi, environment.GetCurrentSettings(wifiAdapterId));
+        Assert.Empty(environment.GetCurrentSettings(wifiAdapterId).Ipv4Servers);
+    }
+
+    [Fact]
+    public void Apply_OnWifi_SavesTheNetworkListBeforeTheFirstWrite()
+    {
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+
+        dnsChanger.Apply(TargetSettings);
+
+        IReadOnlyList<FakeEnvironmentCall> callLog = environment.CallLog;
+        int indexOfFirstWrite = IndexOfFirstCall(callLog, FakeEnvironmentCallKind.WriteSettings);
+        DnsSettingsSnapshot snapshotSavedBeforeFirstWrite = callLog[IndexOfFirstCall(callLog, FakeEnvironmentCallKind.SaveSnapshot)].Snapshot!;
+        Assert.True(IndexOfFirstCall(callLog, FakeEnvironmentCallKind.SaveSnapshot) < indexOfFirstWrite);
+        AdapterDnsSettings saved = Assert.Single(snapshotSavedBeforeFirstWrite.Adapters).SettingsBeforeChange;
+        Assert.Equal(["10.20.0.1"], saved.NetworkProfile!.Ipv4Servers.Select(server => server.ToString()));
+    }
+
+    [Fact]
+    public void Apply_OnWifi_WhenTheNetworkListIsNotReflectedOnReadBack_FailsAndPutsTheAdapterBack()
+    {
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", TargetSettings);
+        environment.AcceptWritesWithoutApplyingTheNetworkPart(wifiAdapterId);
+
+        PrivilegedDnsChangeResult result = dnsChanger.Apply(TargetSettings);
+
+        // The adapter list was cleared by the write, but Quad9 never reached the network's
+        // list, so the change must not be reported as applied and Quad9 must still be there.
+        Assert.Equal(ElevatedHelperOutcome.Failed, result.Outcome);
+        Assert.Null(result.AppliedChange);
+        DnsChangeTestData.AssertSameSettings(TargetSettings, environment.GetCurrentSettings(wifiAdapterId));
+    }
+
+    [Fact]
+    public void RollBack_OnWifi_PutsBackBothTheAdapterListAndTheNetworkList()
+    {
+        AdapterDnsSettings before = ManualRouterOnAdapterAndOwnNetworkList;
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", before);
+        AppliedDnsChange appliedChange = dnsChanger.Apply(TargetSettings).AppliedChange!;
+
+        PrivilegedDnsChangeResult result = dnsChanger.RollBack(appliedChange);
+
+        Assert.Equal(ElevatedHelperOutcome.RolledBack, result.Outcome);
+        AdapterDnsSettings current = environment.GetCurrentSettings(wifiAdapterId);
+        Assert.Equal(["192.168.1.1"], current.Ipv4Servers.Select(server => server.ToString()));
+        Assert.Equal(["10.20.0.1"], current.NetworkProfile!.Ipv4Servers.Select(server => server.ToString()));
+    }
+
+    [Fact]
+    public void RestorePrevious_OnWifi_PutsBackBothListsAndUsesUpTheEntry()
+    {
+        AdapterDnsSettings before = ManualRouterOnAdapterAndOwnNetworkList;
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", before);
+        dnsChanger.Apply(TargetSettings);
+
+        PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
+
+        Assert.Equal(ElevatedHelperOutcome.Succeeded, result.Outcome);
+        AdapterDnsSettings current = environment.GetCurrentSettings(wifiAdapterId);
+        Assert.Equal(["192.168.1.1"], current.Ipv4Servers.Select(server => server.ToString()));
+        Assert.Equal(["10.20.0.1"], current.NetworkProfile!.Ipv4Servers.Select(server => server.ToString()));
+        Assert.Empty(environment.StoredSnapshot.Adapters);
+    }
+
+    [Fact]
+    public void RestorePrevious_OnWifi_WhenTheNetworkListIsNotReflectedOnReadBack_FailsAndKeepsTheEntry()
+    {
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+        environment.AcceptWritesWithoutApplyingTheNetworkPart(wifiAdapterId);
+
+        PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
+
+        Assert.Equal(ElevatedHelperOutcome.Failed, result.Outcome);
+        Assert.Equal(wifiAdapterId, Assert.Single(environment.StoredSnapshot.Adapters).AdapterId);
+    }
+
+    [Fact]
+    public void Apply_Automatic_OnWifiThatHasQuad9ForTheNetwork_ClearsBothLists()
+    {
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", DnsChangeTestData.Quad9SettingsOnWifi);
+
+        PrivilegedDnsChangeResult result = dnsChanger.Apply(AdapterDnsSettings.Automatic);
+
+        Assert.Equal(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, result.Outcome);
+        AdapterDnsSettings current = environment.GetCurrentSettings(wifiAdapterId);
+        Assert.Empty(current.Ipv4Servers);
+        Assert.Empty(current.NetworkProfile!.Ipv4Servers);
+        Assert.Empty(current.NetworkProfile.Ipv6Servers);
+    }
+
+    private static AdapterDnsSettings ManualRouterOnAdapterAndOwnNetworkList =>
+        DnsChangeTestData.ManualRouterSettings with { NetworkProfile = NetworkProvidedSettings };
 }

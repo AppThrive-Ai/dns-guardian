@@ -45,9 +45,14 @@ public static class NetworkAdapterDnsReader
         InterfaceDnsSettings? ipv4Settings = InterfaceDnsSettingsReader.TryRead(adapterId, AddressFamily.InterNetwork);
         InterfaceDnsSettings? ipv6Settings = InterfaceDnsSettingsReader.TryRead(adapterId, AddressFamily.InterNetworkV6);
 
+        // The settings Windows uses are the ones judged: the adapter's own list while it is
+        // set, otherwise the connected network's list.
+        InterfaceDnsSettings? ipv4SettingInUse = SelectSettingInUse(ipv4Settings, out ManualSettingScope ipv4Scope);
+        InterfaceDnsSettings? ipv6SettingInUse = SelectSettingInUse(ipv6Settings, out ManualSettingScope ipv6Scope);
+
         List<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings = [];
-        dnsOverHttpsServerSettings.AddRange(ipv4Settings?.DnsOverHttpsServerSettings ?? []);
-        dnsOverHttpsServerSettings.AddRange(ipv6Settings?.DnsOverHttpsServerSettings ?? []);
+        dnsOverHttpsServerSettings.AddRange(ipv4SettingInUse?.DnsOverHttpsServerSettings ?? []);
+        dnsOverHttpsServerSettings.AddRange(ipv6SettingInUse?.DnsOverHttpsServerSettings ?? []);
 
         return new NetworkAdapterDnsConfiguration(
             adapterId,
@@ -57,11 +62,13 @@ public static class NetworkAdapterDnsReader
             networkInterface.OperationalStatus == OperationalStatus.Up,
             SelectAddressFamily(effectiveDnsServers, AddressFamily.InterNetwork),
             SelectAddressFamily(effectiveDnsServers, AddressFamily.InterNetworkV6),
-            DetermineDnsServerSource(ipv4Settings),
-            DetermineDnsServerSource(ipv6Settings),
+            DetermineDnsServerSource(ipv4SettingInUse),
+            DetermineDnsServerSource(ipv6SettingInUse),
             dnsOverHttpsServerSettings,
             InterfaceHardwareFactsReader.TryRead(adapterId))
         {
+            Ipv4ManualSettingScope = ipv4Scope,
+            Ipv6ManualSettingScope = ipv6Scope,
             Ipv4InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetwork),
             Ipv6InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetworkV6),
             IsMadeByWireGuardDriver = WireGuardDriverReader.IsMadeByWireGuardDriver(adapterId),
@@ -82,6 +89,34 @@ public static class NetworkAdapterDnsReader
             .Select(gateway => gateway.Address)
             .Where(address => address.AddressFamily == addressFamily && !address.Equals(IPAddress.Any) && !address.Equals(IPAddress.IPv6Any))
             .ToList();
+    }
+
+    /// <summary>
+    /// The setting Windows uses for one address family: the adapter's own list when it has
+    /// one, because that list applies to every network and wins, otherwise the list of the
+    /// network the adapter is connected to, otherwise none. Both are set by hand, so both
+    /// read as manually configured; <paramref name="scope"/> says for whom.
+    /// </summary>
+    /// <remarks>
+    /// Relies on the design assumption recorded in docs/product-decisions.md that the
+    /// adapter's list overrides the network's list while it is set.
+    /// </remarks>
+    internal static InterfaceDnsSettings? SelectSettingInUse(InterfaceDnsSettings? interfaceDnsSettings, out ManualSettingScope scope)
+    {
+        if (interfaceDnsSettings is null || interfaceDnsSettings.ManuallyConfiguredDnsServers.Count > 0)
+        {
+            scope = interfaceDnsSettings is null ? ManualSettingScope.NotSet : ManualSettingScope.AllNetworks;
+            return interfaceDnsSettings;
+        }
+
+        if (interfaceDnsSettings.NetworkProfile is { ManuallyConfiguredDnsServers.Count: > 0 } networkProfile)
+        {
+            scope = ManualSettingScope.ConnectedNetworkOnly;
+            return networkProfile;
+        }
+
+        scope = ManualSettingScope.NotSet;
+        return interfaceDnsSettings;
     }
 
     /// <summary>
