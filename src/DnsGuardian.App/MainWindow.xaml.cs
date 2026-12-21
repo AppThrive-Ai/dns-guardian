@@ -2421,6 +2421,11 @@ public sealed partial class MainWindow : Window
         }
 
         int indexOfEyeWithFocus = FindIndexOfEyeWithFocus();
+        if (indexOfEyeWithFocus >= 0)
+        {
+            indexOfEyeWaitingForFocus = indexOfEyeWithFocus;
+        }
+
         FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesToReveal);
         StackPanel stripContent = new() { Spacing = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
         stripContent.Children.Add(drawing);
@@ -2512,7 +2517,7 @@ public sealed partial class MainWindow : Window
 
         homeStripCard.Header = stripContent;
         AutomationProperties.SetFullDescription(homeStripCard, $"{strip.SpokenSentence} {strip.WhoCanRecordEachName}".Trim());
-        GiveFocusToTheNewEye(indexOfEyeWithFocus);
+        GiveFocusToTheNewEye();
         ShowHomeLoggingLine(strip);
         if (!HomeConnectionCardsPanel.Children.Contains(homeStripCard))
         {

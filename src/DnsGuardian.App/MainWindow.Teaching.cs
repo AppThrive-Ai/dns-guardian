@@ -26,6 +26,8 @@ public sealed partial class MainWindow
 
     /// <summary>The eyes of the drawing now shown, in the order of its rows.</summary>
     private List<Button> readableEyesDrawn = [];
+    private int indexOfEyeWaitingForFocus = -1;
+    private int placeOfEyeWithOpenPanel = -1;
 
     /// <summary>The line last drawn under Home's path, so that an unchanged one is not drawn again and the press in it keeps the keyboard focus.</summary>
     private IpLoggingLine? ipLoggingLineShown;
@@ -43,12 +45,36 @@ public sealed partial class MainWindow
     private Button CreateReadableStretchEye(UIElement glyph, LookupPathLine line)
     {
         Flyout flyout = new() { Placement = FlyoutPlacementMode.Bottom };
+        int placeOfThisEye = readableEyesDrawn.Count;
         flyout.Opening += (_, _) =>
         {
+            placeOfEyeWithOpenPanel = placeOfThisEye;
             ReadableStretchHelp? help = homeSummaryShown is null
                 ? null
                 : ReadableStretchHelp.Make(line, homeSummaryShown, CreateReadableStretchSituation());
             flyout.Content = help is null ? new TextBlock { Text = string.Empty } : CreateReadableStretchPanel(help, flyout);
+            if (flyout.Content is ScrollViewer panelViewer)
+            {
+                void StartAtTheTitle(object? sender, object arguments)
+                {
+                    flyout.Opened -= StartAtTheTitle;
+
+                    // The first control to take the focus is the last one, which scrolls a
+                    // panel taller than the window past its title. Queued, so that it
+                    // runs after that scroll.
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                    {
+                        if (panelViewer.ScrollableHeight > 0)
+                        {
+                            panelViewer.IsTabStop = true;
+                            panelViewer.Focus(FocusState.Programmatic);
+                            panelViewer.ChangeView(null, 0, null, disableAnimation: true);
+                        }
+                    });
+                }
+
+                flyout.Opened += StartAtTheTitle;
+            }
         };
 
         Button eye = new()
@@ -61,6 +87,26 @@ public sealed partial class MainWindow
             Flyout = flyout,
         };
         readableEyesDrawn.Add(eye);
+        flyout.Closed += (_, _) =>
+        {
+            placeOfEyeWithOpenPanel = -1;
+
+            // The reading can redraw the path while the panel is open. Closing the panel
+            // would then return the focus to an eye that is gone (decision 158 b).
+            if (readableEyesDrawn.Contains(eye))
+            {
+                return;
+            }
+
+            if (placeOfThisEye < readableEyesDrawn.Count)
+            {
+                readableEyesDrawn[placeOfThisEye].Focus(FocusState.Programmatic);
+            }
+            else
+            {
+                RestFocusOnThePage(isHomeShown: true);
+            }
+        };
         AutomationProperties.SetName(eye, ReadableStretchHelp.AccessibilityName);
         AutomationProperties.SetHelpText(eye, ReadableStretchHelp.HoverText);
         ToolTipService.SetToolTip(eye, ReadableStretchHelp.HoverText);
@@ -79,26 +125,40 @@ public sealed partial class MainWindow
             return -1;
         }
 
-        return readableEyesDrawn.IndexOf(FocusManager.GetFocusedElement(Content.XamlRoot) as Button ?? new Button());
+        // While a panel is open the focus is inside it, and the eye it belongs to is the one to come back to.
+        int placeOfEyeWithFocus = readableEyesDrawn.IndexOf(FocusManager.GetFocusedElement(Content.XamlRoot) as Button ?? new Button());
+        return placeOfEyeWithFocus >= 0 ? placeOfEyeWithFocus : placeOfEyeWithOpenPanel;
     }
 
-    /// <summary>Gives the focus to the eye that takes the place of the one that had it, once it is laid out.</summary>
-    private void GiveFocusToTheNewEye(int indexOfEyeThatHadFocus)
+    /// <summary>
+    /// Gives the focus to the eye that takes the place of the one that had it, once it is laid out.
+    /// </summary>
+    /// <remarks>
+    /// One reading can draw the path twice (the observation, then Quad9's test), and the first
+    /// drawing is replaced before it is laid out, so its eye never loads. The place stays
+    /// pending until an eye has taken the focus, or none is left to take it.
+    /// </remarks>
+    private void GiveFocusToTheNewEye()
     {
-        if (indexOfEyeThatHadFocus < 0)
+        if (indexOfEyeWaitingForFocus < 0)
         {
             return;
         }
 
         // Where the stretch is no longer readable (as after Use Quad9 in the panel) there is
         // no new eye, and the page already has the focus.
-        if (indexOfEyeThatHadFocus >= readableEyesDrawn.Count)
+        if (indexOfEyeWaitingForFocus >= readableEyesDrawn.Count)
         {
+            indexOfEyeWaitingForFocus = -1;
             return;
         }
 
-        Button newEye = readableEyesDrawn[indexOfEyeThatHadFocus];
-        newEye.Loaded += (_, _) => newEye.Focus(FocusState.Programmatic);
+        Button newEye = readableEyesDrawn[indexOfEyeWaitingForFocus];
+        newEye.Loaded += (_, _) =>
+        {
+            newEye.Focus(FocusState.Programmatic);
+            indexOfEyeWaitingForFocus = -1;
+        };
     }
 
     private ReadableStretchSituation CreateReadableStretchSituation()
