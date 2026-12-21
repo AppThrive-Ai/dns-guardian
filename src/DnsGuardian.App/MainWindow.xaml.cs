@@ -2503,6 +2503,13 @@ public sealed partial class MainWindow : Window
         // the card's description says all of them (seen in build 0.1.1121.0: the
         // stops' names were read as texts of their own).
         HideTextsFromScreenReader(stripContent);
+        if (indexOfEyeWithFocus >= 0)
+        {
+            // The page takes the focus before the old eye is taken away, so that Windows
+            // does not choose where it goes (decision 158 b). A new eye takes it on Loaded.
+            RestFocusOnThePage(isHomeShown: true);
+        }
+
         homeStripCard.Header = stripContent;
         AutomationProperties.SetFullDescription(homeStripCard, $"{strip.SpokenSentence} {strip.WhoCanRecordEachName}".Trim());
         GiveFocusToTheNewEye(indexOfEyeWithFocus);

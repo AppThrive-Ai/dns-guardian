@@ -90,11 +90,10 @@ public sealed partial class MainWindow
             return;
         }
 
-        // Where the stretch is no longer readable (as after Use Quad9 in the panel) the new
-        // drawing has no eye, and Windows would choose where the focus goes (decision 158 b).
+        // Where the stretch is no longer readable (as after Use Quad9 in the panel) there is
+        // no new eye, and the page already has the focus.
         if (indexOfEyeThatHadFocus >= readableEyesDrawn.Count)
         {
-            RestFocusOnThePage(isHomeShown: true);
             return;
         }
 
@@ -322,6 +321,8 @@ public sealed partial class MainWindow
         loggingLineHost.Child = !isAskedAfterSomethingElse && IpLoggingLine.ForConnection(pathStrip, evidenceRow) is IpLoggingLine line
             ? CreateIpLoggingLineView(line, TextAlignment.Left)
             : null;
+        // A holder with no line would still be spaced by the card's panel.
+        loggingLineHost.Visibility = loggingLineHost.Child is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>
