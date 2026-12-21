@@ -32,6 +32,12 @@ internal interface IPrivilegedDnsEnvironment
     /// </summary>
     string? TryWriteSettings(Guid adapterId, AdapterDnsSettings settings);
 
+    /// <summary>
+    /// A digest (<see cref="Core.Connectivity.NetworkNameDigest"/>) of the Wi-Fi network
+    /// connected on one adapter, or null when Windows names none.
+    /// </summary>
+    string? TryReadConnectedNetworkDigest(Guid adapterId);
+
     /// <summary>Loads the stored snapshot: empty when there is none, null when it cannot be trusted.</summary>
     DnsSettingsSnapshot? TryLoadSnapshot();
 
@@ -145,7 +151,10 @@ internal sealed class PrivilegedDnsChanger
                 adapter.AdapterDescription,
                 currentSettings,
                 environment.UtcNow,
-                environment.AppVersion));
+                environment.AppVersion)
+            {
+                NetworkNameDigest = isWifi ? environment.TryReadConnectedNetworkDigest(adapter.AdapterId) : null,
+            });
         }
 
         if (adaptersToChange.Count == 0)
@@ -249,8 +258,22 @@ internal sealed class PrivilegedDnsChanger
 
         List<Guid> restoredAdapterIds = [];
         List<string> adaptersNotRestored = [];
+        int adaptersWaitingForTheirNetwork = 0;
         foreach (AdapterDnsSnapshot savedAdapter in adaptersToRestore)
         {
+            // The network part belongs to the network that was connected when it was saved.
+            // Written to another one it would replace that network's own setting, which
+            // nothing has a copy of. The whole entry then waits, so that both parts go back
+            // together on the right network. Windows giving no name now counts as a
+            // different network: nothing can then show where the write would land.
+            if (savedAdapter.NetworkNameDigest is not null
+                && savedAdapter.SettingsBeforeChange.NetworkProfile is not null
+                && environment.TryReadConnectedNetworkDigest(savedAdapter.AdapterId) != savedAdapter.NetworkNameDigest)
+            {
+                adaptersWaitingForTheirNetwork++;
+                continue;
+            }
+
             string? restoreProblem = WriteAndConfirm(savedAdapter.AdapterId, savedAdapter.SettingsBeforeChange);
             if (restoreProblem is null)
             {
@@ -265,9 +288,16 @@ internal sealed class PrivilegedDnsChanger
         // Entries that were restored are used up. Entries that failed stay for another try.
         TrySaveSnapshotAfterWrites(storedSnapshot.Without(restoredAdapterIds));
 
-        return adaptersNotRestored.Count == 0
-            ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, $"The previous settings of {restoredAdapterIds.Count} adapter(s) were put back and confirmed.")
-            : Failed("The previous settings could not be confirmed on: " + string.Join("; ", adaptersNotRestored) + ".");
+        if (adaptersNotRestored.Count > 0)
+        {
+            return Failed("The previous settings could not be confirmed on: " + string.Join("; ", adaptersNotRestored) + ".");
+        }
+
+        return adaptersWaitingForTheirNetwork > 0
+            ? new PrivilegedDnsChangeResult(
+                ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork,
+                $"{adaptersWaitingForTheirNetwork} Wi-Fi adapter(s) hold settings for a network that is not connected, and were left as they are. {restoredAdapterIds.Count} adapter(s) were put back and confirmed.")
+            : new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, $"The previous settings of {restoredAdapterIds.Count} adapter(s) were put back and confirmed.");
     }
 
     /// <summary>Writes settings to one adapter and reads them back. Returns null when they are confirmed.</summary>

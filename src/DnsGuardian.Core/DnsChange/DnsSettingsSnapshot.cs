@@ -22,7 +22,17 @@ public sealed record AdapterDnsSnapshot(
     string AdapterDescription,
     AdapterDnsSettings SettingsBeforeChange,
     DateTimeOffset CapturedAtUtc,
-    string CapturedByAppVersion);
+    string CapturedByAppVersion)
+{
+    /// <summary>
+    /// A digest (<see cref="Connectivity.NetworkNameDigest"/>) of the Wi-Fi network that was
+    /// connected when the network part of <see cref="SettingsBeforeChange"/> was read, or null
+    /// for a wired adapter and when Windows gave no name. The network part is put back only
+    /// while that network is connected: written to another one it would overwrite that
+    /// network's own setting, of which no copy is kept. Never the name itself.
+    /// </summary>
+    public string? NetworkNameDigest { get; init; }
+}
 
 /// <summary>
 /// The "previous settings" DNS Guardian can put back: for each adapter it changed, what the
@@ -160,6 +170,7 @@ public static class DnsSettingsSnapshotSerializer
             adapter.CapturedAtUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
             Truncate(adapter.CapturedByAppVersion))
         {
+            NetworkNameDigest = adapter.SettingsBeforeChange.NetworkProfile is null ? null : adapter.NetworkNameDigest,
             NetworkProfile = adapter.SettingsBeforeChange.NetworkProfile is { } network
                 ? new StoredNetworkPart(
                     network.Ipv4Servers.Select(server => server.ToString()).ToList(),
@@ -237,13 +248,23 @@ public static class DnsSettingsSnapshotSerializer
             }
         }
 
+        // A digest says which network the network part belongs to, so it exists only with one.
+        if (storedAdapter.NetworkNameDigest is not null
+            && (storedAdapter.NetworkProfile is null || !Connectivity.NetworkNameDigest.IsDigest(storedAdapter.NetworkNameDigest)))
+        {
+            return null;
+        }
+
         return new AdapterDnsSnapshot(
             storedAdapter.AdapterId,
             storedAdapter.AdapterDisplayName,
             storedAdapter.AdapterDescription,
             settings,
             capturedAtUtc,
-            storedAdapter.CapturedByAppVersion);
+            storedAdapter.CapturedByAppVersion)
+        {
+            NetworkNameDigest = storedAdapter.NetworkNameDigest,
+        };
     }
 
     private static AdapterDnsSettings? TryReadSettings(
@@ -342,6 +363,10 @@ internal sealed record StoredAdapterSnapshot(
     /// <summary>The connected network's own setting; absent for a wired adapter and in format 1.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public StoredNetworkPart? NetworkProfile { get; init; }
+
+    /// <summary>Digest of the network that part belongs to; absent when none was known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NetworkNameDigest { get; init; }
 }
 
 /// <summary>The on-disk form of the setting Windows keeps for the connected Wi-Fi network.</summary>

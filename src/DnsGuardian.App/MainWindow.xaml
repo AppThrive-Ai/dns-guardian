@@ -786,7 +786,7 @@
                         <controls:PageLinkCard
                             x:Name="DnsSettingsStayCard"
                             Header="Your DNS settings stay in Windows"
-                            Description="They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use Windows Defaults."
+                            Description="They stay when DNS Guardian is closed or uninstalled. To go back first, use Restore previous settings or Use Windows Defaults. On Wi-Fi each does this for the network you are connected to; on another network where you chose Quad9, connect to it first."
                             
                             Tag="ChangeDns"
                             Chosen="OnPageLinkClicked">

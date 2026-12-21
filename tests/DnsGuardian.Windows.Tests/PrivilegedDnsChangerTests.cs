@@ -685,6 +685,88 @@ public sealed class PrivilegedDnsChangerTests
         Assert.Empty(current.NetworkProfile.Ipv6Servers);
     }
 
+    // The captain's choice on the review of this change: a saved network setting is put back
+    // only on the network it was saved on, and the person is told where to reconnect.
+    private const string HomeNetwork = "AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000";
+    private const string OfficeNetwork = "BBBB1111BBBB1111BBBB1111BBBB1111BBBB1111BBBB1111BBBB1111BBBB1111";
+
+    [Fact]
+    public void RestorePrevious_OnWifi_FromAnotherNetwork_WritesNothingThereAndKeepsTheEntry()
+    {
+        environment.ConnectedNetworkDigest = HomeNetwork;
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+        AdapterDnsSettings quad9OnHome = environment.GetCurrentSettings(wifiAdapterId);
+        Assert.Equal(HomeNetwork, Assert.Single(environment.StoredSnapshot.Adapters).NetworkNameDigest);
+
+        environment.ConnectedNetworkDigest = OfficeNetwork;
+        int writesBefore = environment.CallLog.Count(call => call.Kind == FakeEnvironmentCallKind.WriteSettings);
+        PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
+
+        Assert.Equal(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, result.Outcome);
+        Assert.Equal(writesBefore, environment.CallLog.Count(call => call.Kind == FakeEnvironmentCallKind.WriteSettings));
+        Assert.Equal(quad9OnHome, environment.GetCurrentSettings(wifiAdapterId));
+        Assert.Equal(wifiAdapterId, Assert.Single(environment.StoredSnapshot.Adapters).AdapterId);
+    }
+
+    [Fact]
+    public void RestorePrevious_OnWifi_BackOnTheNetworkItWasSavedOn_PutsBothSettingsBack()
+    {
+        environment.ConnectedNetworkDigest = HomeNetwork;
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+        environment.ConnectedNetworkDigest = OfficeNetwork;
+        dnsChanger.RestorePrevious();
+        environment.ConnectedNetworkDigest = HomeNetwork;
+
+        PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
+
+        Assert.Equal(ElevatedHelperOutcome.Succeeded, result.Outcome);
+        DnsChangeTestData.AssertSameSettings(WifiSettingsWithOwnNetworkList, environment.GetCurrentSettings(wifiAdapterId));
+        Assert.Empty(environment.StoredSnapshot.Adapters);
+    }
+
+    [Fact]
+    public void RestorePrevious_OnWifi_WhenWindowsNamesNoNetworkNow_WaitsLikeAnotherNetwork()
+    {
+        environment.ConnectedNetworkDigest = HomeNetwork;
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+
+        environment.ConnectedNetworkDigest = null;
+
+        Assert.Equal(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, dnsChanger.RestorePrevious().Outcome);
+    }
+
+    [Fact]
+    public void RestorePrevious_PutsBackWiredAdapters_WhileTheWifiEntryWaitsForItsNetwork()
+    {
+        environment.ConnectedNetworkDigest = HomeNetwork;
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        Guid ethernetAdapterId = environment.AddActiveHardwareEthernetAdapter("Ethernet", DnsChangeTestData.ManualRouterSettings);
+        dnsChanger.Apply(TargetSettings);
+        environment.ConnectedNetworkDigest = OfficeNetwork;
+
+        PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
+
+        Assert.Equal(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, result.Outcome);
+        DnsChangeTestData.AssertSameSettings(DnsChangeTestData.ManualRouterSettings, environment.GetCurrentSettings(ethernetAdapterId));
+        Assert.DoesNotContain(environment.StoredSnapshot.Adapters, adapter => adapter.AdapterId == ethernetAdapterId);
+        Assert.Single(environment.StoredSnapshot.Adapters);
+    }
+
+    [Fact]
+    public void RestorePrevious_OnWifi_WhenNoNetworkWasNamedWhenSaved_RestoresAsBefore()
+    {
+        environment.ConnectedNetworkDigest = null;
+        Guid wifiAdapterId = environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+        environment.ConnectedNetworkDigest = OfficeNetwork;
+
+        Assert.Equal(ElevatedHelperOutcome.Succeeded, dnsChanger.RestorePrevious().Outcome);
+        DnsChangeTestData.AssertSameSettings(WifiSettingsWithOwnNetworkList, environment.GetCurrentSettings(wifiAdapterId));
+    }
+
     private static AdapterDnsSettings ManualRouterOnAdapterAndOwnNetworkList =>
         DnsChangeTestData.ManualRouterSettings with { NetworkProfile = NetworkProvidedSettings };
 }

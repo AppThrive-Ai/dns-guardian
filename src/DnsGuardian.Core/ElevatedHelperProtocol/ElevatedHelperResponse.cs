@@ -47,6 +47,13 @@ public enum ElevatedHelperOutcome
     /// way, or it is not running from the installed app's folder. Nothing was changed.
     /// </summary>
     RejectedUnsafeHelper = 9,
+
+    /// <summary>
+    /// Restoring left a Wi-Fi adapter's saved setting for one network unwritten because
+    /// another network is connected. What could be put back was; the saved setting is kept
+    /// for the network it belongs to.
+    /// </summary>
+    RestoreWaitsForTheOtherNetwork = 10,
 }
 
 /// <summary>

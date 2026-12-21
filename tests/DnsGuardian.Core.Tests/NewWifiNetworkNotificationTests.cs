@@ -92,9 +92,53 @@ public sealed class NewWifiNetworkNotificationTests : IDisposable
         Assert.Equal(ProtectionNotificationKind.NewWifiNetworkNotSecured, onJoining.Kind);
         Assert.Equal("DNS Not Secured", onJoining.Title);
         Assert.Equal(
-            "DNS Guardian has not seen this Wi-Fi network before, and its DNS is not secured. Use Quad9 would apply to this network only.",
+            "You joined a Wi-Fi network DNS Guardian has not seen before, and its DNS is not secured. Use Quad9 would apply to this network only.",
             onJoining.Message);
         Assert.Null(onTheNextReading);
+    }
+
+    // The captain's choice on the review of this change: a move between Wi-Fi networks is not
+    // a settings change and is not attributed to anyone; each new network is said once.
+    [Fact]
+    public void MovingFromAQuad9NetworkToANewOne_SaysTheNewNetworkOnce_AndRecordsNoChange()
+    {
+        DnsMonitoringState state = DnsMonitoringState.Empty;
+        Watch(ref state, WifiWithQuad9, CafeNetwork);
+
+        DnsMonitoringStep onJoiningB = Watch(ref state, WifiOnRouter, OfficeNetwork);
+        DnsMonitoringStep backOnA = Watch(ref state, WifiWithQuad9, CafeNetwork);
+        DnsMonitoringStep onBAgain = Watch(ref state, WifiOnRouter, OfficeNetwork);
+
+        Assert.Equal(ProtectionNotificationKind.NewWifiNetworkNotSecured, onJoiningB.Notification?.Kind);
+        Assert.Empty(onJoiningB.NewChanges);
+        Assert.Null(backOnA.Notification);
+        Assert.Empty(backOnA.NewChanges);
+        Assert.Null(onBAgain.Notification);
+        Assert.Empty(onBAgain.NewChanges);
+        Assert.Empty(state.RecentChanges);
+    }
+
+    [Fact]
+    public void ASettingChangedOnTheSameNetwork_IsStillSaidAsAChange()
+    {
+        DnsMonitoringState state = DnsMonitoringState.Empty;
+        Watch(ref state, WifiWithQuad9, CafeNetwork);
+
+        DnsMonitoringStep step = Watch(ref state, WifiOnRouter, CafeNetwork);
+
+        Assert.Equal(ProtectionNotificationKind.DnsNoLongerSecured, step.Notification?.Kind);
+        Assert.Single(step.NewChanges);
+    }
+
+    [Fact]
+    public void AStateKeptBeforeNetworksWereRecorded_ReadsASettingChangeAsOneUntilBothNetworksAreKnown()
+    {
+        DnsMonitoringState state = DnsMonitoringState.Empty;
+        Watch(ref state, WifiWithQuad9, null);
+
+        DnsMonitoringStep step = Watch(ref state, WifiOnRouter, CafeNetwork);
+
+        Assert.Single(step.NewChanges);
     }
 
     [Fact]

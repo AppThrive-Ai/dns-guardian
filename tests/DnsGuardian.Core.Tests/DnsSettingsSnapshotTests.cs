@@ -195,6 +195,39 @@ public sealed class DnsSettingsSnapshotTests
         Assert.Null(TryDeserializeText(editedText));
     }
 
+    private const string SavedOnHomeNetwork = "AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000AAAA0000";
+
+    [Fact]
+    public void DigestOfTheNetworkAPartWasSavedOn_IsReadBack()
+    {
+        AdapterDnsSnapshot entry = CreateEntry(settingsBeforeChange: CreateSettingsWithQuad9ForTheConnectedNetworkOnly()) with { NetworkNameDigest = SavedOnHomeNetwork };
+
+        DnsSettingsSnapshot? readSnapshot = DnsSettingsSnapshotSerializer.TryDeserialize(DnsSettingsSnapshotSerializer.Serialize(new DnsSettingsSnapshot([entry])));
+
+        Assert.Equal(SavedOnHomeNetwork, Assert.Single(readSnapshot!.Adapters).NetworkNameDigest);
+    }
+
+    [Fact]
+    public void ADigestThatIsNotOne_IsNotRead()
+    {
+        string text = JsonNode.Parse(DnsSettingsSnapshotSerializer.Serialize(new DnsSettingsSnapshot(
+            [CreateEntry(settingsBeforeChange: CreateSettingsWithQuad9ForTheConnectedNetworkOnly()) with { NetworkNameDigest = SavedOnHomeNetwork }])))!.ToJsonString();
+
+        Assert.Null(TryDeserializeText(ReplaceTheOnlyOccurrence(text, SavedOnHomeNetwork, "Corner Cafe Guest")));
+    }
+
+    [Fact]
+    public void ADigestWithoutANetworkPart_IsNotWrittenAndNotRead()
+    {
+        AdapterDnsSnapshot wiredEntry = CreateEntry() with { NetworkNameDigest = SavedOnHomeNetwork };
+
+        string text = JsonNode.Parse(DnsSettingsSnapshotSerializer.Serialize(new DnsSettingsSnapshot([wiredEntry])))!.ToJsonString();
+
+        Assert.DoesNotContain("NetworkNameDigest", text, StringComparison.Ordinal);
+        string withDigestAdded = ReplaceTheOnlyOccurrence(text, "\"AdapterId\"", "\"NetworkNameDigest\":\"" + SavedOnHomeNetwork + "\",\"AdapterId\"");
+        Assert.Null(TryDeserializeText(withDigestAdded));
+    }
+
     [Fact]
     public void WrittenAutomaticSettings_AreReadBackAsAutomatic()
     {

@@ -7,9 +7,15 @@ namespace DnsGuardian.Core.Monitoring;
 /// <summary>The outcome of comparing one observation with what was seen before.</summary>
 /// <param name="LastObservedAdapters">The adapters as last seen, to compare the next observation with.</param>
 /// <param name="Changes">The changes found, one per adapter whose DNS configuration differs.</param>
+/// <param name="HasMovedToAnotherWifiNetwork">
+/// True when a Wi-Fi adapter is on a different network than when last seen. Its different
+/// reading is then no change: no entry is made for it, and the state it leads to is not
+/// compared with the one on the network before.
+/// </param>
 public sealed record DriftDetectionResult(
     IReadOnlyList<RecordedAdapterDnsConfiguration> LastObservedAdapters,
-    IReadOnlyList<DnsConfigurationChangeEvent> Changes);
+    IReadOnlyList<DnsConfigurationChangeEvent> Changes,
+    bool HasMovedToAnotherWifiNetwork = false);
 
 /// <summary>
 /// Finds DNS configuration drift: adapters whose DNS servers or encryption settings differ
@@ -46,6 +52,7 @@ public static class DnsConfigurationDriftDetector
 
         List<RecordedAdapterDnsConfiguration> rememberedAdapters = [.. lastObservedAdapters];
         List<DnsConfigurationChangeEvent> changes = [];
+        bool hasMovedToAnotherWifiNetwork = false;
 
         foreach (ObservedNetworkAdapter observedAdapter in observation.Adapters)
         {
@@ -62,7 +69,11 @@ public static class DnsConfigurationDriftDetector
                 rememberedAdapters.FirstOrDefault(adapter => adapter.AdapterId == newConfiguration.AdapterId);
 
             bool isNewAdapterWithDns = previousConfiguration is null && hasObservedBefore && newConfiguration.HasDnsServers;
-            bool isChangedAdapter = previousConfiguration is not null && !previousConfiguration.HasSameDnsConfigurationAs(newConfiguration);
+            bool hasMovedToAnotherNetwork = previousConfiguration is not null && newConfiguration.IsOnAnotherNetworkThan(previousConfiguration);
+            hasMovedToAnotherWifiNetwork |= hasMovedToAnotherNetwork;
+            bool isChangedAdapter = previousConfiguration is not null
+                && !hasMovedToAnotherNetwork
+                && !previousConfiguration.HasSameDnsConfigurationAs(newConfiguration);
             if (isNewAdapterWithDns || isChangedAdapter)
             {
                 changes.Add(new DnsConfigurationChangeEvent(
@@ -87,7 +98,7 @@ public static class DnsConfigurationDriftDetector
             rememberedAdapters.RemoveRange(0, rememberedAdapters.Count - MaximumRememberedAdapterCount);
         }
 
-        return new DriftDetectionResult(rememberedAdapters, changes);
+        return new DriftDetectionResult(rememberedAdapters, changes, hasMovedToAnotherWifiNetwork);
     }
 
     /// <summary>

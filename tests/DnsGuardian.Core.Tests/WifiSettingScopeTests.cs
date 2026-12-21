@@ -113,7 +113,7 @@ public sealed class WifiSettingScopeTests
         Quad9Card card = Quad9CardDescriber.Describe(DnsSettingKind.Quad9, WifiSettingScope.ConnectedNetworkOnly);
 
         Assert.True(card.IsInUse);
-        Assert.EndsWith("other Wi-Fi networks use their own DNS.", card.Sentence, StringComparison.Ordinal);
+        Assert.EndsWith("other Wi-Fi networks use their own DNS unless you chose Quad9 on them too.", card.Sentence, StringComparison.Ordinal);
     }
 
     [Fact]

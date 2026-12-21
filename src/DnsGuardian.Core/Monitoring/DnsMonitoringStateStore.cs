@@ -116,6 +116,7 @@ public sealed class DnsMonitoringStateStore
         return adapter is not null
             && adapter.AdapterId != Guid.Empty
             && adapter.AdapterDisplayName.Length <= RecordedAdapterDnsConfiguration.MaximumTextLength
+            && (adapter.NetworkNameDigest is null || NetworkNameDigest.IsDigest(adapter.NetworkNameDigest))
             && Enum.IsDefined(adapter.Ipv4DnsServerSource)
             && Enum.IsDefined(adapter.Ipv6DnsServerSource)
             && AreUsable(adapter.Ipv4Servers)

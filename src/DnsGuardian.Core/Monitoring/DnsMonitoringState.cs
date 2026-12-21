@@ -274,7 +274,11 @@ public static class DnsProtectionWatch
         {
             string currentDnsServerKey = ComposeDnsServerKey(drift.LastObservedAdapters, observation);
 
-            if (!isResultOfUsersOwnChange)
+            // Moving to another Wi-Fi network changes what the adapter reports, because
+            // Quad9 is set for one network at a time. Nobody changed a setting, so the
+            // difference is neither compared nor attributed; the only thing said about a
+            // move is the once-per-network notification below.
+            if (!isResultOfUsersOwnChange && !drift.HasMovedToAnotherWifiNetwork)
             {
                 // A VPN or virtual network does not count towards the state, so it is
                 // never the cause of a change of state. A connection seen for the

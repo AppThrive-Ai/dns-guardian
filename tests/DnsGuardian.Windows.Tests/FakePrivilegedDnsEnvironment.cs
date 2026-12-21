@@ -278,6 +278,18 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
         }
     }
 
+    /// <summary>The digest of the Wi-Fi network every Wi-Fi adapter is connected to; null when Windows names none.</summary>
+    internal string? ConnectedNetworkDigest { get; set; }
+
+    /// <inheritdoc />
+    public string? TryReadConnectedNetworkDigest(Guid adapterId)
+    {
+        lock (stateLock)
+        {
+            return ConnectedNetworkDigest;
+        }
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<NetworkAdapterDnsConfiguration> ReadAllAdapters()
     {

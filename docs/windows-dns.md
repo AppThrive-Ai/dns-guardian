@@ -137,10 +137,18 @@ Known limitations:
   `build/Measure-WifiNetworkDns.ps1` measures all four and restores the settings; it is an
   owner acceptance step (docs/owner-acceptance-testing.md). If a measurement disagrees,
   the product changes, not the measurement.
-- **Restore on a different network.** A snapshot holds the network setting of the network
-  that was connected when it was taken, without that network's identity. Restoring while
-  another Wi-Fi network is connected writes those settings to that network. The read-back
-  shows what was written; a person who moved networks in between should check the result.
+- **Restore on its own network.** A snapshot entry for a Wi-Fi adapter holds the network
+  setting together with a digest of the network that was connected when it was taken (never
+  its name). `Restore previous settings` writes the entry only while that network is
+  connected, and only then writes both of its parts. On another network it writes nothing for
+  that adapter, keeps the entry, and the app says to connect to the network where Quad9 was
+  set (`RestoreWaitsForTheOtherNetwork`); wired adapters are put back as usual. The saved
+  entry is the one from the most recent change: a change on a second network replaces it.
+  When Windows names no network, an entry saved without a digest is restored as before, and
+  one with a digest waits. The automatic rollback inside a change does not check, because it
+  runs seconds after the write.
+- **Use Windows Defaults on Wi-Fi.** It sets automatic DNS for the connected network and for
+  the adapter. Other networks where Quad9 was chosen keep it until DNS Guardian is used on them.
 - **What a restore reproduces.** The servers, whether each uses DNS over HTTPS, the
   DNS-over-HTTPS address or Windows' own list, and whether unencrypted fallback is allowed.
   Other per-server options Windows may hold are not captured.

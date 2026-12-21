@@ -54,7 +54,7 @@ public static class Quad9CardDescriber
     public const string SentenceWhenHeldForEveryWifiNetwork = "Quad9 is set for every Wi-Fi network on this PC. Use Quad9 moves it to the Wi-Fi network you are connected to, with malware blocking on, and other Wi-Fi networks go back to their own DNS.";
 
     /// <summary>The addition to <see cref="SentenceWhenInUse"/> while Quad9 is set for the Wi-Fi network in use only.</summary>
-    public const string SentenceAddedWhenSetForTheConnectedWifiNetworkOnly = " On Wi-Fi it applies to the network you are connected to; other Wi-Fi networks use their own DNS.";
+    public const string SentenceAddedWhenSetForTheConnectedWifiNetworkOnly = " On Wi-Fi it applies to the network you are connected to; other Wi-Fi networks use their own DNS unless you chose Quad9 on them too.";
 
     private const string SentenceWhenBlockingIsOn = "Quad9 states that it blocks websites known to spread malware or steal passwords. Turn it off only when it blocks a website you are sure is safe.";
 

@@ -461,6 +461,14 @@ public sealed class DnsChangeCoordinator
                 "DNS Guardian tried to put them back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic.",
                 response.Detail),
 
+            // Not a failure: the saved setting is kept and waits for its own network.
+            ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork => new DnsChangeResult(
+                DnsChangeOutcome.Failed,
+                DnsChangeResultSeverity.Warning,
+                "Not put back on this Wi-Fi network",
+                "Quad9 was set on a different Wi-Fi network than the one you are connected to now, so this network was not changed. Connect to that network and choose Restore previous settings again. Wired connections were put back.",
+                response.Detail),
+
             ElevatedHelperOutcome.Failed
                 or ElevatedHelperOutcome.RejectedInvalidRequest
                 or ElevatedHelperOutcome.RejectedNotElevated

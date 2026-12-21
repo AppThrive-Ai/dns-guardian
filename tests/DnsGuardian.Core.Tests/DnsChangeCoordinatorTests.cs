@@ -537,6 +537,7 @@ public sealed class DnsChangeCoordinatorTests
     [InlineData(ElevatedHelperOutcome.RejectedInvalidRequest, DnsChangeOutcome.Failed)]
     [InlineData(ElevatedHelperOutcome.RejectedNotElevated, DnsChangeOutcome.Failed)]
     [InlineData(ElevatedHelperOutcome.RejectedUnsafeHelper, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, DnsChangeOutcome.Failed)]
     // "Awaiting decision" as the last word means the exchange stopped half way.
     [InlineData(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, DnsChangeOutcome.OutcomeUnknown)]
     [InlineData(ElevatedHelperOutcome.Unknown, DnsChangeOutcome.OutcomeUnknown)]
@@ -572,6 +573,7 @@ public sealed class DnsChangeCoordinatorTests
             ElevatedHelperOutcome.RolledBack,
             ElevatedHelperOutcome.RollbackFailed,
             ElevatedHelperOutcome.RejectedUnsafeHelper,
+            ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork,
         ];
 
         Assert.Equal(expectedOutcomes, Enum.GetValues<ElevatedHelperOutcome>());

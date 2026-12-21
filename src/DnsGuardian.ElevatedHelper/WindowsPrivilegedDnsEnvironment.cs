@@ -1,5 +1,6 @@
 using DnsGuardian.Core.DnsChange;
 using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Windows.Connectivity;
 using DnsGuardian.Windows.DnsConfiguration;
 using DnsGuardian.Windows.Security;
 
@@ -27,6 +28,9 @@ internal sealed class WindowsPrivilegedDnsEnvironment : IPrivilegedDnsEnvironmen
 
     /// <inheritdoc />
     public string? TryWriteSettings(Guid adapterId, AdapterDnsSettings settings) => WindowsAdapterDnsSettingsAccess.TryWrite(adapterId, settings);
+
+    /// <inheritdoc />
+    public string? TryReadConnectedNetworkDigest(Guid adapterId) => WindowsConnectedNetwork.TryReadDigest(adapterId);
 
     /// <inheritdoc />
     public DnsSettingsSnapshot? TryLoadSnapshot() => snapshotFile.TryLoad();
