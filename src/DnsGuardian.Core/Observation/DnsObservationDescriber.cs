@@ -133,6 +133,7 @@ public static class DnsObservationDescriber
             description.AppendLine(CultureInfo.CurrentCulture, $"  Adapter ID: {configuration.AdapterId}");
             description.AppendLine(CultureInfo.CurrentCulture, $"  IPv4 DNS: {DescribeAdapterDnsServers(adapter, AddressFamily.InterNetwork)}");
             description.AppendLine(CultureInfo.CurrentCulture, $"  IPv6 DNS: {DescribeAdapterDnsServers(adapter, AddressFamily.InterNetworkV6)}");
+            description.AppendLine(CultureInfo.CurrentCulture, $"  {DesignatedResolverDiscoveryDescriber.TechnicalDetailsLabel}: {DesignatedResolverDiscoveryDescriber.DescribeForTechnicalDetails(configuration.DesignatedResolverDiscovery, configuration.IsComputerWideDesignatedResolverDiscoveryOn)}");
             description.AppendLine();
         }
 
@@ -181,6 +182,9 @@ public static class DnsObservationDescriber
                 facts.Add(new AdapterFact("Adapter ID", configuration.AdapterId.ToString()));
                 facts.Add(new AdapterFact("IPv4 DNS", DescribeAdapterDnsServers(adapter, AddressFamily.InterNetwork)));
                 facts.Add(new AdapterFact("IPv6 DNS", DescribeAdapterDnsServers(adapter, AddressFamily.InterNetworkV6)));
+                facts.Add(new AdapterFact(
+                    DesignatedResolverDiscoveryDescriber.TechnicalDetailsLabel,
+                    DesignatedResolverDiscoveryDescriber.DescribeForTechnicalDetails(configuration.DesignatedResolverDiscovery, configuration.IsComputerWideDesignatedResolverDiscoveryOn)));
             }
 
             adapters.Add(new AdapterFacts(configuration.AdapterDisplayName, facts));

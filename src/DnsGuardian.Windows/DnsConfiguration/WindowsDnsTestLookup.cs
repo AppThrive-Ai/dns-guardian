@@ -5,7 +5,7 @@ namespace DnsGuardian.Windows.DnsConfiguration;
 
 /// <summary>
 /// The real <see cref="IDnsTestLookup"/>: each lookup is made by the Windows DNS client
-/// (<c>DnsQuery</c>), through whatever name-resolution rules, DNS servers and encryption
+/// (<c>DnsQuery</c>, or <c>DnsQueryRaw</c> for the test name where Windows has it), through whatever name-resolution rules, DNS servers and encryption
 /// Windows is set to use.
 /// </summary>
 /// <remarks>
@@ -56,7 +56,12 @@ public sealed partial class WindowsDnsTestLookup : IDnsTestLookup
         // limit when no server answers. The lookup is then left to finish unobserved.
         try
         {
-            return await Task.Run(() => QueryText(Quad9ProtocolTest.Quad9TestName)).WaitAsync(timeLimit).ConfigureAwait(false);
+            // DnsQueryRaw where Windows has it: the same lookup, and Windows also reports how it
+            // left this PC. Elsewhere, or when Windows refuses the request before sending
+            // anything, today's lookup is made and nothing is said about how it left.
+            Task<DnsTestLookupResult> lookup = RawDnsTextLookup.TryStart(Quad9ProtocolTest.Quad9TestName)
+                ?? Task.Run(() => QueryText(Quad9ProtocolTest.Quad9TestName));
+            return await lookup.WaitAsync(timeLimit).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {

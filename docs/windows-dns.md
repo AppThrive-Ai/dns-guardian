@@ -39,11 +39,32 @@ Rules that follow from the findings:
   or IPv6) on one adapter, and nothing else: suffixes and registration are left untouched.
   The per-network-profile servers are written only by the Wi-Fi form described below. An empty server list means the adapter takes its servers from
   the network. Every write is read back with `GetInterfaceDnsSettings`.
-- Windows has no API that reports the transport actually used for a query. DNS Guardian
+- `DnsQueryRaw` (dnsapi.dll, exported from build 10.0.22621.2361) reports in its result how one
+  lookup left the PC: UDP, TCP, DNS over HTTPS, DNS over TLS, or an answer made inside Windows.
+  DNS Guardian uses it only for the lookup of Quad9's test name, and only to say how that one
+  lookup left. There is no API that reports the transport of every lookup, so the app still
   verifies configuration. Encryption is only guaranteed when plaintext fallback is not allowed.
+  Where dnsapi.dll lacks the function, the app makes the same lookup as before and leaves the sentence out.
 - DNS over TLS has no documented per-adapter API and is out of scope for V1.
 
 Details and sources: `docs/feasibility-report.md`.
+
+## Discovery of Designated Resolvers (DDR), reported only
+
+- Windows 11 22H2 (build 22621) added DDR (RFC 9462): Windows asks an unencrypted DNS server for
+  `_dns.resolver.arpa` and uses the encrypted service it names only if the service proves it belongs
+  to the server. Below build 22621 Windows has no such setting and the app says so.
+- Per connection: `GetInterfaceDnsSettings` version 4, `EncryptedDnsAdapterFlags` (1 on, 2 allow
+  fallback, 4 non-blocking). Computer-wide: `GetDnsSettings` version 2, `DNS_ENABLE_DDR` (0x40) in
+  `SettingFlags`. Both are read without administrator rights.
+- Measured on a disposable Windows 11 guest (build 26300): with the connection's DDR on and no fallback,
+  lookups failed 4 of 4 at a private-address DNS server; with fallback they resolved 4 of 4; with the
+  computer-wide setting off, Windows sent no lookups at all (0 of 4). Windows already upgrades 9.9.9.9 from its built-in list.
+- DNS Guardian therefore does not turn DDR on. An earlier plan to switch it on under Windows defaults was
+  dropped after the measurement; the elevated helper is unchanged.
+- How one test lookup left, measured with `DnsQueryRaw` on the same guest: a plain server, UDP; 9.9.9.9,
+  DNS over HTTPS; 9.9.9.11 with DDR and fallback, DNS over HTTPS. With port 443 to Quad9 blocked the
+  request returned error 9002 and no protocol, so no sentence is shown. Not measured: other Windows builds.
 
 ## Adapter classification
 

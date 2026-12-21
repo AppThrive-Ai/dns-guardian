@@ -71,6 +71,12 @@ internal static class ScreenshotStates
             "PartlySecured" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(cloudflare, CloudflareTemplate, false, AllowsFallbackToPlaintext: true))),
             "NotSecured" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)),
 
+            // A connection on Windows defaults whose DDR setting is on, no fallback.
+            "NotSecuredDdrOn" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork) with
+            {
+                DesignatedResolverDiscovery = DesignatedResolverDiscoverySetting.OnWithoutFallback,
+            }),
+
             // Request 17: a provider set by hand without encryption (no stop on the
             // local network), and the second of the app's own choices in use.
             "ProviderUnencrypted" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured)),

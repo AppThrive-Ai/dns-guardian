@@ -2364,7 +2364,7 @@ public sealed partial class MainWindow : Window
             }
 
             groupOfCardBefore = evidenceRow.Group;
-            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, stripForConnectionLines, evidenceRow));
+            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, stripForConnectionLines, evidenceRow, homeSummary.DescribeTransportFor(evidenceRow, FindQuad9TestReportForWhatIsObserved(out _)?.Transport ?? DnsGuardian.Core.Quad9Test.LookupTransport.NotReported)));
         }
 
         // Rules for particular names that lead to no VPN: listed here, and nowhere else.
@@ -4243,7 +4243,7 @@ public sealed partial class MainWindow : Window
     /// left, so that a VPN's card and a Wi-Fi or Ethernet card can be compared line by
     /// line. A screen reader gets the whole card as one sentence.
     /// </summary>
-    private Border CreateConnectionCard(HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
+    private Border CreateConnectionCard(HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow, DnsGuardian.Core.Quad9Test.LookupTransport testLookupTransport)
     {
         // Styles, not brushes: a style's color follows the theme (App.xaml).
         Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
@@ -4266,7 +4266,9 @@ public sealed partial class MainWindow : Window
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
             TextWrapping = TextWrapping.Wrap,
         };
-        AutomationProperties.SetName(connectionNameText, evidenceRow.SpokenSentence);
+        AutomationProperties.SetName(connectionNameText, evidenceRow.DescribeSpokenSentence(testLookupTransport));
+        // Kept so that the sentence can be said again when the test lookup's result arrives.
+        connectionNameText.Tag = evidenceRow;
         FrameworkElement connectionTitle = connectionNameText;
         if (evidenceRow.LookupsTag.Length > 0)
         {
@@ -4303,7 +4305,7 @@ public sealed partial class MainWindow : Window
         Grid factsGrid = new() { ColumnSpacing = 12, RowSpacing = 4 };
         factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 88 });
         factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        foreach (HomeConnectionFact fact in evidenceRow.Facts)
+        foreach (HomeConnectionFact fact in evidenceRow.DescribeFacts(testLookupTransport))
         {
             int rowIndex = factsGrid.RowDefinitions.Count;
             factsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -4314,6 +4316,14 @@ public sealed partial class MainWindow : Window
             factsGrid.Children.Add(labelText);
 
             TextBlock valueText = new() { Text = fact.Value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+
+            // The DDR line's words depend on how the last test lookup left this PC, which is
+            // known only after the test: the row is kept on the text, to be said again then.
+            if (fact.Label == DesignatedResolverDiscoveryDescriber.DetailsLabel)
+            {
+                valueText.Tag = evidenceRow;
+            }
+
             AutomationProperties.SetAccessibilityView(valueText, AccessibilityView.Raw);
             Grid.SetRow(valueText, rowIndex);
             Grid.SetColumn(valueText, 1);
@@ -5775,6 +5785,7 @@ public sealed partial class MainWindow : Window
 
         askQuad9Description ??= AskQuad9SentenceText.Text;
         DnsGuardian.Core.Quad9Test.Quad9TestReport? reportShown = FindQuad9TestReportForWhatIsObserved(out _);
+        ShowHowTheTestLookupLeft(reportShown);
         if (IsQuad9TestRunningForWhatIsObserved())
         {
             AskQuad9SentenceText.Text = "Asking…";
@@ -5805,6 +5816,37 @@ public sealed partial class MainWindow : Window
             Quad9CheckPageOpensInRun.Text = " " + DnsGuardian.Core.Quad9Test.Quad9CheckPage.DescribeWhereItOpens(browserName);
             Quad9CheckPageCautionText.Text = DnsGuardian.Core.Quad9Test.Quad9CheckPage.DescribeCaution(browserName);
             Quad9CheckPageWhatANoMeansText.Text = DnsGuardian.Core.Quad9Test.Quad9CheckPage.WhatANoMeans;
+        }
+    }
+
+    /// <summary>
+    /// Says on Technical details how Windows reported that the last test lookup left this
+    /// PC, and says the DDR line of each connection card on Details again with it. The
+    /// report informs only: no state, notification or history entry depends on it.
+    /// </summary>
+    private void ShowHowTheTestLookupLeft(DnsGuardian.Core.Quad9Test.Quad9TestReport? reportShown)
+    {
+        DnsGuardian.Core.Quad9Test.LookupTransport transport = reportShown?.Transport ?? DnsGuardian.Core.Quad9Test.LookupTransport.NotReported;
+        TestLookupTransportText.Text = DnsGuardian.Core.Quad9Test.LookupTransportDescriber.DescribeOnTechnicalDetails(transport, hasTestLookupBeenMade: reportShown is not null);
+
+        List<TextBlock> textBlocks = [];
+        CollectTextBlocks(ConnectionCardsPanel, textBlocks);
+        foreach (TextBlock text in textBlocks.Where(candidate => candidate.Tag is HomeEvidenceRow))
+        {
+            HomeEvidenceRow row = (HomeEvidenceRow)text.Tag;
+            DnsGuardian.Core.Quad9Test.LookupTransport transportForCard = homeSummaryShown?.DescribeTransportFor(row, transport) ?? DnsGuardian.Core.Quad9Test.LookupTransport.NotReported;
+            if (text.Text == row.ConnectionName)
+            {
+                // The card's title carries the whole card as one sentence for a screen reader.
+                AutomationProperties.SetName(text, row.DescribeSpokenSentence(transportForCard));
+                continue;
+            }
+
+            string? statement = row.DescribeFacts(transportForCard).FirstOrDefault(fact => fact.Label == DesignatedResolverDiscoveryDescriber.DetailsLabel)?.Value;
+            if (statement is not null)
+            {
+                text.Text = statement;
+            }
         }
     }
 

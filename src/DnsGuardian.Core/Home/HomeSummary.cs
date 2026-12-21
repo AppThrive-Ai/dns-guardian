@@ -188,6 +188,49 @@ public sealed record HomeEvidenceRow(
     /// <summary>The connection's facts for its card on Details, in the order they are read.</summary>
     public IReadOnlyList<HomeConnectionFact> Facts { get; init; } = [];
 
+    /// <summary>
+    /// Windows' DDR setting for the connection, when it is on and a server of the
+    /// connection has no encryption setting of its own (DDR does not touch the others);
+    /// otherwise null. A setting, never a result.
+    /// </summary>
+    public DesignatedResolverDiscoverySetting? DiscoveryOnForUnencryptedServers { get; init; }
+
+    /// <summary>Windows' computer-wide DDR setting, or null when it could not be read.</summary>
+    public bool? IsComputerWideDiscoveryOn { get; init; }
+
+    /// <summary>
+    /// The facts for the card on Details, with the line "Encrypted DNS discovery" after
+    /// "Encryption" where it applies. It is made here, not once with the other facts,
+    /// because its words depend on how Windows reported that the last test lookup left
+    /// this PC, which is known only after the test.
+    /// </summary>
+    /// <param name="testLookupTransport">How Windows reported that the last test lookup left this PC.</param>
+    public IReadOnlyList<HomeConnectionFact> DescribeFacts(LookupTransport testLookupTransport = LookupTransport.NotReported)
+    {
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DiscoveryOnForUnencryptedServers, IsComputerWideDiscoveryOn, testLookupTransport);
+        if (statement is null)
+        {
+            return Facts;
+        }
+
+        List<HomeConnectionFact> facts = [.. Facts];
+        int afterEncryption = facts.FindIndex(fact => fact.Label == "Encryption") + 1;
+        facts.Insert(afterEncryption > 0 ? afterEncryption : facts.Count, new HomeConnectionFact(DesignatedResolverDiscoveryDescriber.DetailsLabel, statement));
+        return facts;
+    }
+
+    /// <summary>
+    /// The card's whole sentence for a screen reader, with the "Encrypted DNS discovery"
+    /// line after it where the card shows that line: the line is hidden from a screen
+    /// reader as a row, so it is heard here.
+    /// </summary>
+    /// <param name="testLookupTransport">The same transport the card's facts were made with.</param>
+    public string DescribeSpokenSentence(LookupTransport testLookupTransport = LookupTransport.NotReported)
+    {
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DiscoveryOnForUnencryptedServers, IsComputerWideDiscoveryOn, testLookupTransport);
+        return statement is null ? SpokenSentence : $"{SpokenSentence} {DesignatedResolverDiscoveryDescriber.DetailsLabel}: {statement}";
+    }
+
     /// <summary>The adapter's description as Windows gives it, such as "Intel(R) Ethernet Controller I226-V". Empty when Windows gives none.</summary>
     public string AdapterDescription { get; init; } = string.Empty;
 
@@ -420,6 +463,20 @@ public sealed record HomeSummary(
     /// which names that cause; the fixed sentence would then say something untrue.
     /// </summary>
     public string StateSentence => ComposeStateSentence(whoCanSeeLookups: string.Empty);
+
+    /// <summary>
+    /// How the last test lookup left this PC, for one connection's card. The test went only
+    /// through the connection Windows asks first, which is the first of the person's own
+    /// (Wi-Fi and Ethernet) connections; on any other card the transport is not reported.
+    /// </summary>
+    /// <param name="row">The connection's card.</param>
+    /// <param name="testLookupTransport">The transport Windows reported for the test lookup.</param>
+    public LookupTransport DescribeTransportFor(HomeEvidenceRow row, LookupTransport testLookupTransport)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        HomeEvidenceRow? connectionAskedFirst = EvidenceRows.FirstOrDefault(candidate => candidate.Group == HomeConnectionGroup.WifiAndEthernet);
+        return connectionAskedFirst is not null && row == connectionAskedFirst ? testLookupTransport : LookupTransport.NotReported;
+    }
 
     /// <summary>
     /// The sentence as Home shows it: <see cref="StateSentence"/>, in DNS Not Secured
@@ -1596,6 +1653,12 @@ public static class HomeDescriber
         facts.AddRange(gatewayFacts);
         facts.Add(new HomeConnectionFact("Encryption", row.SettingWithoutConnectionName.TrimEnd('.')));
 
+        // Windows' own DDR setting is said only where it applies: the connection has a server
+        // with no encryption setting of its own. It states a setting, never a result.
+        bool hasUnencryptedServer = adapter.GetDnsServers(AddressFamily.InterNetwork).Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
+            .Any(server => !server.IsWindowsPlaceholderAddress
+                && server.EncryptionConfiguration == DnsServerEncryptionConfiguration.NotConfigured);
+
         // A screen reader hears the servers split the same way: the sentence's last
         // part, every address in one list, gives way to the rows' own words.
         string spokenSentence = row.SpokenSentence;
@@ -1613,6 +1676,8 @@ public static class HomeDescriber
         return rowWithAccess with
         {
             Facts = facts,
+            DiscoveryOnForUnencryptedServers = hasUnencryptedServer && adapter.Configuration.DesignatedResolverDiscovery is { IsOn: true } discovery ? discovery : null,
+            IsComputerWideDiscoveryOn = adapter.Configuration.IsComputerWideDesignatedResolverDiscoveryOn,
             FirstStop = isVpnOrVirtualNetwork ? HomeFirstStopKind.None : DescribeFirstStop(adapter),
             Ipv4DefaultGateways = adapter.Configuration.Ipv4DefaultGateways.Select(gateway => gateway.ToString()).ToList(),
             Ipv6DefaultGateways = adapter.Configuration.Ipv6DefaultGateways.Select(gateway => gateway.ToString()).ToList(),
