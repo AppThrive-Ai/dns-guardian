@@ -2352,6 +2352,7 @@ public sealed partial class MainWindow : Window
             });
         }
 
+        loggingLineHostsOnDetails.Clear();
         LookupPathStrip stripForConnectionLines = DescribeThePathNow(homeSummary);
         HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
@@ -2399,9 +2400,7 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void ShowHomeConnectionCards(HomeSummary homeSummary)
     {
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestPending);
-        string testedAt = quad9TestedAt?.ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
-        LookupPathStrip strip = LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestPending);
+        LookupPathStrip strip = DescribeThePathNow(homeSummary);
 
         HomeConnectionCardsPanel.Margin = new Thickness(0);
         DetailsHomeCard.Visibility = Visibility.Collapsed;
@@ -4230,7 +4229,7 @@ public sealed partial class MainWindow : Window
     /// left, so that a VPN's card and a Wi-Fi or Ethernet card can be compared line by
     /// line. A screen reader gets the whole card as one sentence.
     /// </summary>
-    private static Border CreateConnectionCard(HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
+    private Border CreateConnectionCard(HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
     {
         // Styles, not brushes: a style's color follows the theme (App.xaml).
         Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
@@ -5755,6 +5754,7 @@ public sealed partial class MainWindow : Window
         if (homeSummaryShown is not null)
         {
             ShowHomeConnectionCards(homeSummaryShown);
+            RefillTheLoggingLinesOnDetails(homeSummaryShown);
             StateSentenceText.Text = homeSummaryShown.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out bool isQuad9TestPending), isQuad9TestPending);
             ShowHomeActions();
         }

@@ -30,6 +30,8 @@ public sealed partial class MainWindow
     /// <summary>The line last drawn under Home's path, so that an unchanged one is not drawn again and the press in it keeps the keyboard focus.</summary>
     private IpLoggingLine? ipLoggingLineShown;
 
+    private readonly List<Border> loggingLineHostsOnDetails = [];
+
     /// <summary>The words of the app's two small prints: one for the quote's source, one for what the app cannot do.</summary>
     private const string CannotVerifyAPolicy = "DNS Guardian cannot verify what a provider does.";
 
@@ -83,8 +85,16 @@ public sealed partial class MainWindow
     /// <summary>Gives the focus to the eye that takes the place of the one that had it, once it is laid out.</summary>
     private void GiveFocusToTheNewEye(int indexOfEyeThatHadFocus)
     {
-        if (indexOfEyeThatHadFocus < 0 || indexOfEyeThatHadFocus >= readableEyesDrawn.Count)
+        if (indexOfEyeThatHadFocus < 0)
         {
+            return;
+        }
+
+        // Where the stretch is no longer readable (as after Use Quad9 in the panel) the new
+        // drawing has no eye, and Windows would choose where the focus goes (decision 158 b).
+        if (indexOfEyeThatHadFocus >= readableEyesDrawn.Count)
+        {
+            RestFocusOnThePage(isHomeShown: true);
             return;
         }
 
@@ -279,8 +289,7 @@ public sealed partial class MainWindow
         HomeLoggingLineHost.Visibility = Visibility.Visible;
     }
 
-    /// <summary>The statement and the logging line under a connection's facts on Details.</summary>
-    /// <summary>The strip of paths as Home shows it now, for the lines Details gives beside it.</summary>
+    /// <summary>The strip of paths as Home shows it now; Details takes each connection's logging line from it.</summary>
     private LookupPathStrip DescribeThePathNow(HomeSummary homeSummary)
     {
         DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestPending);
@@ -288,7 +297,8 @@ public sealed partial class MainWindow
         return LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestPending);
     }
 
-    private static void AddWhatWindowsDoesWithTheServers(StackPanel cardPanel, HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
+    /// <summary>The statement and the logging line under a connection's facts on Details.</summary>
+    private void AddWhatWindowsDoesWithTheServers(StackPanel cardPanel, HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
     {
         string statement = ConnectionDnsStatement.Describe(homeSummary, evidenceRow);
         if (statement.Length > 0)
@@ -296,12 +306,34 @@ public sealed partial class MainWindow
             cardPanel.Children.Add(new TextBlock { Text = statement, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
         }
 
+        // A host the line is put in, so that it can be filled again when Quad9's test answers
+        // without drawing the cards again.
+        Border loggingLineHost = new() { Tag = evidenceRow };
+        FillTheLoggingLine(loggingLineHost, homeSummary, pathStrip, evidenceRow);
+        loggingLineHostsOnDetails.Add(loggingLineHost);
+        cardPanel.Children.Add(loggingLineHost);
+    }
+
+    private static void FillTheLoggingLine(Border loggingLineHost, HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
+    {
         // Where a VPN or a rule is asked first, the connection's own servers are not
         // asked first, so the provider's policy is not the one that applies to its lookups.
         bool isAskedAfterSomethingElse = homeSummary.StateAtTheTop is DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule;
-        if (!isAskedAfterSomethingElse && IpLoggingLine.ForConnection(pathStrip, evidenceRow) is IpLoggingLine line)
+        loggingLineHost.Child = !isAskedAfterSomethingElse && IpLoggingLine.ForConnection(pathStrip, evidenceRow) is IpLoggingLine line
+            ? CreateIpLoggingLineView(line, TextAlignment.Left)
+            : null;
+    }
+
+    /// <summary>
+    /// Gives each connection's card on Details the line Home now gives that connection's row.
+    /// Quad9's test answers after the cards are drawn, and the line behind a router depends on it.
+    /// </summary>
+    private void RefillTheLoggingLinesOnDetails(HomeSummary homeSummary)
+    {
+        LookupPathStrip pathStrip = DescribeThePathNow(homeSummary);
+        foreach (Border loggingLineHost in loggingLineHostsOnDetails)
         {
-            cardPanel.Children.Add(CreateIpLoggingLineView(line, TextAlignment.Left));
+            FillTheLoggingLine(loggingLineHost, homeSummary, pathStrip, (HomeEvidenceRow)loggingLineHost.Tag);
         }
     }
 
