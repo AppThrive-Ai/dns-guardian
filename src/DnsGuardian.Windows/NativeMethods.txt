@@ -33,3 +33,5 @@ ConvertInterfaceLuidToGuid
 CM_Locate_DevNode
 CM_Get_DevNode_Property
 DEVPKEY_Device_Service
+DNS_INTERFACE_SETTINGS4
+DNS_DDR_ADAPTER_*

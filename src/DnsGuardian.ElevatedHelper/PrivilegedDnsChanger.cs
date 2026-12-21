@@ -141,6 +141,7 @@ internal sealed class PrivilegedDnsChanger
                 return Failed($"Windows could not report the current DNS settings of \"{adapter.AdapterDisplayName}\". Nothing was changed.");
             }
 
+            AdapterDnsSettings targetForAdapter = ResolveTargetForAdapter(currentSettings, targetSettings);
             if (currentSettings.HasSameSettingsAs(targetForAdapter))
             {
                 continue;
@@ -159,10 +160,8 @@ internal sealed class PrivilegedDnsChanger
                 adapter.AdapterDescription,
                 currentSettings,
                 environment.UtcNow,
-                environment.AppVersion)
-            {
-                NetworkNameDigest = isWifi ? environment.TryReadConnectedNetworkDigest(adapter.AdapterId) : null,
-            });
+                environment.AppVersion));
+            targetByAdapterId.Add(adapter.AdapterId, targetForAdapter);
         }
 
         if (adaptersToChange.Count == 0)
@@ -203,6 +202,27 @@ internal sealed class PrivilegedDnsChanger
             ElevatedHelperOutcome.ChangeAppliedAwaitingDecision,
             $"The settings of {adaptersToChange.Count} adapter(s) were changed. Waiting to be told whether to keep them.",
             appliedChange);
+    }
+
+    /// <summary>
+    /// The settings one adapter is changed to: the requested settings, with the adapter's
+    /// DDR setting handled so that DNS Guardian never touches DDR where it should not.
+    /// </summary>
+    /// <remarks>
+    /// An adapter that reports no DDR setting (a Windows without DDR) is given none, so
+    /// nothing about DDR is written there. A request that names no DDR setting, such as
+    /// one for a Quad9 profile, leaves the adapter's own DDR setting as it is.
+    /// </remarks>
+    private static AdapterDnsSettings ResolveTargetForAdapter(AdapterDnsSettings currentSettings, AdapterDnsSettings requestedSettings)
+    {
+        if (requestedSettings.DesignatedResolverDiscovery is null)
+        {
+            return requestedSettings with { DesignatedResolverDiscovery = currentSettings.DesignatedResolverDiscovery };
+        }
+
+        return currentSettings.DesignatedResolverDiscovery is null
+            ? requestedSettings with { DesignatedResolverDiscovery = null }
+            : requestedSettings;
     }
 
     /// <summary>Confirms an applied change. Nothing more is written: the snapshot stays for a later restore.</summary>

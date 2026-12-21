@@ -36,28 +36,8 @@ public static class WindowsAdapterDnsSettingsAccess
         AdapterDnsSettings adapterSettings = new(
             ipv4Settings.ManuallyConfiguredDnsServers,
             ipv6Settings.ManuallyConfiguredDnsServers,
-            dnsOverHttpsServerSettings);
-
-        if (!includeNetworkProfile)
-        {
-            return adapterSettings;
-        }
-
-        if (ipv4Settings.NetworkProfile is null || ipv6Settings.NetworkProfile is null)
-        {
-            return null;
-        }
-
-        return adapterSettings with
-        {
-            NetworkProfile = new AdapterDnsSettings(
-                ipv4Settings.NetworkProfile.ManuallyConfiguredDnsServers,
-                ipv6Settings.NetworkProfile.ManuallyConfiguredDnsServers,
-                ipv4Settings.NetworkProfile.DnsOverHttpsServerSettings
-                    .Concat(ipv6Settings.NetworkProfile.DnsOverHttpsServerSettings)
-                    .Select(NormalizeKnownServerSetting)
-                    .ToList()),
-        };
+            dnsOverHttpsServerSettings,
+            InterfaceDnsSettingsReader.TryReadDesignatedResolverDiscovery(adapterId));
     }
 
     /// <summary>
@@ -127,6 +107,22 @@ public static class WindowsAdapterDnsSettingsAccess
         if (ipv6Result != 0)
         {
             return $"Windows accepted the {scope}IPv4 DNS settings and refused the {scope}IPv6 DNS settings (error {ipv6Result}).";
+        }
+
+        if (settings.DesignatedResolverDiscovery is not null)
+        {
+            // A Windows without DDR is never written to: the setting is then absent from
+            // what the helper read, and the helper carries absence over to the target.
+            if (!DesignatedResolverDiscoveryAvailability.IsAvailableOnThisWindows)
+            {
+                return "This version of Windows has no DDR setting to write.";
+            }
+
+            uint discoveryResult = InterfaceDnsSettingsWriter.WriteDesignatedResolverDiscovery(adapterId, settings.DesignatedResolverDiscovery);
+            if (discoveryResult != 0)
+            {
+                return $"Windows accepted the DNS servers and refused the DDR setting (error {discoveryResult}).";
+            }
         }
 
         return null;

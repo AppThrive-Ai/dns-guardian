@@ -71,7 +71,8 @@ public static class NetworkAdapterDnsReader
             Ipv6ManualSettingScope = ipv6Scope,
             Ipv4InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetwork),
             Ipv6InterfaceMetric = InterfaceMetricReader.TryRead(adapterId, AddressFamily.InterNetworkV6),
-            IsMadeByWireGuardDriver = WireGuardDriverReader.IsMadeByWireGuardDriver(adapterId),
+            DesignatedResolverDiscovery = InterfaceDnsSettingsReader.TryReadDesignatedResolverDiscovery(adapterId),
+            IsMadeByWireGuardDriver =WireGuardDriverReader.IsMadeByWireGuardDriver(adapterId),
             Ipv4DefaultGateways = SelectDefaultGateways(interfaceProperties.GatewayAddresses, AddressFamily.InterNetwork),
             Ipv6DefaultGateways = SelectDefaultGateways(interfaceProperties.GatewayAddresses, AddressFamily.InterNetworkV6),
         };

@@ -89,6 +89,41 @@ internal static class InterfaceDnsSettingsReader
     }
 
     /// <summary>
+    /// Reads the adapter's DDR setting with structure version 4, the first that carries it.
+    /// </summary>
+    /// <returns>
+    /// The setting, or null when this Windows has no DDR or could not report it. Null is
+    /// never read as "off": the helper writes nothing on an adapter that reports none.
+    /// </returns>
+    internal static unsafe DesignatedResolverDiscoverySetting? TryReadDesignatedResolverDiscovery(Guid adapterId)
+    {
+        if (!DesignatedResolverDiscoveryAvailability.IsAvailableOnThisWindows)
+        {
+            return null;
+        }
+
+        DNS_INTERFACE_SETTINGS4 nativeSettings = new()
+        {
+            Version = PInvoke.DNS_INTERFACE_SETTINGS_VERSION4,
+        };
+        DNS_INTERFACE_SETTINGS* nativeSettingsPointer = (DNS_INTERFACE_SETTINGS*)&nativeSettings;
+
+        if (PInvoke.GetInterfaceDnsSettings(adapterId, nativeSettingsPointer) != WIN32_ERROR.NO_ERROR)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new DesignatedResolverDiscoverySetting(nativeSettings.EncryptedDnsAdapterFlags);
+        }
+        finally
+        {
+            PInvoke.FreeInterfaceDnsSettings(nativeSettingsPointer);
+        }
+    }
+
+    /// <summary>
     /// Parses the server list Windows returns. Windows separates addresses with commas or
     /// spaces.
     /// </summary>

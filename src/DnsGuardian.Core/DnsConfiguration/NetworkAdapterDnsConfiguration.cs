@@ -58,6 +58,13 @@ public sealed record NetworkAdapterDnsConfiguration(
     public uint? Ipv6InterfaceMetric { get; init; }
 
     /// <summary>
+    /// Windows' DDR setting for this adapter, or null when Windows reports none (a Windows
+    /// version without DDR, or a read that failed). A setting says how Windows is
+    /// configured; it is never evidence that a lookup was encrypted.
+    /// </summary>
+    public DesignatedResolverDiscoverySetting? DesignatedResolverDiscovery { get; init; }
+
+    /// <summary>
     /// True when Windows reports that the adapter's device is run by WireGuard's own
     /// kernel driver, which carries nothing unencrypted. False for every other adapter,
     /// also one made by another driver of the same publisher, and when Windows reports
