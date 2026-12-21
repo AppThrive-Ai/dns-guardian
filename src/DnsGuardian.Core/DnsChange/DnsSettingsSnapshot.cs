@@ -168,7 +168,16 @@ public static class DnsSettingsSnapshotSerializer
             adapter.SettingsBeforeChange.Ipv6Servers.Select(server => server.ToString()).ToList(),
             ToStoredDnsOverHttpsSettings(adapter.SettingsBeforeChange),
             adapter.CapturedAtUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-            Truncate(adapter.CapturedByAppVersion));
+            Truncate(adapter.CapturedByAppVersion))
+        {
+            NetworkNameDigest = adapter.SettingsBeforeChange.NetworkProfile is null ? null : adapter.NetworkNameDigest,
+            NetworkProfile = adapter.SettingsBeforeChange.NetworkProfile is { } network
+                ? new StoredNetworkPart(
+                    network.Ipv4Servers.Select(server => server.ToString()).ToList(),
+                    network.Ipv6Servers.Select(server => server.ToString()).ToList(),
+                    ToStoredDnsOverHttpsSettings(network))
+                : null,
+        };
     }
 
     private static List<StoredDnsOverHttpsSetting> ToStoredDnsOverHttpsSettings(AdapterDnsSettings settings)
@@ -291,18 +300,7 @@ public static class DnsSettingsSnapshotSerializer
         }
 
         AdapterDnsSettings settings = new(ipv4Servers, ipv6Servers, dnsOverHttpsServerSettings);
-        if (settings.FindProblem() is not null)
-        {
-            return null;
-        }
-
-        return new AdapterDnsSnapshot(
-            storedAdapter.AdapterId,
-            storedAdapter.AdapterDisplayName,
-            storedAdapter.AdapterDescription,
-            settings,
-            capturedAtUtc,
-            storedAdapter.CapturedByAppVersion);
+        return settings.FindProblem() is null ? settings : null;
     }
 
     private static List<IPAddress>? TryParseAddresses(List<string> addressTexts)
@@ -360,7 +358,22 @@ internal sealed record StoredAdapterSnapshot(
     List<string> Ipv6Servers,
     List<StoredDnsOverHttpsSetting> DnsOverHttpsServerSettings,
     string CapturedAtUtc,
-    string CapturedByAppVersion);
+    string CapturedByAppVersion)
+{
+    /// <summary>The connected network's own setting; absent for a wired adapter and in format 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StoredNetworkPart? NetworkProfile { get; init; }
+
+    /// <summary>Digest of the network that part belongs to; absent when none was known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NetworkNameDigest { get; init; }
+}
+
+/// <summary>The on-disk form of the setting Windows keeps for the connected Wi-Fi network.</summary>
+internal sealed record StoredNetworkPart(
+    List<string> Ipv4Servers,
+    List<string> Ipv6Servers,
+    List<StoredDnsOverHttpsSetting> DnsOverHttpsServerSettings);
 
 /// <summary>The on-disk form of one DNS-over-HTTPS setting.</summary>
 internal sealed record StoredDnsOverHttpsSetting(

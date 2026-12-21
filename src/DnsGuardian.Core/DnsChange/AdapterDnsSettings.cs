@@ -41,6 +41,27 @@ public sealed record AdapterDnsSettings(
     public static AdapterDnsSettings Automatic { get; } = new([], [], []);
 
     /// <summary>
+    /// The settings Windows holds for the network the adapter is connected to, as a part of
+    /// these settings, or null when only the adapter's own settings are meant. Such a part
+    /// never has a network part of its own.
+    /// </summary>
+    public AdapterDnsSettings? NetworkProfile { get; init; }
+
+    /// <summary>
+    /// These servers and encryption settings kept for the connected network only: the
+    /// adapter's own lists are empty, so that every other network uses its own DNS, and the
+    /// network's list holds what these settings hold. Applied to <see cref="Automatic"/> it
+    /// clears both lists.
+    /// </summary>
+    public AdapterDnsSettings ForConnectedNetworkOnly()
+    {
+        return new AdapterDnsSettings([], [], [])
+        {
+            NetworkProfile = this with { NetworkProfile = null },
+        };
+    }
+
+    /// <summary>
     /// The settings that put a profile into effect: its servers, each reached through the
     /// profile's DNS-over-HTTPS address. Falling back to unencrypted DNS is allowed only when
     /// the profile says encryption is merely preferred.
@@ -84,7 +105,8 @@ public sealed record AdapterDnsSettings(
 
         return Ipv4Servers.SequenceEqual(other.Ipv4Servers)
             && Ipv6Servers.SequenceEqual(other.Ipv6Servers)
-            && HasSameDnsOverHttpsSettingsAs(other);
+            && HasSameDnsOverHttpsSettingsAs(other)
+            && haveSameNetworkPart;
     }
 
     /// <summary>

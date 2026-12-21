@@ -130,6 +130,7 @@ internal sealed class PrivilegedDnsChanger
         // Step 1: read everything first. If any adapter cannot be read, or its settings
         // could not be written back faithfully later, nothing at all is changed.
         List<AdapterDnsSnapshot> adaptersToChange = [];
+        Dictionary<Guid, AdapterDnsSettings> targetByAdapterId = [];
         foreach (NetworkAdapterDnsConfiguration adapter in adaptersToManage)
         {
             bool isWifi = AdapterPolicy.Assess(adapter).Category == AdapterCategory.PhysicalWifi;
@@ -140,7 +141,7 @@ internal sealed class PrivilegedDnsChanger
                 return Failed($"Windows could not report the current DNS settings of \"{adapter.AdapterDisplayName}\". Nothing was changed.");
             }
 
-            if (currentSettings.HasSameSettingsAs(targetSettings))
+            if (currentSettings.HasSameSettingsAs(targetForAdapter))
             {
                 continue;
             }
@@ -158,7 +159,10 @@ internal sealed class PrivilegedDnsChanger
                 adapter.AdapterDescription,
                 currentSettings,
                 environment.UtcNow,
-                environment.AppVersion));
+                environment.AppVersion)
+            {
+                NetworkNameDigest = isWifi ? environment.TryReadConnectedNetworkDigest(adapter.AdapterId) : null,
+            });
         }
 
         if (adaptersToChange.Count == 0)
@@ -183,7 +187,7 @@ internal sealed class PrivilegedDnsChanger
         // Step 3: write, and read back each write.
         foreach (AdapterDnsSnapshot adapterToChange in adaptersToChange)
         {
-            string? writeProblem = WriteAndConfirm(adapterToChange.AdapterId, targetSettings);
+            string? writeProblem = WriteAndConfirm(adapterToChange.AdapterId, targetByAdapterId[adapterToChange.AdapterId]);
             if (writeProblem is not null)
             {
                 PrivilegedDnsChangeResult rollbackResult = RollBack(appliedChange);

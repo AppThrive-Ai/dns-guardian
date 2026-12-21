@@ -37,6 +37,27 @@ public static class WindowsAdapterDnsSettingsAccess
             ipv4Settings.ManuallyConfiguredDnsServers,
             ipv6Settings.ManuallyConfiguredDnsServers,
             dnsOverHttpsServerSettings);
+
+        if (!includeNetworkProfile)
+        {
+            return adapterSettings;
+        }
+
+        if (ipv4Settings.NetworkProfile is null || ipv6Settings.NetworkProfile is null)
+        {
+            return null;
+        }
+
+        return adapterSettings with
+        {
+            NetworkProfile = new AdapterDnsSettings(
+                ipv4Settings.NetworkProfile.ManuallyConfiguredDnsServers,
+                ipv6Settings.NetworkProfile.ManuallyConfiguredDnsServers,
+                ipv4Settings.NetworkProfile.DnsOverHttpsServerSettings
+                    .Concat(ipv6Settings.NetworkProfile.DnsOverHttpsServerSettings)
+                    .Select(NormalizeKnownServerSetting)
+                    .ToList()),
+        };
     }
 
     /// <summary>

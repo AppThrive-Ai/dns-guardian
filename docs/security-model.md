@@ -38,7 +38,7 @@ No DNS queries, browsing history, or domain activity are collected by DNS Guardi
 
 The app reads the address of each connection's default gateway from Windows, with the connection's DNS servers and without administrator rights, to tell whether a DNS server is the router (owner, 2026-12-13). It is read by the unelevated app for display only: it decides no state, authorizes no change, and is never sent anywhere or used to contact the gateway. It is not stored; the elevated helper neither receives nor uses it. Nothing is sent on the network to find out what the first stop is.
 
-The unelevated app also reads, for display only, each connection's Windows DDR setting (`GetInterfaceDnsSettings`) and the computer-wide one (`GetDnsSettings`), both without administrator rights. It reports them and decides nothing. The elevated helper has no DDR operation: DNS Guardian does not turn DDR on (decision 178). The Quad9 test lookup is made with `DnsQueryRaw` where Windows has it, so Windows can report how that lookup left the PC; it is the same lookup at the same times, and the answer informs and never decides a state.
+The unelevated app also reads, for display only, each connection's Windows DDR setting (`GetInterfaceDnsSettings`) and the computer-wide one (`GetDnsSettings`), both without administrator rights. It reports them and decides nothing. The elevated helper has no DDR operation: DNS Guardian does not turn DDR on (decision 179). The Quad9 test lookup is made with `DnsQueryRaw` where Windows has it, so Windows can report how that lookup left the PC; it is the same lookup at the same times, and the answer informs and never decides a state.
 
 ### Links that open something outside the app (added 2026-12-11, request 17)
 
