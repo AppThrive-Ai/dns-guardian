@@ -173,6 +173,9 @@ public sealed record HomeEvidenceRow(
     /// <summary>What kind of connection it is: it chooses the card's icon.</summary>
     public AdapterCategory Category { get; init; }
 
+    /// <summary>True for a Wi-Fi connection whose servers were set by hand for the connected network only.</summary>
+    public bool IsSetForThisWifiNetworkOnly { get; init; }
+
     /// <summary>Whether Windows reports Internet access for this connection itself.</summary>
     public AdapterInternetAccess InternetAccess { get; init; }
 
@@ -1553,6 +1556,7 @@ public static class HomeDescriber
             Group = group,
             Category = adapter.Assessment.Category,
             InternetAccess = adapter.InternetAccess,
+            IsSetForThisWifiNetworkOnly = IsSetForTheConnectedWifiNetworkOnly(adapter),
         };
 
         List<HomeConnectionFact> facts = [];
@@ -1621,6 +1625,21 @@ public static class HomeDescriber
             // Not said for a VPN or virtual network, as on its card on Home.
             SpokenSentence = isVpnOrVirtualNetwork ? spokenSentence : $"{spokenSentence} {rowWithAccess.InternetAccessText}.",
         };
+    }
+
+    /// <summary>
+    /// True for a Wi-Fi connection whose servers were set by hand for the connected network
+    /// only, as <c>Use Quad9</c> does since decision 177. Other Wi-Fi networks then keep their
+    /// own DNS, so their sign-in pages are not affected.
+    /// </summary>
+    private static bool IsSetForTheConnectedWifiNetworkOnly(ObservedNetworkAdapter adapter)
+    {
+        NetworkAdapterDnsConfiguration configuration = adapter.Configuration;
+        bool isSetForEveryNetwork = configuration.Ipv4ManualSettingScope == ManualSettingScope.AllNetworks
+            || configuration.Ipv6ManualSettingScope == ManualSettingScope.AllNetworks;
+        bool isSetForThisNetwork = configuration.Ipv4ManualSettingScope == ManualSettingScope.ConnectedNetworkOnly
+            || configuration.Ipv6ManualSettingScope == ManualSettingScope.ConnectedNetworkOnly;
+        return adapter.Assessment.Category == AdapterCategory.PhysicalWifi && isSetForThisNetwork && !isSetForEveryNetwork;
     }
 
     /// <summary>The label of the row with a connection's IPv4 default gateway, as Windows Settings names it.</summary>

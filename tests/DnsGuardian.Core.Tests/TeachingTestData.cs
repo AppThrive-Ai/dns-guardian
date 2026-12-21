@@ -41,6 +41,12 @@ internal static class TeachingTestData
     /// <summary>Wired, with Quad9 set by hand and encryption required.</summary>
     internal static NetworkAdapterDnsConfiguration EthernetWithQuad9 { get; } = WithProvider("Ethernet 2", Quad9Address, "https://dns.quad9.net/dns-query", allowsFallback: false);
 
+    /// <summary>Wi-Fi, with Quad9 set by hand and encryption required, for the connected network only (decision 177).</summary>
+    internal static NetworkAdapterDnsConfiguration WifiWithQuad9ForThisNetworkOnly { get; } = WifiWithQuad9(ManualSettingScope.ConnectedNetworkOnly);
+
+    /// <summary>Wi-Fi, with Quad9 set by hand and encryption required, for every Wi-Fi network.</summary>
+    internal static NetworkAdapterDnsConfiguration WifiWithQuad9ForEveryNetwork { get; } = WifiWithQuad9(ManualSettingScope.AllNetworks);
+
     /// <summary>Wired, with Quad9 set by hand and plain DNS allowed as a fallback.</summary>
     internal static NetworkAdapterDnsConfiguration EthernetWithQuad9AndFallback { get; } = WithProvider("Ethernet 2", Quad9Address, "https://dns.quad9.net/dns-query", allowsFallback: true);
 
@@ -79,6 +85,17 @@ internal static class TeachingTestData
             ipv4DnsServers: [address],
             dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(address, template, UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: allowsFallback)],
             ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 25, Ipv4DefaultGateways = [RouterAddress] };
+    }
+
+    private static NetworkAdapterDnsConfiguration WifiWithQuad9(ManualSettingScope scope)
+    {
+        return TestAdapters.Create(
+            isOperational: true,
+            HardwareWifi,
+            displayName: "Wi-Fi",
+            ipv4DnsServers: [Quad9Address],
+            dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(Quad9Address, "https://dns.quad9.net/dns-query", UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: false)],
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured) with { Ipv4InterfaceMetric = 40, Ipv4DefaultGateways = [RouterAddress], Ipv4ManualSettingScope = scope };
     }
 
     internal static DnsObservation Observe(

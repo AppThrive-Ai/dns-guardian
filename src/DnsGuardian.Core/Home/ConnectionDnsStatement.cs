@@ -14,11 +14,14 @@ namespace DnsGuardian.Core.Home;
 /// </remarks>
 public static class ConnectionDnsStatement
 {
-    /// <summary>The sentence a sign-in network needs after a setting that encrypts and never falls back.</summary>
+    /// <summary>The sentence a sign-in network needs after a setting that encrypts and never falls back, where the setting covers every Wi-Fi network or is not Wi-Fi's.</summary>
     public const string SignInPageMayNotOpen = "On Wi-Fi that asks you to sign in, the sign-in page may then not open. Use Windows Defaults lets you sign in.";
 
+    /// <summary>The same for a Wi-Fi connection set for its network only: other networks keep their own DNS.</summary>
+    public const string SignInPageOfOtherNetworksStillOpens = "This is set for this Wi-Fi network only: other Wi-Fi networks use their own DNS, so their sign-in pages still open. If this network asks you to sign in and its page will not open, Use Windows Defaults lets you sign in.";
+
     /// <summary>What Windows does with a connection set to Quad9 with encryption required.</summary>
-    public const string Quad9OnLookupsFailRatherThanFallBack = "Windows sends this connection's lookups to Quad9, encrypted. If Quad9 cannot be reached, lookups fail rather than go out unencrypted. " + SignInPageMayNotOpen;
+    public const string Quad9OnLookupsFailRatherThanFallBack = "Windows sends this connection's lookups to Quad9, encrypted. If Quad9 cannot be reached, lookups fail rather than go out unencrypted.";
 
     /// <summary>What Windows does with a connection set to Quad9 where fallback is allowed.</summary>
     public const string Quad9WithFallback = "Windows sends this connection's lookups to Quad9, encrypted when it can. If that fails, Windows may send them to these servers unencrypted.";
@@ -56,12 +59,13 @@ public static class ConnectionDnsStatement
         }
 
         bool isQuad9 = row.ProviderLabel.StartsWith("Quad9", StringComparison.Ordinal);
+        string signInSentence = row.IsSetForThisWifiNetworkOnly ? SignInPageOfOtherNetworksStillOpens : SignInPageMayNotOpen;
         string whereTheyGo = row.DestinationKind == HomeDestinationKind.DnsProvider ? row.ProviderLabel : "these servers";
         return row.LineKind switch
         {
-            EvidenceLineKind.EncryptionRequired when isQuad9 => Quad9OnLookupsFailRatherThanFallBack,
+            EvidenceLineKind.EncryptionRequired when isQuad9 => $"{Quad9OnLookupsFailRatherThanFallBack} {signInSentence}",
             EvidenceLineKind.EncryptionRequired =>
-                $"Windows sends this connection's lookups to {whereTheyGo}, encrypted. If {(whereTheyGo == "these servers" ? "they" : whereTheyGo)} cannot be reached, lookups fail rather than go out unencrypted. {SignInPageMayNotOpen}",
+                $"Windows sends this connection's lookups to {whereTheyGo}, encrypted. If {(whereTheyGo == "these servers" ? "they" : whereTheyGo)} cannot be reached, lookups fail rather than go out unencrypted. {signInSentence}",
             EvidenceLineKind.FallbackAllowed when isQuad9 => Quad9WithFallback,
             EvidenceLineKind.FallbackAllowed =>
                 $"Windows sends this connection's lookups to {whereTheyGo}, encrypted when it can. If that fails, Windows may send them unencrypted to {(whereTheyGo == "these servers" ? "them" : "these servers")}.",

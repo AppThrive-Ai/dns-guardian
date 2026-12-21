@@ -35,6 +35,28 @@ public sealed class ConnectionDnsStatementTests
     }
 
     [Fact]
+    public void Quad9SetForThisWifiNetworkOnly_SaysOtherNetworksSignInPagesStillOpen()
+    {
+        // Since decision 177 a setting for this network only leaves other networks' sign-in pages alone,
+        // so the statement must not warn of them.
+        string statement = StatementFor([TeachingTestData.WifiWithQuad9ForThisNetworkOnly], "Wi-Fi");
+
+        Assert.Equal(
+            "Windows sends this connection's lookups to Quad9, encrypted. If Quad9 cannot be reached, lookups fail rather than go out unencrypted. "
+            + "This is set for this Wi-Fi network only: other Wi-Fi networks use their own DNS, so their sign-in pages still open. "
+            + "If this network asks you to sign in and its page will not open, Use Windows Defaults lets you sign in.",
+            statement);
+    }
+
+    [Fact]
+    public void Quad9SetForEveryWifiNetwork_StillWarnsThatASignInPageMayNotOpen()
+    {
+        string statement = StatementFor([TeachingTestData.WifiWithQuad9ForEveryNetwork], "Wi-Fi");
+
+        Assert.EndsWith("On Wi-Fi that asks you to sign in, the sign-in page may then not open. Use Windows Defaults lets you sign in.", statement);
+    }
+
+    [Fact]
     public void Quad9SetWithPlainDnsAllowedAsAFallback_SaysSoAndNothingAboutTheSignInPage()
     {
         string statement = StatementFor([TeachingTestData.EthernetWithQuad9AndFallback], "Ethernet 2");
