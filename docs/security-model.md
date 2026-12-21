@@ -40,10 +40,13 @@ The app reads the address of each connection's default gateway from Windows, wit
 
 ### Links that open something outside the app (added 2026-12-11, request 17)
 
-The app opens three things outside itself, each only when its link or button is pressed,
+The app opens three kinds of thing outside itself, each only when its link or button is pressed,
 each through the Windows launcher, and each a fixed address compiled into the app: the
-Windows Settings pages `ms-settings:startupapps` and `ms-settings:network`, and Quad9's
-check page `https://on.quad9.net/`. Nothing typed, nothing read from the PC and nothing
+Windows Settings pages `ms-settings:startupapps` and `ms-settings:network`, Quad9's
+check page `https://on.quad9.net/`, and the four privacy-policy pages listed in
+`docs/dns-providers.md` (Quad9, Cloudflare, Google Public DNS and AdGuard), each opened by
+the link "Read the policy" in the quote a person has pressed open (decision 178). The quote
+itself is compiled in: the app never fetches a policy. Nothing typed, nothing read from the PC and nothing
 received from the network goes into an address. The app starts no program by a path
 except its own elevated helper. "Try another browser" passes the same fixed address with
 the request for Windows' own "Open with" chooser; Windows shows the chooser and starts

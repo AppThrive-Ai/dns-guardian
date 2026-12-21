@@ -385,6 +385,14 @@ What was found that could look like one, and is not:
   "Open with" chooser; Windows shows the chooser and starts what you pick there. If you
   choose "Always" in that chooser, Windows changes your default browser: that is Windows'
   own setting and your choice, not something DNS Guardian sets.
+- **The links to a provider's own privacy policy (added 2026-12-21).** Where Home or Details
+  names Quad9, Cloudflare, Google Public DNS or AdGuard, a line says what that provider's own
+  policy states about logging IP addresses. Pressing "What the policy says" opens the quote
+  from `docs/dns-providers.md`, which is inside the app, with the page's address and the day
+  it was read. The quote is not fetched: the app contacts no server for it. Only when you press
+  "Read the policy" does DNS Guardian hand that page's fixed address to Windows, which opens it
+  in your default browser; your browser makes the request, and the provider's web server sees
+  it as it sees any visit. The app cannot verify a policy and says "states".
 - **The name of your default browser (added 2026-12-11).** To say where that link opens
   ("Opens on.quad9.net in Microsoft Edge."), DNS Guardian asks Windows which app opens web
   addresses, through Windows' documented default-app lookup, and shows the name it gets.

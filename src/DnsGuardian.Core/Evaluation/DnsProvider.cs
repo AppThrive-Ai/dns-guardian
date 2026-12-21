@@ -34,6 +34,13 @@ public sealed record DnsProvider(
     public IReadOnlyList<string> EncryptedDnsHostNames { get; init; } = [];
 
     /// <summary>
+    /// What the provider's own policy states about logging IP addresses, which Home and
+    /// Details show wherever the provider is named (decision 178). Every provider in
+    /// <see cref="BuiltIn"/> has one; a provider added by hand has none.
+    /// </summary>
+    public ProviderLoggingStatement? LoggingStatement { get; init; }
+
+    /// <summary>
     /// Quad9's malware-blocking, DNSSEC-validating service. The provider DNS Guardian offers
     /// by default.
     /// </summary>
@@ -44,6 +51,7 @@ public sealed record DnsProvider(
         IsInWindowsKnownServerList: true)
     {
         EncryptedDnsHostNames = ["dns.quad9.net"],
+        LoggingStatement = ProviderLoggingStatement.Quad9,
     };
 
     /// <summary>
@@ -58,6 +66,7 @@ public sealed record DnsProvider(
         "https://dns10.quad9.net/dns-query")
     {
         EncryptedDnsHostNames = ["dns10.quad9.net"],
+        LoggingStatement = ProviderLoggingStatement.Quad9,
     };
 
     /// <summary>
@@ -80,6 +89,7 @@ public sealed record DnsProvider(
             IsInWindowsKnownServerList: true)
         {
             EncryptedDnsHostNames = ["cloudflare-dns.com", "one.one.one.one"],
+            LoggingStatement = ProviderLoggingStatement.Cloudflare,
         },
         new DnsProvider(
             "Google Public DNS",
@@ -88,6 +98,7 @@ public sealed record DnsProvider(
             IsInWindowsKnownServerList: true)
         {
             EncryptedDnsHostNames = ["dns.google"],
+            LoggingStatement = ProviderLoggingStatement.Google,
         },
         Quad9WithoutMalwareBlocking,
 
@@ -99,6 +110,7 @@ public sealed record DnsProvider(
             "https://dns.adguard-dns.com/dns-query")
         {
             EncryptedDnsHostNames = ["dns.adguard-dns.com"],
+            LoggingStatement = ProviderLoggingStatement.AdGuard,
         },
 
         // Added 2026-12-10 (request 15). Named when in use; never offered.
@@ -108,6 +120,7 @@ public sealed record DnsProvider(
             "https://dns11.quad9.net/dns-query")
         {
             EncryptedDnsHostNames = ["dns11.quad9.net"],
+            LoggingStatement = ProviderLoggingStatement.Quad9,
         },
         new DnsProvider(
             "Quad9 (no malware blocking, with ECS)",
@@ -115,6 +128,7 @@ public sealed record DnsProvider(
             "https://dns12.quad9.net/dns-query")
         {
             EncryptedDnsHostNames = ["dns12.quad9.net"],
+            LoggingStatement = ProviderLoggingStatement.Quad9,
         },
         new DnsProvider(
             "Cloudflare (malware blocking)",
@@ -122,6 +136,7 @@ public sealed record DnsProvider(
             "https://security.cloudflare-dns.com/dns-query")
         {
             EncryptedDnsHostNames = ["security.cloudflare-dns.com"],
+            LoggingStatement = ProviderLoggingStatement.Cloudflare,
         },
         new DnsProvider(
             "Cloudflare (malware and adult content blocking)",
@@ -129,6 +144,7 @@ public sealed record DnsProvider(
             "https://family.cloudflare-dns.com/dns-query")
         {
             EncryptedDnsHostNames = ["family.cloudflare-dns.com"],
+            LoggingStatement = ProviderLoggingStatement.Cloudflare,
         },
         new DnsProvider(
             "AdGuard (family protection)",
@@ -136,6 +152,7 @@ public sealed record DnsProvider(
             "https://family.adguard-dns.com/dns-query")
         {
             EncryptedDnsHostNames = ["family.adguard-dns.com"],
+            LoggingStatement = ProviderLoggingStatement.AdGuard,
         },
         new DnsProvider(
             "AdGuard (no filtering)",
@@ -143,6 +160,7 @@ public sealed record DnsProvider(
             "https://unfiltered.adguard-dns.com/dns-query")
         {
             EncryptedDnsHostNames = ["unfiltered.adguard-dns.com"],
+            LoggingStatement = ProviderLoggingStatement.AdGuard,
         },
     ];
 

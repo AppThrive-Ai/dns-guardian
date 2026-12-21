@@ -2150,6 +2150,7 @@ public sealed partial class MainWindow : Window
             $"Domain: {managedEnvironmentSignals.DomainJoinState}. Microsoft Entra ID: {managedEnvironmentSignals.EntraJoinState}. Device management: {(managedEnvironmentSignals.IsEnrolledInDeviceManagement is null ? "Unknown" : managedEnvironmentSignals.IsEnrolledInDeviceManagement.Value ? "Enrolled" : "NotEnrolled")}. Name-resolution rules set by policy: {managedEnvironmentSignals.PolicyNameResolutionRuleCount}; set on this PC: {managedEnvironmentSignals.LocalNameResolutionRuleCount}, of which under Windows' own label ({NameResolutionRule.WindowsOwnRuleLabel}) and not counted as a sign: {observation.NameResolutionRules.Count(rule => rule.IsWindowsOwnByItsName)}. DNS servers or suffixes set by policy: {(managedEnvironmentSignals.HasPolicyDnsClientSettings ? "yes" : "no")}. Assessment: {organizationAssessment.Likelihood}.");
 
         isOrganizationLikely = organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely;
+        organizationSignsShown = DescribeSignsOfAnOrganization(organizationAssessment);
         // Also while a rule for every name is in effect: setting Quad9 on the connections
         // would not change who is asked first, so it is never the recommended action then.
         isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication
@@ -2351,6 +2352,8 @@ public sealed partial class MainWindow : Window
             });
         }
 
+        loggingLineHostsOnDetails.Clear();
+        LookupPathStrip stripForConnectionLines = DescribeThePathNow(homeSummary);
         HomeConnectionGroup? groupOfCardBefore = null;
         foreach (HomeEvidenceRow evidenceRow in homeSummary.EvidenceRows)
         {
@@ -2361,7 +2364,7 @@ public sealed partial class MainWindow : Window
             }
 
             groupOfCardBefore = evidenceRow.Group;
-            ConnectionCardsPanel.Children.Add(CreateConnectionCard(evidenceRow));
+            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, stripForConnectionLines, evidenceRow));
         }
 
         // Rules for particular names that lead to no VPN: listed here, and nowhere else.
@@ -2397,9 +2400,7 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void ShowHomeConnectionCards(HomeSummary homeSummary)
     {
-        DnsGuardian.Core.Quad9Test.Quad9TestReport? testReport = FindQuad9TestReportForWhatIsObserved(out bool isTestPending);
-        string testedAt = quad9TestedAt?.ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
-        LookupPathStrip strip = LookupPathDescriber.Describe(homeSummary, testReport, testedAt, isTestPending);
+        LookupPathStrip strip = DescribeThePathNow(homeSummary);
 
         HomeConnectionCardsPanel.Margin = new Thickness(0);
         DetailsHomeCard.Visibility = Visibility.Collapsed;
@@ -2408,14 +2409,22 @@ public sealed partial class MainWindow : Window
             // Before the first reading, and with every adapter off, there is no path
             // to draw; Details is still reached. The card with the path goes: when it
             // has the keyboard focus the page takes it first (decision 158 b).
+            HideTheOpenReadableStretchPanel();
             if (homeStripCard is not null)
             {
                 RestFocusOnThePageIfItIsIn(homeStripCard);
             }
 
             HomeConnectionCardsPanel.Children.Clear();
+            HomeLoggingLineHost.Visibility = Visibility.Collapsed;
             DetailsHomeCard.Visibility = Visibility.Visible;
             return;
+        }
+
+        int indexOfEyeWithFocus = FindIndexOfEyeWithFocus();
+        if (indexOfEyeWithFocus >= 0)
+        {
+            indexOfEyeWaitingForFocus = indexOfEyeWithFocus;
         }
 
         FrameworkElement drawing = CreateLookupPathDrawing(strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesToReveal);
@@ -2436,13 +2445,18 @@ public sealed partial class MainWindow : Window
         // Where the sentence would only repeat the header there is none (request 17,
         // part D), and no hairline; that sentence then shows only in place of the
         // drawing, so that the card is never empty.
-        bool hasExplainer = strip.Explainer.Count > 0;
+        bool hasExplainer = strip.Explainer.Count > 0 || strip.WhoCanRecordEachName.Length > 0;
         stripContent.Children.Add(hairlineAboveTheExplainer);
 
         StackPanel explainer = new() { Spacing = 2, HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (string sentence in hasExplainer ? strip.Explainer : strip.ExplainerInPlaceOfTheDrawing)
+        foreach (string sentence in strip.Explainer.Count > 0 ? strip.Explainer : strip.ExplainerInPlaceOfTheDrawing)
         {
             explainer.Children.Add(CreatePathExplainerLine(sentence, strip.HasOrderNumbers));
+        }
+
+        if (strip.WhoCanRecordEachName.Length > 0)
+        {
+            explainer.Children.Add(CreatePathExplainerLine(strip.WhoCanRecordEachName, hasOrderNumbers: false));
         }
 
         stripContent.Children.Add(explainer);
@@ -2495,8 +2509,18 @@ public sealed partial class MainWindow : Window
         // the card's description says all of them (seen in build 0.1.1121.0: the
         // stops' names were read as texts of their own).
         HideTextsFromScreenReader(stripContent);
+        HideTheOpenReadableStretchPanel();
+        if (indexOfEyeWithFocus >= 0)
+        {
+            // The page takes the focus before the old eye is taken away, so that Windows
+            // does not choose where it goes (decision 158 b). A new eye takes it on Loaded.
+            RestFocusOnThePage(isHomeShown: true);
+        }
+
         homeStripCard.Header = stripContent;
-        AutomationProperties.SetFullDescription(homeStripCard, strip.SpokenSentence);
+        AutomationProperties.SetFullDescription(homeStripCard, $"{strip.SpokenSentence} {strip.WhoCanRecordEachName}".Trim());
+        GiveFocusToTheNewEye();
+        ShowHomeLoggingLine(strip);
         if (!HomeConnectionCardsPanel.Children.Contains(homeStripCard))
         {
             HomeConnectionCardsPanel.Children.Clear();
@@ -2709,6 +2733,7 @@ public sealed partial class MainWindow : Window
     private StackPanel CreateLookupPathDrawing(LookupPathStrip strip, out double widthTheDrawingNeeds, out List<(FrameworkElement Stretch, int Position)> stretchesInTheOrderTheyAreRevealed)
     {
         pathImageIconsTaken.Clear();
+        readableEyesDrawn = [];
         const double OrderMarkWidth = 28;
         const double StopWidth = 76;
         const double ShortestStretch = 36;
@@ -2792,7 +2817,8 @@ public sealed partial class MainWindow : Window
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = shortestStretch });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale, tokenRowHeight);
+                // Only the first stretch of a row can be pressed: it is where someone on the network can read.
+                FrameworkElement stretch = CreatePathStretch(line.Stretches[index], textScale, tokenRowHeight, index == 0 ? line : null);
                 Grid.SetColumn(stretch, (index * 2) + 2);
                 Grid.SetRowSpan(stretch, 2);
                 row.Children.Add(stretch);
@@ -3141,7 +3167,8 @@ public sealed partial class MainWindow : Window
     /// <param name="textScale">Windows' Text size, as a factor: the mark and the row's height grow with it.</param>
     /// <param name="tokenRowHeight">The height above the line kept for the stretch's token.</param>
     /// <returns>The token over the line, and the line with its mark under it: one element, which the reveal after a reading shows as one.</returns>
-    private Grid CreatePathStretch(PathStretchMark mark, double textScale, double tokenRowHeight)
+    /// <param name="lineWhoseEyeIsAButton">The row, when this is its first stretch: a readable one then draws its eye as the button that opens the panel. Null otherwise.</param>
+    private Grid CreatePathStretch(PathStretchMark mark, double textScale, double tokenRowHeight, LookupPathLine? lineWhoseEyeIsAButton = null)
     {
         string lineStyleName = mark switch
         {
@@ -3157,6 +3184,7 @@ public sealed partial class MainWindow : Window
         {
             PathStretchMark.Encrypted => CreatePathMarkIcon("Secured", textScale),
             PathStretchMark.EncryptedWithFallback => CreatePathMarkIcon("PartlySecured", textScale),
+            PathStretchMark.Readable when lineWhoseEyeIsAButton is not null => CreateReadableStretchEye(CreatePathMarkIcon("NotSecured", textScale), lineWhoseEyeIsAButton),
             PathStretchMark.Readable => CreatePathMarkIcon("NotSecured", textScale),
             PathStretchMark.InsideVpn => CreatePathPill("VPN"),
             PathStretchMark.InsideEncryptingVpn => CreatePathPill("VPN", isEncrypted: true),
@@ -4215,7 +4243,7 @@ public sealed partial class MainWindow : Window
     /// left, so that a VPN's card and a Wi-Fi or Ethernet card can be compared line by
     /// line. A screen reader gets the whole card as one sentence.
     /// </summary>
-    private static Border CreateConnectionCard(HomeEvidenceRow evidenceRow)
+    private Border CreateConnectionCard(HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
     {
         // Styles, not brushes: a style's color follows the theme (App.xaml).
         Style secondaryCaptionStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
@@ -4293,6 +4321,7 @@ public sealed partial class MainWindow : Window
         }
 
         cardPanel.Children.Add(factsGrid);
+        AddWhatWindowsDoesWithTheServers(cardPanel, homeSummary, pathStrip, evidenceRow);
 
         if (evidenceRow.NamesAskedFor.Count > 0)
         {
@@ -5739,6 +5768,7 @@ public sealed partial class MainWindow : Window
         if (homeSummaryShown is not null)
         {
             ShowHomeConnectionCards(homeSummaryShown);
+            RefillTheLoggingLinesOnDetails(homeSummaryShown);
             StateSentenceText.Text = homeSummaryShown.DescribeSentenceOnHome(FindQuad9TestReportForWhatIsObserved(out bool isQuad9TestPending), isQuad9TestPending);
             ShowHomeActions();
         }
