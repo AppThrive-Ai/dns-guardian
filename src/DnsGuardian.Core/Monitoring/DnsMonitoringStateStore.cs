@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DnsGuardian.Core.Connectivity;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Observation;
@@ -89,6 +90,8 @@ public sealed class DnsMonitoringStateStore
             && state.LastVpnsAskedForSomeNames.All(vpn =>
                 vpn is { NumberOfNames: >= 0, AdapterName.Length: <= RecordedAdapterDnsConfiguration.MaximumTextLength }
                 && vpn.AdapterId != Guid.Empty)
+            && state.SeenWifiNetworkDigests is { Count: <= DnsMonitoringState.MaximumWifiNetworksRemembered }
+            && state.SeenWifiNetworkDigests.All(NetworkNameDigest.IsDigest)
             && state.LastObservedAdapters.All(IsUsable)
             && state.LastRulesForSomeNames is { Count: <= RememberedNameResolutionRule.MaximumCount }
             && state.LastRulesForSomeNames.All(rule =>
@@ -113,6 +116,7 @@ public sealed class DnsMonitoringStateStore
         return adapter is not null
             && adapter.AdapterId != Guid.Empty
             && adapter.AdapterDisplayName.Length <= RecordedAdapterDnsConfiguration.MaximumTextLength
+            && (adapter.NetworkNameDigest is null || NetworkNameDigest.IsDigest(adapter.NetworkNameDigest))
             && Enum.IsDefined(adapter.Ipv4DnsServerSource)
             && Enum.IsDefined(adapter.Ipv6DnsServerSource)
             && AreUsable(adapter.Ipv4Servers)

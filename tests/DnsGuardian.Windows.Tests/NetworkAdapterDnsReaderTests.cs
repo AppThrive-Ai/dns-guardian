@@ -130,4 +130,52 @@ public sealed class NetworkAdapterDnsReaderTests(ITestOutputHelper testOutput)
     {
         Assert.Equal(DnsServerSource.Unknown, NetworkAdapterDnsReader.DetermineDnsServerSource(null));
     }
+
+    // ---- Which of the two settings Windows uses ----
+
+    private static InterfaceDnsSettings Servers(string address) => new([IPAddress.Parse(address)], []);
+
+    [Fact]
+    public void WhenTheAdapterHasItsOwnList_ItIsTheSettingInUseForEveryNetwork()
+    {
+        InterfaceDnsSettings settings = Servers("1.1.1.1") with { NetworkProfile = Servers("9.9.9.9") };
+
+        InterfaceDnsSettings? inUse = NetworkAdapterDnsReader.SelectSettingInUse(settings, out ManualSettingScope scope);
+
+        Assert.Equal(ManualSettingScope.AllNetworks, scope);
+        Assert.Equal(IPAddress.Parse("1.1.1.1"), Assert.Single(inUse!.ManuallyConfiguredDnsServers));
+    }
+
+    [Fact]
+    public void WhenOnlyTheConnectedNetworkHasAList_ItIsTheSettingInUse_AndCountsAsSetByHand()
+    {
+        InterfaceDnsSettings settings = new([], []) { NetworkProfile = Servers("9.9.9.9") };
+
+        InterfaceDnsSettings? inUse = NetworkAdapterDnsReader.SelectSettingInUse(settings, out ManualSettingScope scope);
+
+        Assert.Equal(ManualSettingScope.ConnectedNetworkOnly, scope);
+        Assert.Equal(IPAddress.Parse("9.9.9.9"), Assert.Single(inUse!.ManuallyConfiguredDnsServers));
+        Assert.Equal(DnsServerSource.ManuallyConfigured, NetworkAdapterDnsReader.DetermineDnsServerSource(inUse));
+    }
+
+    [Fact]
+    public void WhenNeitherListHasServers_NoSettingIsSetByHand()
+    {
+        InterfaceDnsSettings settings = new([], []) { NetworkProfile = new InterfaceDnsSettings([], []) };
+
+        InterfaceDnsSettings? inUse = NetworkAdapterDnsReader.SelectSettingInUse(settings, out ManualSettingScope scope);
+
+        Assert.Equal(ManualSettingScope.NotSet, scope);
+        Assert.Equal(DnsServerSource.AutomaticFromNetwork, NetworkAdapterDnsReader.DetermineDnsServerSource(inUse));
+    }
+
+    [Fact]
+    public void WhenWindowsCouldNotReportTheSettings_NothingIsSelectedAndTheSourceIsUnknown()
+    {
+        InterfaceDnsSettings? inUse = NetworkAdapterDnsReader.SelectSettingInUse(null, out ManualSettingScope scope);
+
+        Assert.Null(inUse);
+        Assert.Equal(ManualSettingScope.NotSet, scope);
+        Assert.Equal(DnsServerSource.Unknown, NetworkAdapterDnsReader.DetermineDnsServerSource(inUse));
+    }
 }

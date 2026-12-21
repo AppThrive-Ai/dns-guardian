@@ -38,6 +38,16 @@ public sealed record NetworkAdapterDnsConfiguration(
     NetworkAdapterHardwareFacts? HardwareFacts)
 {
     /// <summary>
+    /// For whom the IPv4 servers that are set by hand were set. The servers, their source
+    /// and <see cref="DnsOverHttpsServerSettings"/> are those of the setting Windows uses:
+    /// the adapter's own list while it is set, otherwise the connected network's list.
+    /// </summary>
+    public ManualSettingScope Ipv4ManualSettingScope { get; init; }
+
+    /// <summary>The same for the IPv6 servers.</summary>
+    public ManualSettingScope Ipv6ManualSettingScope { get; init; }
+
+    /// <summary>
     /// The interface metric Windows holds for this adapter's IPv4 side, or null when
     /// Windows did not report one. Windows puts the DNS servers of the adapter with
     /// the lowest metric first.

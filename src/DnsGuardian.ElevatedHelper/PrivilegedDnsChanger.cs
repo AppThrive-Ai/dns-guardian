@@ -19,11 +19,30 @@ internal interface IPrivilegedDnsEnvironment
     /// <summary>Reads every adapter Windows reports.</summary>
     IReadOnlyList<NetworkAdapterDnsConfiguration> ReadAllAdapters();
 
-    /// <summary>Reads one adapter's manually entered DNS settings, or null when Windows cannot report them.</summary>
-    AdapterDnsSettings? TryReadSettings(Guid adapterId);
+    /// <summary>
+    /// Reads one adapter's manually entered DNS settings, or null when Windows cannot report
+    /// them. With <paramref name="includeNetworkProfile"/> the setting Windows keeps for the
+    /// connected Wi-Fi network is read too, as <see cref="AdapterDnsSettings.NetworkProfile"/>.
+    /// </summary>
+    AdapterDnsSettings? TryReadSettings(Guid adapterId, bool includeNetworkProfile);
 
-    /// <summary>Writes one adapter's DNS settings. Returns null on success, otherwise what failed.</summary>
+    /// <summary>
+    /// Writes one adapter's DNS settings, and the connected network's when the settings have
+    /// a network part. Returns null on success, otherwise what failed.
+    /// </summary>
     string? TryWriteSettings(Guid adapterId, AdapterDnsSettings settings);
+
+    /// <summary>
+    /// A digest (<see cref="Core.Connectivity.NetworkNameDigest"/>) of the Wi-Fi network
+    /// connected on one adapter, or null when Windows names none.
+    /// </summary>
+    string? TryReadConnectedNetworkDigest(Guid adapterId);
+
+    /// <summary>
+    /// The saved name of the Wi-Fi network whose name gives this digest, among the networks
+    /// Windows keeps, or null when there is none.
+    /// </summary>
+    string? TryFindSavedNetworkName(string networkNameDigest);
 
     /// <summary>Loads the stored snapshot: empty when there is none, null when it cannot be trusted.</summary>
     DnsSettingsSnapshot? TryLoadSnapshot();
@@ -49,10 +68,12 @@ internal sealed record AppliedDnsChange(
 /// <param name="Outcome">What to tell the app.</param>
 /// <param name="Detail">A diagnostic sentence. Never contains anything about DNS lookups.</param>
 /// <param name="AppliedChange">Present only when the outcome is <see cref="ElevatedHelperOutcome.ChangeAppliedAwaitingDecision"/>.</param>
+/// <param name="WaitingForNetworkName">Present only when a restore waits for one Wi-Fi network whose saved name Windows still keeps.</param>
 internal sealed record PrivilegedDnsChangeResult(
     ElevatedHelperOutcome Outcome,
     string Detail,
-    AppliedDnsChange? AppliedChange = null);
+    AppliedDnsChange? AppliedChange = null,
+    string? WaitingForNetworkName = null);
 
 /// <summary>
 /// The only code in the product that changes DNS settings.
@@ -64,6 +85,12 @@ internal sealed record PrivilegedDnsChangeResult(
 /// adapters only (<see cref="AdapterPolicy"/>). The caller cannot supply settings: they come
 /// from an approved profile, from "automatic", or from the snapshot this class saved
 /// itself.
+/// </para>
+/// <para>
+/// WI-FI SCOPE: on a Wi-Fi adapter the approved settings go to the setting Windows keeps for
+/// the connected network, and the adapter's own list, which applies to every network, is left
+/// automatic. A wired adapter gets the approved settings on the adapter, as before. The
+/// snapshot, the read-back and the rollback hold both lists of a Wi-Fi adapter.
 /// </para>
 /// <para>
 /// ROLLBACK RULE: no adapter is changed until its current settings are in the snapshot file
@@ -103,18 +130,23 @@ internal sealed class PrivilegedDnsChanger
         // Step 1: read everything first. If any adapter cannot be read, or its settings
         // could not be written back faithfully later, nothing at all is changed.
         List<AdapterDnsSnapshot> adaptersToChange = [];
+        Dictionary<Guid, AdapterDnsSettings> targetByAdapterId = [];
         foreach (NetworkAdapterDnsConfiguration adapter in adaptersToManage)
         {
-            AdapterDnsSettings? currentSettings = environment.TryReadSettings(adapter.AdapterId);
+            bool isWifi = AdapterPolicy.Assess(adapter).Category == AdapterCategory.PhysicalWifi;
+            AdapterDnsSettings targetForAdapter = isWifi ? targetSettings.ForConnectedNetworkOnly() : targetSettings;
+            AdapterDnsSettings? currentSettings = environment.TryReadSettings(adapter.AdapterId, includeNetworkProfile: isWifi);
             if (currentSettings is null)
             {
                 return Failed($"Windows could not report the current DNS settings of \"{adapter.AdapterDisplayName}\". Nothing was changed.");
             }
 
-            if (currentSettings.HasSameSettingsAs(targetSettings))
+            if (currentSettings.HasSameSettingsAs(targetForAdapter))
             {
                 continue;
             }
+
+            targetByAdapterId[adapter.AdapterId] = targetForAdapter;
 
             if (currentSettings.FindProblem() is not null)
             {
@@ -127,7 +159,10 @@ internal sealed class PrivilegedDnsChanger
                 adapter.AdapterDescription,
                 currentSettings,
                 environment.UtcNow,
-                environment.AppVersion));
+                environment.AppVersion)
+            {
+                NetworkNameDigest = isWifi ? environment.TryReadConnectedNetworkDigest(adapter.AdapterId) : null,
+            });
         }
 
         if (adaptersToChange.Count == 0)
@@ -152,7 +187,7 @@ internal sealed class PrivilegedDnsChanger
         // Step 3: write, and read back each write.
         foreach (AdapterDnsSnapshot adapterToChange in adaptersToChange)
         {
-            string? writeProblem = WriteAndConfirm(adapterToChange.AdapterId, targetSettings);
+            string? writeProblem = WriteAndConfirm(adapterToChange.AdapterId, targetByAdapterId[adapterToChange.AdapterId]);
             if (writeProblem is not null)
             {
                 PrivilegedDnsChangeResult rollbackResult = RollBack(appliedChange);
@@ -231,8 +266,24 @@ internal sealed class PrivilegedDnsChanger
 
         List<Guid> restoredAdapterIds = [];
         List<string> adaptersNotRestored = [];
+        int adaptersWaitingForTheirNetwork = 0;
+        HashSet<string> digestsOfNetworksWaitedFor = [];
         foreach (AdapterDnsSnapshot savedAdapter in adaptersToRestore)
         {
+            // The network part belongs to the network that was connected when it was saved.
+            // Written to another one it would replace that network's own setting, which
+            // nothing has a copy of. The whole entry then waits, so that both parts go back
+            // together on the right network. Windows giving no name now counts as a
+            // different network: nothing can then show where the write would land.
+            if (savedAdapter.NetworkNameDigest is not null
+                && savedAdapter.SettingsBeforeChange.NetworkProfile is not null
+                && environment.TryReadConnectedNetworkDigest(savedAdapter.AdapterId) != savedAdapter.NetworkNameDigest)
+            {
+                adaptersWaitingForTheirNetwork++;
+                digestsOfNetworksWaitedFor.Add(savedAdapter.NetworkNameDigest);
+                continue;
+            }
+
             string? restoreProblem = WriteAndConfirm(savedAdapter.AdapterId, savedAdapter.SettingsBeforeChange);
             if (restoreProblem is null)
             {
@@ -247,9 +298,18 @@ internal sealed class PrivilegedDnsChanger
         // Entries that were restored are used up. Entries that failed stay for another try.
         TrySaveSnapshotAfterWrites(storedSnapshot.Without(restoredAdapterIds));
 
-        return adaptersNotRestored.Count == 0
-            ? new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, $"The previous settings of {restoredAdapterIds.Count} adapter(s) were put back and confirmed.")
-            : Failed("The previous settings could not be confirmed on: " + string.Join("; ", adaptersNotRestored) + ".");
+        if (adaptersNotRestored.Count > 0)
+        {
+            return Failed("The previous settings could not be confirmed on: " + string.Join("; ", adaptersNotRestored) + ".");
+        }
+
+        return adaptersWaitingForTheirNetwork > 0
+            ? new PrivilegedDnsChangeResult(
+                ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork,
+                $"{adaptersWaitingForTheirNetwork} Wi-Fi adapter(s) hold settings for a network that is not connected, and were left as they are. {restoredAdapterIds.Count} adapter(s) were put back and confirmed.",
+                // Named only when one network is waited for: with two, no one name is right.
+                WaitingForNetworkName: digestsOfNetworksWaitedFor.Count == 1 ? environment.TryFindSavedNetworkName(digestsOfNetworksWaitedFor.First()) : null)
+            : new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, $"The previous settings of {restoredAdapterIds.Count} adapter(s) were put back and confirmed.");
     }
 
     /// <summary>Writes settings to one adapter and reads them back. Returns null when they are confirmed.</summary>
@@ -268,7 +328,9 @@ internal sealed class PrivilegedDnsChanger
                 return writeProblem;
             }
 
-            AdapterDnsSettings? settingsReadBack = environment.TryReadSettings(adapterId);
+            // The network's list is read back whenever it was written, and only then: a
+            // setting without a network part says nothing about it.
+            AdapterDnsSettings? settingsReadBack = environment.TryReadSettings(adapterId, settings.NetworkProfile is not null);
             return settings.HasSameSettingsAs(settingsReadBack)
                 ? null
                 : "Windows accepted the settings but does not report them as set.";
@@ -290,7 +352,7 @@ internal sealed class PrivilegedDnsChanger
     {
         try
         {
-            if (settingsBeforeChange.HasSameSettingsAs(environment.TryReadSettings(adapterId)))
+            if (settingsBeforeChange.HasSameSettingsAs(environment.TryReadSettings(adapterId, settingsBeforeChange.NetworkProfile is not null)))
             {
                 return null;
             }

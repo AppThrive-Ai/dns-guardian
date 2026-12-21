@@ -87,6 +87,28 @@ public sealed record RecordedAdapterDnsConfiguration(
     /// </summary>
     public bool IsVpnOrVirtualNetwork { get; init; }
 
+    /// <summary>
+    /// A digest (<see cref="Connectivity.NetworkNameDigest"/>) of the Wi-Fi network the
+    /// adapter was on, or null for a wired adapter, when Windows gave no name, and in
+    /// entries recorded before this was kept. It tells moving to another network from
+    /// changing settings: Quad9 is set for one Wi-Fi network, so the adapter's reading
+    /// differs between networks without anyone having changed a setting. Never the name.
+    /// </summary>
+    public string? NetworkNameDigest { get; init; }
+
+    /// <summary>
+    /// True when both records name a network and it is not the same one: the adapter moved
+    /// to another network. Its different reading is then the network's, not a change.
+    /// </summary>
+    public bool IsOnAnotherNetworkThan(RecordedAdapterDnsConfiguration previous)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+
+        return NetworkNameDigest is not null
+            && previous.NetworkNameDigest is not null
+            && NetworkNameDigest != previous.NetworkNameDigest;
+    }
+
     /// <summary>True when the adapter has at least one DNS server.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasDnsServers => Ipv4Servers.Count > 0 || Ipv6Servers.Count > 0;
@@ -105,6 +127,7 @@ public sealed record RecordedAdapterDnsConfiguration(
             observedAdapter.Configuration.Ipv6DnsServerSource)
         {
             IsVpnOrVirtualNetwork = observedAdapter.Assessment.Category is Adapters.AdapterCategory.VpnOrTunnel or Adapters.AdapterCategory.Virtual,
+            NetworkNameDigest = observedAdapter.Assessment.Category == Adapters.AdapterCategory.PhysicalWifi ? observedAdapter.NetworkNameDigest : null,
         };
     }
 
@@ -132,7 +155,8 @@ public sealed record RecordedAdapterDnsConfiguration(
             && Ipv4Servers.SequenceEqual(other.Ipv4Servers)
             && Ipv6Servers.SequenceEqual(other.Ipv6Servers)
             && Ipv4DnsServerSource == other.Ipv4DnsServerSource
-            && Ipv6DnsServerSource == other.Ipv6DnsServerSource;
+            && Ipv6DnsServerSource == other.Ipv6DnsServerSource
+            && NetworkNameDigest == other.NetworkNameDigest;
     }
 
     /// <inheritdoc />

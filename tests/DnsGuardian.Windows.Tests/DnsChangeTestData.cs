@@ -12,6 +12,12 @@ internal static class DnsChangeTestData
     /// <summary>What applying the built-in Quad9 profile sets an adapter to.</summary>
     internal static AdapterDnsSettings Quad9Settings => AdapterDnsSettings.ForProfile(DnsProfile.Quad9Secure);
 
+    /// <summary>
+    /// What applying the built-in Quad9 profile sets a Wi-Fi adapter to: Quad9 for the
+    /// connected network only, the adapter's own list left automatic.
+    /// </summary>
+    internal static AdapterDnsSettings Quad9SettingsOnWifi => Quad9Settings.ForConnectedNetworkOnly();
+
     /// <summary>A manually entered, unencrypted home-router address.</summary>
     internal static AdapterDnsSettings ManualRouterSettings => new([IPAddress.Parse("192.168.1.1")], [], []);
 
@@ -57,11 +63,22 @@ internal static class DnsChangeTestData
     internal static void AssertSameSettings(AdapterDnsSettings expectedSettings, AdapterDnsSettings? actualSettings)
     {
         Assert.True(
-            expectedSettings.HasSameSettingsAs(actualSettings),
+            WithoutAnEmptyNetworkPart(expectedSettings).HasSameSettingsAs(actualSettings is null ? null : WithoutAnEmptyNetworkPart(actualSettings)),
             $"Expected IPv4 [{string.Join(", ", expectedSettings.Ipv4Servers)}] IPv6 [{string.Join(", ", expectedSettings.Ipv6Servers)}] with {expectedSettings.DnsOverHttpsServerSettings.Count} DNS-over-HTTPS setting(s), "
             + (actualSettings is null
                 ? "but there were no settings."
                 : $"but found IPv4 [{string.Join(", ", actualSettings.Ipv4Servers)}] IPv6 [{string.Join(", ", actualSettings.Ipv6Servers)}] with {actualSettings.DnsOverHttpsServerSettings.Count} DNS-over-HTTPS setting(s)."));
+    }
+
+    /// <summary>
+    /// A Wi-Fi adapter always reports the setting of its connected network, empty when it has
+    /// none, so an empty network part and no network part say the same for a test that is
+    /// not about the network's setting.
+    /// </summary>
+    private static AdapterDnsSettings WithoutAnEmptyNetworkPart(AdapterDnsSettings settings)
+    {
+        bool isNetworkPartEmpty = settings.NetworkProfile is { Ipv4Servers.Count: 0, Ipv6Servers.Count: 0, DnsOverHttpsServerSettings.Count: 0 };
+        return isNetworkPartEmpty ? settings with { NetworkProfile = null } : settings;
     }
 
     /// <summary>Asserts that two snapshots hold the same entries, in any order.</summary>

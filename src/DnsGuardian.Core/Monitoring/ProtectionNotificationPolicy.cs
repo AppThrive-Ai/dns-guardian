@@ -45,6 +45,12 @@ public enum ProtectionNotificationKind
 
     /// <summary>That rule is gone: the person's own connection comes first again.</summary>
     RuleForEveryNameGone = 9,
+
+    /// <summary>
+    /// A Wi-Fi network this PC had not been on before has normal Internet access and its
+    /// DNS is not secured. Said once for that network; it asks nothing and changes nothing.
+    /// </summary>
+    NewWifiNetworkNotSecured = 10,
 }
 
 /// <summary>One notification to show the user.</summary>
@@ -62,6 +68,19 @@ public sealed record ProtectionNotification(ProtectionNotificationKind Kind, str
 /// </remarks>
 public static class ProtectionNotificationPolicy
 {
+    /// <summary>
+    /// The notification for a Wi-Fi network seen for the first time while DNS is not
+    /// secured. Quad9 applies to one Wi-Fi network at a time, so each new network is
+    /// where the person may want to choose it.
+    /// </summary>
+    public static ProtectionNotification DescribeNewWifiNetworkNotSecured()
+    {
+        return new ProtectionNotification(
+            ProtectionNotificationKind.NewWifiNetworkNotSecured,
+            DnsProtectionDescriber.DescribeState(DnsProtectionState.DnsNotSecured),
+            "You joined a Wi-Fi network DNS Guardian has not seen before, and its DNS is not secured. Use Quad9 would apply to this network only.");
+    }
+
     /// <summary>Decides whether an evaluation made while Windows reports Internet access calls for a notification.</summary>
     /// <param name="lastStateWithInternet">
     /// The state when Windows last reported Internet access, or null when DNS Guardian has

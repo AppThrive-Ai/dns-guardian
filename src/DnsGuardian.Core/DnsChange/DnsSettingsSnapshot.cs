@@ -22,7 +22,17 @@ public sealed record AdapterDnsSnapshot(
     string AdapterDescription,
     AdapterDnsSettings SettingsBeforeChange,
     DateTimeOffset CapturedAtUtc,
-    string CapturedByAppVersion);
+    string CapturedByAppVersion)
+{
+    /// <summary>
+    /// A digest (<see cref="Connectivity.NetworkNameDigest"/>) of the Wi-Fi network that was
+    /// connected when the network part of <see cref="SettingsBeforeChange"/> was read, or null
+    /// for a wired adapter and when Windows gave no name. The network part is put back only
+    /// while that network is connected: written to another one it would overwrite that
+    /// network's own setting, of which no copy is kept. Never the name itself.
+    /// </summary>
+    public string? NetworkNameDigest { get; init; }
+}
 
 /// <summary>
 /// The "previous settings" DNS Guardian can put back: for each adapter it changed, what the
@@ -87,7 +97,11 @@ public static class DnsSettingsSnapshotSerializer
     /// <summary>The largest snapshot accepted. A real one is a few hundred bytes per adapter.</summary>
     public const int MaximumSizeInBytes = 64 * 1024;
 
-    private const int CurrentFormatVersion = 1;
+    // Format 1 holds only the adapter's own settings. Format 2 adds the setting Windows keeps
+    // for the connected Wi-Fi network. A file is written as format 1 when no entry has a
+    // network part, so a PC without a per-network change keeps a file an earlier build reads.
+    private const int FormatWithoutNetworkPart = 1;
+    private const int FormatWithNetworkPart = 2;
     private const int MaximumTextLength = 256;
 
     /// <summary>Writes a snapshot as UTF-8 JSON.</summary>
@@ -95,8 +109,9 @@ public static class DnsSettingsSnapshotSerializer
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        bool hasNetworkPart = snapshot.Adapters.Any(adapter => adapter.SettingsBeforeChange.NetworkProfile is not null);
         StoredSnapshotFile storedFile = new(
-            CurrentFormatVersion,
+            hasNetworkPart ? FormatWithNetworkPart : FormatWithoutNetworkPart,
             snapshot.Adapters.Select(ToStoredAdapter).ToList());
 
         return JsonSerializer.SerializeToUtf8Bytes(storedFile, DnsSettingsSnapshotJsonContext.Default.StoredSnapshotFile);
@@ -121,7 +136,7 @@ public static class DnsSettingsSnapshotSerializer
         }
 
         if (storedFile is null
-            || storedFile.FormatVersion != CurrentFormatVersion
+            || (storedFile.FormatVersion != FormatWithoutNetworkPart && storedFile.FormatVersion != FormatWithNetworkPart)
             || storedFile.Adapters is null
             || storedFile.Adapters.Count > DnsSettingsSnapshot.MaximumAdapterCount)
         {
@@ -131,7 +146,7 @@ public static class DnsSettingsSnapshotSerializer
         List<AdapterDnsSnapshot> adapters = [];
         foreach (StoredAdapterSnapshot? storedAdapter in storedFile.Adapters)
         {
-            AdapterDnsSnapshot? adapter = TryReadAdapter(storedAdapter);
+            AdapterDnsSnapshot? adapter = TryReadAdapter(storedAdapter, storedFile.FormatVersion);
             if (adapter is null || adapters.Any(existing => existing.AdapterId == adapter.AdapterId))
             {
                 return null;
@@ -151,18 +166,32 @@ public static class DnsSettingsSnapshotSerializer
             Truncate(adapter.AdapterDescription),
             adapter.SettingsBeforeChange.Ipv4Servers.Select(server => server.ToString()).ToList(),
             adapter.SettingsBeforeChange.Ipv6Servers.Select(server => server.ToString()).ToList(),
-            adapter.SettingsBeforeChange.DnsOverHttpsServerSettings
-                .Select(setting => new StoredDnsOverHttpsSetting(
-                    setting.ServerAddress.ToString(),
-                    setting.DnsOverHttpsTemplate,
-                    setting.UsesWindowsKnownServerTemplate,
-                    setting.AllowsFallbackToPlaintext))
-                .ToList(),
+            ToStoredDnsOverHttpsSettings(adapter.SettingsBeforeChange),
             adapter.CapturedAtUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-            Truncate(adapter.CapturedByAppVersion));
+            Truncate(adapter.CapturedByAppVersion))
+        {
+            NetworkNameDigest = adapter.SettingsBeforeChange.NetworkProfile is null ? null : adapter.NetworkNameDigest,
+            NetworkProfile = adapter.SettingsBeforeChange.NetworkProfile is { } network
+                ? new StoredNetworkPart(
+                    network.Ipv4Servers.Select(server => server.ToString()).ToList(),
+                    network.Ipv6Servers.Select(server => server.ToString()).ToList(),
+                    ToStoredDnsOverHttpsSettings(network))
+                : null,
+        };
     }
 
-    private static AdapterDnsSnapshot? TryReadAdapter(StoredAdapterSnapshot? storedAdapter)
+    private static List<StoredDnsOverHttpsSetting> ToStoredDnsOverHttpsSettings(AdapterDnsSettings settings)
+    {
+        return settings.DnsOverHttpsServerSettings
+            .Select(setting => new StoredDnsOverHttpsSetting(
+                setting.ServerAddress.ToString(),
+                setting.DnsOverHttpsTemplate,
+                setting.UsesWindowsKnownServerTemplate,
+                setting.AllowsFallbackToPlaintext))
+            .ToList();
+    }
+
+    private static AdapterDnsSnapshot? TryReadAdapter(StoredAdapterSnapshot? storedAdapter, int formatVersion)
     {
         if (storedAdapter is null
             || storedAdapter.AdapterId == Guid.Empty
@@ -186,15 +215,77 @@ public static class DnsSettingsSnapshotSerializer
             return null;
         }
 
-        List<IPAddress>? ipv4Servers = TryParseAddresses(storedAdapter.Ipv4Servers);
-        List<IPAddress>? ipv6Servers = TryParseAddresses(storedAdapter.Ipv6Servers);
+        AdapterDnsSettings? settings = TryReadSettings(
+            storedAdapter.Ipv4Servers,
+            storedAdapter.Ipv6Servers,
+            storedAdapter.DnsOverHttpsServerSettings);
+        if (settings is null)
+        {
+            return null;
+        }
+
+        if (storedAdapter.NetworkProfile is not null)
+        {
+            // A network part in a format 1 file cannot have been written by any build.
+            if (formatVersion < FormatWithNetworkPart)
+            {
+                return null;
+            }
+
+            AdapterDnsSettings? networkSettings = TryReadSettings(
+                storedAdapter.NetworkProfile.Ipv4Servers,
+                storedAdapter.NetworkProfile.Ipv6Servers,
+                storedAdapter.NetworkProfile.DnsOverHttpsServerSettings);
+            if (networkSettings is null)
+            {
+                return null;
+            }
+
+            settings = settings with { NetworkProfile = networkSettings };
+            if (settings.FindProblem() is not null)
+            {
+                return null;
+            }
+        }
+
+        // A digest says which network the network part belongs to, so it exists only with one.
+        if (storedAdapter.NetworkNameDigest is not null
+            && (storedAdapter.NetworkProfile is null || !Connectivity.NetworkNameDigest.IsDigest(storedAdapter.NetworkNameDigest)))
+        {
+            return null;
+        }
+
+        return new AdapterDnsSnapshot(
+            storedAdapter.AdapterId,
+            storedAdapter.AdapterDisplayName,
+            storedAdapter.AdapterDescription,
+            settings,
+            capturedAtUtc,
+            storedAdapter.CapturedByAppVersion)
+        {
+            NetworkNameDigest = storedAdapter.NetworkNameDigest,
+        };
+    }
+
+    private static AdapterDnsSettings? TryReadSettings(
+        List<string>? ipv4ServerTexts,
+        List<string>? ipv6ServerTexts,
+        List<StoredDnsOverHttpsSetting>? storedDnsOverHttpsSettings)
+    {
+        if (ipv4ServerTexts is null || ipv6ServerTexts is null || storedDnsOverHttpsSettings is null)
+        {
+            return null;
+        }
+
+        List<IPAddress>? ipv4Servers = TryParseAddresses(ipv4ServerTexts);
+        List<IPAddress>? ipv6Servers = TryParseAddresses(ipv6ServerTexts);
         if (ipv4Servers is null || ipv6Servers is null)
         {
             return null;
         }
 
         List<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings = [];
-        foreach (StoredDnsOverHttpsSetting? storedSetting in storedAdapter.DnsOverHttpsServerSettings)
+        foreach (StoredDnsOverHttpsSetting? storedSetting in storedDnsOverHttpsSettings)
         {
             if (storedSetting is null || !TryParseAddress(storedSetting.ServerAddress, out IPAddress? serverAddress))
             {
@@ -209,18 +300,7 @@ public static class DnsSettingsSnapshotSerializer
         }
 
         AdapterDnsSettings settings = new(ipv4Servers, ipv6Servers, dnsOverHttpsServerSettings);
-        if (settings.FindProblem() is not null)
-        {
-            return null;
-        }
-
-        return new AdapterDnsSnapshot(
-            storedAdapter.AdapterId,
-            storedAdapter.AdapterDisplayName,
-            storedAdapter.AdapterDescription,
-            settings,
-            capturedAtUtc,
-            storedAdapter.CapturedByAppVersion);
+        return settings.FindProblem() is null ? settings : null;
     }
 
     private static List<IPAddress>? TryParseAddresses(List<string> addressTexts)
@@ -278,7 +358,22 @@ internal sealed record StoredAdapterSnapshot(
     List<string> Ipv6Servers,
     List<StoredDnsOverHttpsSetting> DnsOverHttpsServerSettings,
     string CapturedAtUtc,
-    string CapturedByAppVersion);
+    string CapturedByAppVersion)
+{
+    /// <summary>The connected network's own setting; absent for a wired adapter and in format 1.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StoredNetworkPart? NetworkProfile { get; init; }
+
+    /// <summary>Digest of the network that part belongs to; absent when none was known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? NetworkNameDigest { get; init; }
+}
+
+/// <summary>The on-disk form of the setting Windows keeps for the connected Wi-Fi network.</summary>
+internal sealed record StoredNetworkPart(
+    List<string> Ipv4Servers,
+    List<string> Ipv6Servers,
+    List<StoredDnsOverHttpsSetting> DnsOverHttpsServerSettings);
 
 /// <summary>The on-disk form of one DNS-over-HTTPS setting.</summary>
 internal sealed record StoredDnsOverHttpsSetting(

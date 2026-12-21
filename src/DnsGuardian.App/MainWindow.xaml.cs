@@ -5851,7 +5851,7 @@ public sealed partial class MainWindow : Window
 
         DnsSettingInUse settingInUse = DnsSettingDescriber.Describe(lastObservationShown, DnsProvider.BuiltIn);
 
-        ShowQuad9Card(Quad9CardDescriber.Describe(settingInUse.Kind));
+        ShowQuad9Card(Quad9CardDescriber.Describe(settingInUse.Kind, DnsChangeOffers.FindWifiSettingScope(lastObservationShown)));
         ShowButtonOrInUse(UseAutomaticDnsRow, UseAutomaticDnsButton, UseAutomaticDnsInUseMark, settingInUse.Kind == DnsSettingKind.Automatic);
 
         bool isSomethingElseInUse = settingInUse.Kind is DnsSettingKind.ProviderSetInWindows

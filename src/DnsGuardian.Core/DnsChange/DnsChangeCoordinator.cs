@@ -461,6 +461,14 @@ public sealed class DnsChangeCoordinator
                 "DNS Guardian tried to put them back and could not confirm that it worked. If the Internet does not work, open Windows Settings, Network & internet, choose your connection, and set DNS server assignment to Automatic.",
                 response.Detail),
 
+            // Not a failure: the saved setting is kept and waits for its own network.
+            ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork => new DnsChangeResult(
+                DnsChangeOutcome.Failed,
+                DnsChangeResultSeverity.Warning,
+                "Not put back on this Wi-Fi network",
+                DescribeRestoreWaitingForTheOtherNetwork(response.WaitingForNetworkName),
+                response.Detail),
+
             ElevatedHelperOutcome.Failed
                 or ElevatedHelperOutcome.RejectedInvalidRequest
                 or ElevatedHelperOutcome.RejectedNotElevated
@@ -474,5 +482,21 @@ public sealed class DnsChangeCoordinator
             // An answer that should not be the last one, such as "awaiting decision".
             _ => DnsChangeResult.CreateOutcomeUnknown(response.Detail),
         };
+    }
+
+    /// <summary>
+    /// Says only what is known: that the saved setting belongs to another Wi-Fi network, and
+    /// which one when the helper found its name. The name comes from outside this class's
+    /// control, so it is shown only when it is short and holds no control characters.
+    /// </summary>
+    public static string DescribeRestoreWaitingForTheOtherNetwork(string? waitingForNetworkName)
+    {
+        const string end = " so this network was not changed.";
+        if (waitingForNetworkName is { Length: > 0 and <= 64 } && !waitingForNetworkName.Any(char.IsControl))
+        {
+            return $"The saved setting belongs to the Wi-Fi network \u201c{waitingForNetworkName}\u201d, not the one you are connected to now,{end} Connect to \u201c{waitingForNetworkName}\u201d and choose Restore previous settings again.";
+        }
+
+        return $"The saved setting belongs to a different Wi-Fi network than the one you are connected to now,{end} Connect to that network and choose Restore previous settings again.";
     }
 }

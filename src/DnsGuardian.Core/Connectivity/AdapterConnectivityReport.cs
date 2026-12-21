@@ -26,7 +26,13 @@ public enum AdapterInternetAccess
 /// True for the adapter of the connection Windows currently uses for Internet traffic
 /// when several could carry it. At most one adapter has it.
 /// </param>
+/// <param name="NetworkNameDigest">
+/// A digest of the saved name of the network on that adapter (<see cref="Connectivity.NetworkNameDigest"/>),
+/// or null when Windows gives none. Used only to tell Wi-Fi networks apart; the name
+/// itself is never kept.
+/// </param>
 public sealed record AdapterConnectivityReport(
     Guid AdapterId,
     WindowsConnectivityLevel ConnectivityLevel,
-    bool IsPreferredForInternet);
+    bool IsPreferredForInternet,
+    string? NetworkNameDigest = null);

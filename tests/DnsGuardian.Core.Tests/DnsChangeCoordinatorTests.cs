@@ -537,6 +537,7 @@ public sealed class DnsChangeCoordinatorTests
     [InlineData(ElevatedHelperOutcome.RejectedInvalidRequest, DnsChangeOutcome.Failed)]
     [InlineData(ElevatedHelperOutcome.RejectedNotElevated, DnsChangeOutcome.Failed)]
     [InlineData(ElevatedHelperOutcome.RejectedUnsafeHelper, DnsChangeOutcome.Failed)]
+    [InlineData(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, DnsChangeOutcome.Failed)]
     // "Awaiting decision" as the last word means the exchange stopped half way.
     [InlineData(ElevatedHelperOutcome.ChangeAppliedAwaitingDecision, DnsChangeOutcome.OutcomeUnknown)]
     [InlineData(ElevatedHelperOutcome.Unknown, DnsChangeOutcome.OutcomeUnknown)]
@@ -557,6 +558,45 @@ public sealed class DnsChangeCoordinatorTests
     }
 
     [Fact]
+    public async Task ARestoreThatWaitsForTheOtherNetwork_SaysOnlyWhatIsKnown()
+    {
+        // Review of this change: the saved entry may come from any change on that network,
+        // and the helper's count of what it put back is not known to the app.
+        DnsChangeCoordinator coordinator = CreateCoordinator(
+            ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        Assert.Equal(
+            "The saved setting belongs to a different Wi-Fi network than the one you are connected to now, so this network was not changed. Connect to that network and choose Restore previous settings again.",
+            result.Message);
+    }
+
+    [Fact]
+    public async Task ARestoreThatWaitsForANamedNetwork_NamesIt()
+    {
+        // The captain's choice on the review: name the network, looked up in Windows' saved ones.
+        ScriptedElevatedHelperClient helperClient = ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, waitingForNetworkName: "Home 5G");
+        DnsChangeCoordinator coordinator = CreateCoordinator(helperClient, CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        Assert.Equal(
+            "The saved setting belongs to the Wi-Fi network \u201cHome 5G\u201d, not the one you are connected to now, so this network was not changed. Connect to \u201cHome 5G\u201d and choose Restore previous settings again.",
+            result.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Line one\nline two")]
+    [InlineData("A name that is much too long to be a Wi-Fi network name, so it is not shown at all, ever")]
+    public void ANameThatIsEmptyLongOrHoldsControlCharacters_IsNotShown(string waitingForNetworkName)
+    {
+        Assert.Contains("that network", DnsChangeCoordinator.DescribeRestoreWaitingForTheOtherNetwork(waitingForNetworkName), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryHelperOutcome_IsCoveredByTheMappingTest()
     {
         // When an outcome is added, the test above must say what the user is told.
@@ -572,6 +612,7 @@ public sealed class DnsChangeCoordinatorTests
             ElevatedHelperOutcome.RolledBack,
             ElevatedHelperOutcome.RollbackFailed,
             ElevatedHelperOutcome.RejectedUnsafeHelper,
+            ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork,
         ];
 
         Assert.Equal(expectedOutcomes, Enum.GetValues<ElevatedHelperOutcome>());
@@ -1660,6 +1701,9 @@ public sealed class DnsChangeCoordinatorTests
 
         public List<ElevatedHelperRequest> ReceivedRequests { get; } = [];
 
+        /// <summary>The saved network name the scripted helper puts in its answer, when set.</summary>
+        public string? WaitingForNetworkName { get; init; }
+
         public bool WasGivenADecisionCallback { get; private set; }
 
         public List<ElevatedHelperOperation> RecordedDecisions { get; } = [];
@@ -1671,7 +1715,7 @@ public sealed class DnsChangeCoordinatorTests
         public Func<int>? ReadSecondsWaited { get; set; }
 
         /// <summary>The helper gives one answer and the exchange ends, whatever the answer is.</summary>
-        public static ScriptedElevatedHelperClient AnsweringOnce(ElevatedHelperOutcome onlyOutcome)
+        public static ScriptedElevatedHelperClient AnsweringOnce(ElevatedHelperOutcome onlyOutcome, string? waitingForNetworkName = null)
         {
             return new ScriptedElevatedHelperClient(
                 ElevatedHelperLaunchStatus.HelperResponded,
@@ -1679,7 +1723,10 @@ public sealed class DnsChangeCoordinatorTests
                 onlyOutcome,
                 asksForDecision: false,
                 ElevatedHelperOutcome.Unknown,
-                ElevatedHelperOutcome.Unknown);
+                ElevatedHelperOutcome.Unknown)
+            {
+                WaitingForNetworkName = waitingForNetworkName,
+            };
         }
 
         /// <summary>
@@ -1745,7 +1792,7 @@ public sealed class DnsChangeCoordinatorTests
 
         private ElevatedHelperLaunchResult CreateLaunchResult(ElevatedHelperRequest request, ElevatedHelperOutcome outcome)
         {
-            ElevatedHelperResponse response = new(request.RequestId, outcome, IsHelperProcessElevated: true, HelperResponseDetail);
+            ElevatedHelperResponse response = new(request.RequestId, outcome, IsHelperProcessElevated: true, HelperResponseDetail, WaitingForNetworkName);
             return new ElevatedHelperLaunchResult(launchStatus, response, LaunchDetail);
         }
     }

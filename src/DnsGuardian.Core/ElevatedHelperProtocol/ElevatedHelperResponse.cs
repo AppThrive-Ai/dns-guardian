@@ -47,6 +47,13 @@ public enum ElevatedHelperOutcome
     /// way, or it is not running from the installed app's folder. Nothing was changed.
     /// </summary>
     RejectedUnsafeHelper = 9,
+
+    /// <summary>
+    /// Restoring left a Wi-Fi adapter's saved setting for one network unwritten because
+    /// another network is connected. What could be put back was; the saved setting is kept
+    /// for the network it belongs to.
+    /// </summary>
+    RestoreWaitsForTheOtherNetwork = 10,
 }
 
 /// <summary>
@@ -60,8 +67,15 @@ public enum ElevatedHelperOutcome
 /// <param name="Outcome">What happened.</param>
 /// <param name="IsHelperProcessElevated">Whether the helper's process token is elevated.</param>
 /// <param name="Detail">A human-readable diagnostic message. Never contains DNS queries or domain names.</param>
+/// <param name="WaitingForNetworkName">
+/// With <see cref="ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork"/> only: the saved
+/// name of the Wi-Fi network the waiting setting belongs to, found among the networks
+/// Windows keeps, or null when Windows keeps no such network or more than one is waiting.
+/// Shown once in the result and never stored by DNS Guardian.
+/// </param>
 public sealed record ElevatedHelperResponse(
     Guid RequestId,
     ElevatedHelperOutcome Outcome,
     bool IsHelperProcessElevated,
-    string Detail);
+    string Detail,
+    string? WaitingForNetworkName = null);

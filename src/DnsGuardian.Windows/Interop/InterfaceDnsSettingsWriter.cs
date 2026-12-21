@@ -20,9 +20,10 @@ namespace DnsGuardian.Windows.Interop;
 /// </para>
 /// <para>
 /// This is the same supported API Windows Settings uses. Only the server list and the
-/// DNS-over-HTTPS properties of one address family are written. Every other DNS setting of
-/// the adapter (suffixes, registration, per-network-profile servers) is left untouched,
-/// because its flag is not set. The registry is never written directly.
+/// DNS-over-HTTPS properties of one address family are written, either the adapter's own
+/// (for every network) or the connected network's (the profile name server and profile
+/// properties). Every other DNS setting (suffixes, registration, the other of those two
+/// lists) is left untouched, because its flag is not set. The registry is never written directly.
 /// </para>
 /// </remarks>
 internal static class InterfaceDnsSettingsWriter
@@ -37,11 +38,36 @@ internal static class InterfaceDnsSettingsWriter
     /// <param name="servers">The servers, all of the given address family.</param>
     /// <param name="dnsOverHttpsServerSettings">Settings for servers in <paramref name="servers"/>; settings for other servers are ignored.</param>
     /// <returns>Zero on success, otherwise the Windows error code.</returns>
-    internal static unsafe uint Write(
+    internal static uint Write(
         Guid adapterId,
         AddressFamily addressFamily,
         IReadOnlyList<IPAddress> servers,
         IReadOnlyList<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings)
+    {
+        return Write(adapterId, addressFamily, servers, dnsOverHttpsServerSettings, forConnectedNetwork: false);
+    }
+
+    /// <summary>
+    /// Replaces the servers Windows keeps for the network the adapter is connected to, for one
+    /// address family, together with their DNS-over-HTTPS settings. An empty list removes them.
+    /// The adapter's own list is not touched.
+    /// </summary>
+    /// <returns>Zero on success, otherwise the Windows error code.</returns>
+    internal static uint WriteForConnectedNetwork(
+        Guid adapterId,
+        AddressFamily addressFamily,
+        IReadOnlyList<IPAddress> servers,
+        IReadOnlyList<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings)
+    {
+        return Write(adapterId, addressFamily, servers, dnsOverHttpsServerSettings, forConnectedNetwork: true);
+    }
+
+    private static unsafe uint Write(
+        Guid adapterId,
+        AddressFamily addressFamily,
+        IReadOnlyList<IPAddress> servers,
+        IReadOnlyList<DnsOverHttpsServerSetting> dnsOverHttpsServerSettings,
+        bool forConnectedNetwork)
     {
         List<(uint ServerIndex, DnsOverHttpsServerSetting Setting)> indexedSettings = [];
         for (int serverIndex = 0; serverIndex < servers.Count; serverIndex++)
@@ -54,7 +80,7 @@ internal static class InterfaceDnsSettingsWriter
             }
         }
 
-        ulong flags = PInvoke.DNS_SETTING_NAMESERVER;
+        ulong flags = forConnectedNetwork ? PInvoke.DNS_SETTING_PROFILE_NAMESERVER : PInvoke.DNS_SETTING_NAMESERVER;
         if (addressFamily == AddressFamily.InterNetworkV6)
         {
             flags |= PInvoke.DNS_SETTING_IPV6;
@@ -65,7 +91,7 @@ internal static class InterfaceDnsSettingsWriter
         // from an earlier configuration of the same servers are replaced too.
         if (servers.Count > 0)
         {
-            flags |= PInvoke.DNS_SETTING_DOH;
+            flags |= forConnectedNetwork ? PInvoke.DNS_SETTING_DOH_PROFILE : PInvoke.DNS_SETTING_DOH;
         }
 
         string serverListText = string.Join(',', servers.Select(server => server.ToString()));
@@ -103,15 +129,25 @@ internal static class InterfaceDnsSettingsWriter
 
             fixed (char* serverListPointer = serverListText)
             {
-                // Every field without a flag stays zero, as the API requires.
+                // Every field without a flag stays zero, as the API requires: the list and
+                // properties of the other scope are left out of the structure altogether.
                 DNS_INTERFACE_SETTINGS3 nativeSettings = new()
                 {
                     Version = PInvoke.DNS_INTERFACE_SETTINGS_VERSION3,
                     Flags = flags,
-                    NameServer = new PWSTR(serverListPointer),
-                    cServerProperties = (uint)indexedSettings.Count,
-                    ServerProperties = nativeProperties,
                 };
+                if (forConnectedNetwork)
+                {
+                    nativeSettings.ProfileNameServer = new PWSTR(serverListPointer);
+                    nativeSettings.cProfileServerProperties = (uint)indexedSettings.Count;
+                    nativeSettings.ProfileServerProperties = nativeProperties;
+                }
+                else
+                {
+                    nativeSettings.NameServer = new PWSTR(serverListPointer);
+                    nativeSettings.cServerProperties = (uint)indexedSettings.Count;
+                    nativeSettings.ServerProperties = nativeProperties;
+                }
 
                 // The API is declared against the version 1 structure; the Version field
                 // tells Windows how large the caller's structure really is.

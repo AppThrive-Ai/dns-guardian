@@ -185,7 +185,10 @@ public sealed class DnsObservationMonitor : IDisposable
                     adapterConfiguration,
                     AdapterPolicy.Assess(adapterConfiguration),
                     internetAccess,
-                    connectivityReport?.IsPreferredForInternet ?? false));
+                    connectivityReport?.IsPreferredForInternet ?? false)
+                {
+                    NetworkNameDigest = connectivityReport?.NetworkNameDigest,
+                });
             }
 
             observation = new DnsObservation(

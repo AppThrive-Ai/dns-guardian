@@ -1,10 +1,24 @@
 using System.Net;
 using System.Net.Sockets;
+using DnsGuardian.Core.Adapters;
 using DnsGuardian.Core.DnsConfiguration;
 using DnsGuardian.Core.Observation;
 using DnsGuardian.Core.Profiles;
 
 namespace DnsGuardian.Core.DnsChange;
+
+/// <summary>For whom the servers set by hand on the active Wi-Fi connections were set.</summary>
+public enum WifiSettingScope
+{
+    /// <summary>No active Wi-Fi connection has servers set by hand.</summary>
+    NotSet = 0,
+
+    /// <summary>Only for the Wi-Fi network the PC is connected to.</summary>
+    ConnectedNetworkOnly = 1,
+
+    /// <summary>For every Wi-Fi network, as the adapter's own list.</summary>
+    EveryNetwork = 2,
+}
 
 /// <summary>
 /// Decides which DNS changes the window offers, so that it does not offer one that would
@@ -67,6 +81,37 @@ public static class DnsChangeOffers
         uint? metricOfTheFamily = isIpv6 ? adapter.Configuration.Ipv6InterfaceMetric : adapter.Configuration.Ipv4InterfaceMetric;
         uint? metricOfTheOtherFamily = isIpv6 ? adapter.Configuration.Ipv4InterfaceMetric : adapter.Configuration.Ipv6InterfaceMetric;
         return serversOfTheFamily.Count == 0 && metricOfTheFamily is null && metricOfTheOtherFamily is not null;
+    }
+
+    /// <summary>
+    /// For whom the DNS servers set by hand on the active Wi-Fi connections were set: every
+    /// Wi-Fi network (the adapter's own list), or the connected network only.
+    /// </summary>
+    /// <remarks>
+    /// A PC that already has Quad9 for every Wi-Fi network keeps it until the person changes
+    /// it, so this is how the DNS options page tells the two apart. A connection that holds
+    /// servers for every network counts as that even when another holds them for its
+    /// network only, because Use Quad9 would still change the first.
+    /// </remarks>
+    public static WifiSettingScope FindWifiSettingScope(DnsObservation observation)
+    {
+        ArgumentNullException.ThrowIfNull(observation);
+
+        List<NetworkAdapterDnsConfiguration> wifiConnections = observation.ManagementCandidates
+            .Where(adapter => adapter.Assessment.Category == AdapterCategory.PhysicalWifi)
+            .Select(adapter => adapter.Configuration)
+            .ToList();
+
+        if (wifiConnections.Any(adapter => adapter.Ipv4ManualSettingScope == ManualSettingScope.AllNetworks
+            || adapter.Ipv6ManualSettingScope == ManualSettingScope.AllNetworks))
+        {
+            return WifiSettingScope.EveryNetwork;
+        }
+
+        return wifiConnections.Any(adapter => adapter.Ipv4ManualSettingScope == ManualSettingScope.ConnectedNetworkOnly
+            || adapter.Ipv6ManualSettingScope == ManualSettingScope.ConnectedNetworkOnly)
+            ? WifiSettingScope.ConnectedNetworkOnly
+            : WifiSettingScope.NotSet;
     }
 
     /// <summary>

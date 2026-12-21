@@ -148,6 +148,14 @@ Requirements:
 
 A network-change event is an observation trigger, never authorization to mutate DNS.
 
+Quad9 on Wi-Fi is scoped to the network in use (2026-12-21):
+
+- `Use Quad9` writes Quad9 (the same servers, the same DNS-over-HTTPS address, fallback not allowed) to the connected Wi-Fi network's own DNS setting and leaves the setting for all Wi-Fi networks automatic. Another Wi-Fi network then uses its own DNS servers, which is what a guest network's sign-in needs. Wired connections are unchanged.
+- The saved settings, the automatic rollback and `Restore previous settings` hold both settings; on Wi-Fi the saved setting is put back only while the network it was saved on is connected, and a move from one Wi-Fi network to another is not reported as a settings change. The reader and the evaluator judge the setting Windows uses: the all-networks setting when it has servers, otherwise the connected network's own.
+- A PC that already has Quad9 for every Wi-Fi network keeps it until the person changes it. `DNS options` says which it is and offers the move as one approved change.
+- A Wi-Fi network not seen before reads `DNS Not Secured` with `Use Quad9`, and one notification is shown for it, once per network. The notification only informs. Networks are told apart by a one-way digest of the saved name, never stored as a name.
+- `Use Quad9` is still refused without normal Internet access, and nothing changes DNS automatically.
+
 ### Captive-portal user experience
 
 Example flow:

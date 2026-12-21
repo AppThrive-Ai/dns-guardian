@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`Use Quad9` on Wi-Fi now applies to the Wi-Fi network you are connected to, not to every Wi-Fi network.** Before, Quad9 was set for all Wi-Fi networks at once, which could stop a hotel or guest network's sign-in page from opening. Other networks keep their own DNS servers, wired connections are as before, and a PC that already has Quad9 for every Wi-Fi network keeps it until you change it: `DNS options` says so and offers the move as one approved change. A Wi-Fi network not seen before reads `DNS Not Secured` and you get one notification for it. Windows' network-setting behavior is assumed and not yet measured on Wi-Fi (decision 177); `build/Measure-WifiNetworkDns.ps1` measures it.
 - **The release workflow runs its test and package jobs at the same time.** Before, the package waited for the tests, so a release took about 3 minutes longer. Signing still waits for both, so a failed test still means no signed package. Neither the test nor the package job has access to the signing environment.
 - **Pull request runs restore the NuGet cache but no longer save it.** Only a run on `main` saves it, and only when its restore was not an exact hit. Before, every pull request run that changed a package saved a cache, which took about 1.5 to 2 minutes and pushed the repository toward GitHub's 10 GB cache limit.
 

@@ -1,3 +1,5 @@
+using DnsGuardian.Core.Adapters;
+using DnsGuardian.Core.Connectivity;
 using DnsGuardian.Core.Evaluation;
 using DnsGuardian.Core.Observation;
 
@@ -67,6 +69,32 @@ public sealed record DnsMonitoringState(
     /// written when one goes; those that lead to a VPN by a digest alone, never a name.
     /// </summary>
     public IReadOnlyList<RememberedNameResolutionRule> LastRulesForSomeNames { get; init; } = [];
+
+    /// <summary>The most Wi-Fi networks remembered as seen. The oldest are forgotten first.</summary>
+    public const int MaximumWifiNetworksRemembered = 200;
+
+    /// <summary>
+    /// False until an observation with Internet access has been compared for Wi-Fi
+    /// networks seen before: in a file written before this was kept, and on a new PC.
+    /// The first comparison then notifies about no network: the ones found are where
+    /// the list starts.
+    /// </summary>
+    public bool HasLookedForWifiNetworks { get; init; }
+
+    /// <summary>
+    /// Digests of the Wi-Fi networks seen with normal Internet access, oldest first, at
+    /// most <see cref="MaximumWifiNetworksRemembered"/>. Never a network's name
+    /// (<see cref="Connectivity.NetworkNameDigest"/>).
+    /// </summary>
+    public IReadOnlyList<string> SeenWifiNetworkDigests { get; init; } = [];
+
+    /// <summary>
+    /// True from the reading that found a Wi-Fi adapter on another network until the first
+    /// reading with Internet access. A move usually passes through readings without it
+    /// (Windows is still checking, or a sign-in page is open), and the reading that does
+    /// have it must still be taken for the move and not compared with the network before.
+    /// </summary>
+    public bool IsAwaitingFirstReadingAfterMove { get; init; }
 
     /// <summary>
     /// The most names kept in the whole history. When rules with very many names would
@@ -245,6 +273,9 @@ public static class DnsProtectionWatch
         string? providerDescription = state.LastProviderDescription;
         string? dnsServerKey = state.LastDnsServerKey;
         ProtectionNotification? notification = null;
+        bool hasLookedForWifiNetworks = state.HasLookedForWifiNetworks;
+        List<string> seenWifiNetworkDigests = [.. state.SeenWifiNetworkDigests];
+        bool isMoveNotYetSeenWithInternet = drift.HasMovedToAnotherWifiNetwork || state.IsAwaitingFirstReadingAfterMove;
 
         // While Windows reports no Internet access DNS is not evaluated, so the last state
         // with Internet access stays the one to compare with (PRD section 14A).
@@ -252,7 +283,11 @@ public static class DnsProtectionWatch
         {
             string currentDnsServerKey = ComposeDnsServerKey(drift.LastObservedAdapters, observation);
 
-            if (!isResultOfUsersOwnChange)
+            // Moving to another Wi-Fi network changes what the adapter reports, because
+            // Quad9 is set for one network at a time. Nobody changed a setting, so the
+            // difference is neither compared nor attributed; the only thing said about a
+            // move is the once-per-network notification below.
+            if (!isResultOfUsersOwnChange && !isMoveNotYetSeenWithInternet)
             {
                 // A VPN or virtual network does not count towards the state, so it is
                 // never the cause of a change of state. A connection seen for the
@@ -287,6 +322,38 @@ public static class DnsProtectionWatch
                         .ToList());
             }
 
+            // A Wi-Fi network is new when its digest is not in the list. It is said once,
+            // and only while DNS is not secured: that is the case where Use Quad9 would
+            // change something. Said by no other means than this notification, and
+            // nothing is changed because of it.
+            List<string> digestsOfWifiNetworksInUse = observation.Adapters
+                .Where(adapter => adapter.Assessment.Category == AdapterCategory.PhysicalWifi
+                    && adapter.Configuration.IsOperational
+                    && adapter.InternetAccess == AdapterInternetAccess.InternetAccess
+                    && adapter.NetworkNameDigest is not null)
+                .Select(adapter => adapter.NetworkNameDigest!)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            List<string> newWifiNetworkDigests = digestsOfWifiNetworksInUse
+                .Where(digest => !seenWifiNetworkDigests.Contains(digest, StringComparer.Ordinal))
+                .ToList();
+            if (hasLookedForWifiNetworks
+                && newWifiNetworkDigests.Count > 0
+                && notification is null
+                && !isResultOfUsersOwnChange
+                && evaluation.State == DnsProtectionState.DnsNotSecured)
+            {
+                notification = ProtectionNotificationPolicy.DescribeNewWifiNetworkNotSecured();
+            }
+
+            seenWifiNetworkDigests.AddRange(newWifiNetworkDigests);
+            if (seenWifiNetworkDigests.Count > DnsMonitoringState.MaximumWifiNetworksRemembered)
+            {
+                seenWifiNetworkDigests.RemoveRange(0, seenWifiNetworkDigests.Count - DnsMonitoringState.MaximumWifiNetworksRemembered);
+            }
+
+            hasLookedForWifiNetworks = true;
+            isMoveNotYetSeenWithInternet = false;
             dnsServerKey = currentDnsServerKey;
 
             bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;
@@ -342,6 +409,9 @@ public static class DnsProtectionWatch
             LastVpnsAskedForSomeNames = vpnsAskedForSomeNames,
             HasLookedForRulesForSomeNames = true,
             LastRulesForSomeNames = rulesForSomeNames,
+            HasLookedForWifiNetworks = hasLookedForWifiNetworks,
+            SeenWifiNetworkDigests = seenWifiNetworkDigests,
+            IsAwaitingFirstReadingAfterMove = isMoveNotYetSeenWithInternet,
         };
 
         bool shouldSave = !state.HasObservedBefore
@@ -351,6 +421,9 @@ public static class DnsProtectionWatch
             || !vpnsAskedForSomeNames.SequenceEqual(state.LastVpnsAskedForSomeNames)
             || !state.HasLookedForRulesForSomeNames
             || !RememberedNameResolutionRule.AreTheSame(rulesForSomeNames, state.LastRulesForSomeNames)
+            || hasLookedForWifiNetworks != state.HasLookedForWifiNetworks
+            || isMoveNotYetSeenWithInternet != state.IsAwaitingFirstReadingAfterMove
+            || !seenWifiNetworkDigests.SequenceEqual(state.SeenWifiNetworkDigests, StringComparer.Ordinal)
             || newChanges.Count > 0
             || stateWithInternet != state.LastStateWithInternet
             || providerKey != state.LastProviderKey
