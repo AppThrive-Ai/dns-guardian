@@ -301,7 +301,7 @@ internal static class ElevatedHelperSession
     private static async Task WriteResponseAsync(NamedPipeClientStream clientPipe, Guid requestId, PrivilegedDnsChangeResult result, HelperSafetyFacts safetyFacts)
     {
         using CancellationTokenSource timeoutSource = new(ElevatedHelperProtocolConstants.PeerResponseTimeout);
-        ElevatedHelperResponse response = new(requestId, result.Outcome, safetyFacts.IsProcessElevated, result.Detail);
+        ElevatedHelperResponse response = new(requestId, result.Outcome, safetyFacts.IsProcessElevated, result.Detail, result.WaitingForNetworkName);
         await ElevatedHelperMessageSerializer.WriteResponseAsync(clientPipe, response, timeoutSource.Token).ConfigureAwait(false);
     }
 

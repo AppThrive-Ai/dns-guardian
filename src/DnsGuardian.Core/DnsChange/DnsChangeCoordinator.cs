@@ -466,7 +466,7 @@ public sealed class DnsChangeCoordinator
                 DnsChangeOutcome.Failed,
                 DnsChangeResultSeverity.Warning,
                 "Not put back on this Wi-Fi network",
-                "The saved setting belongs to a different Wi-Fi network than the one you are connected to now, so this network was not changed. Connect to that network and choose Restore previous settings again.",
+                DescribeRestoreWaitingForTheOtherNetwork(response.WaitingForNetworkName),
                 response.Detail),
 
             ElevatedHelperOutcome.Failed
@@ -482,5 +482,21 @@ public sealed class DnsChangeCoordinator
             // An answer that should not be the last one, such as "awaiting decision".
             _ => DnsChangeResult.CreateOutcomeUnknown(response.Detail),
         };
+    }
+
+    /// <summary>
+    /// Says only what is known: that the saved setting belongs to another Wi-Fi network, and
+    /// which one when the helper found its name. The name comes from outside this class's
+    /// control, so it is shown only when it is short and holds no control characters.
+    /// </summary>
+    public static string DescribeRestoreWaitingForTheOtherNetwork(string? waitingForNetworkName)
+    {
+        const string end = " so this network was not changed.";
+        if (waitingForNetworkName is { Length: > 0 and <= 64 } && !waitingForNetworkName.Any(char.IsControl))
+        {
+            return $"The saved setting belongs to the Wi-Fi network \u201c{waitingForNetworkName}\u201d, not the one you are connected to now,{end} Connect to \u201c{waitingForNetworkName}\u201d and choose Restore previous settings again.";
+        }
+
+        return $"The saved setting belongs to a different Wi-Fi network than the one you are connected to now,{end} Connect to that network and choose Restore previous settings again.";
     }
 }

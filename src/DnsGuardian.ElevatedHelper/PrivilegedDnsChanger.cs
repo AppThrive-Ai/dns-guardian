@@ -38,6 +38,12 @@ internal interface IPrivilegedDnsEnvironment
     /// </summary>
     string? TryReadConnectedNetworkDigest(Guid adapterId);
 
+    /// <summary>
+    /// The saved name of the Wi-Fi network whose name gives this digest, among the networks
+    /// Windows keeps, or null when there is none.
+    /// </summary>
+    string? TryFindSavedNetworkName(string networkNameDigest);
+
     /// <summary>Loads the stored snapshot: empty when there is none, null when it cannot be trusted.</summary>
     DnsSettingsSnapshot? TryLoadSnapshot();
 
@@ -62,10 +68,12 @@ internal sealed record AppliedDnsChange(
 /// <param name="Outcome">What to tell the app.</param>
 /// <param name="Detail">A diagnostic sentence. Never contains anything about DNS lookups.</param>
 /// <param name="AppliedChange">Present only when the outcome is <see cref="ElevatedHelperOutcome.ChangeAppliedAwaitingDecision"/>.</param>
+/// <param name="WaitingForNetworkName">Present only when a restore waits for one Wi-Fi network whose saved name Windows still keeps.</param>
 internal sealed record PrivilegedDnsChangeResult(
     ElevatedHelperOutcome Outcome,
     string Detail,
-    AppliedDnsChange? AppliedChange = null);
+    AppliedDnsChange? AppliedChange = null,
+    string? WaitingForNetworkName = null);
 
 /// <summary>
 /// The only code in the product that changes DNS settings.
@@ -259,6 +267,7 @@ internal sealed class PrivilegedDnsChanger
         List<Guid> restoredAdapterIds = [];
         List<string> adaptersNotRestored = [];
         int adaptersWaitingForTheirNetwork = 0;
+        HashSet<string> digestsOfNetworksWaitedFor = [];
         foreach (AdapterDnsSnapshot savedAdapter in adaptersToRestore)
         {
             // The network part belongs to the network that was connected when it was saved.
@@ -271,6 +280,7 @@ internal sealed class PrivilegedDnsChanger
                 && environment.TryReadConnectedNetworkDigest(savedAdapter.AdapterId) != savedAdapter.NetworkNameDigest)
             {
                 adaptersWaitingForTheirNetwork++;
+                digestsOfNetworksWaitedFor.Add(savedAdapter.NetworkNameDigest);
                 continue;
             }
 
@@ -296,7 +306,9 @@ internal sealed class PrivilegedDnsChanger
         return adaptersWaitingForTheirNetwork > 0
             ? new PrivilegedDnsChangeResult(
                 ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork,
-                $"{adaptersWaitingForTheirNetwork} Wi-Fi adapter(s) hold settings for a network that is not connected, and were left as they are. {restoredAdapterIds.Count} adapter(s) were put back and confirmed.")
+                $"{adaptersWaitingForTheirNetwork} Wi-Fi adapter(s) hold settings for a network that is not connected, and were left as they are. {restoredAdapterIds.Count} adapter(s) were put back and confirmed.",
+                // Named only when one network is waited for: with two, no one name is right.
+                WaitingForNetworkName: digestsOfNetworksWaitedFor.Count == 1 ? environment.TryFindSavedNetworkName(digestsOfNetworksWaitedFor.First()) : null)
             : new PrivilegedDnsChangeResult(ElevatedHelperOutcome.Succeeded, $"The previous settings of {restoredAdapterIds.Count} adapter(s) were put back and confirmed.");
     }
 

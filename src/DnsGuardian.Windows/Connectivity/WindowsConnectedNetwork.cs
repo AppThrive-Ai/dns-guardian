@@ -43,4 +43,30 @@ public static class WindowsConnectedNetwork
             return null;
         }
     }
+
+    /// <summary>
+    /// The saved name of the network whose name gives <paramref name="networkNameDigest"/>,
+    /// looked up among the profiles Windows keeps, or null when Windows keeps none that does.
+    /// Reads Windows' connection profiles only. The name is for one message and is never stored.
+    /// </summary>
+    /// <param name="networkNameDigest">A digest made by <see cref="NetworkNameDigest"/>.</param>
+    public static string? TryFindSavedName(string networkNameDigest)
+    {
+        try
+        {
+            foreach (ConnectionProfile connectionProfile in NetworkInformation.GetConnectionProfiles())
+            {
+                if (NetworkNameDigest.TryCompute(connectionProfile.ProfileName) == networkNameDigest)
+                {
+                    return connectionProfile.ProfileName;
+                }
+            }
+
+            return null;
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
 }

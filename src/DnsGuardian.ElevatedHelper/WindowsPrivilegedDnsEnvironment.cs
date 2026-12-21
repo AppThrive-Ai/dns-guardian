@@ -33,6 +33,9 @@ internal sealed class WindowsPrivilegedDnsEnvironment : IPrivilegedDnsEnvironmen
     public string? TryReadConnectedNetworkDigest(Guid adapterId) => WindowsConnectedNetwork.TryReadDigest(adapterId);
 
     /// <inheritdoc />
+    public string? TryFindSavedNetworkName(string networkNameDigest) => WindowsConnectedNetwork.TryFindSavedName(networkNameDigest);
+
+    /// <inheritdoc />
     public DnsSettingsSnapshot? TryLoadSnapshot() => snapshotFile.TryLoad();
 
     /// <inheritdoc />

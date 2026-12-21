@@ -281,6 +281,18 @@ internal sealed class FakePrivilegedDnsEnvironment : IPrivilegedDnsEnvironment
     /// <summary>The digest of the Wi-Fi network every Wi-Fi adapter is connected to; null when Windows names none.</summary>
     internal string? ConnectedNetworkDigest { get; set; }
 
+    /// <summary>The saved Wi-Fi network names Windows keeps, by the digest of each.</summary>
+    internal Dictionary<string, string> SavedNetworkNamesByDigest { get; } = [];
+
+    /// <inheritdoc />
+    public string? TryFindSavedNetworkName(string networkNameDigest)
+    {
+        lock (stateLock)
+        {
+            return SavedNetworkNamesByDigest.GetValueOrDefault(networkNameDigest);
+        }
+    }
+
     /// <inheritdoc />
     public string? TryReadConnectedNetworkDigest(Guid adapterId)
     {

@@ -67,8 +67,15 @@ public enum ElevatedHelperOutcome
 /// <param name="Outcome">What happened.</param>
 /// <param name="IsHelperProcessElevated">Whether the helper's process token is elevated.</param>
 /// <param name="Detail">A human-readable diagnostic message. Never contains DNS queries or domain names.</param>
+/// <param name="WaitingForNetworkName">
+/// With <see cref="ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork"/> only: the saved
+/// name of the Wi-Fi network the waiting setting belongs to, found among the networks
+/// Windows keeps, or null when Windows keeps no such network or more than one is waiting.
+/// Shown once in the result and never stored by DNS Guardian.
+/// </param>
 public sealed record ElevatedHelperResponse(
     Guid RequestId,
     ElevatedHelperOutcome Outcome,
     bool IsHelperProcessElevated,
-    string Detail);
+    string Detail,
+    string? WaitingForNetworkName = null);

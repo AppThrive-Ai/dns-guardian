@@ -47,6 +47,19 @@ public sealed class ElevatedHelperMessageSerializerTests
     }
 
     [Fact]
+    public async Task WrittenResponseNamingTheNetworkARestoreWaitsFor_IsReadBackWithTheName()
+    {
+        ElevatedHelperResponse originalResponse = new(Guid.NewGuid(), ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, true, "detail", "Home 5G");
+        using MemoryStream stream = new();
+
+        await ElevatedHelperMessageSerializer.WriteResponseAsync(stream, originalResponse, TestCancellationToken);
+        stream.Position = 0;
+        ElevatedHelperResponse readResponse = await ElevatedHelperMessageSerializer.ReadResponseAsync(stream, TestCancellationToken);
+
+        Assert.Equal("Home 5G", readResponse.WaitingForNetworkName);
+    }
+
+    [Fact]
     public async Task RequestWithUndeclaredExtraMember_IsRejected()
     {
         string requestWithExtraMember =

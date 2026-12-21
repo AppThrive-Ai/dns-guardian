@@ -710,6 +710,32 @@ public sealed class PrivilegedDnsChangerTests
     }
 
     [Fact]
+    public void RestorePrevious_OnWifi_FromAnotherNetwork_NamesTheNetworkWindowsStillKeeps()
+    {
+        environment.ConnectedNetworkDigest = HomeNetwork;
+        environment.SavedNetworkNamesByDigest[HomeNetwork] = "Home 5G";
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+        environment.ConnectedNetworkDigest = OfficeNetwork;
+
+        Assert.Equal("Home 5G", dnsChanger.RestorePrevious().WaitingForNetworkName);
+    }
+
+    [Fact]
+    public void RestorePrevious_OnWifi_FromAnotherNetwork_NamesNothingWhenWindowsNoLongerKeepsIt()
+    {
+        environment.ConnectedNetworkDigest = HomeNetwork;
+        environment.AddActiveHardwareWifiAdapter("Wi-Fi", WifiSettingsWithOwnNetworkList);
+        dnsChanger.Apply(TargetSettings);
+        environment.ConnectedNetworkDigest = OfficeNetwork;
+
+        PrivilegedDnsChangeResult result = dnsChanger.RestorePrevious();
+
+        Assert.Equal(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork, result.Outcome);
+        Assert.Null(result.WaitingForNetworkName);
+    }
+
+    [Fact]
     public void RestorePrevious_OnWifi_BackOnTheNetworkItWasSavedOn_PutsBothSettingsBack()
     {
         environment.ConnectedNetworkDigest = HomeNetwork;
