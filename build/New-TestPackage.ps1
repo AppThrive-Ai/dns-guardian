@@ -407,6 +407,7 @@ try {
     $manifestReader = New-Object System.IO.StreamReader($manifestEntry.Open())
     $builtManifestText = $manifestReader.ReadToEnd()
     $manifestReader.Dispose()
+    $unusedAiMetadataEntries = @($packageArchive.Entries | Where-Object { $_.Name -eq 'Microsoft.Windows.Internal.AI.Generative.winmd' })
 }
 finally {
     $packageArchive.Dispose()
@@ -414,6 +415,14 @@ finally {
 if ($builtManifestText -match 'WindowsAppRuntime') {
     Remove-Item $packagePath
     throw 'The package declares a dependency on the Windows App Runtime. It must be built with WindowsAppSDKSelfContained.'
+}
+# The Windows App Certification Kit reports Microsoft's own AI metadata file as invalid, and the
+# app does not use it, so DnsGuardian.App.csproj leaves it out (LeaveOutUnusedAiMetadata). If a
+# Windows App SDK update renames the build step this relies on, the file returns silently; this
+# refuses to produce such a package.
+if ($unusedAiMetadataEntries.Count -gt 0) {
+    Remove-Item $packagePath
+    throw 'The package contains Microsoft.Windows.Internal.AI.Generative.winmd, which DnsGuardian.App.csproj leaves out. Check that LeaveOutUnusedAiMetadata still takes effect.'
 }
 # --- 3: sign -------------------------------------------------------------------------------
 if ($Store) {

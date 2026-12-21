@@ -141,6 +141,19 @@
     <Content Include="$(DnsGuardianNativeHelperPath)" Link="DnsGuardian.ElevatedHelper.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--
+    The Windows App SDK ships Microsoft.Windows.Internal.AI.Generative.winmd, a metadata file
+    for its on-device AI features, which this app does not use. The Windows App Certification
+    Kit reports "missing or invalid row in the MethodImpl table" inside it (General metadata
+    correctness), and the file is Microsoft's, so the package leaves it out through the SDK's own exclusion list. The other
+    metadata files stay: the self-contained runtime resolves its types from them.
+  -->
+  <Target Name="LeaveOutUnusedAiMetadata" BeforeTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <ItemGroup>
+      <MicrosoftWindowsAppSDKFilesExcluded Include="@(WindowsAppSdkComponentPackages -> '%(Identity)runtimes-framework\win-$(NativePlatform)\native\Microsoft.Windows.Internal.AI.Generative.winmd')" />
+    </ItemGroup>
+  </Target>
+
   <!-- First guard of two (the second is in build/New-TestPackage.ps1): CI refuses to compile the screenshot states in. -->
   <Target Name="RefuseScreenshotStatesInCi" BeforeTargets="CoreCompile" Condition="'$(DNSGUARDIAN_SCREENSHOT_STATES)' == 'true' and ('$(GITHUB_ACTIONS)' == 'true' or '$(CI)' == 'true')">
     <Error Text="DNSGUARDIAN_SCREENSHOT_STATES is set in a CI build. A package that can show simulated states must never be built by CI." />
