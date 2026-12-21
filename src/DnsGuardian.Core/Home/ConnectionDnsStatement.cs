@@ -41,7 +41,7 @@ public static class ConnectionDnsStatement
         string whatHappens = discovery.AllowsFallbackToPlaintext
             ? "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, Windows may send lookups to them unencrypted."
             : row.IsComputerWideDiscoveryOn == false
-                ? "Windows asks these servers for an encrypted service, but its computer-wide DDR setting is off, so Windows sends no lookups on this connection."
+                ? "Windows is set to ask these servers for an encrypted service, but its computer-wide DDR setting is off, so Windows sends no lookups on this connection."
                 : "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, lookups fail.";
         return homeSummary.OffersUseQuad9 ? $"{whatHappens} Use Quad9 sends them to Quad9, encrypted, instead." : whatHappens;
     }
