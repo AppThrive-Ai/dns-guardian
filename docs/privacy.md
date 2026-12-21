@@ -335,6 +335,9 @@ on the owner's decisions of 2026-12-10 (decision 101). Before 2026-12-10 this se
   the name does not exist for it. The name is fixed in the program: nothing you type and
   nothing read from your PC goes into it. The answer is shown in the window and is not
   written to disk, to the history or to a notification. Nothing is sent to AppThrive.
+  Where Windows has the function `DnsQueryRaw`, the same lookup is made with it, at the same
+  times, so Windows can report whether the lookup left this PC unencrypted, over DNS over HTTPS
+  or over DNS over TLS. The app shows that and keeps none of it; nothing else is looked up and no state, notification or history entry depends on it.
   Code: `WindowsDnsTestLookup`, called only from `Quad9ProtocolTest.RunAsync`.
 - **One lookup that asks your DNS service to name itself (added 2026-12-10; it replaces,
   the same day, two lookups that involved Akamai, a third party, which are no longer
