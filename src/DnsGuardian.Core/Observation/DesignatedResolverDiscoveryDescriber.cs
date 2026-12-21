@@ -24,10 +24,15 @@ public static class DesignatedResolverDiscoveryDescriber
     private const string WhatWindowsDoes =
         "Windows is set to ask this network's DNS server for an encrypted service, and to use it only when that service proves it belongs to the server.";
 
-    // Measured on Windows 11 build 26300 (DNG-114): with no fallback, 0 of 4 lookups
+    // Measured on Windows 11 build 26300 in a disposable guest: with no fallback, 0 of 4 lookups
     // resolved at a DNS server that offers no encrypted service, where all 4 resolved with DDR off.
     private const string WhatHappensWithoutFallback =
         "Where the server offers no encrypted service, lookups fail.";
+
+    // Measured in the same guest: with the connection's setting on, no fallback and the
+    // computer-wide setting off, Windows sent no lookups, 0 of 4, even to a server that offers one.
+    private const string WhatHappensWithTheComputerWideSettingOff =
+        "Windows' computer-wide DDR setting is off, so Windows sends no lookups on this connection: 0 of 4 resolved in a measurement.";
 
     private const string StillNotSecured = "DNS Guardian still counts this connection as not secured.";
 
@@ -36,11 +41,11 @@ public static class DesignatedResolverDiscoveryDescriber
 
     /// <summary>
     /// The statement for a connection's card on Details, or null when there is nothing to
-    /// say: DDR is off, Windows reports none, or every server of the connection already
-    /// has its own encryption setting, which DDR does not touch.
+    /// say: DDR is off or Windows reports none. The caller also says nothing when every
+    /// server of the connection already has its own encryption setting, which DDR does not touch.
     /// </summary>
     /// <param name="setting">The connection's DDR setting, or null when Windows reports none.</param>
-    /// <param name="hasUnencryptedServer">True when at least one of the connection's DNS servers has no encryption setting.</param>
+    /// <param name="isComputerWideSettingOn">Windows' computer-wide DDR setting, or null when it could not be read.</param>
     /// <param name="testLookupTransport">
     /// How Windows reported that the last test lookup left this PC. When it reported
     /// anything, the statement says so and drops the words that DNS Guardian cannot see
@@ -48,17 +53,19 @@ public static class DesignatedResolverDiscoveryDescriber
     /// </param>
     public static string? DescribeForDetails(
         DesignatedResolverDiscoverySetting? setting,
-        bool hasUnencryptedServer,
+        bool? isComputerWideSettingOn = null,
         LookupTransport testLookupTransport = LookupTransport.NotReported)
     {
-        if (setting is not { IsOn: true } || !hasUnencryptedServer)
+        if (setting is not { IsOn: true })
         {
             return null;
         }
 
         string fallbackSentence = setting.AllowsFallbackToPlaintext
             ? " Windows may also fall back to unencrypted DNS when that service does not answer."
-            : $" {WhatHappensWithoutFallback}";
+            : isComputerWideSettingOn == false
+                ? $" {WhatHappensWithTheComputerWideSettingOff}"
+                : $" {WhatHappensWithoutFallback}";
         string? testLookupSentence = LookupTransportDescriber.DescribeOnDiscoveryLine(testLookupTransport);
         string ending = testLookupSentence is null
             ? WhatDnsGuardianCannotConfirm
@@ -92,8 +99,8 @@ public static class DesignatedResolverDiscoveryDescriber
             ? "fallback to unencrypted DNS allowed"
             : "no fallback to unencrypted DNS";
 
-        // Measured on Windows 11 build 26300 (DNG-114): with the connection's setting on,
-        // no fallback and the computer-wide setting off, 0 of 4 lookups resolved. It was not
+        // Measured on Windows 11 build 26300 in a disposable guest: with the connection's setting
+        // on, no fallback and the computer-wide setting off, 0 of 4 lookups resolved. It was not
         // measured with fallback allowed, so nothing is claimed there.
         string whatThenHappens = isComputerWideSettingOn == false && !setting.AllowsFallbackToPlaintext
             ? " With the computer-wide setting off, Windows sent no lookups in a measurement: 0 of 4 resolved."

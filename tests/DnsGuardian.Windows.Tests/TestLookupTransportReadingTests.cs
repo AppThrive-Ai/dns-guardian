@@ -8,7 +8,7 @@ namespace DnsGuardian.Windows.Tests;
 /// The reply bytes below were read from Windows' DnsQueryRaw for Quad9's test name on a
 /// disposable Windows 11 machine (build 26300), by the measurement script kept with the
 /// task's evidence. The words expected are typed here, not computed by the code under test.
-/// Source: the approved plan's check "read how the test lookup left" (DNG-117).
+/// Source: the approved plan's check "read how the test lookup left".
 /// </summary>
 public sealed class TestLookupTransportReadingTests
 {

@@ -11,11 +11,10 @@ using Xunit;
 namespace DnsGuardian.Core.Tests;
 
 /// <summary>
-/// DDR (Windows' discovery of an encrypted DNS service) on a connection on Windows defaults,
-/// from the approved plan for DNG-110 piece 3. The rules these tests protect: the saved
-/// settings hold the exact DDR value; Details and Technical details say what Windows is set
-/// to do and what DNS Guardian cannot confirm; and DDR never changes the state, because
-/// Windows documents no reading that shows encryption in use.
+/// Windows' DDR setting (its discovery of an encrypted DNS service) as the approved plan has
+/// DNS Guardian report it, turning nothing on. The rules these tests protect: Details and
+/// Technical details say what Windows is set to do and what DNS Guardian cannot confirm; and
+/// DDR never changes the state, because Windows documents no reading that shows encryption in use.
 /// </summary>
 public sealed class DesignatedResolverDiscoveryTests
 {
@@ -37,18 +36,17 @@ public sealed class DesignatedResolverDiscoveryTests
     // ---- The setting ----
 
     [Theory]
-    [InlineData(0u, false, false, false)]
-    [InlineData(1u, true, false, false)]
-    [InlineData(3u, true, true, false)]
-    [InlineData(5u, true, false, false)]
-    [InlineData(0x80u, false, false, true)]
-    public void TheFlagsAreReadAsWindowsDocumentsThem(uint flags, bool isOn, bool allowsFallback, bool hasUnrecognized)
+    [InlineData(0u, false, false)]
+    [InlineData(1u, true, false)]
+    [InlineData(3u, true, true)]
+    [InlineData(5u, true, false)]
+    [InlineData(0x80u, false, false)]
+    public void TheFlagsAreReadAsWindowsDocumentsThem(uint flags, bool isOn, bool allowsFallback)
     {
         DesignatedResolverDiscoverySetting setting = new(flags);
 
         Assert.Equal(isOn, setting.IsOn);
         Assert.Equal(allowsFallback, setting.AllowsFallbackToPlaintext);
-        Assert.Equal(hasUnrecognized, setting.HasUnrecognizedFlags);
     }
 
     // ---- What Details and Technical details say ----
@@ -59,7 +57,7 @@ public sealed class DesignatedResolverDiscoveryTests
     [Fact]
     public void Details_WithNoFallback_SaysLookupsFailWhereTheServerOffersNoEncryptedService_AndWhatDnsGuardianCannotConfirm()
     {
-        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DesignatedResolverDiscoverySetting.OnWithoutFallback, hasUnencryptedServer: true);
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DesignatedResolverDiscoverySetting.OnWithoutFallback, isComputerWideSettingOn: true);
 
         Assert.Equal(
             WhatWindowsDoes + " Where the server offers no encrypted service, lookups fail. "
@@ -70,7 +68,7 @@ public sealed class DesignatedResolverDiscoveryTests
     [Fact]
     public void Details_NamesAnAllowedFallback_ButNeverCallsItAWayPastSignIn()
     {
-        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(OnWithFallback, hasUnencryptedServer: true);
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(OnWithFallback, isComputerWideSettingOn: true);
 
         Assert.Equal(
             WhatWindowsDoes + " Windows may also fall back to unencrypted DNS when that service does not answer. "
@@ -85,7 +83,7 @@ public sealed class DesignatedResolverDiscoveryTests
     [InlineData(LookupTransport.DnsOverTls, "The last test lookup left this PC encrypted, over DNS over TLS.")]
     public void Details_WhereWindowsReportedHowTheTestLookupLeft_SaysThatAndNotThatItCannotSee(LookupTransport transport, string expectedSentence)
     {
-        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DesignatedResolverDiscoverySetting.OnWithoutFallback, hasUnencryptedServer: true, transport);
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DesignatedResolverDiscoverySetting.OnWithoutFallback, isComputerWideSettingOn: true, transport);
 
         Assert.Equal(
             WhatWindowsDoes + " Where the server offers no encrypted service, lookups fail. "
@@ -95,14 +93,66 @@ public sealed class DesignatedResolverDiscoveryTests
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData(0u, true)]
-    [InlineData(1u, false)]
-    public void Details_SaysNothing_WhenDdrIsOffUnreportedOrNotWhatAppliesToTheServers(uint? flags, bool hasUnencryptedServer)
+    [InlineData(null)]
+    [InlineData(0u)]
+    public void Details_SaysNothing_WhenDdrIsOffOrUnreported(uint? flags)
     {
         DesignatedResolverDiscoverySetting? setting = flags is { } value ? new DesignatedResolverDiscoverySetting(value) : null;
 
-        Assert.Null(DesignatedResolverDiscoveryDescriber.DescribeForDetails(setting, hasUnencryptedServer, LookupTransport.DnsOverHttps));
+        Assert.Null(DesignatedResolverDiscoveryDescriber.DescribeForDetails(setting, isComputerWideSettingOn: true, LookupTransport.DnsOverHttps));
+    }
+
+    [Fact]
+    public void Details_WithTheComputerWideSettingOff_SaysWindowsSendsNoLookups_NotThatTheyFailWhereTheServerOffersNoService()
+    {
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DesignatedResolverDiscoverySetting.OnWithoutFallback, isComputerWideSettingOn: false);
+
+        Assert.Equal(
+            WhatWindowsDoes + " Windows' computer-wide DDR setting is off, so Windows sends no lookups on this connection: 0 of 4 resolved in a measurement. "
+            + "DNS Guardian cannot see whether this worked or whether any lookup was encrypted, so it still counts this connection as not secured.",
+            statement);
+    }
+
+    [Fact]
+    public void TheCardsSpokenSentence_CarriesTheDiscoveryLine_ForAScreenReader()
+    {
+        DnsObservation observation = Observe(EthernetOnRouter(DesignatedResolverDiscoverySetting.OnWithoutFallback) with { IsComputerWideDesignatedResolverDiscoveryOn = true });
+        HomeEvidenceRow row = Assert.Single(HomeDescriber.Describe(observation, DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn), isOrganizationLikely: false).EvidenceRows);
+
+        string spoken = row.DescribeSpokenSentence(LookupTransport.PlainUdp);
+
+        Assert.StartsWith(row.SpokenSentence, spoken, StringComparison.Ordinal);
+        Assert.Contains("Encrypted DNS discovery: " + WhatWindowsDoes, spoken, StringComparison.Ordinal);
+        Assert.Contains("The last test lookup left this PC unencrypted.", spoken, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCardsSpokenSentence_IsTheOldOne_WhereDdrIsOff()
+    {
+        DnsObservation observation = Observe(EthernetOnRouter(DesignatedResolverDiscoverySetting.Off));
+        HomeEvidenceRow row = Assert.Single(HomeDescriber.Describe(observation, DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn), isOrganizationLikely: false).EvidenceRows);
+
+        Assert.Equal(row.SpokenSentence, row.DescribeSpokenSentence(LookupTransport.PlainUdp));
+    }
+
+    [Fact]
+    public void TheTransportIsShownOnlyOnTheCardOfTheConnectionWindowsAsksFirst()
+    {
+        NetworkAdapterDnsConfiguration ethernet = EthernetOnRouter(DesignatedResolverDiscoverySetting.OnWithoutFallback);
+        NetworkAdapterDnsConfiguration wifi = TestAdapters.Create(isOperational: true, new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: false, UsesBluetoothMedium: false), displayName: "Wi-Fi", ipv4DnsServers: [Router])
+            with { Ipv4InterfaceMetric = 40, Ipv4DefaultGateways = [Router], DesignatedResolverDiscovery = DesignatedResolverDiscoverySetting.OnWithoutFallback };
+        DnsObservation observation = new(
+            ObservationTime,
+            ObservationTrigger.WindowsNetworkStatusChanged,
+            new WindowsConnectivityState(WindowsConnectivityLevel.InternetAccess, ObservationTime),
+            [new ObservedNetworkAdapter(ethernet, AdapterPolicy.Assess(ethernet)), new ObservedNetworkAdapter(wifi, AdapterPolicy.Assess(wifi))],
+            DnsOverHttpsSystemPolicy.NotConfigured);
+        HomeSummary summary = HomeDescriber.Describe(observation, DnsProtectionEvaluator.Evaluate(observation, DnsProvider.BuiltIn), isOrganizationLikely: false);
+        HomeEvidenceRow first = summary.EvidenceRows[0];
+        HomeEvidenceRow second = summary.EvidenceRows[1];
+
+        Assert.Equal(LookupTransport.DnsOverHttps, summary.DescribeTransportFor(first, LookupTransport.DnsOverHttps));
+        Assert.Equal(LookupTransport.NotReported, summary.DescribeTransportFor(second, LookupTransport.DnsOverHttps));
     }
 
     [Theory]

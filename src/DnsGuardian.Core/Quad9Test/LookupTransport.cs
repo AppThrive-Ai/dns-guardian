@@ -30,9 +30,6 @@ public enum LookupTransport
 /// <summary>The words for how a lookup left this PC.</summary>
 public static class LookupTransportDescriber
 {
-    /// <summary>True when Windows reported how the lookup left.</summary>
-    public static bool IsReported(LookupTransport transport) => transport != LookupTransport.NotReported;
-
     /// <summary>True when Windows reported the lookup as unencrypted.</summary>
     public static bool IsUnencrypted(LookupTransport transport) => transport is LookupTransport.PlainUdp or LookupTransport.PlainTcp;
 

@@ -1590,6 +1590,12 @@ section holds.
       without DNS encryption, so a device on the way, usually your router, passed it
       on." That is: the state at the top is `DNS Not Secured` and the connection
       Windows prefers is not encrypted; never while a VPN or a rule is asked first.
+    - **Amendment (the approved DDR plan, 2026-12-21):** where Windows reports how the lookup
+      left this PC (`DnsQueryRaw`), the sentence ends with "It left this PC unencrypted." or
+      "It left this PC encrypted, over DNS over HTTPS." (or "... over DNS over TLS."), and the
+      device-on-the-way sentence above is said only when Windows reports nothing or
+      unencrypted. Only on the card of the connection Windows asks first, and never while a VPN
+      is asked first.
     - **After `Use Quad9`** the result card gains that sentence as its last, from a
       second lookup made after the change was kept. The lookup that decides whether
       a change is kept, and the rule, are untouched (part B2, the second way).

@@ -93,7 +93,7 @@ internal static class InterfaceDnsSettingsReader
     /// </summary>
     /// <returns>
     /// The setting, or null when this Windows has no DDR or could not report it. Null is
-    /// never read as "off": the helper writes nothing on an adapter that reports none.
+    /// never read as "off".
     /// </returns>
     internal static unsafe DesignatedResolverDiscoverySetting? TryReadDesignatedResolverDiscovery(Guid adapterId)
     {

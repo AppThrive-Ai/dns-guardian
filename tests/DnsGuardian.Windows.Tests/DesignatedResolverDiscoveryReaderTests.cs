@@ -8,9 +8,8 @@ namespace DnsGuardian.Windows.Tests;
 
 /// <summary>
 /// The unelevated reading of Windows' DDR setting (<c>GetInterfaceDnsSettings</c> with
-/// structure version 4). Source: the approved plan for DNG-110 piece 3, "reader tests built
-/// from real readings". The readings are of the PC the tests run on; the build numbers are
-/// Windows' own release builds.
+/// structure version 4). Source: the approved plan's "reader tests built from real readings".
+/// The readings are of the PC the tests run on; the build numbers are Windows' own release builds.
 /// </summary>
 public sealed class DesignatedResolverDiscoveryReaderTests(ITestOutputHelper testOutput)
 {
@@ -20,7 +19,6 @@ public sealed class DesignatedResolverDiscoveryReaderTests(ITestOutputHelper tes
         // Core cannot see Windows' constants, so the values it holds are compared here.
         Assert.Equal(PInvoke.DNS_DDR_ADAPTER_ENABLE, DesignatedResolverDiscoverySetting.EnabledFlag);
         Assert.Equal(PInvoke.DNS_DDR_ADAPTER_ENABLE_UDP_FALLBACK, DesignatedResolverDiscoverySetting.AllowsFallbackToPlaintextFlag);
-        Assert.Equal(PInvoke.DNS_DDR_ADAPTER_MAKE_DDR_NON_BLOCKING, DesignatedResolverDiscoverySetting.NonBlockingFlag);
     }
 
     [Theory]
@@ -36,7 +34,7 @@ public sealed class DesignatedResolverDiscoveryReaderTests(ITestOutputHelper tes
     }
 
     [Fact]
-    public void EveryAdapterOfThisPc_ReportsADdrSettingThisBuildCanPutBack_OrNoneOnAnOlderWindows()
+    public void EveryConnectedAdapterOfThisPc_ReportsADdrSetting_OrNoneOnAnOlderWindows()
     {
         IReadOnlyList<NetworkAdapterDnsConfiguration> adapters = NetworkAdapterDnsReader.ReadAllAdapters();
 
@@ -51,11 +49,7 @@ public sealed class DesignatedResolverDiscoveryReaderTests(ITestOutputHelper tes
             return;
         }
 
-        // A connected adapter always answers on a Windows that has DDR, and no value
-        // Windows reports on it is one DNS Guardian would refuse to restore.
+        // A connected adapter always answers on a Windows that has DDR.
         Assert.All(adapters.Where(adapter => adapter.IsOperational), adapter => Assert.NotNull(adapter.DesignatedResolverDiscovery));
-        Assert.All(
-            adapters.Where(adapter => adapter.DesignatedResolverDiscovery is not null),
-            adapter => Assert.False(adapter.DesignatedResolverDiscovery!.HasUnrecognizedFlags));
     }
 }

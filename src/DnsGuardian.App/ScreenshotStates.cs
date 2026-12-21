@@ -71,7 +71,7 @@ internal static class ScreenshotStates
             "PartlySecured" => With(observation, connection, Servers(connection, [cloudflare], DnsServerSource.ManuallyConfigured, new DnsOverHttpsServerSetting(cloudflare, CloudflareTemplate, false, AllowsFallbackToPlaintext: true))),
             "NotSecured" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork)),
 
-            // Windows defaults with DDR on, as "Use Windows Defaults" leaves a connection.
+            // A connection on Windows defaults whose DDR setting is on, no fallback.
             "NotSecuredDdrOn" => With(observation, connection, Servers(connection, [router], DnsServerSource.AutomaticFromNetwork) with
             {
                 DesignatedResolverDiscovery = DesignatedResolverDiscoverySetting.OnWithoutFallback,

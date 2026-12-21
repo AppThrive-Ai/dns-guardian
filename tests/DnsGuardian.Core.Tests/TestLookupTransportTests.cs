@@ -5,7 +5,7 @@ namespace DnsGuardian.Core.Tests;
 
 /// <summary>
 /// How Windows reports that the test lookup left this PC, said on "Checked with Quad9"
-/// and on Technical details (DNG-117, approved answer "Report only"). The rules these
+/// and on Technical details (the approved plan: report only). The rules these
 /// tests protect: a sentence is said only when Windows reported a transport; it says what
 /// Windows reported and no more; and nothing decides a state from it.
 /// </summary>
@@ -72,6 +72,17 @@ public sealed class TestLookupTransportTests
         Assert.Equal(
             "Quad9 answered, and received the lookup over DNS over HTTPS. It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.",
             report.Sentence);
+    }
+
+    [Fact]
+    public async Task WhenAVpnIsAskedFirst_NoTransportIsSaid_BecauseTheLookupLeftThroughTheTunnelNotTheConnection()
+    {
+        FakeLookup lookup = new(Answered("doh", LookupTransport.PlainUdp));
+
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: "WireGuard", TimeLimit);
+
+        Assert.Equal(LookupTransport.NotReported, report.Transport);
+        Assert.DoesNotContain("left this PC", report.Sentence, StringComparison.Ordinal);
     }
 
     [Fact]

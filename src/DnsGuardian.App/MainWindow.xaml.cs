@@ -2364,7 +2364,7 @@ public sealed partial class MainWindow : Window
             }
 
             groupOfCardBefore = evidenceRow.Group;
-            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, stripForConnectionLines, evidenceRow, FindQuad9TestReportForWhatIsObserved(out _)?.Transport ?? DnsGuardian.Core.Quad9Test.LookupTransport.NotReported));
+            ConnectionCardsPanel.Children.Add(CreateConnectionCard(homeSummary, stripForConnectionLines, evidenceRow, homeSummary.DescribeTransportFor(evidenceRow, FindQuad9TestReportForWhatIsObserved(out _)?.Transport ?? DnsGuardian.Core.Quad9Test.LookupTransport.NotReported)));
         }
 
         // Rules for particular names that lead to no VPN: listed here, and nowhere else.
@@ -4266,7 +4266,9 @@ public sealed partial class MainWindow : Window
             Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
             TextWrapping = TextWrapping.Wrap,
         };
-        AutomationProperties.SetName(connectionNameText, evidenceRow.SpokenSentence);
+        AutomationProperties.SetName(connectionNameText, evidenceRow.DescribeSpokenSentence(testLookupTransport));
+        // Kept so that the sentence can be said again when the test lookup's result arrives.
+        connectionNameText.Tag = evidenceRow;
         FrameworkElement connectionTitle = connectionNameText;
         if (evidenceRow.LookupsTag.Length > 0)
         {
@@ -5832,7 +5834,15 @@ public sealed partial class MainWindow : Window
         foreach (TextBlock text in textBlocks.Where(candidate => candidate.Tag is HomeEvidenceRow))
         {
             HomeEvidenceRow row = (HomeEvidenceRow)text.Tag;
-            string? statement = row.DescribeFacts(transport).FirstOrDefault(fact => fact.Label == DesignatedResolverDiscoveryDescriber.DetailsLabel)?.Value;
+            DnsGuardian.Core.Quad9Test.LookupTransport transportForCard = homeSummaryShown?.DescribeTransportFor(row, transport) ?? DnsGuardian.Core.Quad9Test.LookupTransport.NotReported;
+            if (text.Text == row.ConnectionName)
+            {
+                // The card's title carries the whole card as one sentence for a screen reader.
+                AutomationProperties.SetName(text, row.DescribeSpokenSentence(transportForCard));
+                continue;
+            }
+
+            string? statement = row.DescribeFacts(transportForCard).FirstOrDefault(fact => fact.Label == DesignatedResolverDiscoveryDescriber.DetailsLabel)?.Value;
             if (statement is not null)
             {
                 text.Text = statement;

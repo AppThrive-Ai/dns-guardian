@@ -131,6 +131,10 @@ public static partial class Quad9ProtocolTest
 
         DnsTestLookupResult reply = await testLookup.LookUpQuad9TestTextAsync(timeLimit).ConfigureAwait(false);
         Quad9TestOutcome outcome = InterpretReply(reply);
+
+        // With a VPN asked first the lookup went into its tunnel, so how it left this PC
+        // says nothing about the stretch to the provider: Windows' report is left out.
+        LookupTransport transport = nameOfVpnAskedFirst is null ? reply.Transport : LookupTransport.NotReported;
         if (outcome != Quad9TestOutcome.AnotherServiceAnswered || !isFirstStopOnTheLocalNetwork)
         {
             string sentence = DescribeOutcome(outcome, nameOfVpnAskedFirst, doesTheVpnAskedFirstAlwaysEncrypt, deviceOfVpnAskedFirst);
@@ -145,8 +149,8 @@ public static partial class Quad9ProtocolTest
             // Windows' own report of how the lookup left says it directly; the sentence
             // above stays for a Windows that reports nothing, and for a lookup Windows
             // reports as unencrypted, which it already says in more words.
-            string? howItLeft = outcome == Quad9TestOutcome.NoResult ? null : LookupTransportDescriber.DescribeOnCheckedWithQuad9(reply.Transport);
-            bool saysItLeftEncrypted = howItLeft is not null && !LookupTransportDescriber.IsUnencrypted(reply.Transport);
+            string? howItLeft = outcome == Quad9TestOutcome.NoResult ? null : LookupTransportDescriber.DescribeOnCheckedWithQuad9(transport);
+            bool saysItLeftEncrypted = howItLeft is not null && !LookupTransportDescriber.IsUnencrypted(transport);
             if (didQuad9ReceiveItEncrypted && doesWindowsHoldNoEncryptionForTheConnectionAskedFirst && !saysItLeftEncrypted)
             {
                 sentence = $"{sentence} {EncryptedOnTheWaySentence}";
@@ -156,7 +160,7 @@ public static partial class Quad9ProtocolTest
                 sentence = $"{sentence} {howItLeft}";
             }
 
-            return new Quad9TestReport(outcome, sentence, Captions) { Transport = outcome == Quad9TestOutcome.NoResult ? LookupTransport.NotReported : reply.Transport };
+            return new Quad9TestReport(outcome, sentence, Captions) { Transport = outcome == Quad9TestOutcome.NoResult ? LookupTransport.NotReported : transport };
         }
 
         // Quad9 did not answer, and the first stop is local: the DNS service behind it
@@ -173,10 +177,10 @@ public static partial class Quad9ProtocolTest
             // not to. No answer is ordinary and is not shown as a fault.
             return new Quad9TestReport(
                 outcome,
-                AppendHowItLeft("Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.", reply.Transport),
+                AppendHowItLeft("Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.", transport),
                 Captions)
             {
-                Transport = reply.Transport,
+                Transport = transport,
             };
         }
 
@@ -192,10 +196,10 @@ public static partial class Quad9ProtocolTest
                 providerName is null
                     ? $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name}."
                     : $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name} ({providerName}).",
-                reply.Transport),
+                transport),
             Captions)
         {
-            Transport = reply.Transport,
+            Transport = transport,
             NameTheDnsServiceGivesItself = name,
             ProviderOfThatName = providerName,
         };
