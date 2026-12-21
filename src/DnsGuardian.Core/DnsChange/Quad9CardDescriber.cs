@@ -46,6 +46,16 @@ public static class Quad9CardDescriber
     /// </summary>
     public const string SentenceWhenInUse = "Encryption required. Quad9 states that it does not keep a record of your IP address.";
 
+    /// <summary>
+    /// The card's description while Quad9 is set for every Wi-Fi network on this PC, which is
+    /// how an earlier build set it. Windows keeps it until the person changes it; the card
+    /// offers to move it to the network in use.
+    /// </summary>
+    public const string SentenceWhenHeldForEveryWifiNetwork = "Quad9 is set for every Wi-Fi network on this PC. Use Quad9 moves it to the Wi-Fi network you are connected to, with malware blocking on, and other Wi-Fi networks go back to their own DNS.";
+
+    /// <summary>The addition to <see cref="SentenceWhenInUse"/> while Quad9 is set for the Wi-Fi network in use only.</summary>
+    public const string SentenceAddedWhenSetForTheConnectedWifiNetworkOnly = " On Wi-Fi it applies to the network you are connected to; other Wi-Fi networks use their own DNS.";
+
     private const string SentenceWhenBlockingIsOn = "Quad9 states that it blocks websites known to spread malware or steal passwords. Turn it off only when it blocks a website you are sure is safe.";
 
     private const string SentenceWhenBlockingIsOff = "Off. Quad9 no longer blocks websites known to spread malware or steal passwords.";
@@ -57,15 +67,27 @@ public static class Quad9CardDescriber
     /// servers typed in Windows in another way are "set in Windows", and the card
     /// keeps offering <c>Use Quad9</c> for them.
     /// </param>
-    public static Quad9Card Describe(DnsSettingKind settingInUse)
+    /// <param name="wifiScope">For whom the servers on the active Wi-Fi connections were set.</param>
+    public static Quad9Card Describe(DnsSettingKind settingInUse, WifiSettingScope wifiScope = WifiSettingScope.NotSet)
     {
+        bool isQuad9InUse = settingInUse is DnsSettingKind.Quad9 or DnsSettingKind.Quad9WithoutMalwareBlocking;
+        if (isQuad9InUse && wifiScope == WifiSettingScope.EveryNetwork)
+        {
+            // Not shown as in use: Use Quad9 is offered, and is the one approved change that moves it.
+            return new Quad9Card(SentenceWhenHeldForEveryWifiNetwork, MalwareBlocking: null);
+        }
+
+        string sentenceWhenInUse = isQuad9InUse && wifiScope == WifiSettingScope.ConnectedNetworkOnly
+            ? SentenceWhenInUse + SentenceAddedWhenSetForTheConnectedWifiNetworkOnly
+            : SentenceWhenInUse;
+
         return settingInUse switch
         {
             DnsSettingKind.Quad9 => new Quad9Card(
-                SentenceWhenInUse,
+                sentenceWhenInUse,
                 new MalwareBlockingSetting(IsOn: true, "On", SentenceWhenBlockingIsOn, $"{MalwareBlockingTitle}, On")),
             DnsSettingKind.Quad9WithoutMalwareBlocking => new Quad9Card(
-                SentenceWhenInUse,
+                sentenceWhenInUse,
                 new MalwareBlockingSetting(IsOn: false, "Off", SentenceWhenBlockingIsOff, $"{MalwareBlockingTitle}, Off")),
             _ => new Quad9Card(SentenceWhenOffered, MalwareBlocking: null),
         };
