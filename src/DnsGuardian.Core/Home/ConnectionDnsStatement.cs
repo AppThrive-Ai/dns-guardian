@@ -17,8 +17,8 @@ public static class ConnectionDnsStatement
     /// <summary>The sentence a sign-in network needs after a setting that encrypts and never falls back, where the setting covers every Wi-Fi network or is not Wi-Fi's.</summary>
     public const string SignInPageMayNotOpen = "On Wi-Fi that asks you to sign in, the sign-in page may then not open. Use Windows Defaults lets you sign in.";
 
-    /// <summary>The same for a Wi-Fi connection set for its network only: other networks keep their own DNS.</summary>
-    public const string SignInPageOfOtherNetworksStillOpens = "This is set for this Wi-Fi network only: other Wi-Fi networks use their own DNS, so their sign-in pages still open. If this network asks you to sign in and its page will not open, Use Windows Defaults lets you sign in.";
+    /// <summary>The same for a Wi-Fi connection set for its network only: other networks keep their own DNS, unless the person set encrypted DNS on them too.</summary>
+    public const string SignInPageOfOtherNetworksStillOpens = "This is set for this Wi-Fi network only: other Wi-Fi networks use their own DNS, so their sign-in pages still open unless you set encrypted DNS on them too. If this network asks you to sign in and its page will not open, Use Windows Defaults lets you sign in.";
 
     /// <summary>What Windows does with a connection set to Quad9 with encryption required.</summary>
     public const string Quad9OnLookupsFailRatherThanFallBack = "Windows sends this connection's lookups to Quad9, encrypted. If Quad9 cannot be reached, lookups fail rather than go out unencrypted.";

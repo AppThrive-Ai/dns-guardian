@@ -47,6 +47,10 @@ internal static class TeachingTestData
     /// <summary>Wi-Fi, with Quad9 set by hand and encryption required, for every Wi-Fi network.</summary>
     internal static NetworkAdapterDnsConfiguration WifiWithQuad9ForEveryNetwork { get; } = WifiWithQuad9(ManualSettingScope.AllNetworks);
 
+    /// <summary>Wi-Fi with Quad9 for every network over IPv4 and for this network only over IPv6; every network wins, as in the DNS options card.</summary>
+    internal static NetworkAdapterDnsConfiguration WifiWithQuad9ForEveryNetworkOverIpv4AndThisOneOverIpv6 { get; } =
+        WifiWithQuad9(ManualSettingScope.AllNetworks) with { Ipv6ManualSettingScope = ManualSettingScope.ConnectedNetworkOnly };
+
     /// <summary>Wired, with Quad9 set by hand and plain DNS allowed as a fallback.</summary>
     internal static NetworkAdapterDnsConfiguration EthernetWithQuad9AndFallback { get; } = WithProvider("Ethernet 2", Quad9Address, "https://dns.quad9.net/dns-query", allowsFallback: true);
 

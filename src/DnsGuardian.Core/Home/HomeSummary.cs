@@ -1630,7 +1630,7 @@ public static class HomeDescriber
     /// <summary>
     /// True for a Wi-Fi connection whose servers were set by hand for the connected network
     /// only, as <c>Use Quad9</c> does since decision 177. Other Wi-Fi networks then keep their
-    /// own DNS, so their sign-in pages are not affected.
+    /// own DNS, unless encrypted DNS was set on them too.
     /// </summary>
     private static bool IsSetForTheConnectedWifiNetworkOnly(ObservedNetworkAdapter adapter)
     {
