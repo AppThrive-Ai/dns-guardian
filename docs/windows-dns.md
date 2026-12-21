@@ -141,8 +141,8 @@ Known limitations:
   setting together with a digest of the network that was connected when it was taken (never
   its name). `Restore previous settings` writes the entry only while that network is
   connected, and only then writes both of its parts. On another network it writes nothing for
-  that adapter, keeps the entry, and the app says to connect to the network where Quad9 was
-  set (`RestoreWaitsForTheOtherNetwork`); wired adapters are put back as usual. The saved
+  that adapter, keeps the entry, and the app says the saved setting belongs to a different
+  Wi-Fi network and to connect to that network (`RestoreWaitsForTheOtherNetwork`); wired adapters are put back as usual. The saved
   entry is the one from the most recent change: a change on a second network replaces it.
   When Windows names no network, an entry saved without a digest is restored as before, and
   one with a digest waits. The automatic rollback inside a change does not check, because it
