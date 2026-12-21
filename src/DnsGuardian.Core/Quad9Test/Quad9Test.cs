@@ -133,8 +133,11 @@ public static partial class Quad9ProtocolTest
         Quad9TestOutcome outcome = InterpretReply(reply);
 
         // With a VPN asked first the lookup went into its tunnel, so how it left this PC
-        // says nothing about the stretch to the provider: Windows' report is left out.
-        LookupTransport transport = nameOfVpnAskedFirst is null ? reply.Transport : LookupTransport.NotReported;
+        // says nothing about the stretch to the provider: Windows' report is left out, and
+        // the Test lookup card says the lookup went into the tunnel.
+        LookupTransport transport = nameOfVpnAskedFirst is null || reply.Transport == LookupTransport.NotReported
+            ? reply.Transport
+            : LookupTransport.IntoVpnTunnel;
         if (outcome != Quad9TestOutcome.AnotherServiceAnswered || !isFirstStopOnTheLocalNetwork)
         {
             string sentence = DescribeOutcome(outcome, nameOfVpnAskedFirst, doesTheVpnAskedFirstAlwaysEncrypt, deviceOfVpnAskedFirst);

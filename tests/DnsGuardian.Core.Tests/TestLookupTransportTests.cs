@@ -81,8 +81,12 @@ public sealed class TestLookupTransportTests
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: "WireGuard", TimeLimit);
 
-        Assert.Equal(LookupTransport.NotReported, report.Transport);
+        Assert.Equal(LookupTransport.IntoVpnTunnel, report.Transport);
         Assert.DoesNotContain("left this PC", report.Sentence, StringComparison.Ordinal);
+        Assert.Equal(
+            "The lookup went into a VPN's tunnel. How it travelled from there is not known.",
+            LookupTransportDescriber.DescribeOnTechnicalDetails(report.Transport, hasTestLookupBeenMade: true));
+        Assert.Null(LookupTransportDescriber.DescribeOnCheckedWithQuad9(report.Transport));
     }
 
     [Fact]

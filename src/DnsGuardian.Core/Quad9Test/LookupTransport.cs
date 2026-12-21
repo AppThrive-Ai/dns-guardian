@@ -25,6 +25,13 @@ public enum LookupTransport
 
     /// <summary>Encrypted, over DNS over TLS.</summary>
     DnsOverTls = 4,
+
+    /// <summary>
+    /// Windows reported how the lookup left, but a VPN was asked first, so it went into the
+    /// VPN's tunnel. DNS Guardian never sets this from Windows' own value, and says nothing
+    /// about how the lookup left this PC or travelled on from the tunnel.
+    /// </summary>
+    IntoVpnTunnel = 5,
 }
 
 /// <summary>The words for how a lookup left this PC.</summary>
@@ -52,6 +59,7 @@ public static class LookupTransportDescriber
         LookupTransport.PlainTcp => "Unencrypted (TCP), as Windows reported it.",
         LookupTransport.DnsOverHttps => "Encrypted (DNS over HTTPS), as Windows reported it.",
         LookupTransport.DnsOverTls => "Encrypted (DNS over TLS), as Windows reported it.",
+        LookupTransport.IntoVpnTunnel => "The lookup went into a VPN's tunnel. How it travelled from there is not known.",
         _ => hasTestLookupBeenMade
             ? "Not reported by Windows for this lookup."
             : "No test lookup has been made yet.",
