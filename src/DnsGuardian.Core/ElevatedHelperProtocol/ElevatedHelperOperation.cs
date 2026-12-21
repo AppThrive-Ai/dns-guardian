@@ -33,9 +33,7 @@ public enum ElevatedHelperOperation
 
     /// <summary>
     /// Sets the active Wi-Fi and Ethernet adapters to take their DNS servers from the
-    /// network, and, where Windows has DDR, switches DDR on for them with Windows' default of
-    /// no fallback to unencrypted DNS. The request carries no DDR value: the operation fixes
-    /// it. The helper captures the previous settings first, then waits for
+    /// network. The helper captures the previous settings first, then waits for
     /// <see cref="KeepAppliedChange"/> or <see cref="RollBackAppliedChange"/>.
     /// </summary>
     UseAutomaticDns = 3,

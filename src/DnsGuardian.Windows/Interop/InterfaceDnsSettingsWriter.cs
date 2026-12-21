@@ -167,26 +167,6 @@ internal static class InterfaceDnsSettingsWriter
         }
     }
 
-    /// <summary>
-    /// Writes the adapter's DDR setting and nothing else: only the DDR flag is set in the
-    /// structure, so servers, DNS-over-HTTPS properties and every other setting are left as
-    /// they are.
-    /// </summary>
-    /// <returns>Zero on success, otherwise the Windows error code.</returns>
-    internal static unsafe uint WriteDesignatedResolverDiscovery(Guid adapterId, DesignatedResolverDiscoverySetting setting)
-    {
-        DNS_INTERFACE_SETTINGS4 nativeSettings = new()
-        {
-            Version = PInvoke.DNS_INTERFACE_SETTINGS_VERSION4,
-            Flags = PInvoke.DNS_SETTING_ENCRYPTED_DNS_ADAPTER_FLAGS,
-            EncryptedDnsAdapterFlags = setting.Flags,
-        };
-
-        // The API is declared against the version 1 structure; the Version field tells
-        // Windows how large the caller's structure really is.
-        return (uint)PInvoke.SetInterfaceDnsSettings(adapterId, (DNS_INTERFACE_SETTINGS*)&nativeSettings);
-    }
-
     /// <summary>Converts a setting into the native DNS-over-HTTPS flags.</summary>
     internal static ulong ComposeDnsOverHttpsFlags(DnsOverHttpsServerSetting setting)
     {

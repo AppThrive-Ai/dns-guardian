@@ -20,6 +20,12 @@ public sealed record DnsTestLookupResult(DnsTestLookupOutcome Outcome, IReadOnly
 {
     /// <summary>The result when nothing can be said.</summary>
     public static DnsTestLookupResult NoReply { get; } = new(DnsTestLookupOutcome.NoReply, []);
+
+    /// <summary>
+    /// How Windows reports that the lookup left this PC. <see cref="LookupTransport.NotReported"/>
+    /// unless the lookup was made with Windows' function that reports it.
+    /// </summary>
+    public LookupTransport Transport { get; init; }
 }
 
 /// <summary>

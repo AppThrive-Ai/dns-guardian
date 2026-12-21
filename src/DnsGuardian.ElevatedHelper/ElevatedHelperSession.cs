@@ -233,7 +233,7 @@ internal static class ElevatedHelperSession
                     : dnsChanger.Apply(AdapterDnsSettings.ForProfile(approvedProfile));
 
             case ElevatedHelperOperation.UseAutomaticDns:
-                return dnsChanger.Apply(AdapterDnsSettings.AutomaticWithDesignatedResolverDiscovery);
+                return dnsChanger.Apply(AdapterDnsSettings.Automatic);
 
             case ElevatedHelperOperation.RestorePreviousDnsSettings:
                 return dnsChanger.RestorePrevious();

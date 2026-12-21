@@ -36,8 +36,7 @@ public static class WindowsAdapterDnsSettingsAccess
         AdapterDnsSettings adapterSettings = new(
             ipv4Settings.ManuallyConfiguredDnsServers,
             ipv6Settings.ManuallyConfiguredDnsServers,
-            dnsOverHttpsServerSettings,
-            InterfaceDnsSettingsReader.TryReadDesignatedResolverDiscovery(adapterId));
+            dnsOverHttpsServerSettings);
     }
 
     /// <summary>
@@ -107,22 +106,6 @@ public static class WindowsAdapterDnsSettingsAccess
         if (ipv6Result != 0)
         {
             return $"Windows accepted the {scope}IPv4 DNS settings and refused the {scope}IPv6 DNS settings (error {ipv6Result}).";
-        }
-
-        if (settings.DesignatedResolverDiscovery is not null)
-        {
-            // A Windows without DDR is never written to: the setting is then absent from
-            // what the helper read, and the helper carries absence over to the target.
-            if (!DesignatedResolverDiscoveryAvailability.IsAvailableOnThisWindows)
-            {
-                return "This version of Windows has no DDR setting to write.";
-            }
-
-            uint discoveryResult = InterfaceDnsSettingsWriter.WriteDesignatedResolverDiscovery(adapterId, settings.DesignatedResolverDiscovery);
-            if (discoveryResult != 0)
-            {
-                return $"Windows accepted the DNS servers and refused the DDR setting (error {discoveryResult}).";
-            }
         }
 
         return null;

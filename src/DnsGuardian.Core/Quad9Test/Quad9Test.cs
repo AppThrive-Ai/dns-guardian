@@ -42,6 +42,12 @@ public sealed record Quad9TestReport(Quad9TestOutcome Outcome, string Sentence, 
 
     /// <summary>The provider that publishes that host name, when it is on the list, or null.</summary>
     public string? ProviderOfThatName { get; init; }
+
+    /// <summary>
+    /// How Windows reported that this one lookup left this PC, or
+    /// <see cref="LookupTransport.NotReported"/>. It informs and never decides a state.
+    /// </summary>
+    public LookupTransport Transport { get; init; }
 }
 
 /// <summary>
@@ -136,12 +142,21 @@ public static partial class Quad9ProtocolTest
             bool didQuad9ReceiveItEncrypted = outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
                 or Quad9TestOutcome.AnsweredOverDnsOverTls
                 or Quad9TestOutcome.AnsweredOverDnsCrypt;
-            if (didQuad9ReceiveItEncrypted && doesWindowsHoldNoEncryptionForTheConnectionAskedFirst)
+            // Windows' own report of how the lookup left says it directly; the sentence
+            // above stays for a Windows that reports nothing, and for a lookup Windows
+            // reports as unencrypted, which it already says in more words.
+            string? howItLeft = outcome == Quad9TestOutcome.NoResult ? null : LookupTransportDescriber.DescribeOnCheckedWithQuad9(reply.Transport);
+            bool saysItLeftEncrypted = howItLeft is not null && !LookupTransportDescriber.IsUnencrypted(reply.Transport);
+            if (didQuad9ReceiveItEncrypted && doesWindowsHoldNoEncryptionForTheConnectionAskedFirst && !saysItLeftEncrypted)
             {
                 sentence = $"{sentence} {EncryptedOnTheWaySentence}";
             }
+            else if (howItLeft is not null)
+            {
+                sentence = $"{sentence} {howItLeft}";
+            }
 
-            return new Quad9TestReport(outcome, sentence, Captions);
+            return new Quad9TestReport(outcome, sentence, Captions) { Transport = outcome == Quad9TestOutcome.NoResult ? LookupTransport.NotReported : reply.Transport };
         }
 
         // Quad9 did not answer, and the first stop is local: the DNS service behind it
@@ -158,8 +173,11 @@ public static partial class Quad9ProtocolTest
             // not to. No answer is ordinary and is not shown as a fault.
             return new Quad9TestReport(
                 outcome,
-                "Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.",
-                Captions);
+                AppendHowItLeft("Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.", reply.Transport),
+                Captions)
+            {
+                Transport = reply.Transport,
+            };
         }
 
         IReadOnlyList<Evaluation.DnsProvider> providers = recognizedProviders ?? Evaluation.DnsProvider.BuiltIn;
@@ -170,14 +188,23 @@ public static partial class Quad9ProtocolTest
         // the standard itself requires verification before a client relies on it.
         return new Quad9TestReport(
             outcome,
-            providerName is null
-                ? $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name}."
-                : $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name} ({providerName}).",
+            AppendHowItLeft(
+                providerName is null
+                    ? $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name}."
+                    : $"Quad9 did not answer this lookup. The DNS service behind your router names itself {name} ({providerName}).",
+                reply.Transport),
             Captions)
         {
+            Transport = reply.Transport,
             NameTheDnsServiceGivesItself = name,
             ProviderOfThatName = providerName,
         };
+    }
+
+    private static string AppendHowItLeft(string sentence, LookupTransport transport)
+    {
+        string? howItLeft = LookupTransportDescriber.DescribeOnCheckedWithQuad9(transport);
+        return howItLeft is null ? sentence : $"{sentence} {howItLeft}";
     }
 
     /// <summary>Reads the reply to the lookup of Quad9's test name.</summary>

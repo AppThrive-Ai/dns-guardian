@@ -188,6 +188,34 @@ public sealed record HomeEvidenceRow(
     /// <summary>The connection's facts for its card on Details, in the order they are read.</summary>
     public IReadOnlyList<HomeConnectionFact> Facts { get; init; } = [];
 
+    /// <summary>
+    /// Windows' DDR setting for the connection, when it is on and a server of the
+    /// connection has no encryption setting of its own (DDR does not touch the others);
+    /// otherwise null. A setting, never a result.
+    /// </summary>
+    public DesignatedResolverDiscoverySetting? DiscoveryOnForUnencryptedServers { get; init; }
+
+    /// <summary>
+    /// The facts for the card on Details, with the line "Encrypted DNS discovery" after
+    /// "Encryption" where it applies. It is made here, not once with the other facts,
+    /// because its words depend on how Windows reported that the last test lookup left
+    /// this PC, which is known only after the test.
+    /// </summary>
+    /// <param name="testLookupTransport">How Windows reported that the last test lookup left this PC.</param>
+    public IReadOnlyList<HomeConnectionFact> DescribeFacts(LookupTransport testLookupTransport = LookupTransport.NotReported)
+    {
+        string? statement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(DiscoveryOnForUnencryptedServers, hasUnencryptedServer: true, testLookupTransport);
+        if (statement is null)
+        {
+            return Facts;
+        }
+
+        List<HomeConnectionFact> facts = [.. Facts];
+        int afterEncryption = facts.FindIndex(fact => fact.Label == "Encryption") + 1;
+        facts.Insert(afterEncryption > 0 ? afterEncryption : facts.Count, new HomeConnectionFact(DesignatedResolverDiscoveryDescriber.DetailsLabel, statement));
+        return facts;
+    }
+
     /// <summary>The adapter's description as Windows gives it, such as "Intel(R) Ethernet Controller I226-V". Empty when Windows gives none.</summary>
     public string AdapterDescription { get; init; } = string.Empty;
 
@@ -1596,18 +1624,11 @@ public static class HomeDescriber
         facts.AddRange(gatewayFacts);
         facts.Add(new HomeConnectionFact("Encryption", row.SettingWithoutConnectionName.TrimEnd('.')));
 
-        // Windows' own DDR setting, said only where it applies: the connection has a server
+        // Windows' own DDR setting is said only where it applies: the connection has a server
         // with no encryption setting of its own. It states a setting, never a result.
         bool hasUnencryptedServer = adapter.GetDnsServers(AddressFamily.InterNetwork).Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
             .Any(server => !server.IsWindowsPlaceholderAddress
                 && server.EncryptionConfiguration == DnsServerEncryptionConfiguration.NotConfigured);
-        string? discoveryStatement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(
-            adapter.Configuration.DesignatedResolverDiscovery,
-            hasUnencryptedServer);
-        if (discoveryStatement is not null)
-        {
-            facts.Add(new HomeConnectionFact(DesignatedResolverDiscoveryDescriber.DetailsLabel, discoveryStatement));
-        }
 
         // A screen reader hears the servers split the same way: the sentence's last
         // part, every address in one list, gives way to the rows' own words.
@@ -1626,6 +1647,7 @@ public static class HomeDescriber
         return rowWithAccess with
         {
             Facts = facts,
+            DiscoveryOnForUnencryptedServers = hasUnencryptedServer && adapter.Configuration.DesignatedResolverDiscovery is { IsOn: true } discovery ? discovery : null,
             FirstStop = isVpnOrVirtualNetwork ? HomeFirstStopKind.None : DescribeFirstStop(adapter),
             Ipv4DefaultGateways = adapter.Configuration.Ipv4DefaultGateways.Select(gateway => gateway.ToString()).ToList(),
             Ipv6DefaultGateways = adapter.Configuration.Ipv6DefaultGateways.Select(gateway => gateway.ToString()).ToList(),

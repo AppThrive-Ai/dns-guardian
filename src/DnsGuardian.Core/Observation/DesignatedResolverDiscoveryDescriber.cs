@@ -1,4 +1,5 @@
 using DnsGuardian.Core.DnsConfiguration;
+using DnsGuardian.Core.Quad9Test;
 
 namespace DnsGuardian.Core.Observation;
 
@@ -8,8 +9,9 @@ namespace DnsGuardian.Core.Observation;
 /// </summary>
 /// <remarks>
 /// The words describe a setting. Windows documents no reading that says whether discovery
-/// worked or whether a lookup was encrypted, so nothing here may read as a result, and the
-/// state of a connection never depends on this setting (PRD section 6A).
+/// worked, so nothing here may read as a result; the one thing Windows does report is how
+/// a lookup DNS Guardian already makes left this PC, and that is said as exactly that.
+/// The state of a connection never depends on this setting or on that report (PRD section 6A).
 /// </remarks>
 public static class DesignatedResolverDiscoveryDescriber
 {
@@ -22,6 +24,13 @@ public static class DesignatedResolverDiscoveryDescriber
     private const string WhatWindowsDoes =
         "Windows is set to ask this network's DNS server for an encrypted service, and to use it only when that service proves it belongs to the server.";
 
+    // Measured on Windows 11 build 26300 (DNG-114): with no fallback, 0 of 4 lookups
+    // resolved at a DNS server that offers no encrypted service, where all 4 resolved with DDR off.
+    private const string WhatHappensWithoutFallback =
+        "Where the server offers no encrypted service, lookups fail.";
+
+    private const string StillNotSecured = "DNS Guardian still counts this connection as not secured.";
+
     private const string WhatDnsGuardianCannotConfirm =
         "DNS Guardian cannot see whether this worked or whether any lookup was encrypted, so it still counts this connection as not secured.";
 
@@ -32,7 +41,15 @@ public static class DesignatedResolverDiscoveryDescriber
     /// </summary>
     /// <param name="setting">The connection's DDR setting, or null when Windows reports none.</param>
     /// <param name="hasUnencryptedServer">True when at least one of the connection's DNS servers has no encryption setting.</param>
-    public static string? DescribeForDetails(DesignatedResolverDiscoverySetting? setting, bool hasUnencryptedServer)
+    /// <param name="testLookupTransport">
+    /// How Windows reported that the last test lookup left this PC. When it reported
+    /// anything, the statement says so and drops the words that DNS Guardian cannot see
+    /// how a lookup left; those words stay only where Windows reports nothing.
+    /// </param>
+    public static string? DescribeForDetails(
+        DesignatedResolverDiscoverySetting? setting,
+        bool hasUnencryptedServer,
+        LookupTransport testLookupTransport = LookupTransport.NotReported)
     {
         if (setting is not { IsOn: true } || !hasUnencryptedServer)
         {
@@ -41,26 +58,46 @@ public static class DesignatedResolverDiscoveryDescriber
 
         string fallbackSentence = setting.AllowsFallbackToPlaintext
             ? " Windows may also fall back to unencrypted DNS when that service does not answer."
-            : string.Empty;
-        return $"{WhatWindowsDoes}{fallbackSentence} {WhatDnsGuardianCannotConfirm}";
+            : $" {WhatHappensWithoutFallback}";
+        string? testLookupSentence = LookupTransportDescriber.DescribeOnDiscoveryLine(testLookupTransport);
+        string ending = testLookupSentence is null
+            ? WhatDnsGuardianCannotConfirm
+            : $"{testLookupSentence} One lookup, not every lookup. {StillNotSecured}";
+        return $"{WhatWindowsDoes}{fallbackSentence} {ending}";
     }
 
     /// <summary>The value of the DDR row for one connection on Technical details.</summary>
-    public static string DescribeForTechnicalDetails(DesignatedResolverDiscoverySetting? setting)
+    /// <param name="setting">The connection's DDR setting, or null when Windows reports none.</param>
+    /// <param name="isComputerWideSettingOn">Windows' computer-wide DDR setting, or null when it could not be read.</param>
+    public static string DescribeForTechnicalDetails(DesignatedResolverDiscoverySetting? setting, bool? isComputerWideSettingOn = null)
     {
         if (setting is null)
         {
             return "Not reported by this version of Windows.";
         }
 
+        string computerWide = isComputerWideSettingOn switch
+        {
+            true => " Windows' computer-wide DDR setting is on.",
+            false => " Windows' computer-wide DDR setting is off.",
+            null => string.Empty,
+        };
+
         if (!setting.IsOn)
         {
-            return "Off.";
+            return $"Off.{computerWide}";
         }
 
         string fallback = setting.AllowsFallbackToPlaintext
             ? "fallback to unencrypted DNS allowed"
             : "no fallback to unencrypted DNS";
-        return $"On, {fallback}. This is Windows' setting. DNS Guardian cannot see whether discovery worked.";
+
+        // Measured on Windows 11 build 26300 (DNG-114): with the connection's setting on,
+        // no fallback and the computer-wide setting off, 0 of 4 lookups resolved. It was not
+        // measured with fallback allowed, so nothing is claimed there.
+        string whatThenHappens = isComputerWideSettingOn == false && !setting.AllowsFallbackToPlaintext
+            ? " With the computer-wide setting off, Windows sent no lookups in a measurement: 0 of 4 resolved."
+            : string.Empty;
+        return $"On, {fallback}.{computerWide}{whatThenHappens} This is Windows' setting. DNS Guardian cannot see whether discovery worked.";
     }
 }

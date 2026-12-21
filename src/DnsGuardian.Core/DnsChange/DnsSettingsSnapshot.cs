@@ -168,8 +168,7 @@ public static class DnsSettingsSnapshotSerializer
             adapter.SettingsBeforeChange.Ipv6Servers.Select(server => server.ToString()).ToList(),
             ToStoredDnsOverHttpsSettings(adapter.SettingsBeforeChange),
             adapter.CapturedAtUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-            Truncate(adapter.CapturedByAppVersion),
-            adapter.SettingsBeforeChange.DesignatedResolverDiscovery?.Flags);
+            Truncate(adapter.CapturedByAppVersion));
     }
 
     private static List<StoredDnsOverHttpsSetting> ToStoredDnsOverHttpsSettings(AdapterDnsSettings settings)
@@ -291,11 +290,7 @@ public static class DnsSettingsSnapshotSerializer
                 storedSetting.AllowsFallbackToPlaintext));
         }
 
-        DesignatedResolverDiscoverySetting? designatedResolverDiscovery = storedAdapter.DesignatedResolverDiscoveryFlags is { } storedFlags
-            ? new DesignatedResolverDiscoverySetting(storedFlags)
-            : null;
-
-        AdapterDnsSettings settings = new(ipv4Servers, ipv6Servers, dnsOverHttpsServerSettings, designatedResolverDiscovery);
+        AdapterDnsSettings settings = new(ipv4Servers, ipv6Servers, dnsOverHttpsServerSettings);
         if (settings.FindProblem() is not null)
         {
             return null;
@@ -365,8 +360,7 @@ internal sealed record StoredAdapterSnapshot(
     List<string> Ipv6Servers,
     List<StoredDnsOverHttpsSetting> DnsOverHttpsServerSettings,
     string CapturedAtUtc,
-    string CapturedByAppVersion,
-    uint? DesignatedResolverDiscoveryFlags = null);
+    string CapturedByAppVersion);
 
 /// <summary>The on-disk form of one DNS-over-HTTPS setting.</summary>
 internal sealed record StoredDnsOverHttpsSetting(

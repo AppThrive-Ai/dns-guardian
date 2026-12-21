@@ -836,6 +836,14 @@
                             <TextBlock x:Name="ConnectivityText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                         </toolkit:SettingsCard.Description>
                     </toolkit:SettingsCard>
+                    <toolkit:SettingsCard Header="Test lookup">
+                        <toolkit:SettingsCard.Description>
+                            <StackPanel Spacing="4">
+                                <TextBlock x:Name="TestLookupTransportText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                <TextBlock IsTextSelectionEnabled="True" TextWrapping="Wrap" Text="How Windows reported that the last test lookup for Quad9's test name left this PC. One lookup, not every lookup." />
+                            </StackPanel>
+                        </toolkit:SettingsCard.Description>
+                    </toolkit:SettingsCard>
                     <toolkit:SettingsCard Header="Active connection">
                         <toolkit:SettingsCard.Description>
                             <TextBlock x:Name="ActiveConnectionText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />

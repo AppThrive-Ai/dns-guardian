@@ -26,15 +26,10 @@ namespace DnsGuardian.Core.DnsChange;
 /// <param name="Ipv4Servers">The manually entered IPv4 DNS servers, in order. Empty means automatic.</param>
 /// <param name="Ipv6Servers">The manually entered IPv6 DNS servers, in order. Empty means automatic.</param>
 /// <param name="DnsOverHttpsServerSettings">The DNS-over-HTTPS setting of each server that has one.</param>
-/// <param name="DesignatedResolverDiscovery">
-/// The adapter's DDR setting. Null when Windows reports none, which is the case on a Windows
-/// version without DDR: nothing is then written or restored for it.
-/// </param>
 public sealed record AdapterDnsSettings(
     IReadOnlyList<IPAddress> Ipv4Servers,
     IReadOnlyList<IPAddress> Ipv6Servers,
-    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings,
-    DesignatedResolverDiscoverySetting? DesignatedResolverDiscovery = null)
+    IReadOnlyList<DnsOverHttpsServerSetting> DnsOverHttpsServerSettings)
 {
     /// <summary>The most servers accepted for one address family. Windows Settings offers two.</summary>
     public const int MaximumServersPerAddressFamily = 8;
@@ -44,14 +39,6 @@ public sealed record AdapterDnsSettings(
 
     /// <summary>The adapter takes its DNS servers from the network, for IPv4 and IPv6.</summary>
     public static AdapterDnsSettings Automatic { get; } = new([], [], []);
-
-    /// <summary>
-    /// The adapter takes its DNS servers from the network and Windows is set to discover an
-    /// encrypted service for them (DDR), with no fallback to unencrypted DNS. This is what
-    /// "Use Windows Defaults" sets. It is never combined with servers DNS Guardian chose.
-    /// </summary>
-    public static AdapterDnsSettings AutomaticWithDesignatedResolverDiscovery { get; } =
-        new([], [], [], DesignatedResolverDiscoverySetting.OnWithoutFallback);
 
     /// <summary>
     /// The settings that put a profile into effect: its servers, each reached through the
@@ -82,8 +69,7 @@ public sealed record AdapterDnsSettings(
 
     /// <summary>
     /// True when both describe the same configuration: the same servers in the same order,
-    /// the same DNS-over-HTTPS setting for each server, and the same DDR setting (both
-    /// without one counts as the same).
+    /// and the same DNS-over-HTTPS setting for each server.
     /// </summary>
     public bool HasSameSettingsAs(AdapterDnsSettings? other)
     {
@@ -98,8 +84,7 @@ public sealed record AdapterDnsSettings(
 
         return Ipv4Servers.SequenceEqual(other.Ipv4Servers)
             && Ipv6Servers.SequenceEqual(other.Ipv6Servers)
-            && HasSameDnsOverHttpsSettingsAs(other)
-            && Equals(DesignatedResolverDiscovery, other.DesignatedResolverDiscovery);
+            && HasSameDnsOverHttpsSettingsAs(other);
     }
 
     /// <summary>
@@ -133,11 +118,6 @@ public sealed record AdapterDnsSettings(
         if (serverProblem is not null)
         {
             return serverProblem;
-        }
-
-        if (DesignatedResolverDiscovery is { HasUnrecognizedFlags: true })
-        {
-            return "The DDR setting has a flag DNS Guardian does not know.";
         }
 
         HashSet<IPAddress> serversWithSetting = [];

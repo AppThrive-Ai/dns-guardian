@@ -65,6 +65,13 @@ public sealed record NetworkAdapterDnsConfiguration(
     public DesignatedResolverDiscoverySetting? DesignatedResolverDiscovery { get; init; }
 
     /// <summary>
+    /// Windows' computer-wide DDR setting (one for the whole PC, the same on every adapter),
+    /// or null when Windows reports none. Measured: with an adapter's DDR on and this off,
+    /// Windows sent no lookups at all.
+    /// </summary>
+    public bool? IsComputerWideDesignatedResolverDiscoveryOn { get; init; }
+
+    /// <summary>
     /// True when Windows reports that the adapter's device is run by WireGuard's own
     /// kernel driver, which carries nothing unencrypted. False for every other adapter,
     /// also one made by another driver of the same publisher, and when Windows reports
