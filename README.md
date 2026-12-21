@@ -74,6 +74,8 @@ See `PRD.md` for the authoritative product requirements.
 
 DNS Guardian is designed not to fight hotel, airport, conference, and guest Wi-Fi. It follows Windows connectivity state, allows captive-portal workflows to complete, and reevaluates DNS security after the network becomes usable. Network changes trigger observation, not automatic DNS rewriting.
 
+`Use Quad9` on Wi-Fi applies to the Wi-Fi network you are connected to, not to every Wi-Fi network on the PC: other networks keep using their own DNS servers, so a hotel or airport network you join later can still show its sign-in page. A Wi-Fi network DNS Guardian has not seen before reads `DNS Not Secured` and you get one notification for it, once per network; the networks are remembered as one-way digests of their saved names, never as names. Wired connections are set as before. A PC that already has Quad9 for every Wi-Fi network keeps it until you change it; `DNS options` says so and offers the move to the connected network as one approved change.
+
 ## Reactive protection monitoring
 
 DNS Guardian uses Windows network-change notifications to reevaluate protection after a network transition, and checks again when the PC wakes from sleep. If DNS remains secure, it stays quiet. If effective DNS protection changes, it updates the tray state and shows one notification; selecting it opens DNS Guardian. Losing the Internet connection is not announced. Notifications can be turned off under `Settings`. A network-change event never causes DNS to be rewritten automatically.
@@ -88,7 +90,7 @@ Before it sets a DNS provider, DNS Guardian looks for signs that an organization
 
 ## Changing DNS safely
 
-When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on your active Wi-Fi and Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access right after the change, it puts your previous settings back by itself. Afterwards you can undo it yourself: `Restore previous settings` is offered after a change DNS Guardian made and kept, until you restore or something else changes the DNS settings of the same connections, and `Use Windows Defaults` whenever your connections are not already on automatic DNS. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
+When you choose `Use Quad9`, DNS Guardian asks for administrator approval, saves your current settings, sets Quad9 with encryption required on the Wi-Fi network you are connected to and on your active Ethernet connections, and watches what Windows reports. If Windows stops reporting Internet access right after the change, it puts your previous settings back by itself. Afterwards you can undo it yourself: `Restore previous settings` is offered after a change DNS Guardian made and kept, until you restore or something else changes the DNS settings of the same connections, and `Use Windows Defaults` whenever your connections are not already on automatic DNS. DNS Guardian sets Quad9 and no other provider. If you prefer another, set it in Windows Settings; DNS Guardian still tells you whether your DNS is secured. DNS Guardian never changes DNS unless you choose one of these actions.
 
 Settings you apply are Windows settings. They stay when DNS Guardian is closed or uninstalled.
 

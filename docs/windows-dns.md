@@ -36,8 +36,8 @@ Rules that follow from the findings:
 - Read and write DoH only through the documented API. The registry is watched for change
   hints and never parsed or written.
 - Each write call sets the server list and the DoH properties of one address family (IPv4
-  or IPv6) on one adapter, and nothing else: suffixes, registration and per-network-profile
-  servers are left untouched. An empty server list means the adapter takes its servers from
+  or IPv6) on one adapter, and nothing else: suffixes and registration are left untouched.
+  The per-network-profile servers are written only by the Wi-Fi form described below. An empty server list means the adapter takes its servers from
   the network. Every write is read back with `GetInterfaceDnsSettings`.
 - Windows has no API that reports the transport actually used for a query. DNS Guardian
   verifies configuration. Encryption is only guaranteed when plaintext fallback is not allowed.
@@ -122,10 +122,25 @@ reached only from the elevated helper, after the previous settings were saved.
 
 Known limitations:
 
-- **Per-network DNS in Windows Settings.** Windows lets a DNS server be set for one Wi-Fi
-  network (a network profile) as well as for the adapter. DNS Guardian writes the adapter
-  setting only. A per-network setting may take precedence, in which case the check after
-  the change reports that Windows does not show Quad9 on that connection.
+- **Per-network DNS on Wi-Fi.** Windows lets a DNS server be set for one Wi-Fi network (a
+  network profile, `DNS_SETTING_PROFILE_NAMESERVER` and `DNS_SETTING_DOH_PROFILE`) as well as
+  for the adapter, which covers every network. For a Wi-Fi adapter DNS Guardian writes
+  Quad9 to the connected network's own setting and leaves the adapter setting automatic
+  (empty); a wired adapter keeps the adapter setting. The reader reads both lists with one
+  `GetInterfaceDnsSettings` call and judges the one Windows uses: the adapter's when it
+  holds servers, otherwise the network's. The helper verifies every write by reading it
+  back and rolls back on a mismatch.
+- **Assumption, not yet measured on Wi-Fi.** This relies on four behaviors that the
+  crew's PC, which has no Wi-Fi, could not measure: the profile write lands on the
+  connected network; DNS over HTTPS with no fallback holds there; another Wi-Fi network
+  uses its own servers; and the adapter setting overrides the network's when it has servers.
+  `build/Measure-WifiNetworkDns.ps1` measures all four and restores the settings; it is an
+  owner acceptance step (docs/owner-acceptance-testing.md). If a measurement disagrees,
+  the product changes, not the measurement.
+- **Restore on a different network.** A snapshot holds the network setting of the network
+  that was connected when it was taken, without that network's identity. Restoring while
+  another Wi-Fi network is connected writes those settings to that network. The read-back
+  shows what was written; a person who moved networks in between should check the result.
 - **What a restore reproduces.** The servers, whether each uses DNS over HTTPS, the
   DNS-over-HTTPS address or Windows' own list, and whether unencrypted fallback is allowed.
   Other per-server options Windows may hold are not captured.

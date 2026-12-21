@@ -153,6 +153,13 @@ What the helper decides for itself, whatever the request says:
 - **Which adapters.** Only the active hardware Wi-Fi and Ethernet adapters, chosen by the
   same `AdapterPolicy` the app displays. VPN, virtual, tunnel, Bluetooth, mobile broadband
   and disconnected adapters are never written.
+- **Wi-Fi scope.** For a Wi-Fi adapter the profile is written to the connected network's
+  own setting (`DNS_SETTING_PROFILE_NAMESERVER`, `DNS_SETTING_DOH_PROFILE`), in the same
+  call path and with the same two encryption rules. The all-networks (adapter) setting is
+  left automatic. This adds no new privileged operation, no new input and no new
+  parameter: the request still names a profile from the compiled table, and the helper
+  decides the target from the adapter's kind. The snapshot (file format 2 when any
+  adapter has a network part) holds both settings, so a restore returns both.
 - **Which settings.** Only from three places: the approved profile table compiled into the
   product, "automatic" (no manual servers), or the snapshot the helper saved itself.
 - **Encryption.** Both Quad9 profiles are written with the
