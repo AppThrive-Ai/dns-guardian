@@ -28,6 +28,7 @@ public sealed partial class MainWindow
     private List<Button> readableEyesDrawn = [];
     private int indexOfEyeWaitingForFocus = -1;
     private int placeOfEyeWithOpenPanel = -1;
+    private Flyout? readableStretchPanelOpen;
 
     /// <summary>The line last drawn under Home's path, so that an unchanged one is not drawn again and the press in it keeps the keyboard focus.</summary>
     private IpLoggingLine? ipLoggingLineShown;
@@ -49,6 +50,7 @@ public sealed partial class MainWindow
         flyout.Opening += (_, _) =>
         {
             placeOfEyeWithOpenPanel = placeOfThisEye;
+            readableStretchPanelOpen = flyout;
             ReadableStretchHelp? help = homeSummaryShown is null
                 ? null
                 : ReadableStretchHelp.Make(line, homeSummaryShown, CreateReadableStretchSituation());
@@ -67,6 +69,7 @@ public sealed partial class MainWindow
                         if (panelViewer.ScrollableHeight > 0)
                         {
                             panelViewer.IsTabStop = true;
+                            AutomationProperties.SetName(panelViewer, help!.Title);
                             panelViewer.Focus(FocusState.Programmatic);
                             panelViewer.ChangeView(null, 0, null, disableAnimation: true);
                         }
@@ -90,6 +93,7 @@ public sealed partial class MainWindow
         flyout.Closed += (_, _) =>
         {
             placeOfEyeWithOpenPanel = -1;
+            readableStretchPanelOpen = null;
 
             // The reading can redraw the path while the panel is open. Closing the panel
             // would then return the focus to an eye that is gone (decision 158 b).
@@ -111,6 +115,17 @@ public sealed partial class MainWindow
         AutomationProperties.SetHelpText(eye, ReadableStretchHelp.HoverText);
         ToolTipService.SetToolTip(eye, ReadableStretchHelp.HoverText);
         return eye;
+    }
+
+    /// <summary>
+    /// Closes the open panel before its eye is replaced: it would otherwise go on showing the
+    /// earlier reading's words, and its place would pull the focus at every later drawing.
+    /// </summary>
+    private void HideTheOpenReadableStretchPanel()
+    {
+        readableStretchPanelOpen?.Hide();
+        readableStretchPanelOpen = null;
+        placeOfEyeWithOpenPanel = -1;
     }
 
     /// <summary>
