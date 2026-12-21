@@ -118,7 +118,7 @@ Owner actions unless marked otherwise.
       decided.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [ ] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. Enter the same address in Partner Center. Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
-- [ ] The sentence "DNS Guardian is not connected with Quad9" is still true. If any relationship has begun, change it in the app, the privacy page and the listing before this release.
+- [ ] The sentences "DNS Guardian is not connected with Quad9" (the app and the privacy page) and "not affiliated with Quad9" (the listing's short description and first paragraph, by the owner's direction of 2026-12-21) are still true. If any relationship has begun, change them in the app, the privacy page and the listing before this release.
 - [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The Store package's publisher display name is `AppThrive.Ai`, the publisher name the Partner Center company account was registered with (owner's choice of 2026-12-17, replacing `AppThrive.AI` of 2026-12-16), and must read the same as that account's publisher name, letter for letter; `build/New-StorePackage.ps1` stamps it (`-PublisherDisplayName`). Other builds keep `AppThrive.AI LLC` from the manifest, so About shows the shorter name only in the Store build.
 - [ ] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above.
 - [ ] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
@@ -143,8 +143,11 @@ Owner actions unless marked otherwise.
 - [ ] Listing text (`docs/store/listing.md`) and support contact: the repository's issues page. The
       listing names Quad9 in its first sentence (policy 10.2.4) and says the app starts
       with Windows (policy 10.2.8).
-- [ ] Notes for certification: explain the elevation prompt and how to reach it, that the
-      app never changes DNS by itself, and how to restore settings.
+- [ ] Notes for certification (`docs/store/certification-notes.md`): explain the elevation
+      prompt and how to reach it, that the app never changes DNS by itself, and how to
+      restore settings; and, in the runFullTrust field, why the package declares full trust
+      and that it elevates only for specific actions, one change at a time (owner's
+      direction of 2026-12-21).
 - [ ] Run the Windows App Certification Kit on the Store package. `build/New-StorePackage.ps1` runs it after building and writes the result under "Run on the Store package" below. Not yet run.
 - [ ] Test install, upgrade over an older version, and uninstall of the Store-signed
       package on a clean PC.
