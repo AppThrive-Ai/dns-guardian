@@ -302,7 +302,7 @@ public sealed partial class MainWindow
             MaxHeight = 480,
 
             // Room for the focus outline the scroll area draws when it holds the focus.
-            Padding = new Thickness(4),
+            Padding = new Thickness(8),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollMode = ScrollMode.Disabled,
         };
