@@ -57,7 +57,7 @@ public sealed class WindowsConnectivityMonitor : IWindowsConnectivityMonitor, ID
         {
             Guid? preferredAdapterId = NetworkInformation.GetInternetConnectionProfile()?.NetworkAdapter?.NetworkAdapterId;
 
-            Dictionary<Guid, WindowsConnectivityLevel> levelByAdapter = [];
+            Dictionary<Guid, (WindowsConnectivityLevel Level, string? NameDigest)> connectionByAdapter = [];
             foreach (ConnectionProfile connectionProfile in NetworkInformation.GetConnectionProfiles())
             {
                 Guid? adapterId = connectionProfile.NetworkAdapter?.NetworkAdapterId;
@@ -69,14 +69,14 @@ public sealed class WindowsConnectivityMonitor : IWindowsConnectivityMonitor, ID
                 // Should Windows list two profiles for one adapter, the better level is
                 // the one the connection has.
                 WindowsConnectivityLevel level = ConvertConnectivityLevel(connectionProfile.GetNetworkConnectivityLevel());
-                if (!levelByAdapter.TryGetValue(adapterId.Value, out WindowsConnectivityLevel knownLevel) || level > knownLevel)
+                if (!connectionByAdapter.TryGetValue(adapterId.Value, out (WindowsConnectivityLevel Level, string? NameDigest) known) || level > known.Level)
                 {
-                    levelByAdapter[adapterId.Value] = level;
+                    connectionByAdapter[adapterId.Value] = (level, NetworkNameDigest.TryCompute(connectionProfile.ProfileName));
                 }
             }
 
-            return levelByAdapter
-                .Select(entry => new AdapterConnectivityReport(entry.Key, entry.Value, entry.Key == preferredAdapterId))
+            return connectionByAdapter
+                .Select(entry => new AdapterConnectivityReport(entry.Key, entry.Value.Level, entry.Key == preferredAdapterId, entry.Value.NameDigest))
                 .ToList();
         }
         catch (System.Runtime.InteropServices.COMException)

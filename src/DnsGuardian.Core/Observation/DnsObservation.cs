@@ -120,6 +120,13 @@ public sealed record ObservedNetworkAdapter(
     bool IsPreferredByWindows = false)
 {
     /// <summary>
+    /// A digest of the saved name of the network this connection is on
+    /// (<see cref="Connectivity.NetworkNameDigest"/>), or null when Windows gave none.
+    /// Only tells networks apart, so that a new Wi-Fi network is said once.
+    /// </summary>
+    public string? NetworkNameDigest { get; init; }
+
+    /// <summary>
     /// The DNS servers this adapter uses for one address family, each paired with the
     /// encryption Windows is configured to use for it.
     /// </summary>
