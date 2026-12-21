@@ -466,7 +466,7 @@ public sealed class DnsChangeCoordinator
                 DnsChangeOutcome.Failed,
                 DnsChangeResultSeverity.Warning,
                 "Not put back on this Wi-Fi network",
-                "Quad9 was set on a different Wi-Fi network than the one you are connected to now, so this network was not changed. Connect to that network and choose Restore previous settings again. Wired connections were put back.",
+                "The saved setting belongs to a different Wi-Fi network than the one you are connected to now, so this network was not changed. Connect to that network and choose Restore previous settings again.",
                 response.Detail),
 
             ElevatedHelperOutcome.Failed

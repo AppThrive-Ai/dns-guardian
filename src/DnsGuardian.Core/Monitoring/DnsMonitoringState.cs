@@ -89,6 +89,14 @@ public sealed record DnsMonitoringState(
     public IReadOnlyList<string> SeenWifiNetworkDigests { get; init; } = [];
 
     /// <summary>
+    /// True from the reading that found a Wi-Fi adapter on another network until the first
+    /// reading with Internet access. A move usually passes through readings without it
+    /// (Windows is still checking, or a sign-in page is open), and the reading that does
+    /// have it must still be taken for the move and not compared with the network before.
+    /// </summary>
+    public bool IsAwaitingFirstReadingAfterMove { get; init; }
+
+    /// <summary>
     /// The most names kept in the whole history. When rules with very many names would
     /// pass it, the oldest entries go first, as they do past <see cref="MaximumChangeCount"/>.
     /// It bounds the file: one too large to be read again would lose the whole history.
@@ -267,6 +275,7 @@ public static class DnsProtectionWatch
         ProtectionNotification? notification = null;
         bool hasLookedForWifiNetworks = state.HasLookedForWifiNetworks;
         List<string> seenWifiNetworkDigests = [.. state.SeenWifiNetworkDigests];
+        bool isMoveNotYetSeenWithInternet = drift.HasMovedToAnotherWifiNetwork || state.IsAwaitingFirstReadingAfterMove;
 
         // While Windows reports no Internet access DNS is not evaluated, so the last state
         // with Internet access stays the one to compare with (PRD section 14A).
@@ -278,7 +287,7 @@ public static class DnsProtectionWatch
             // Quad9 is set for one network at a time. Nobody changed a setting, so the
             // difference is neither compared nor attributed; the only thing said about a
             // move is the once-per-network notification below.
-            if (!isResultOfUsersOwnChange && !drift.HasMovedToAnotherWifiNetwork)
+            if (!isResultOfUsersOwnChange && !isMoveNotYetSeenWithInternet)
             {
                 // A VPN or virtual network does not count towards the state, so it is
                 // never the cause of a change of state. A connection seen for the
@@ -344,6 +353,7 @@ public static class DnsProtectionWatch
             }
 
             hasLookedForWifiNetworks = true;
+            isMoveNotYetSeenWithInternet = false;
             dnsServerKey = currentDnsServerKey;
 
             bool isEncrypted = evaluation.State is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured;
@@ -401,6 +411,7 @@ public static class DnsProtectionWatch
             LastRulesForSomeNames = rulesForSomeNames,
             HasLookedForWifiNetworks = hasLookedForWifiNetworks,
             SeenWifiNetworkDigests = seenWifiNetworkDigests,
+            IsAwaitingFirstReadingAfterMove = isMoveNotYetSeenWithInternet,
         };
 
         bool shouldSave = !state.HasObservedBefore
@@ -411,6 +422,7 @@ public static class DnsProtectionWatch
             || !state.HasLookedForRulesForSomeNames
             || !RememberedNameResolutionRule.AreTheSame(rulesForSomeNames, state.LastRulesForSomeNames)
             || hasLookedForWifiNetworks != state.HasLookedForWifiNetworks
+            || isMoveNotYetSeenWithInternet != state.IsAwaitingFirstReadingAfterMove
             || !seenWifiNetworkDigests.SequenceEqual(state.SeenWifiNetworkDigests, StringComparer.Ordinal)
             || newChanges.Count > 0
             || stateWithInternet != state.LastStateWithInternet

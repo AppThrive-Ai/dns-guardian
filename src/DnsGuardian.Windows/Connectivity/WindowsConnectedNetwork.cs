@@ -16,15 +16,27 @@ public static class WindowsConnectedNetwork
     {
         try
         {
+            // Windows lists saved profiles "active or otherwise", so the first one for an
+            // adapter may be a network that is not connected. The connected one is the one
+            // with the best connectivity level, as WindowsConnectivityMonitor chooses.
+            string? digestOfBestProfile = null;
+            WindowsConnectivityLevel bestLevel = WindowsConnectivityLevel.None;
             foreach (ConnectionProfile connectionProfile in NetworkInformation.GetConnectionProfiles())
             {
-                if (connectionProfile.NetworkAdapter?.NetworkAdapterId == adapterId)
+                if (connectionProfile.NetworkAdapter?.NetworkAdapterId != adapterId)
                 {
-                    return NetworkNameDigest.TryCompute(connectionProfile.ProfileName);
+                    continue;
+                }
+
+                WindowsConnectivityLevel level = WindowsConnectivityMonitor.ConvertConnectivityLevel(connectionProfile.GetNetworkConnectivityLevel());
+                if (level > bestLevel)
+                {
+                    bestLevel = level;
+                    digestOfBestProfile = NetworkNameDigest.TryCompute(connectionProfile.ProfileName);
                 }
             }
 
-            return null;
+            return digestOfBestProfile;
         }
         catch (System.Runtime.InteropServices.COMException)
         {

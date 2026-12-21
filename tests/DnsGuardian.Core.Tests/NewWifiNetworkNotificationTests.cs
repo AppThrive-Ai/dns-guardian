@@ -118,6 +118,29 @@ public sealed class NewWifiNetworkNotificationTests : IDisposable
         Assert.Empty(state.RecentChanges);
     }
 
+    [Theory]
+    [InlineData(WindowsConnectivityLevel.ConstrainedInternetAccess, AdapterInternetAccess.LimitedInternetAccess)]
+    [InlineData(WindowsConnectivityLevel.LocalAccess, AdapterInternetAccess.NoInternetAccess)]
+    public void AMoveThatPassesThroughAReadingWithoutInternet_IsStillAMove(WindowsConnectivityLevel levelWhileJoining, AdapterInternetAccess accessWhileJoining)
+    {
+        // Review of this change: a move usually passes through readings without Internet
+        // (Windows is still checking, or a sign-in page is open).
+        DnsMonitoringState state = DnsMonitoringState.Empty;
+        Watch(ref state, WifiWithQuad9, CafeNetwork);
+
+        DnsMonitoringStep joiningB = Watch(ref state, WifiOnRouter, OfficeNetwork, levelWhileJoining, accessWhileJoining);
+        DnsMonitoringStep onBWithInternet = Watch(ref state, WifiOnRouter, OfficeNetwork);
+        DnsMonitoringStep joiningA = Watch(ref state, WifiWithQuad9, CafeNetwork, levelWhileJoining, accessWhileJoining);
+        DnsMonitoringStep onAWithInternet = Watch(ref state, WifiWithQuad9, CafeNetwork);
+
+        Assert.Null(joiningB.Notification);
+        Assert.Equal(ProtectionNotificationKind.NewWifiNetworkNotSecured, onBWithInternet.Notification?.Kind);
+        Assert.Null(joiningA.Notification);
+        Assert.Null(onAWithInternet.Notification);
+        Assert.Empty(state.RecentChanges);
+        Assert.False(state.IsAwaitingFirstReadingAfterMove);
+    }
+
     [Fact]
     public void ASettingChangedOnTheSameNetwork_IsStillSaidAsAChange()
     {

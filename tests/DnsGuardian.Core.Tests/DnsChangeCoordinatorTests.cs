@@ -558,6 +558,22 @@ public sealed class DnsChangeCoordinatorTests
     }
 
     [Fact]
+    public async Task ARestoreThatWaitsForTheOtherNetwork_SaysOnlyWhatIsKnown()
+    {
+        // Review of this change: the saved entry may come from any change on that network,
+        // and the helper's count of what it put back is not known to the app.
+        DnsChangeCoordinator coordinator = CreateCoordinator(
+            ScriptedElevatedHelperClient.AnsweringOnce(ElevatedHelperOutcome.RestoreWaitsForTheOtherNetwork),
+            CreateMonitorAlwaysReporting(WindowsConnectivityLevel.InternetAccess));
+
+        DnsChangeResult result = await coordinator.RestorePreviousSettingsAsync();
+
+        Assert.Equal(
+            "The saved setting belongs to a different Wi-Fi network than the one you are connected to now, so this network was not changed. Connect to that network and choose Restore previous settings again.",
+            result.Message);
+    }
+
+    [Fact]
     public void EveryHelperOutcome_IsCoveredByTheMappingTest()
     {
         // When an outcome is added, the test above must say what the user is told.
