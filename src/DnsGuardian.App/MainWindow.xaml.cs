@@ -6081,13 +6081,21 @@ public sealed partial class MainWindow : Window
     /// Fills "All network adapters": one row per adapter, with its name and each fact
     /// as a label and a value.
     /// </summary>
+    /// <remarks>
+    /// The rows are handed over as a new list on every reading, not added to the
+    /// group's own Items. Items is a plain list that tells the group's inner list
+    /// nothing when it changes, so rows refilled there kept the first reading drawn
+    /// until the app restarted (seen on Windows 11 build 26300: after DNS was set by
+    /// hand and Check again pressed, an adapter's row still showed its old server).
+    /// Setting ItemsSource to a new list makes the group redraw its rows.
+    /// </remarks>
     private void ShowAdapters(IReadOnlyList<AdapterFacts> adapters)
     {
         // Styles, not brushes: a style's color follows the theme (App.xaml).
         Style labelStyle = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"];
         Style valueStyle = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
 
-        AdaptersExpander.Items.Clear();
+        List<CommunityToolkit.WinUI.Controls.SettingsCard> adapterRows = [];
         foreach (AdapterFacts adapter in adapters)
         {
             Grid factsGrid = new() { ColumnSpacing = 12, RowSpacing = 2 };
@@ -6107,12 +6115,14 @@ public sealed partial class MainWindow : Window
                 factsGrid.Children.Add(valueText);
             }
 
-            AdaptersExpander.Items.Add(new CommunityToolkit.WinUI.Controls.SettingsCard
+            adapterRows.Add(new CommunityToolkit.WinUI.Controls.SettingsCard
             {
                 Header = adapter.AdapterName,
                 Description = factsGrid,
             });
         }
+
+        AdaptersExpander.ItemsSource = adapterRows;
     }
 
     /// <summary>
