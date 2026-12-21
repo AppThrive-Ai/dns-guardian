@@ -12,29 +12,36 @@
     network. It needs administrator rights, because it writes DNS settings.
 
     What it measures, in order:
-      1. What GetInterfaceDnsSettings reads back before anything changes.
+      1. What GetInterfaceDnsSettings reads back before anything changes. The adapter's own
+         ("all networks") list is then cleared, so that only the network's setting is
+         measured. The restore puts it back.
       2. That SetInterfaceDnsSettings with DNS_SETTING_PROFILE_NAMESERVER and
          DNS_SETTING_DOH_PROFILE writes Quad9 to the connected network's own setting, and
          leaves the adapter's setting alone.
       3. That DNS over HTTPS with no unencrypted fallback holds: with that setting in
-         place, a temporary firewall rule blocks port 443 to the two Quad9 addresses, and a
-         lookup of a name nobody has asked before must fail instead of going out as plain DNS.
-      4. That the adapter's own ("all networks") setting overrides the network's setting
-         while it is set, and that clearing it hands the lookups back to the network's
-         setting.
+         place, a temporary firewall rule blocks port 443 to the four Quad9 addresses
+         while Quad9's own test lookup is made. No answer means no fallback; an answer that
+         names plain DNS means Windows fell back. The script first checks that Windows
+         Defender Firewall is on for the network's category, and afterwards checks that
+         encrypted lookups work again.
+      4. That the adapter's own setting overrides the network's setting while it is set,
+         and that clearing it hands the lookups back to the network's setting.
       5. That a second Wi-Fi network uses its own DNS servers while the first network's
          setting exists, and that the first network's setting applies again on return.
          This needs a second Wi-Fi network; a phone's hotspot does.
 
-    Whatever happens, the script then writes the original settings back to the adapter and
-    to the first network's profile, removes its firewall rule, reconnects to the first
-    network and reads everything again to confirm. If the script is stopped before it
-    finishes, run it again with -RestoreFrom and the snapshot file it wrote first.
+    Whatever happens, the script then removes its firewall rule, reconnects to the first
+    network, writes the adapter's original settings back, and writes the first network's
+    original setting back only once Windows confirms the PC is on that network. It then
+    reads everything again to confirm. If the script is stopped before it finishes, or
+    cannot confirm the first network, run it again with -RestoreFrom and the snapshot
+    file it wrote first.
 
-    The record is a text transcript and a snapshot file, in the output folder. They hold
-    DNS server addresses and the results of lookups of Quad9's own test name and of random
-    names under example.com. They do not hold network names, passwords or the names of any
-    site you visit.
+    The record is a text transcript and a snapshot file, in the output folder. The
+    transcript holds DNS server addresses and the results of lookups of Quad9's own test
+    name; it holds no passwords and no names of sites you visit. It does hold a second
+    network's name if you type it at the step 5 prompt or pass it as -SecondNetworkProfile.
+    The snapshot holds the first network's name, so keep it to yourself.
 
 .PARAMETER OutputFolder
     Where the transcript and snapshot are written. Defaults to the current folder.
@@ -721,7 +728,7 @@ try {
     }
     $snapshot | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $snapshotPath -Encoding UTF8
     Write-Line "Snapshot of the original settings: $snapshotPath"
-    Write-Line '(It holds your Wi-Fi network name so that a restore can find it again. Do not share that file; the transcript has no network name.)'
+    Write-Line '(It holds your Wi-Fi network name so that a restore can find it again. Do not share that file; the transcript holds no network name unless you type a second network name.)'
 
     if (-not (Test-ListEmpty $original 'nameServer')) {
         Write-Line 'NOTE: this adapter has DNS servers of its own for every network. They are cleared for the measurement, so that only the network''s setting is measured, and written back at the end.'
