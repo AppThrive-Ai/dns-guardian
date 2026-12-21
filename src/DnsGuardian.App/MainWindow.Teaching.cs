@@ -300,6 +300,9 @@ public sealed partial class MainWindow
         {
             Content = panel,
             MaxHeight = 480,
+
+            // Room for the focus outline the scroll area draws when it holds the focus.
+            Padding = new Thickness(4),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollMode = ScrollMode.Disabled,
         };

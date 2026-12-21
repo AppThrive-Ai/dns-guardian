@@ -2409,6 +2409,7 @@ public sealed partial class MainWindow : Window
             // Before the first reading, and with every adapter off, there is no path
             // to draw; Details is still reached. The card with the path goes: when it
             // has the keyboard focus the page takes it first (decision 158 b).
+            HideTheOpenReadableStretchPanel();
             if (homeStripCard is not null)
             {
                 RestFocusOnThePageIfItIsIn(homeStripCard);
