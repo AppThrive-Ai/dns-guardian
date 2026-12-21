@@ -1596,6 +1596,19 @@ public static class HomeDescriber
         facts.AddRange(gatewayFacts);
         facts.Add(new HomeConnectionFact("Encryption", row.SettingWithoutConnectionName.TrimEnd('.')));
 
+        // Windows' own DDR setting, said only where it applies: the connection has a server
+        // with no encryption setting of its own. It states a setting, never a result.
+        bool hasUnencryptedServer = adapter.GetDnsServers(AddressFamily.InterNetwork).Concat(adapter.GetDnsServers(AddressFamily.InterNetworkV6))
+            .Any(server => !server.IsWindowsPlaceholderAddress
+                && server.EncryptionConfiguration == DnsServerEncryptionConfiguration.NotConfigured);
+        string? discoveryStatement = DesignatedResolverDiscoveryDescriber.DescribeForDetails(
+            adapter.Configuration.DesignatedResolverDiscovery,
+            hasUnencryptedServer);
+        if (discoveryStatement is not null)
+        {
+            facts.Add(new HomeConnectionFact(DesignatedResolverDiscoveryDescriber.DetailsLabel, discoveryStatement));
+        }
+
         // A screen reader hears the servers split the same way: the sentence's last
         // part, every address in one list, gives way to the rows' own words.
         string spokenSentence = row.SpokenSentence;

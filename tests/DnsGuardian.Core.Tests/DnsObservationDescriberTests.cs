@@ -168,10 +168,11 @@ public sealed class DnsObservationDescriberTests
         IReadOnlyList<AdapterFacts> adapters = DnsObservationDescriber.DescribeAdapterFacts(observation);
 
         Assert.Equal(["Ethernet", "Sleeping layer"], adapters.Select(adapter => adapter.AdapterName));
-        Assert.Equal(["Kind", "Included", "Device", "Adapter ID", "IPv4 DNS", "IPv6 DNS"], adapters[0].Facts.Select(fact => fact.Label));
+        Assert.Equal(["Kind", "Included", "Device", "Adapter ID", "IPv4 DNS", "IPv6 DNS", "DDR"], adapters[0].Facts.Select(fact => fact.Label));
         Assert.Equal("Ethernet, active", adapters[0].Facts[0].Value);
         Assert.Equal("an active hardware Ethernet adapter.", adapters[0].Facts[1].Value);
         Assert.Equal("none", adapters[0].Facts[5].Value);
+        Assert.Equal("Not reported by this version of Windows.", adapters[0].Facts[6].Value);
 
         // An adapter that is not active gets its kind and its device only.
         Assert.Equal(["Kind", "Device"], adapters[1].Facts.Select(fact => fact.Label));
