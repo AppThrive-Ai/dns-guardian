@@ -433,12 +433,12 @@ public sealed record HomeRuleCard(string Title, string Tag, string Description, 
 /// <param name="ProviderLine">Who answers lookups, in a few words.</param>
 /// <param name="WhySentence">Why the state is what it is. Empty before the first read.</param>
 /// <param name="EvidenceRows">One row per active connection of the user.</param>
-/// <param name="OffersUseQuad9">True when Home shows <c>Use Quad9</c>: for DNS Not Secured and DNS Partly Secured.</param>
-/// <param name="UseQuad9Note">What <c>Use Quad9</c> does in this state. With <see cref="HomeDescriber.UseQuad9SecondLine"/> it is the reason on Home's card with the button (<see cref="HomeRecommendationDescriber"/>). Empty when the button is not shown.</param>
+/// <param name="OffersUseQuad9">True when Home shows <c>Secure my DNS</c>: for DNS Not Secured and DNS Partly Secured.</param>
+/// <param name="UseQuad9Note">What <c>Secure my DNS</c> does in this state. With <see cref="HomeDescriber.UseQuad9SecondLine"/> it is the reason on Home's card with the button (<see cref="HomeRecommendationDescriber"/>). Empty when the button is not shown.</param>
 /// <param name="OffersUseAutomaticDns">True when Home shows <c>Use Windows Defaults</c>: without Internet access, when DNS servers are set by hand.</param>
 /// <param name="SecondaryLine">A further sentence under the buttons, or empty.</param>
 /// <param name="LinksToDetails">
-/// True when the cause lies where <c>Use Quad9</c> would not help, such as a policy, a
+/// True when the cause lies where <c>Secure my DNS</c> would not help, such as a policy, a
 /// VPN or another connection. Home's sentence under the state is then
 /// <see cref="ProviderLine"/>, which names that cause (see <see cref="StateSentence"/>).
 /// Home shows no link for it: the only "See what was found" link is on the card about
@@ -458,7 +458,7 @@ public sealed record HomeSummary(
 {
     /// <summary>
     /// The one sentence under the state on Home. It is fixed for each state when the
-    /// state has its ordinary cause. When the cause lies where <c>Use Quad9</c> would not
+    /// state has its ordinary cause. When the cause lies where <c>Secure my DNS</c> would not
     /// help, or the settings could not be confirmed, it is <see cref="ProviderLine"/>,
     /// which names that cause; the fixed sentence would then say something untrue.
     /// </summary>
@@ -798,7 +798,7 @@ public static class HomeDescriber
     public const string SettingsNote = "These are the settings Windows holds, not proof of how each lookup travels.";
 
     /// <summary>
-    /// The last sentence of the reason beside <c>Use Quad9</c> on Home, the same whatever comes before it:
+    /// The last sentence of the reason beside <c>Secure my DNS</c> on Home, the same whatever comes before it:
     /// Windows shows its approval prompt before anything changes, and the previous
     /// settings are saved, so the change can be undone with Restore previous settings.
     /// </summary>
@@ -1070,7 +1070,7 @@ public static class HomeDescriber
     /// The cause that leads, in this order (owner decision, 2026-12-07): a Windows policy
     /// that turns encryption off; a problem on the user's own Wi-Fi or Ethernet; a VPN or
     /// virtual adapter; another connection; then what could not be confirmed.
-    /// <c>Use Quad9</c> is offered only when it would change the state: when the cause is
+    /// <c>Secure my DNS</c> is offered only when it would change the state: when the cause is
     /// on the user's own connection and no policy overrides the setting.
     /// </remarks>
     private static HomeSummary DescribeNotSecured(

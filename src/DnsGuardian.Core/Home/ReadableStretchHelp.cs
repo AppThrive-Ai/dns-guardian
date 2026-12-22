@@ -5,10 +5,10 @@ namespace DnsGuardian.Core.Home;
 /// <summary>Which of the panel's four cases the eye on a readable stretch opens.</summary>
 public enum ReadableStretchCase
 {
-    /// <summary>Home offers <c>Use Quad9</c>: three steps that end in the app's own check.</summary>
+    /// <summary>Home offers <c>Secure my DNS</c>: three steps that end in the app's own check.</summary>
     UseQuad9Steps = 0,
 
-    /// <summary>Signs of an organization or a VPN, or a rule for every name: the steps, with a caution first and a plain <c>Use Quad9</c> that asks first.</summary>
+    /// <summary>Signs of an organization or a VPN, or a rule for every name: the steps, with a caution first and a plain <c>Secure my DNS</c> that asks first.</summary>
     OrganizationOrVpn = 1,
 
     /// <summary>Quad9 is set on another connection, yet this one still uses its own DNS setting and sends lookups unencrypted.</summary>
@@ -17,12 +17,12 @@ public enum ReadableStretchCase
     /// <summary>A DNS change is running: its own message, and no button.</summary>
     ChangeRunning = 3,
 
-    /// <summary>Home offers no <c>Use Quad9</c> now: the panel says who can read here and where to look.</summary>
+    /// <summary>Home does not offer <c>Secure my DNS</c> now: the panel says who can read here and where to look.</summary>
     NothingToPress = 4,
 }
 
 /// <summary>What the window knows that the panel's words depend on, and Home's own choice of action.</summary>
-/// <param name="IsUseQuad9OfferedOnHome">True when Home shows <c>Use Quad9</c> now, so the panel may carry the same button.</param>
+/// <param name="IsUseQuad9OfferedOnHome">True when Home shows <c>Secure my DNS</c> now, so the panel may carry the same button.</param>
 /// <param name="IsUseQuad9Recommended">True when Home draws that button in the accent: the change is not confirmed first.</param>
 /// <param name="SignsFound">The signs of an organization, one sentence each, as <c>OrganizationManagementDescriber.DescribeFinding</c> words them.</param>
 /// <param name="ChangeInProgress">Words for the step a running change is at, or null when none runs.</param>
@@ -32,7 +32,7 @@ public sealed record ReadableStretchSituation(
     IReadOnlyList<string> SignsFound,
     string? ChangeInProgress)
 {
-    /// <summary>A PC with nothing running, Home offering <c>Use Quad9</c> as the recommended action, and no signs.</summary>
+    /// <summary>A PC with nothing running, Home offering <c>Secure my DNS</c> as the recommended action, and no signs.</summary>
     public static ReadableStretchSituation Ordinary { get; } = new(true, true, [], null);
 }
 
@@ -42,7 +42,7 @@ public sealed record ReadableStretchSituation(
 /// (lesson A of the Mac app's, as decision 178). The window only draws what is chosen here.
 /// </summary>
 /// <remarks>
-/// The panel opens only on a press, never by itself, and presses nothing: <c>Use Quad9</c>
+/// The panel opens only on a press, never by itself, and presses nothing: <c>Secure my DNS</c>
 /// in it is Home's own button. It changes no DNS setting and makes no network contact.
 /// </remarks>
 public sealed record ReadableStretchHelp(
@@ -75,8 +75,18 @@ public sealed record ReadableStretchHelp(
     /// <summary>The heading over the steps.</summary>
     public const string SectionHeading = "To encrypt it on this PC";
 
-    /// <summary>The first step.</summary>
-    public const string PressUseQuad9 = "Press Use Quad9.";
+    /// <summary>
+    /// The label of the panel's button, which is Home's own: Home never shows two names for
+    /// one action (owner decision, 2026-12-22).
+    /// </summary>
+    public const string ButtonLabel = "Secure my DNS";
+
+    /// <summary>
+    /// The first step. It names Quad9 because the button no longer does, and the provider is
+    /// named before the press (owner decision, 2026-12-22); the open panel covers the sentence
+    /// on Home's card that names it there.
+    /// </summary>
+    public const string PressUseQuad9 = "Press Secure my DNS to switch this PC to Quad9's encrypted DNS.";
 
     /// <summary>The second step.</summary>
     public const string WindowsAsksForApproval = "Windows asks for your approval.";
@@ -93,8 +103,8 @@ public sealed record ReadableStretchHelp(
     /// <summary>The line that ends the caution.</summary>
     public const string CheckFirst = "An organization or a VPN may manage DNS on this PC, so check before you change it.";
 
-    /// <summary>The paragraph where Home offers no <c>Use Quad9</c>.</summary>
-    public const string NothingToPressParagraph = "Home offers no Use Quad9 now, so there is nothing to press here. Details says what Windows holds for each connection.";
+    /// <summary>The paragraph where Home does not offer <c>Secure my DNS</c>.</summary>
+    public const string NothingToPressParagraph = "Home does not offer Secure my DNS now, so there is nothing to press here. Details says what Windows holds for each connection.";
 
     /// <summary>The panel for a row, or null unless the row's first stretch is the readable one with a stop to name.</summary>
     /// <param name="line">The row of the strip the eye is on.</param>

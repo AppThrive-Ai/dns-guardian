@@ -21,12 +21,12 @@ public sealed class UacShieldOnButtonsTests
     [Fact]
     public void EveryButtonThatLeadsToThePrompt_ContainsTheShieldControl()
     {
-        List<XElement> buttons = ReadMainWindow().Descendants()
+        List<XElement> buttons = MainWindowXaml.Read().Descendants()
             .Where(element => element.Name.LocalName == "Button"
                 && HandlersThatLeadToThePrompt.Contains((string?)element.Attribute("Click")))
             .ToList();
 
-        // The eight buttons of the window: Home's Restore, Use Quad9 and Use Windows Defaults,
+        // The eight buttons of the window: Home's Restore, Secure my DNS and Use Windows Defaults,
         // the DNS options page's Use Quad9, Turn off, Turn on, Use Windows Defaults and Restore.
         Assert.Equal(
             [
@@ -39,39 +39,11 @@ public sealed class UacShieldOnButtonsTests
                 "UseQuad9Button",
                 "UseQuad9HomeButton",
             ],
-            buttons.Select(button => XamlName(button)).Order(StringComparer.Ordinal).ToList());
+            buttons.Select(button => MainWindowXaml.XamlName(button)).Order(StringComparer.Ordinal).ToList());
 
         foreach (XElement button in buttons)
         {
             Assert.Contains(button.Descendants(), element => element.Name.LocalName == "UacShield");
         }
-    }
-
-    private static string XamlName(XElement element)
-    {
-        return (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) ?? "(a button without a name)";
-    }
-
-    private static XDocument ReadMainWindow()
-    {
-        return XDocument.Load(MainWindowPath());
-    }
-
-    private static string MainWindowPath()
-    {
-        return Path.Combine(FindRepositoryRoot(), "src", "DnsGuardian.App", "MainWindow.xaml");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        for (DirectoryInfo? folder = new(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
-        {
-            if (File.Exists(Path.Combine(folder.FullName, "DnsGuardian.slnx")))
-            {
-                return folder.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("The repository root (the folder with DnsGuardian.slnx) was not found above the test's folder.");
     }
 }

@@ -5413,7 +5413,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Runs one DNS change the user chose. Wherever it was started, the window shows Home
-    /// from then on: where the change stands is said in the place of Use Quad9.
+    /// from then on: where the change stands is said in the place of Secure my DNS.
     /// Afterwards Windows is read again, so that Home shows what Windows reports,
     /// whatever the helper said, and the result is shown as a card.
     /// </summary>

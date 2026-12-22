@@ -154,7 +154,7 @@ public sealed class HomeReviewedTests
         Assert.Equal(
             new HomeRecommendation(
                 "Encrypt your lookups with Quad9",
-                "A free DNS service run by a non-profit. Windows asks you first, and you can undo it.",
+                "Switches this PC to Quad9's encrypted DNS. You can undo it.",
                 HomeRecommendationAction.UseQuad9,
                 IsRecommended: true),
             card);
@@ -170,9 +170,58 @@ public sealed class HomeReviewedTests
 
         Assert.Equal("Set Quad9 on this PC too", card?.Title);
         Assert.Equal(
-            "Encrypts lookups as they leave this PC, even if the router changes. Windows asks you first, and you can undo it.",
+            "Sets Quad9 on this PC, so lookups are encrypted as they leave it, even if the router changes. Windows asks you first, and you can undo it.",
             card?.Description);
         Assert.True(card?.IsRecommended);
+    }
+
+    /// <summary>
+    /// Owner decision of 2026-12-22 (decision 180): the button reads "Secure my DNS", so the
+    /// sentence beside it names Quad9 before the press, and says the change can be undone
+    /// (decision 91). Each cause's exact words are owned by its own test.
+    /// </summary>
+    [Theory]
+    [InlineData("router")]
+    [InlineData("router, Quad9 answered")]
+    [InlineData("DNS server on the network, Quad9 answered")]
+    [InlineData("Cloudflare without encryption")]
+    [InlineData("Quad9 with fallback")]
+    [InlineData("VPN asked first")]
+    [InlineData("rule for every name")]
+    [InlineData("confirmed first")]
+    public void EveryReasonBesideSecureMyDns_NamesQuad9_AndSaysTheChangeCanBeUndone(string cause)
+    {
+        NetworkAdapterDnsConfiguration ethernetOnADnsServerThatIsNotTheRouter = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [IPAddress.Parse("192.168.10.53")]) with { Ipv4InterfaceMetric = 25, Ipv4DefaultGateways = [Router] };
+        NetworkAdapterDnsConfiguration quad9WithFallback = TestAdapters.Create(
+            isOperational: true,
+            TestAdapters.HardwareEthernet,
+            displayName: "Ethernet",
+            ipv4DnsServers: [IPAddress.Parse("9.9.9.9")],
+            dnsOverHttpsServerSettings: [new DnsOverHttpsServerSetting(IPAddress.Parse("9.9.9.9"), Quad9Template, UsesWindowsKnownServerTemplate: true, AllowsFallbackToPlaintext: true)],
+            ipv4DnsServerSource: DnsServerSource.ManuallyConfigured);
+        NameResolutionRule ruleForEveryName = new(["."], [IPAddress.Parse("127.0.0.1")], null);
+        Quad9TestReport quad9Answered = Test(Quad9TestOutcome.AnsweredOverDnsOverHttps);
+
+        HomeRecommendation? card = cause switch
+        {
+            "router" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter]), testReport: null, isChangeConfirmedFirst: false),
+            "router, Quad9 answered" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter]), quad9Answered, isChangeConfirmedFirst: false),
+            "DNS server on the network, Quad9 answered" => HomeRecommendationDescriber.Describe(Summarize([ethernetOnADnsServerThatIsNotTheRouter]), quad9Answered, isChangeConfirmedFirst: false),
+            "Cloudflare without encryption" => HomeRecommendationDescriber.Describe(Summarize([EthernetWithCloudflareUnencrypted]), testReport: null, isChangeConfirmedFirst: false),
+            "Quad9 with fallback" => HomeRecommendationDescriber.Describe(Summarize([quad9WithFallback]), testReport: null, isChangeConfirmedFirst: false),
+            "VPN asked first" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter, Tunnel]), testReport: null, isChangeConfirmedFirst: false),
+            "rule for every name" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter], rules: [ruleForEveryName]), testReport: null, isChangeConfirmedFirst: true),
+            "confirmed first" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter]), testReport: null, isChangeConfirmedFirst: true),
+            _ => throw new ArgumentOutOfRangeException(nameof(cause), cause, "Not a cause of this test."),
+        };
+
+        Assert.Equal(HomeRecommendationAction.UseQuad9, card?.Action);
+        Assert.Contains("Quad9", card!.Description, StringComparison.Ordinal);
+        Assert.Contains("can undo it", card.Description, StringComparison.Ordinal);
     }
 
     [Fact]

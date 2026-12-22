@@ -92,7 +92,7 @@ public sealed class NewWifiNetworkNotificationTests : IDisposable
         Assert.Equal(ProtectionNotificationKind.NewWifiNetworkNotSecured, onJoining.Kind);
         Assert.Equal("DNS Not Secured", onJoining.Title);
         Assert.Equal(
-            "You joined a Wi-Fi network DNS Guardian has not seen before, and its DNS is not secured. Use Quad9 would apply to this network only.",
+            "You joined a Wi-Fi network DNS Guardian has not seen before, and its DNS is not secured. Secure my DNS would apply to this network only.",
             onJoining.Message);
         Assert.Null(onTheNextReading);
     }

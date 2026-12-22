@@ -45,7 +45,7 @@ public static class NotificationAreaMenu
     /// </summary>
     /// <param name="homeSummary">What Home shows, or null before the first check.</param>
     /// <param name="isHomeShowingItsAction">False while a DNS change runs or the result of one stands in the action's place on Home.</param>
-    /// <param name="areThereSignsOfAnOrganizationOrVpn">True when Home shows <c>Use Quad9</c> as an ordinary button with a caution, not as the recommended action.</param>
+    /// <param name="areThereSignsOfAnOrganizationOrVpn">True when Home shows <c>Secure my DNS</c> as an ordinary button with a caution, not as the recommended action.</param>
     /// <param name="state">The protection state shown.</param>
     /// <param name="isAutomaticDnsInUse">True when automatic DNS is what Windows already has, so that the DNS options page does not offer it.</param>
     /// <param name="isDnsChangeRunning">True while a DNS change runs. No change is offered then.</param>
