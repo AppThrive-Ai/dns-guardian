@@ -2794,8 +2794,8 @@ section holds.
       plain and the second step reads "DNS Guardian asks you to confirm, then Windows asks
       for your approval."; Quad9 set on another connection while this one uses its own
       setting (said, and the steps stay where Home offers Use Quad9); a change running; Home offering nothing to press. The panel scrolls
-      where Text size 200% makes it taller than the room below the eye: it stays inside the
-      window, and scrolled to its end it shows its button whole.
+      where Text size 200% makes it taller than the window: it stays inside the window, in the
+      smallest window too, and scrolled to its end it shows its button whole.
     - **Who records.** Under a readable path Home says "Anyone on this network can record
       each name." (or "Anyone on the way to <service> can record each name."). One line of
       what the named provider's own policy states about logging IP addresses follows on

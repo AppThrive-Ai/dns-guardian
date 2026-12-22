@@ -46,11 +46,13 @@ public sealed partial class MainWindow
     /// </summary>
     /// <remarks>
     /// A Flyout's presenter puts its content in a ScrollViewer of its own, which measures the
-    /// content at unlimited height. Where Windows makes the pop-up shorter to keep it in the
-    /// window, as below the eye at a large Text size, the content's scroll area then keeps
-    /// its full MaxHeight and the presenter cuts off its end, the panel's button included.
-    /// With the presenter's vertical scrolling off, the content's scroll area is given the
-    /// pop-up's height and scrolls within it. Everything else is the default look.
+    /// content at unlimited height. In a window shorter than the pop-up, as the smallest window
+    /// is at a large Text size, Windows makes the pop-up shorter to keep it in the window, but
+    /// the content's scroll area keeps its full MaxHeight and the presenter shows only part of
+    /// it: the panel opens with its title cut off at the window's top edge, and scrolled to its
+    /// end it hides the lower edge of its button. With the presenter's vertical scrolling off,
+    /// the content's scroll area is given the pop-up's height and scrolls within it. Where the
+    /// pop-up fits, nothing changes. Everything else is the default look.
     /// </remarks>
     private static Style PresenterStyleThatLeavesScrollingToTheContent
     {
@@ -328,8 +330,8 @@ public sealed partial class MainWindow
             panel.Children.Add(buttons);
         }
 
-        // Taller than the room below the eye at a large Text size: the panel scrolls rather than
-        // being cut off, because its pop-up leaves the scrolling to it.
+        // Taller than the window at a large Text size: the panel scrolls rather than being cut off,
+        // because its pop-up leaves the scrolling to it.
         return new ScrollViewer
         {
             Content = panel,
