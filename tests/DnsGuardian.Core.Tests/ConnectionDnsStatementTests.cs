@@ -90,14 +90,14 @@ public sealed class ConnectionDnsStatementTests
         string statement = StatementFor([TeachingTestData.EthernetOnRouter], "Ethernet 2");
 
         Assert.Equal(
-            "Windows sends this connection's lookups to these servers, unencrypted. Use Quad9 sends them to Quad9, encrypted, instead.",
+            "Windows sends this connection's lookups to these servers, unencrypted. Secure my DNS sends them to Quad9, encrypted, instead.",
             statement);
     }
 
     [Theory]
-    [InlineData(1u, true, "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, lookups fail. Use Quad9 sends them to Quad9, encrypted, instead.")]
-    [InlineData(3u, true, "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, Windows may send lookups to them unencrypted. Use Quad9 sends them to Quad9, encrypted, instead.")]
-    [InlineData(1u, false, "Windows is set to ask these servers for an encrypted service, but its computer-wide DDR setting is off, so Windows sends no lookups on this connection. Use Quad9 sends them to Quad9, encrypted, instead.")]
+    [InlineData(1u, true, "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, lookups fail. Secure my DNS sends them to Quad9, encrypted, instead.")]
+    [InlineData(3u, true, "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, Windows may send lookups to them unencrypted. Secure my DNS sends them to Quad9, encrypted, instead.")]
+    [InlineData(1u, false, "Windows is set to ask these servers for an encrypted service, but its computer-wide DDR setting is off, so Windows sends no lookups on this connection. Secure my DNS sends them to Quad9, encrypted, instead.")]
     public void ServersSetWithoutEncryption_WhereDdrIsOn_SayWindowsLooksForEncryption_AndKeepTheUseQuad9Offer(uint flags, bool isComputerWideOn, string expected)
     {
         NetworkAdapterDnsConfiguration adapter = TeachingTestData.EthernetOnRouter with

@@ -142,7 +142,8 @@ Owner actions unless marked otherwise.
       Not Secured, No Internet, DNS via VPN, DNS via Rule) where practical, `Details`,
       `DNS options`, and the notification-area menu, in light and dark themes. Ten were
       submitted on 2026-12-21 (`docs/store/listing.md`); none shows the notification-area
-      menu.
+      menu. Those ten show `Use Quad9` on Home, which now reads `Secure my DNS` (decision
+      180), and must be retaken before the next submission (Store policy 10.1, decision 171).
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.

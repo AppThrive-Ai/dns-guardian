@@ -2810,6 +2810,36 @@ section holds.
     - **Untouched:** states, marks, colors, the helper, when DNS changes, every network
       contact, notifications.
 
+106. **Home's button reads `Secure my DNS` (owner, 2026-12-22; decision 180).** A person
+    who does not know Quad9 cannot tell what `Use Quad9` does, so the button names the
+    outcome, and the sentence beside it names the provider before the press.
+    - **The button.** Label and accessible name `Secure my DNS`, sentence case, no
+      ellipsis; the shield stays before it. Access key S (Alt+S), in place of U; no other
+      control in the window uses S. Narrator says "Secure my DNS, button", then the card's
+      title and sentence as its help text, then "Alt, S". The eye panel's button is the
+      same action and reads the same.
+    - **The sentence beside it** names Quad9 and says the change can be undone, in every
+      case. The ordinary case (Quad9 replaces no provider or server set by hand) reads
+      "Switches this PC to Quad9's encrypted DNS. You can undo it." With Quad9 already
+      answering through the router: "Sets Quad9 on this PC, so lookups are encrypted as
+      they leave it, even if the router changes. Windows asks you first, and you can undo
+      it." (behind a DNS server that is not the router, "…even if that server changes…").
+      These replace the ordinary row of item 64's table and decision 171 (c)'s sentence.
+    - **Sentences that name the button** say `Secure my DNS`: the eye panel's first step,
+      now "Press Secure my DNS to switch this PC to Quad9's encrypted DNS." (item 105), and
+      its paragraph where Home offers nothing to press; Details' statement for a
+      connection whose lookups leave unencrypted; the advice under "What you can do" on
+      Details, "DNS Guardian can set this up for you with Quad9: choose Secure my DNS on
+      Home."; the notification for a Wi-Fi network not seen before.
+    - **Where this brief names Home's `Use Quad9`** (section 1, principle 3; section 6,
+      items 13, 31, 35, 64, 81 and 105, among others), read `Secure my DNS`; its access
+      key U in the Keyboard row of section 4 is S. `Use Quad9` on Change DNS, now `DNS
+      options`, is unchanged.
+    - **Untouched:** `DNS options` (`Use Quad9`, `Use Quad9 without malware blocking`,
+      `Use automatic DNS`), the notification-area menu's `Use Quad9…`, History, result
+      cards and notifications that record what was set, the dialogs, the shield, what the
+      change does and the helper.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.

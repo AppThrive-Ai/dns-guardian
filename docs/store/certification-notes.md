@@ -45,9 +45,10 @@ with the runas verb, which an app container cannot do.
 
 **Elevation is only for specific actions, one change at a time.** The package has no service,
 no driver and no allowElevation, and neither of its two programs has a manifest that asks
-for elevation. Only when the person presses one of five buttons (Use Quad9, Turn off
-malware blocking, Turn on malware blocking, Use Windows Defaults, Restore previous settings)
-does the app start DnsGuardian.ElevatedHelper.exe, and Windows shows its prompt for that one
+for elevation. Only when the person presses one of five buttons (Secure my DNS, labelled
+Use Quad9 on the DNS options page; Turn off malware blocking; Turn on malware blocking; Use
+Windows Defaults; Restore previous settings) does the app start DnsGuardian.ElevatedHelper.exe,
+and Windows shows its prompt for that one
 change. The helper accepts one request, from a closed list, over a one-time pipe and only
 from the app's own program. It sets only DNS values compiled into it, automatic DNS, or the
 settings it saved itself; it saves the earlier settings first, keeps or rolls back that one
@@ -56,9 +57,10 @@ Nothing elevates at start, at sign-in, on a timer, after a network change or aft
 update. Declining the prompt changes nothing, and the rest of the app works without
 elevation: it still shows everything it shows.
 
-**Changing the DNS setting** (the buttons `Use Quad9`, `Turn off malware blocking`,
-`Turn on malware blocking`, `Use Windows Defaults` and `Restore previous settings`; the
-last one is labelled `Restore` on the DNS options page). Windows lets only administrators
+**Changing the DNS setting** (the buttons `Secure my DNS`, `Turn off malware blocking`,
+`Turn on malware blocking`, `Use Windows Defaults` and `Restore previous settings`; on the
+DNS options page the first is labelled `Use Quad9` and the last `Restore`). Windows lets
+only administrators
 change a connection's DNS servers. The helper uses the documented function
 `SetInterfaceDnsSettings`, on the active Wi-Fi and Ethernet connections, with values
 compiled into it. It saves the earlier settings first and, as part of the same change,
@@ -68,7 +70,7 @@ puts them back if Windows stops reporting Internet access.
 
 1. Start DNS Guardian from the Start menu. Home shows the state, for example
    `DNS Not Secured`.
-2. Choose `Use Quad9`. Approve the Windows prompt.
+2. Choose `Secure my DNS`. Approve the Windows prompt.
 3. Home shows `DNS Secured`. Windows Settings > Network & internet > your connection shows
    Quad9's servers with DNS over HTTPS.
 4. To put things back, choose the link `DNS options` on Home. On that page choose `Restore`

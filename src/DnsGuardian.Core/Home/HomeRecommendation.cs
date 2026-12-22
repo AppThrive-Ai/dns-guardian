@@ -6,7 +6,7 @@ namespace DnsGuardian.Core.Home;
 /// <summary>Which of Home's two actions a recommendation card carries.</summary>
 public enum HomeRecommendationAction
 {
-    /// <summary>The button <c>Use Quad9</c>.</summary>
+    /// <summary>Home's button <c>Secure my DNS</c>, which sets Quad9.</summary>
     UseQuad9 = 0,
 
     /// <summary>The button <c>Use Windows Defaults</c>, without Internet access when DNS servers are set by hand.</summary>
@@ -41,8 +41,11 @@ public static class HomeRecommendationDescriber
     /// <summary>The ordinary title in DNS Not Secured.</summary>
     public const string EncryptYourLookupsWithQuad9 = "Encrypt your lookups with Quad9";
 
-    /// <summary>The ordinary description in DNS Not Secured.</summary>
-    public const string OrdinaryDescription = "A free DNS service run by a non-profit. Windows asks you first, and you can undo it.";
+    /// <summary>
+    /// The ordinary description in DNS Not Secured. It names Quad9 because the button does not,
+    /// and says the change can be undone (decision 91; owner decision, 2026-12-22).
+    /// </summary>
+    public const string OrdinaryDescription = "Switches this PC to Quad9's encrypted DNS. You can undo it.";
 
     /// <summary>The title when Quad9's test says Quad9 already answers through the router.</summary>
     public const string SetQuad9OnThisPcToo = "Set Quad9 on this PC too";
@@ -61,7 +64,7 @@ public static class HomeRecommendationDescriber
     /// <summary>
     /// The card for what Home shows, or null when Home offers no action: in DNS
     /// Secured, without Internet access unless DNS servers are set by hand, and
-    /// wherever <c>Use Quad9</c> would not change the state.
+    /// wherever <c>Secure my DNS</c> would not change the state.
     /// </summary>
     /// <param name="homeSummary">What Home says about the observation.</param>
     /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>

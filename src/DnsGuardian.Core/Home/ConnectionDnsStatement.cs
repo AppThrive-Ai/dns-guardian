@@ -26,15 +26,15 @@ public static class ConnectionDnsStatement
     /// <summary>What Windows does with a connection set to Quad9 where fallback is allowed.</summary>
     public const string Quad9WithFallback = "Windows sends this connection's lookups to Quad9, encrypted when it can. If that fails, Windows may send them to these servers unencrypted.";
 
-    /// <summary>What Windows does with servers set without encryption, where Home offers <c>Use Quad9</c>.</summary>
-    public const string UnencryptedUseQuad9Sends = "Windows sends this connection's lookups to these servers, unencrypted. Use Quad9 sends them to Quad9, encrypted, instead.";
+    /// <summary>What Windows does with servers set without encryption, where Home offers <c>Secure my DNS</c>.</summary>
+    public const string UnencryptedUseQuad9Sends = "Windows sends this connection's lookups to these servers, unencrypted. Secure my DNS sends them to Quad9, encrypted, instead.";
 
     /// <summary>What Windows does with servers set without encryption.</summary>
     public const string Unencrypted = "Windows sends this connection's lookups to these servers, unencrypted.";
 
     /// <summary>
     /// Servers set without encryption on a connection whose DDR is on: Windows asks them for an
-    /// encrypted service, so "sends unencrypted" would be untrue. The offer of <c>Use Quad9</c> stays.
+    /// encrypted service, so "sends unencrypted" would be untrue. The offer of <c>Secure my DNS</c> stays.
     /// </summary>
     private static string DescribeWhereWindowsLooksForEncryption(HomeSummary homeSummary, HomeEvidenceRow row, DnsConfiguration.DesignatedResolverDiscoverySetting discovery)
     {
@@ -43,7 +43,7 @@ public static class ConnectionDnsStatement
             : row.IsComputerWideDiscoveryOn == false
                 ? "Windows is set to ask these servers for an encrypted service, but its computer-wide DDR setting is off, so Windows sends no lookups on this connection."
                 : "Windows asks these servers for an encrypted service and uses it only where they offer one. Where they offer none, lookups fail.";
-        return homeSummary.OffersUseQuad9 ? $"{whatHappens} Use Quad9 sends them to Quad9, encrypted, instead." : whatHappens;
+        return homeSummary.OffersUseQuad9 ? $"{whatHappens} Secure my DNS sends them to Quad9, encrypted, instead." : whatHappens;
     }
 
     /// <summary>The statement for a connection's card on Details, or empty where there is none to make.</summary>
