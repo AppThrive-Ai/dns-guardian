@@ -46,10 +46,10 @@ public sealed partial class MainWindow
     /// </summary>
     /// <remarks>
     /// A Flyout's presenter puts its content in a ScrollViewer of its own, which measures the
-    /// content at unlimited height. In a window shorter than the pop-up, as the smallest window
-    /// is at a large Text size, Windows makes the pop-up shorter to keep it in the window, but
-    /// the content's scroll area keeps its full MaxHeight and the presenter shows only part of
-    /// it: the panel opens with its title cut off at the window's top edge, and scrolled to its
+    /// content at unlimited height. In a window shorter than the pop-up, as on a short screen at
+    /// a large Text size, Windows makes the pop-up shorter to keep it in the window, but the
+    /// content's scroll area keeps its full height and the presenter shows only part of it:
+    /// the panel opens with its title cut off at the window's top edge, and scrolled to its
     /// end it hides the lower edge of its button. With the presenter's vertical scrolling off,
     /// the content's scroll area is given the pop-up's height and scrolls within it. Where the
     /// pop-up fits, nothing changes. Everything else is the default look.
