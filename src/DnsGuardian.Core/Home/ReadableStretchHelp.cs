@@ -95,7 +95,7 @@ public sealed record ReadableStretchHelp(
     public const string AppAsksThenWindowsAsks = "DNS Guardian asks you to confirm, then Windows asks for your approval.";
 
     /// <summary>The last step: the app's own check after a change (<c>DnsChangeResultDescriber.CheckingInternetStillWorks</c>).</summary>
-    public const string TheAppsOwnCheck = "DNS Guardian checks that the Internet still works, for less than a minute. If it stops, your previous settings are put back.";
+    public const string TheAppsOwnCheck = "DNS Guardian checks that the Internet still works and, if it stops, puts your previous settings back.";
 
     /// <summary>The line under the button where the app asks first.</summary>
     public const string AskFirstCaption = "DNS Guardian asks first.";

@@ -66,4 +66,47 @@ public sealed class SmallestWindowSizeTests
 
         Assert.Equal(new WindowSizeInPixels(360, 480), smallestSize);
     }
+
+    // Owner decision 181 (2026-12-22): the window never shrinks below the size the app
+    // fitted it to for Home. Home fitted at Text size 200% on a 3840 by 2160 screen at display
+    // scale 125%, whose work area is 2100 pixels tall, was measured at 1600 by 1075 pixels:
+    // 1280 by 860 units.
+    private static readonly HomeFittedSize HomeAtTextSize200 = new(WidthInUnits: 1280, HeightInUnits: 860, TextScaleFactor: 2.0);
+
+    [Fact]
+    public void Once_Home_is_fitted_the_window_never_shrinks_below_that_size()
+    {
+        WindowSizeInPixels smallestSize = SmallestWindowSize.Choose(displayScale: 1.25, textScaleFactor: 2.0, workAreaWidth: 3840, workAreaHeight: 2100, HomeAtTextSize200);
+
+        Assert.Equal(new WindowSizeInPixels(1600, 1075), smallestSize);
+    }
+
+    [Fact]
+    public void Home_s_fitted_size_stays_the_same_size_as_a_person_sees_it_on_a_screen_with_another_display_scale()
+    {
+        WindowSizeInPixels smallestSize = SmallestWindowSize.Choose(displayScale: 1.5, textScaleFactor: 2.0, workAreaWidth: 2560, workAreaHeight: 1392, HomeAtTextSize200);
+
+        Assert.Equal(new WindowSizeInPixels(1920, 1290), smallestSize);
+    }
+
+    [Fact]
+    public void Home_s_fitted_size_is_never_larger_than_the_work_area()
+    {
+        // Moved to a 1366 by 768 screen at 100%, whose work area is 728 pixels tall.
+        WindowSizeInPixels smallestSize = SmallestWindowSize.Choose(displayScale: 1.0, textScaleFactor: 2.0, workAreaWidth: 1366, workAreaHeight: 728, HomeAtTextSize200);
+
+        Assert.Equal(new WindowSizeInPixels(1280, 728), smallestSize);
+    }
+
+    [Fact]
+    public void A_size_fitted_at_another_Text_size_or_no_fit_yet_leaves_the_floor()
+    {
+        HomeFittedSize homeAtTextSize100 = new(WidthInUnits: 640, HeightInUnits: 652, TextScaleFactor: 1.0);
+
+        WindowSizeInPixels afterTextSizeWentTo200 = SmallestWindowSize.Choose(displayScale: 1.0, textScaleFactor: 2.0, workAreaWidth: 1920, workAreaHeight: 1032, homeAtTextSize100);
+        WindowSizeInPixels beforeTheFirstFit = SmallestWindowSize.Choose(displayScale: 1.0, textScaleFactor: 2.0, workAreaWidth: 1920, workAreaHeight: 1032, homeFittedSize: null);
+
+        Assert.Equal(new WindowSizeInPixels(460, 480), afterTextSizeWentTo200);
+        Assert.Equal(new WindowSizeInPixels(460, 480), beforeTheFirstFit);
+    }
 }
