@@ -2,6 +2,8 @@ Shell_NotifyIcon
 NOTIFYICONDATAW
 SetWindowSubclass
 WM_SIZING
+WM_ENTERSIZEMOVE
+WM_EXITSIZEMOVE
 RemoveWindowSubclass
 DefSubclassProc
 RegisterWindowMessage

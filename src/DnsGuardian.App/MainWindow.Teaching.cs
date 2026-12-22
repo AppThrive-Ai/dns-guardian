@@ -38,6 +38,41 @@ public sealed partial class MainWindow
     /// <summary>The words of the app's two small prints: one for the quote's source, one for what the app cannot do.</summary>
     private const string CannotVerifyAPolicy = "DNS Guardian cannot verify what a provider does.";
 
+    private static Style? presenterStyleThatLeavesScrollingToTheContent;
+
+    /// <summary>
+    /// The look of a pop-up whose content is a scroll area of its own: the eye's panel and
+    /// the policy's quote.
+    /// </summary>
+    /// <remarks>
+    /// A Flyout's presenter puts its content in a ScrollViewer of its own, which measures the
+    /// content at unlimited height. In a window shorter than the pop-up, as on a short screen at
+    /// a large Text size, Windows makes the pop-up shorter to keep it in the window, but the
+    /// content's scroll area keeps its full height and the presenter shows only part of it:
+    /// the panel opens with its title cut off at the window's top edge, and scrolled to its
+    /// end it hides the lower edge of its button. With the presenter's vertical scrolling off,
+    /// the content's scroll area is given the pop-up's height and scrolls within it. Where the
+    /// pop-up fits, nothing changes. Everything else is the default look.
+    /// </remarks>
+    private static Style PresenterStyleThatLeavesScrollingToTheContent
+    {
+        get
+        {
+            if (presenterStyleThatLeavesScrollingToTheContent is null)
+            {
+                Style presenterStyle = new(typeof(FlyoutPresenter))
+                {
+                    BasedOn = (Style)Application.Current.Resources["DefaultFlyoutPresenterStyle"],
+                };
+                presenterStyle.Setters.Add(new Setter(ScrollViewer.VerticalScrollModeProperty, ScrollMode.Disabled));
+                presenterStyle.Setters.Add(new Setter(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
+                presenterStyleThatLeavesScrollingToTheContent = presenterStyle;
+            }
+
+            return presenterStyleThatLeavesScrollingToTheContent;
+        }
+    }
+
     /// <summary>
     /// The eye on a row's first readable stretch, as a button. The panel is built when it
     /// opens, from what is true then, and opens only on a press: the eye takes the keyboard's
@@ -45,7 +80,7 @@ public sealed partial class MainWindow
     /// </summary>
     private Button CreateReadableStretchEye(UIElement glyph, LookupPathLine line)
     {
-        Flyout flyout = new() { Placement = FlyoutPlacementMode.Bottom };
+        Flyout flyout = new() { Placement = FlyoutPlacementMode.Bottom, FlyoutPresenterStyle = PresenterStyleThatLeavesScrollingToTheContent };
         int placeOfThisEye = readableEyesDrawn.Count;
         flyout.Opening += (_, _) =>
         {
@@ -295,11 +330,13 @@ public sealed partial class MainWindow
             panel.Children.Add(buttons);
         }
 
-        // Taller than the window at a large Text size: the panel scrolls rather than being cut off.
+        // No height of its own (owner, 2026-12-22, decision 181): the panel is as tall as its words,
+        // so at Text size 200% it shows whole, button included, in the window the app sizes for
+        // Home, which never shrinks below that size. On a screen shorter than the panel it scrolls,
+        // because its pop-up leaves the scrolling to it.
         return new ScrollViewer
         {
             Content = panel,
-            MaxHeight = 480,
 
             // Room for the focus outline the scroll area draws when it holds the focus.
             Padding = new Thickness(8),
@@ -338,7 +375,11 @@ public sealed partial class MainWindow
             Padding = new Thickness(0),
             HorizontalAlignment = horizontal,
         };
-        FlyoutBase.SetAttachedFlyout(press, new Flyout { Content = new ScrollViewer { Content = quote, MaxHeight = 400, HorizontalScrollMode = ScrollMode.Disabled } });
+        FlyoutBase.SetAttachedFlyout(press, new Flyout
+        {
+            Content = new ScrollViewer { Content = quote, MaxHeight = 400, HorizontalScrollMode = ScrollMode.Disabled },
+            FlyoutPresenterStyle = PresenterStyleThatLeavesScrollingToTheContent,
+        });
         press.Click += (_, _) => FlyoutBase.ShowAttachedFlyout(press);
         AutomationProperties.SetName(press, $"{IpLoggingLine.PressToOpenTheQuote}: {statement.Speaker}");
         view.Children.Add(press);

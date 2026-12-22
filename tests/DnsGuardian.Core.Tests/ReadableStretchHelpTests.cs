@@ -17,7 +17,7 @@ public sealed class ReadableStretchHelpTests
     [
         "Press Secure my DNS to switch this PC to Quad9's encrypted DNS.",
         "Windows asks for your approval.",
-        "DNS Guardian checks that the Internet still works, for less than a minute. If it stops, your previous settings are put back.",
+        "DNS Guardian checks that the Internet still works and, if it stops, puts your previous settings back.",
     ];
 
     private static ReadableStretchHelp? HelpFor(

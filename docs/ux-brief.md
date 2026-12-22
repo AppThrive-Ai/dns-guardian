@@ -430,8 +430,8 @@ This is why no state relies on color: each has its own shape and its own words. 
 Spacing steps: 4 (label to its sentence), 8 (between buttons), 12 (inside a card),
 16 (between blocks), 24 (window padding). The window is 640 wide multiplied by
 Windows' Text size factor, and as tall as Home's content (owner, 2026-12-10, which
-replaces "opens at 460 by 640"; section 6, decision 58); smallest size 360 by 480; one
-scrolling column, buttons wrap.
+replaces "opens at 460 by 640"; section 6, decision 58); smallest size 360 by 480, and
+never less than Home's fitted size (section 6, item 107); one scrolling column, buttons wrap.
 
 ## 4. Component inventory
 
@@ -480,7 +480,7 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
 | Narrator | The state title is a level 1 heading and a polite live region, as `StateInfoBar` is today. The state mark is hidden from Narrator, because the title already says the state. Each evidence row is read as one sentence ("This PC to Quad9, Wi-Fi, encryption required"); the line and its icon are hidden. The sentence under the accent action is its help text, so Narrator reads it with the button. The result card is an assertive live region, as `DnsChangeResultText` is today. The tray tooltip and the notification title carry the state in words. |
 | Contrast themes | State brushes become `SystemColorWindowTextColorBrush`; the mark's shape and the words carry the state. The evidence line's style (solid, dashed, dotted) repeats the encryption setting without color. Mica gives way to the solid contrast background on its own. |
 | 200% text | All text uses the WinUI text styles, so it scales. One column that scrolls; buttons wrap. When an evidence line no longer fits beside its two labels, the line and icon are dropped and the row is text only; the words already say everything the line does. |
-| Minimum window size | 360 by 480 (approved). Nothing is cut off at that size at 100% text; at 200% the page scrolls. |
+| Minimum window size | 360 by 480 (approved), and never less than Home's fitted size (section 6, item 107). Nothing is cut off at that size at 100% text; at 200% the page scrolls. |
 | Motion | No animation on the state. The progress ring during a change follows the Windows animation setting. The path on Home draws itself in once when it is shown and after a reading (decision 172), and not when animation effects are off. |
 
 ## 5. Open questions for the owner
@@ -509,7 +509,8 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
    and "more than a dozen" on different pages. Decided 2026-12-07: no number in the app.
 7. **Window sizes:** 640 wide multiplied by Windows' Text size factor, and as tall as
    Home's content (owner, 2026-12-10, which replaces "opens at 460 by 640" of
-   2026-12-07; section 6, decision 58), smallest 360 by 480 with its Text size rule.
+   2026-12-07; section 6, decision 58), smallest 360 by 480 with its Text size rule, and
+   never less than Home's fitted size (section 6, item 107).
 8. **Who draws the final marks and logo.** Decided 2026-12-07: Claude drafts them, and
    the owner approves them on a real taskbar. The 16 px tray icons need pixel-level
    drawing, in light and dark.
@@ -1367,6 +1368,8 @@ section holds.
       window is on. It is worked out again when the display scale changes, when Text
       size changes and when the window moves, and a window that is then too small is
       made larger at once. Before, it was worked out once, when the window was made.
+      Once Home has been fitted, the smallest size is Home's fitted size instead, with
+      these numbers as its floor (item 107).
     - **The title bar.** The app's name comes first and is shown whole. "Preview" is
       shown only where both fit whole; where they do not, it is left out, not
       shortened and never under the window buttons.
@@ -1885,8 +1888,9 @@ section holds.
       stays: the bottom edge stays where it is and the top moves. Elsewhere the top
       left corner stays, unless the window would reach past the work area.
     - **The person's size wins.** Once the person resizes the window by hand, their
-      size is kept until the app exits and nothing re-fits it. A maximized window
-      is left alone.
+      size is kept until the app exits: it is never made smaller, and is made larger
+      only where Home needs more room than it gives (item 107; before, nothing
+      re-fitted it). A maximized window is left alone.
       "By hand" is what Windows reports as such: dragging an edge or resizing with
       the keyboard. A size set by a program is fitted again. (Build 0.1.1135.0
       guessed it from the sizes and stopped fitting after Text size went to 200%.)
@@ -2787,14 +2791,16 @@ section holds.
       title "Not encrypted between <connection> and <first stop>", "Someone on this network
       can read and record each name this PC looks up here, such as example.com.", the
       heading "To encrypt it on this PC", three numbered steps (Press Use Quad9. Windows
-      asks for your approval. DNS Guardian checks that the Internet still works, for less
-      than a minute. If it stops, your previous settings are put back.) and the Use Quad9
+      asks for your approval. DNS Guardian checks that the Internet still works and, if it
+      stops, puts your previous settings back.) and the Use Quad9
       button with the shield. Five cases (`ReadableStretchHelp`, Core): the steps; signs of
       an organization or a VPN or a rule, where a caution comes first, the button is
       plain and the second step reads "DNS Guardian asks you to confirm, then Windows asks
       for your approval."; Quad9 set on another connection while this one uses its own
-      setting (said, and the steps stay where Home offers Use Quad9); a change running; Home offering nothing to press. The panel scrolls
-      where Text size 200% makes it taller than the window.
+      setting (said, and the steps stay where Home offers Use Quad9); a change running; Home offering nothing to press. The panel has no
+      height of its own and shows whole in the window the app sizes for Home (item 107); on a
+      screen too short for it, it scrolls inside the window, and scrolled to its end it shows
+      its button whole.
     - **Who records.** Under a readable path Home says "Anyone on this network can record
       each name." (or "Anyone on the way to <service> can record each name."). One line of
       what the named provider's own policy states about logging IP addresses follows on
@@ -2839,6 +2845,29 @@ section holds.
       `Use automatic DNS`), the notification-area menu's `Use Quad9…`, History, result
       cards and notifications that record what was set, the dialogs, the shield, what the
       change does and the helper.
+
+107. **The eye's panel shows whole at a large Text size (owner, 2026-12-22; decision
+    181).** At Text size 200% the panel was capped at 480 units and scrolled in every
+    window, with `Secure my DNS` below the scroll. The owner wanted the scroll bar gone.
+    - **The panel** has no height of its own: it is as tall as its words, and its pop-up
+      keeps it inside the window. On a screen too short for it, it scrolls inside the
+      window, starts at its title, and scrolled to its end shows its button whole.
+    - **The window never shrinks below Home's fitted size.** Once Home has been fitted at
+      the Text size in use, a drag of an edge stops at that size, on every page, until
+      Home is fitted again; it is lowered where Home becomes shorter and raised where it
+      becomes taller. It is never larger than the work area. Item 44's numbers stay as the
+      floor: before the first fit, and after Text size changes until Home is shown again.
+      On a 3840 by 2160 screen at display scale 125% the ordinary Home at Text size 200%
+      is 1280 by 860 units; the smallest window there was 460 by 480.
+    - **A size the person sets** is kept, never made smaller, and made larger only where
+      Home needs more room than it gives (item 58). Nothing is resized while the person
+      drags the window; it is fitted once the drag ends.
+    - **Step 3** of the panel reads "DNS Guardian checks that the Internet still works
+      and, if it stops, puts your previous settings back." (item 105).
+    - **Not chosen:** scaling the page down to fit a smaller window, which would shrink
+      text a person enlarged on purpose with Windows' Text size.
+    - **Untouched:** the panel's other words, the quote "What the policy says" opens,
+      Text size itself, what the app's own check does, and the helper.
 
 ### Wording from the mock-ups
 

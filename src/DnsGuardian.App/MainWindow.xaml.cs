@@ -3533,8 +3533,18 @@ public sealed partial class MainWindow : Window
     // ---- The window's size while Home is shown (owner, 2026-12-10) -------------------------
     // 640 units wide and as tall as Home's content (DnsGuardian.Core.Windowing.HomeWindowFit).
 
-    /// <summary>True once the person has resized the window by hand. Their size is then kept until the app exits, and nothing re-fits it.</summary>
+    /// <summary>
+    /// True once the person has resized the window by hand. Their size is then kept until the
+    /// app exits: the app never makes it smaller, and makes it larger only where Home needs
+    /// more room than it gives (decision 181).
+    /// </summary>
     private bool hasPersonResizedTheWindow;
+
+    /// <summary>True while the person drags the window's edge or title bar (WM_ENTERSIZEMOVE to WM_EXITSIZEMOVE).</summary>
+    private bool isPersonMovingOrSizingTheWindow;
+
+    /// <summary>The size Home was last fitted to. The window never shrinks below it (owner, 2026-12-22, decision 181).</summary>
+    private HomeFittedSize? homeFittedSize;
 
     /// <summary>True while the app itself is resizing or moving the window, so that the change is not taken for the person's.</summary>
     private bool isTheAppSizingTheWindow;
@@ -3680,7 +3690,7 @@ public sealed partial class MainWindow : Window
     /// <summary>
     /// Called when the window's size or place changed. A place the app did not set
     /// means the window is no longer at the tray corner. A size the app did not set is
-    /// fitted again, unless the person set it (WatchForResizingByThePerson).
+    /// fitted again; one the person set is only made larger (<see cref="FitWindowToHome"/>).
     /// </summary>
     private void NoteAChangeOfTheWindowByThePerson(bool didSizeChange, bool didPositionChange)
     {
@@ -3697,8 +3707,9 @@ public sealed partial class MainWindow : Window
         }
 
         // A size the app did not set: Windows resized the window, for a screen with
-        // another display scale or for a new smallest size. Fitted again, unless the
-        // person is resizing it, which WatchForResizingByThePerson has then noted.
+        // another display scale or for a new smallest size, or the person did. Fitted
+        // again; a window the person resized is only made larger, and nothing is
+        // resized while they drag it (WatchWindowMessages).
         if (didSizeChange)
         {
             QueueFitOfWindowToHome();
@@ -3756,13 +3767,18 @@ public sealed partial class MainWindow : Window
     private global::Windows.Win32.UI.Shell.SUBCLASSPROC? windowMessageWatcher;
 
     /// <summary>
-    /// Watches two window messages that WinUI does not report.
+    /// Watches window messages that WinUI does not report.
     /// <para>
     /// WM_SIZING notes when the person resizes the window by hand. Windows sends it only
     /// while a person drags an edge or resizes with the keyboard, never for a size a
     /// program sets, so nothing has to be guessed from the sizes themselves. Guessing
     /// went wrong: after Text size went to 200% the window stopped being fitted for
     /// the rest of the run (guest check of build 0.1.1135.0).
+    /// </para>
+    /// <para>
+    /// WM_ENTERSIZEMOVE and WM_EXITSIZEMOVE frame a drag of the window by the person. The
+    /// app resizes nothing in between, since Windows' drag would undo it at the next move
+    /// of the pointer, and fits the window to Home once the drag ends.
     /// </para>
     /// <para>
     /// WM_ENDSESSION says that Windows is ending the app: at sign-out, at shutdown, and
@@ -3781,6 +3797,15 @@ public sealed partial class MainWindow : Window
             if (message == global::Windows.Win32.PInvoke.WM_SIZING)
             {
                 hasPersonResizedTheWindow = true;
+            }
+            else if (message == global::Windows.Win32.PInvoke.WM_ENTERSIZEMOVE)
+            {
+                isPersonMovingOrSizingTheWindow = true;
+            }
+            else if (message == global::Windows.Win32.PInvoke.WM_EXITSIZEMOVE)
+            {
+                isPersonMovingOrSizingTheWindow = false;
+                QueueFitOfWindowToHome();
             }
 
             if (!isExiting && !isBeingEndedByWindows && EndOfSessionMessage.MeansWindowsIsEndingTheApp(message, wParam.Value))
@@ -3863,7 +3888,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Fits the window to Home once the layout in progress is done. Several requests become one.</summary>
     private void QueueFitOfWindowToHome()
     {
-        if (isFitOfWindowToHomeQueued || hasPersonResizedTheWindow || isExiting)
+        if (isFitOfWindowToHomeQueued || isExiting)
         {
             return;
         }
@@ -3883,7 +3908,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void OnLayoutUpdatedFitWindowToHome(object? sender, object eventArguments)
     {
-        if (currentPage != AppPage.Home || hasPersonResizedTheWindow || PageScrollViewer.Content is not FrameworkElement content)
+        if (currentPage != AppPage.Home || PageScrollViewer.Content is not FrameworkElement content)
         {
             return;
         }
@@ -3898,17 +3923,17 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Makes the window 640 units wide, multiplied by Text size, and as tall as Home's content, within the
-    /// smallest height and the work area. Only while Home is shown in a window that is
-    /// visible, not maximized and not resized by the person. Other pages never resize
-    /// the window; they scroll inside it.
+    /// smallest height and the work area, and makes that size the smallest the window may be
+    /// given (decision 181). Only while Home is shown in a window that is visible and not
+    /// maximized. A window the person resized is only made larger, where Home needs more room
+    /// than it has. Other pages never resize the window; they scroll inside it.
     /// </summary>
     private void FitWindowToHome()
     {
-        if (hasPersonResizedTheWindow
-            || isExiting
+        if (isExiting
             || currentPage != AppPage.Home
             || !AppWindow.IsVisible
-            || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored }
+            || AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored } overlappedPresenter
             || PageScrollViewer.Content is not FrameworkElement content
             || PageScrollViewer.ViewportHeight <= 0)
         {
@@ -3930,7 +3955,20 @@ public sealed partial class MainWindow : Window
         // page gives it now.
         double heightTheContentLacks = content.DesiredSize.Height - PageScrollViewer.ViewportHeight;
         WindowSizeInPixels fitted = HomeWindowFit.Choose(AppWindow.Size.Height, heightTheContentLacks, displayScale, textScaleSettings.TextScaleFactor, smallestSize, workArea.Width, workArea.Height, margin);
-        if (fitted.Width == AppWindow.Size.Width && fitted.Height == AppWindow.Size.Height)
+
+        // The smallest size follows Home before the window is resized: Windows keeps every
+        // resize at or above the smallest size, so where Home became shorter it is lowered first.
+        homeFittedSize = new HomeFittedSize(fitted.Width / displayScale, fitted.Height / displayScale, textScaleSettings.TextScaleFactor);
+        ApplySmallestWindowSize(overlappedPresenter, SmallestWindowSize.Choose(displayScale, textScaleSettings.TextScaleFactor, workArea.Width, workArea.Height, homeFittedSize));
+        if (isPersonMovingOrSizingTheWindow)
+        {
+            return;
+        }
+
+        WindowSizeInPixels size = hasPersonResizedTheWindow
+            ? new WindowSizeInPixels(Math.Max(AppWindow.Size.Width, fitted.Width), Math.Max(AppWindow.Size.Height, fitted.Height))
+            : fitted;
+        if (size.Width == AppWindow.Size.Width && size.Height == AppWindow.Size.Height)
         {
             return;
         }
@@ -3943,8 +3981,8 @@ public sealed partial class MainWindow : Window
                 workArea,
                 iconCenterX: iconRectangle.Left + (iconRectangle.Width / 2),
                 iconCenterY: iconRectangle.Top + (iconRectangle.Height / 2),
-                fitted.Width,
-                fitted.Height,
+                size.Width,
+                size.Height,
                 margin);
             SizeWindowByTheApp(placement.Width, placement.Height, new global::Windows.Graphics.PointInt32(placement.Left, placement.Top));
             return;
@@ -3952,15 +3990,15 @@ public sealed partial class MainWindow : Window
 
         // Elsewhere the top left corner stays, unless the window would then reach past
         // the work area: it is moved back onto it.
-        int left = Math.Max(workArea.Left, Math.Min(AppWindow.Position.X, workArea.Left + workArea.Width - fitted.Width));
-        int top = Math.Max(workArea.Top, Math.Min(AppWindow.Position.Y, workArea.Top + workArea.Height - margin - fitted.Height));
-        SizeWindowByTheApp(fitted.Width, fitted.Height, new global::Windows.Graphics.PointInt32(left, top));
+        int left = Math.Max(workArea.Left, Math.Min(AppWindow.Position.X, workArea.Left + workArea.Width - size.Width));
+        int top = Math.Max(workArea.Top, Math.Min(AppWindow.Position.Y, workArea.Top + workArea.Height - margin - size.Height));
+        SizeWindowByTheApp(size.Width, size.Height, new global::Windows.Graphics.PointInt32(left, top));
     }
 
     /// <summary>
     /// Tells Windows the smallest size the window may be given, for the display scale,
-    /// the Text size and the screen as they are now, and makes the window that large
-    /// when it is smaller. See <see cref="SmallestWindowSize"/> for the rule.
+    /// the Text size, the screen and Home's fitted size as they are now, and makes the
+    /// window that large when it is smaller. See <see cref="SmallestWindowSize"/> for the rule.
     /// </summary>
     private void SetSmallestWindowSize()
     {
@@ -3975,9 +4013,29 @@ public sealed partial class MainWindow : Window
             displayScale,
             textScaleSettings.TextScaleFactor,
             displayArea?.WorkArea.Width ?? 0,
-            displayArea?.WorkArea.Height ?? 0);
+            displayArea?.WorkArea.Height ?? 0,
+            homeFittedSize);
+        ApplySmallestWindowSize(overlappedPresenter, smallestSize);
 
-        // Set only when it differs: this runs on every move of the window.
+        // Windows applies the smallest size when the window is next resized. A window
+        // that is already smaller, because Text size was just raised, is widened now.
+        // A maximized or minimized window is left as it is, and so is one being dragged.
+        if (overlappedPresenter.State == OverlappedPresenterState.Restored
+            && AppWindow.IsVisible
+            && !isPersonMovingOrSizingTheWindow
+            && (AppWindow.Size.Width < smallestSize.Width || AppWindow.Size.Height < smallestSize.Height))
+        {
+            // Not the person's resize: remembered as the app's own.
+            SizeWindowByTheApp(
+                Math.Max(AppWindow.Size.Width, smallestSize.Width),
+                Math.Max(AppWindow.Size.Height, smallestSize.Height));
+        }
+    }
+
+    /// <summary>Tells Windows the smallest size the window may be given, in pixels. It does not resize the window.</summary>
+    private static void ApplySmallestWindowSize(OverlappedPresenter overlappedPresenter, WindowSizeInPixels smallestSize)
+    {
+        // Set only when it differs: this runs on every move of the window and every fit of Home.
         if (overlappedPresenter.PreferredMinimumWidth != smallestSize.Width)
         {
             overlappedPresenter.PreferredMinimumWidth = smallestSize.Width;
@@ -3986,19 +4044,6 @@ public sealed partial class MainWindow : Window
         if (overlappedPresenter.PreferredMinimumHeight != smallestSize.Height)
         {
             overlappedPresenter.PreferredMinimumHeight = smallestSize.Height;
-        }
-
-        // Windows applies the smallest size when the window is next resized. A window
-        // that is already smaller, because Text size was just raised, is widened now.
-        // A maximized or minimized window is left as it is.
-        if (overlappedPresenter.State == OverlappedPresenterState.Restored
-            && AppWindow.IsVisible
-            && (AppWindow.Size.Width < smallestSize.Width || AppWindow.Size.Height < smallestSize.Height))
-        {
-            // Not the person's resize: remembered as the app's own.
-            SizeWindowByTheApp(
-                Math.Max(AppWindow.Size.Width, smallestSize.Width),
-                Math.Max(AppWindow.Size.Height, smallestSize.Height));
         }
     }
 

@@ -22,8 +22,10 @@ namespace DnsGuardian.Core.Windowing;
 /// work area is still placed a margin from its edge by the caller.
 /// </para>
 /// <para>
-/// Whether the window is fitted at all is decided by the caller: not after the person
-/// resized it by hand, not while it is maximized, and not on a page other than Home.
+/// Whether the window is fitted at all is decided by the caller: not while it is
+/// maximized, and not on a page other than Home. A window the person resized by hand
+/// is only made larger, never smaller, and the size chosen here becomes the smallest
+/// the window may be given (decision 181, <see cref="SmallestWindowSize"/>).
 /// </para>
 /// </remarks>
 public static class HomeWindowFit
