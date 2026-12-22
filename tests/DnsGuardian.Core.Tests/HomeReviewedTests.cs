@@ -154,7 +154,7 @@ public sealed class HomeReviewedTests
         Assert.Equal(
             new HomeRecommendation(
                 "Encrypt your lookups with Quad9",
-                "A free DNS service run by a non-profit. Windows asks you first, and you can undo it.",
+                "Switches this PC to Quad9's encrypted DNS. You can undo it.",
                 HomeRecommendationAction.UseQuad9,
                 IsRecommended: true),
             card);
@@ -170,7 +170,7 @@ public sealed class HomeReviewedTests
 
         Assert.Equal("Set Quad9 on this PC too", card?.Title);
         Assert.Equal(
-            "Encrypts lookups as they leave this PC, even if the router changes. Windows asks you first, and you can undo it.",
+            "Switches this PC to Quad9's encrypted DNS, so lookups are encrypted as they leave it, even if the router changes. You can undo it.",
             card?.Description);
         Assert.True(card?.IsRecommended);
     }

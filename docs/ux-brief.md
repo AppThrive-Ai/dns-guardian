@@ -92,7 +92,7 @@ The three moments say where things go. These two people say how it must feel, an
    presence of one accent action change.
 2. **Evidence on the first screen.** One row per active connection: provider, encryption
    setting, addresses. Quieter than the state, never hidden.
-3. **One accent action, and only when the state needs it.** `Use Quad9` for `DNS Not
+3. **One accent action, and only when the state needs it.** `Secure my DNS` for `DNS Not
    Secured` and `DNS Partly Secured`. None for `DNS Secured` and `No Internet`. With signs
    of an organization or VPN the button is not in accent.
 4. **State color stays small.** On the state mark only (and the evidence line in direction
@@ -108,7 +108,7 @@ The three moments say where things go. These two people say how it must feel, an
 
 - No flyout, no navigation pane, no dashboard, no scores or counters.
 - No welcome wizard. The first run is Home plus one introduction card shown once.
-- No `Use Quad9` on Home when DNS is secured by another provider.
+- No `Secure my DNS` on Home when DNS is secured by another provider.
 - No statement comparing Quad9 with another provider.
 - No fix from a notification or from the tray menu.
 - No "turn off" wording. The undo is `Restore previous settings`.
@@ -144,7 +144,7 @@ Home with drill-in pages and a back button. No permanent navigation pane.
 |---|---|---|
 | Home | State mark, state, provider line, one sentence of why, evidence rows, settings note, accent action when needed, `Check again`, `Restore previous settings` when a snapshot exists, `Explain my DNS`, last check and latest change, links to the four pages. Also: introduction card (first run), result card (after a change), organization or VPN card (only when signs are found), the existing offer to set the provider again. | Tray left click, tray menu first item, notification |
 | Explain my DNS | The full explanation, with technical details in an expander. | Link on Home |
-| Change DNS | The four actions, each with its sentence. Progress and result. "Why DNS Guardian sets only Quad9" (today's `DNS providers` section). | Home link; `Use Quad9` on Home starts the change directly |
+| Change DNS | The four actions, each with its sentence. Progress and result. "Why DNS Guardian sets only Quad9" (today's `DNS providers` section). | Home link; `Secure my DNS` on Home starts the change directly |
 | History | Recent DNS changes, `Clear this list`. | Home link |
 | Settings | Notifications, start with Windows, `Keep my DNS settings when DNS Guardian is closed` (moved from Change DNS), exit. | Home link |
 | Details | All adapters, signs of an organization, change notifications, build, helper check (today's `Diagnostics`). | Home link, evidence rows, Settings |
@@ -337,11 +337,11 @@ for "fine".
 
 Approved by the owner on 2026-12-07. The mockups show the router case; the canvas board
 "DNS Not Secured, four causes" shows all four. The provider line, the sentence of why, and the
-sentence under `Use Quad9` change with the cause; the layout, the open lock and the eye
+sentence under `Secure my DNS` change with the cause; the layout, the open lock and the eye
 do not. "This is how most home networks are set up" is said only in the router case.
 The texts come from the existing explanation; nothing new is detected.
 
-| Cause | Provider line | Why | Under `Use Quad9` |
+| Cause | Provider line | Why | Under `Secure my DNS` |
 |---|---|---|---|
 | DNS from the network, at a private address | Lookups go to your router | Your router usually passes lookups to your internet provider without encryption. This is how most home networks are set up. | Sets Quad9 with encryption required. |
 | A recognized provider set on this PC without encryption, or with encryption turned off in Windows Settings | Lookups go to Google Public DNS | Google Public DNS is set on this PC without encryption. | Replaces Google Public DNS with Quad9, with encryption required. To keep Google Public DNS, turn on encryption in Windows Settings. |
@@ -476,7 +476,7 @@ mockups do not show focus or 200% text; both are to be checked in the built app.
 
 | Need | Design |
 |---|---|
-| Keyboard | Tab follows reading order: accent action when shown, `Check again`, the quiet action, `Explain my DNS`, then the page links. On opening, focus goes to `Check again`, never to an action that changes DNS, so a stray Enter cannot start a change. Each page has a Back button first; Alt+Left also returns to Home. Access keys: `Use Quad9` U, `Check again` V, `Restore previous settings` R. The tray menu keeps its `&` keys. |
+| Keyboard | Tab follows reading order: accent action when shown, `Check again`, the quiet action, `Explain my DNS`, then the page links. On opening, focus goes to `Check again`, never to an action that changes DNS, so a stray Enter cannot start a change. Each page has a Back button first; Alt+Left also returns to Home. Access keys: `Secure my DNS` S, `Check again` V, `Restore previous settings` R. The tray menu keeps its `&` keys. |
 | Narrator | The state title is a level 1 heading and a polite live region, as `StateInfoBar` is today. The state mark is hidden from Narrator, because the title already says the state. Each evidence row is read as one sentence ("This PC to Quad9, Wi-Fi, encryption required"); the line and its icon are hidden. The sentence under the accent action is its help text, so Narrator reads it with the button. The result card is an assertive live region, as `DnsChangeResultText` is today. The tray tooltip and the notification title carry the state in words. |
 | Contrast themes | State brushes become `SystemColorWindowTextColorBrush`; the mark's shape and the words carry the state. The evidence line's style (solid, dashed, dotted) repeats the encryption setting without color. Mica gives way to the solid contrast background on its own. |
 | 200% text | All text uses the WinUI text styles, so it scales. One column that scrolls; buttons wrap. When an evidence line no longer fits beside its two labels, the line and icon are dropped and the row is text only; the words already say everything the line does. |
@@ -2809,6 +2809,20 @@ section holds.
       plain words and the precise term (DNS over HTTPS) stays one step down on Details.
     - **Untouched:** states, marks, colors, the helper, when DNS changes, every network
       contact, notifications.
+
+106. **Home's button names the outcome: `Secure my DNS` (owner, 2026-12-22; decision 180).**
+    - Home's accent button and the eye panel's button that starts the same change read
+      `Secure my DNS`, label and screen-reader name alike, sentence case, no ellipsis.
+      Access key S.
+    - The sentence beside the button names Quad9 and says the change can be undone. The
+      ordinary one is "Switches this PC to Quad9's encrypted DNS. You can undo it."; where
+      Quad9 already answers through the router it adds "so lookups are encrypted as they
+      leave it, even if the router changes". Sentences that already named Quad9 and the
+      undo stay.
+    - Sentences that tell the person to press Home's button say `Secure my DNS`.
+    - **Untouched:** `DNS options` (`Use Quad9` and the other named choices), the
+      notification-area menu's `Use Quad9…`, notifications, History, result cards, the
+      shield, and what the change does.
 
 ### Wording from the mock-ups
 

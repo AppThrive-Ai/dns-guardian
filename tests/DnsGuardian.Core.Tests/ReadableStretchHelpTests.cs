@@ -15,7 +15,7 @@ public sealed class ReadableStretchHelpTests
 {
     private static readonly string[] TheThreeSteps =
     [
-        "Press Use Quad9.",
+        "Press Secure my DNS.",
         "Windows asks for your approval.",
         "DNS Guardian checks that the Internet still works, for less than a minute. If it stops, your previous settings are put back.",
     ];
@@ -85,7 +85,7 @@ public sealed class ReadableStretchHelpTests
             help.Caution);
         Assert.Equal(
             [
-                "Press Use Quad9.",
+                "Press Secure my DNS.",
                 "DNS Guardian asks you to confirm, then Windows asks for your approval.",
                 TheThreeSteps[2],
             ],
@@ -157,7 +157,7 @@ public sealed class ReadableStretchHelpTests
         ReadableStretchHelp help = HelpFor([TeachingTestData.EthernetOnRouter], "Ethernet 2", new ReadableStretchSituation(false, false, [], null))!;
 
         Assert.Equal(ReadableStretchCase.NothingToPress, help.Kind);
-        Assert.Equal("Home offers no Use Quad9 now, so there is nothing to press here. Details says what Windows holds for each connection.", help.Paragraph);
+        Assert.Equal("Home offers no Secure my DNS now, so there is nothing to press here. Details says what Windows holds for each connection.", help.Paragraph);
         Assert.Empty(help.Steps);
         Assert.False(help.ShowsUseQuad9);
         Assert.True(help.ShowsCheckAgainAndDetails);

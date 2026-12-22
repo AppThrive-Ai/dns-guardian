@@ -6,7 +6,7 @@ namespace DnsGuardian.Core.Home;
 /// <summary>Which of Home's two actions a recommendation card carries.</summary>
 public enum HomeRecommendationAction
 {
-    /// <summary>The button <c>Use Quad9</c>.</summary>
+    /// <summary>The button <c>Secure my DNS</c>, which sets Quad9.</summary>
     UseQuad9 = 0,
 
     /// <summary>The button <c>Use Windows Defaults</c>, without Internet access when DNS servers are set by hand.</summary>
@@ -19,7 +19,7 @@ public enum HomeRecommendationAction
 /// the button stood at the top right of the header and its reason at the lower left.
 /// </summary>
 /// <param name="Title">What the action does, in a few words. Home does not draw it; a screen reader is told it with the reason.</param>
-/// <param name="Description">Why, and what happens: Windows asks first, and the change can be undone.</param>
+/// <param name="Description">Why, and what happens. Beside <c>Secure my DNS</c> it names Quad9 and says that the change can be undone.</param>
 /// <param name="Action">Which button the card carries.</param>
 /// <param name="IsRecommended">
 /// True when the button is the filled one: in DNS Not Secured and DNS Partly Secured, unless the change is confirmed first
@@ -41,8 +41,12 @@ public static class HomeRecommendationDescriber
     /// <summary>The ordinary title in DNS Not Secured.</summary>
     public const string EncryptYourLookupsWithQuad9 = "Encrypt your lookups with Quad9";
 
-    /// <summary>The ordinary description in DNS Not Secured.</summary>
-    public const string OrdinaryDescription = "A free DNS service run by a non-profit. Windows asks you first, and you can undo it.";
+    /// <summary>
+    /// The ordinary description in DNS Not Secured. Like every description beside
+    /// <c>Secure my DNS</c>, it names Quad9, because the button names the outcome and not
+    /// the provider (owner decision 180).
+    /// </summary>
+    public const string OrdinaryDescription = "Switches this PC to Quad9's encrypted DNS. You can undo it.";
 
     /// <summary>The title when Quad9's test says Quad9 already answers through the router.</summary>
     public const string SetQuad9OnThisPcToo = "Set Quad9 on this PC too";
@@ -61,7 +65,7 @@ public static class HomeRecommendationDescriber
     /// <summary>
     /// The card for what Home shows, or null when Home offers no action: in DNS
     /// Secured, without Internet access unless DNS servers are set by hand, and
-    /// wherever <c>Use Quad9</c> would not change the state.
+    /// wherever <c>Secure my DNS</c> would not change the state.
     /// </summary>
     /// <param name="homeSummary">What Home says about the observation.</param>
     /// <param name="testReport">The result of Quad9's test made for this observation, or null when there is none.</param>

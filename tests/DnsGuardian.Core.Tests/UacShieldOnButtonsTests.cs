@@ -26,7 +26,7 @@ public sealed class UacShieldOnButtonsTests
                 && HandlersThatLeadToThePrompt.Contains((string?)element.Attribute("Click")))
             .ToList();
 
-        // The eight buttons of the window: Home's Restore, Use Quad9 and Use Windows Defaults,
+        // The eight buttons of the window: Home's Restore, Secure my DNS and Use Windows Defaults,
         // the DNS options page's Use Quad9, Turn off, Turn on, Use Windows Defaults and Restore.
         Assert.Equal(
             [

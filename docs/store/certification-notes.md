@@ -45,7 +45,7 @@ with the runas verb, which an app container cannot do.
 
 **Elevation is only for specific actions, one change at a time.** The package has no service,
 no driver and no allowElevation, and neither of its two programs has a manifest that asks
-for elevation. Only when the person presses one of five buttons (Use Quad9, Turn off
+for elevation. Only when the person presses one of six buttons (Secure my DNS, Use Quad9, Turn off
 malware blocking, Turn on malware blocking, Use Windows Defaults, Restore previous settings)
 does the app start DnsGuardian.ElevatedHelper.exe, and Windows shows its prompt for that one
 change. The helper accepts one request, from a closed list, over a one-time pipe and only
@@ -56,7 +56,7 @@ Nothing elevates at start, at sign-in, on a timer, after a network change or aft
 update. Declining the prompt changes nothing, and the rest of the app works without
 elevation: it still shows everything it shows.
 
-**Changing the DNS setting** (the buttons `Use Quad9`, `Turn off malware blocking`,
+**Changing the DNS setting** (the buttons `Secure my DNS`, `Use Quad9`, `Turn off malware blocking`,
 `Turn on malware blocking`, `Use Windows Defaults` and `Restore previous settings`; the
 last one is labelled `Restore` on the DNS options page). Windows lets only administrators
 change a connection's DNS servers. The helper uses the documented function
@@ -68,7 +68,7 @@ puts them back if Windows stops reporting Internet access.
 
 1. Start DNS Guardian from the Start menu. Home shows the state, for example
    `DNS Not Secured`.
-2. Choose `Use Quad9`. Approve the Windows prompt.
+2. Choose `Secure my DNS`. Approve the Windows prompt.
 3. Home shows `DNS Secured`. Windows Settings > Network & internet > your connection shows
    Quad9's servers with DNS over HTTPS.
 4. To put things back, choose the link `DNS options` on Home. On that page choose `Restore`

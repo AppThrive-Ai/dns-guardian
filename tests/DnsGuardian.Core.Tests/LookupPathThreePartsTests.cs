@@ -249,7 +249,7 @@ public sealed class LookupPathThreePartsTests
             LookupPathDescriber.UseQuad9WhenQuad9AlreadyAnswers,
             LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(Summarize([Ethernet([Router], gateways: [Router])]), quad9Answered));
         Assert.Equal(
-            "Encrypts lookups as they leave this PC, even if that server changes. Windows asks you first, and you can undo it.",
+            "Switches this PC to Quad9's encrypted DNS, so lookups are encrypted as they leave it, even if that server changes. You can undo it.",
             LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(Summarize([Ethernet([DnsServerOnTheNetwork], gateways: [Router])]), quad9Answered));
     }
 

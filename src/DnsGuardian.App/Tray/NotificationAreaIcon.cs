@@ -470,7 +470,7 @@ internal sealed class NotificationAreaIcon : IDisposable
         }
         else if ((nuint)selectedCommand.Value == ActionMenuCommand && menuActionShown == NotificationAreaMenuAction.UseQuad9)
         {
-            // Home is where Use Quad9 and its two lines are. Nothing is chosen for the person.
+            // Home is where Secure my DNS and its two lines are. Nothing is chosen for the person.
             OpenAtIconRequested?.Invoke(this, new OpenAtIconEventArgs(MayBeFollowedByASecondClick: false));
         }
         else if ((nuint)selectedCommand.Value == ActionMenuCommand && menuActionShown == NotificationAreaMenuAction.UseAutomaticDns)

@@ -591,7 +591,7 @@ public sealed class LookupPathTests
         HomeSummary onRouter = Summarize([EthernetOnRouter]);
 
         Assert.Equal(
-            "Encrypts lookups as they leave this PC, even if the router changes. Windows asks you first, and you can undo it.",
+            "Switches this PC to Quad9's encrypted DNS, so lookups are encrypted as they leave it, even if the router changes. You can undo it.",
             LookupPathDescriber.DescribeUseQuad9WhenQuad9AlreadyAnswers(onRouter, Test(Quad9TestOutcome.AnsweredOverDnsOverHttps)));
         Assert.True(onRouter.OffersUseQuad9);
 

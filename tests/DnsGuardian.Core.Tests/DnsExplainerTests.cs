@@ -213,7 +213,7 @@ public sealed class DnsExplainerTests
             explanation.WhatYouCanDo,
             suggestion => suggestion.Contains("Windows Settings") && suggestion.Contains("DNS over HTTPS"));
         // The button is on Home whenever this advice is given (docs/ux-brief.md, decision 13).
-        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("choose Use Quad9 on Home", StringComparison.Ordinal));
+        Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("choose Secure my DNS on Home", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -235,9 +235,9 @@ public sealed class DnsExplainerTests
             explanation.WhatYouCanDo,
             suggestion => suggestion.Contains("Windows Settings") && suggestion.Contains("turn Fallback to plaintext off"));
 
-        // The provider already encrypts; only the fallback needs closing. Use Quad9 would
+        // The provider already encrypts; only the fallback needs closing. Secure my DNS would
         // replace a provider the user chose.
-        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
+        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Secure my DNS", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -614,7 +614,7 @@ public sealed class DnsExplainerTests
 
         Assert.Contains(explanation.WhatYouCanDo, suggestion => suggestion.Contains("IT administrator", StringComparison.Ordinal));
         Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Windows Settings", StringComparison.Ordinal));
-        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
+        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Secure my DNS", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -631,7 +631,7 @@ public sealed class DnsExplainerTests
     {
         DnsExplanation explanation = Explain(CreateVpnObservation());
 
-        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Use Quad9", StringComparison.Ordinal));
+        Assert.DoesNotContain(explanation.WhatYouCanDo, suggestion => suggestion.Contains("Secure my DNS", StringComparison.Ordinal));
     }
 
     private static DnsExplanation Explain(DnsObservation observation)

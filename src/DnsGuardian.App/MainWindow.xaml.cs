@@ -1581,7 +1581,7 @@ public sealed partial class MainWindow : Window
     /// or no longer applies.
     /// </summary>
     /// <remarks>
-    /// The introduction does not stand beside the card with Use Quad9 or Use Windows
+    /// The introduction does not stand beside the card with Secure my DNS or Use Windows
     /// Defaults. It did until build 0.1.1200.0, and with both cards the first Home
     /// was taller than a laptop's screen, so it scrolled with its last card cut
     /// (acceptance run on build 0.1.1197.0, point GV; owner, 2026-12-14). It waits,
@@ -5413,7 +5413,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// Runs one DNS change the user chose. Wherever it was started, the window shows Home
-    /// from then on: where the change stands is said in the place of Use Quad9.
+    /// from then on: where the change stands is said in the place of Secure my DNS.
     /// Afterwards Windows is read again, so that Home shows what Windows reports,
     /// whatever the helper said, and the result is shown as a card.
     /// </summary>

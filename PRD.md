@@ -153,7 +153,7 @@ Quad9 on Wi-Fi is scoped to the network in use (2026-12-21):
 - `Use Quad9` writes Quad9 (the same servers, the same DNS-over-HTTPS address, fallback not allowed) to the connected Wi-Fi network's own DNS setting and leaves the setting for all Wi-Fi networks automatic. Another Wi-Fi network then uses its own DNS servers, which is what a guest network's sign-in needs. Wired connections are unchanged.
 - The saved settings, the automatic rollback and `Restore previous settings` hold both settings; on Wi-Fi the saved setting is put back only while the network it was saved on is connected, and a move from one Wi-Fi network to another is not reported as a settings change. The reader and the evaluator judge the setting Windows uses: the all-networks setting when it has servers, otherwise the connected network's own.
 - A PC that already has Quad9 for every Wi-Fi network keeps it until the person changes it. `DNS options` says which it is and offers the move as one approved change.
-- A Wi-Fi network not seen before reads `DNS Not Secured` with `Use Quad9`, and one notification is shown for it, once per network. The notification only informs. Networks are told apart by a one-way digest of the saved name, never stored as a name.
+- A Wi-Fi network not seen before reads `DNS Not Secured` with `Secure my DNS`, and one notification is shown for it, once per network. The notification only informs. Networks are told apart by a one-way digest of the saved name, never stored as a name.
 - `Use Quad9` is still refused without normal Internet access, and nothing changes DNS automatically.
 
 ### Captive-portal user experience
@@ -168,7 +168,7 @@ Example flow:
 6. Windows handles the captive-portal experience.
 7. When Windows signals the network-state change and reports normal Internet access, DNS Guardian reevaluates DNS security.
 8. If secure DNS is not active, DNS Guardian transitions to `DNS Not Secured` and may notify the user once.
-9. The user can explicitly select `Use Quad9` to run the normal transactional provider-switch workflow. (Owner's revision, 2026-12-08: the action's name as built; the earlier working name was `Secure my DNS`.)
+9. The user can explicitly select `Secure my DNS` on Home, or `Use Quad9` on `DNS options`, to run the normal transactional provider-switch workflow. (Owner's revisions: 2026-12-08, `Use Quad9` as the action's name as built, replacing the working name `Secure my DNS`; 2026-12-22, Home's button is `Secure my DNS` again, because it names the outcome, and the sentence beside it names Quad9.)
 
 ## 7. Platform requirements
 

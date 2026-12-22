@@ -596,7 +596,7 @@ public static class LookupPathDescriber
     }
 
     /// <summary>
-    /// The reason on Home's card with <c>Use Quad9</c> when Quad9 already answers through the router:
+    /// The reason on Home's card with <c>Secure my DNS</c> when Quad9 already answers through the router:
     /// the current test says Quad9 answered, the first stop is on the local network,
     /// and Windows holds no encryption for it. The button stays the recommended action
     /// there, because the first stretch is still readable; its reason changes (owner,
@@ -628,13 +628,13 @@ public static class LookupPathDescriber
             : UseQuad9WhenQuad9AlreadyAnswersThroughADnsServer;
     }
 
-    /// <summary>The reason on the card with <c>Use Quad9</c> when Quad9 already answers through the router.</summary>
+    /// <summary>The reason on the card with <c>Secure my DNS</c> when Quad9 already answers through the router. It names Quad9, as the button does not.</summary>
     public const string UseQuad9WhenQuad9AlreadyAnswers =
-        "Encrypts lookups as they leave this PC, even if the router changes. Windows asks you first, and you can undo it.";
+        "Switches this PC to Quad9's encrypted DNS, so lookups are encrypted as they leave it, even if the router changes. You can undo it.";
 
     /// <summary>The same reason where the DNS server on the network is not the router.</summary>
     public const string UseQuad9WhenQuad9AlreadyAnswersThroughADnsServer =
-        "Encrypts lookups as they leave this PC, even if that server changes. Windows asks you first, and you can undo it.";
+        "Switches this PC to Quad9's encrypted DNS, so lookups are encrypted as they leave it, even if that server changes. You can undo it.";
 
     /// <summary>The first stop's label where it is the connection's default gateway.</summary>
     public const string YourRouter = "Your router";

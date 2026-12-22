@@ -16,7 +16,7 @@ namespace DnsGuardian.App;
 /// a readable stretch opens, the line that says what a named provider's own policy states
 /// about logging IP addresses, and the statement on Details. The words are chosen in Core;
 /// this file only draws them. Nothing here changes a DNS setting or contacts a network:
-/// the panel's Use Quad9 is Home's own button, and the policy's page opens in the
+/// the panel's Secure my DNS is Home's own button, and the policy's page opens in the
 /// person's browser only when they press its link.
 /// </summary>
 public sealed partial class MainWindow
@@ -160,7 +160,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        // Where the stretch is no longer readable (as after Use Quad9 in the panel) there is
+        // Where the stretch is no longer readable (as after Secure my DNS in the panel) there is
         // no new eye, and the page already has the focus.
         if (indexOfEyeWaitingForFocus >= readableEyesDrawn.Count)
         {
@@ -254,11 +254,11 @@ public sealed partial class MainWindow
                     Children =
                     {
                         new Controls.UacShield(),
-                        new TextBlock { Text = "Use Quad9" },
+                        new TextBlock { Text = "Secure my DNS" },
                     },
                 },
             };
-            AutomationProperties.SetName(useQuad9, "Use Quad9");
+            AutomationProperties.SetName(useQuad9, "Secure my DNS");
             useQuad9.Click += async (_, _) =>
             {
                 flyout.Hide();
