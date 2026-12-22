@@ -8,8 +8,9 @@ What this build does
 --------------------
 It shows whether your DNS is secured and by whom, explains why, and from
 this build on it can change DNS settings, but only when you ask it to:
-  - "Use Quad9" sets Quad9 with encryption on your Wi-Fi and Ethernet
-    connections. Windows asks for administrator approval first.
+  - "Secure my DNS" on Home, or "Use Quad9" in DNS options, sets Quad9
+    with encryption on your Wi-Fi and Ethernet connections. Windows asks
+    for administrator approval first.
   - Your current settings are saved before a change and put back
     automatically if Windows stops reporting Internet access right
     after the change.
@@ -28,7 +29,7 @@ It also watches for changes while it runs:
   - It reports a change. It never puts a setting back by itself.
 It is careful on work PCs and with VPNs:
   - If the PC appears to be run by an organization, or a VPN with its own
-    DNS is active, "Use Quad9" explains the risk and asks you to confirm
+    DNS is active, "Secure my DNS" explains the risk and asks you to confirm
     first. Cancel is the default. Going back is never questioned.
 It never changes DNS by itself. See BUILD-INFO.txt: only a package whose
 "Helper" line says "native" is able to change DNS settings.

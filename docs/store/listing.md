@@ -25,7 +25,7 @@ DNS Guardian
 > not affiliated with Quad9.
 >
 > You stay in control of your DNS settings. DNS Guardian changes them only when you press a
-> button such as Use Quad9, and Windows then asks for your administrator approval for that
+> button such as Secure my DNS, and Windows then asks for your administrator approval for that
 > one change. If you decline, nothing changes. At all other times it only reads your DNS
 > settings and shows them.
 >
@@ -86,7 +86,7 @@ show the window below the title bar. Window at 125% display scale on a 1366 × 7
 | DNS Secured, with the introduction | Lookups go to Quad9, encrypted, all the way from this PC. |
 | DNS Not Secured | Unencrypted lookups can be read by whoever runs the network. One button sets Quad9. |
 | DNS Partly Secured | Encrypted, but Windows may fall back to unencrypted DNS. |
-| After Use Quad9 | Quad9 is set. Your earlier settings are saved and one button puts them back. |
+| After Secure my DNS | Quad9 is set. Your earlier settings are saved and one button puts them back. |
 | DNS options | Every change is yours to make, and Windows asks for approval first. |
 | Details | The settings Windows holds for each connection, in plain words. |
 | DNS via VPN | When a VPN answers first, DNS Guardian says so. |

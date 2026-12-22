@@ -242,7 +242,7 @@ It sets a provider only from the two profiles compiled into it (`docs/security-m
 ## Transactional DNS change (Milestone 5)
 
 From this milestone DNS Guardian can change DNS settings, only when the user chooses an
-action on the page `DNS options` (named `DNS setting` until decision 150, and `Change DNS` until request 17) or on Home's card: `Use Quad9`, Quad9 without malware blocking
+action on the page `DNS options` (named `DNS setting` until decision 150, and `Change DNS` until request 17) or on Home's card: Quad9 (`Use Quad9` on `DNS options`, `Secure my DNS` on Home), Quad9 without malware blocking
 (the button `Turn off` in the Quad9 card's row `Malware blocking`, shown while Quad9 is in use; `Turn on` there applies Quad9 again),
 `Restore previous settings`, or `Use Windows Defaults`. The security rules are in `docs/security-model.md`, "How a DNS change
 works". The pieces:
@@ -549,9 +549,9 @@ One strong sign gives `Likely`. Ambiguous signs, which personal PCs also show, g
 ### What the user sees
 
 - A card on Home: what was found in one line, what it may mean, and a link to the
-  Details page. `Use Quad9` is then an ordinary button. Signs that an organization runs
+  Details page. `Secure my DNS` is then an ordinary button. Signs that an organization runs
   the PC show the card in every state; a VPN, a work account or DNS rules show it only
-  when Home offers `Use Quad9` (owner decision 87). The confirmation before a change
+  when Home offers `Secure my DNS` (owner decision 87). The confirmation before a change
   does not depend on the card.
 - `Organization or VPN` and `Signs of an organization` on the Details page: the sentences,
   the signs found, each raw signal and the assessment.
@@ -609,7 +609,7 @@ Where the words come from. Text that depends on what was observed is composed in
 | Home: state, the sentence under it, the line (`HomeSummary.Line`), which actions are offered, when DNS was checked | `HomeDescriber` and `HomeSummary` (`Home/HomeSummary.cs`) |
 | Details: why sentence, one card per connection, the last change | `HomeDescriber` (`HomeSummary.WhySentence`, `EvidenceRows`, `DescribeLastChange`) |
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
-| The result, and the progress shown on Home in the place of `Use Quad9` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports, the words of a kept change with and without Quad9's test) |
+| The result, and the progress shown on Home in the place of `Secure my DNS` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports, the words of a kept change with and without Quad9's test) |
 | The sections "What this means" and "What you can do" on Details | `DnsExplainer` |
 | Which changes the DNS options page offers ("In use", and whether Restore is shown) | `DnsChangeOffers` |
 | Which DNS setting is in use, in words, and what the saved previous settings were | `DnsSettingDescriber` |
@@ -627,13 +627,13 @@ Rules the window keeps:
 
 - **Focus never lands on a button that changes DNS.** Home takes focus on `Check again`, a
   page on Back.
-- **`Use Quad9` is on Home only when it would change the state**, and is the accent action
+- **`Secure my DNS` is on Home only when it would change the state**, and is the accent action
   only when no sign of an organization or a VPN was found. No other button on Home
   changes DNS, except `Use Windows Defaults` without Internet access when servers are set
   by hand.
 - **There is no Exit in the window.** The notification-area menu is the one way to exit.
 - **A change shows its progress and its result on Home**, next to the state Windows
-  reports. The progress stands in the place of `Use Quad9`; the result is a card, or one line after a kept change. No result is drawn as a success.
+  reports. The progress stands in the place of `Secure my DNS`; the result is a card, or one line after a kept change. No result is drawn as a success.
 - **The state is always in words.** The mark, its color, and the style of Home's line
   repeat it. A screen reader gets the line as one sentence. The marks are images written by `build/New-StateIcons.ps1`, painted in a
   theme brush; in a contrast theme they take the text color.
