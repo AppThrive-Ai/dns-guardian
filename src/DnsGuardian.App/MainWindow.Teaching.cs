@@ -38,6 +38,39 @@ public sealed partial class MainWindow
     /// <summary>The words of the app's two small prints: one for the quote's source, one for what the app cannot do.</summary>
     private const string CannotVerifyAPolicy = "DNS Guardian cannot verify what a provider does.";
 
+    private static Style? presenterStyleThatLeavesScrollingToTheContent;
+
+    /// <summary>
+    /// The look of a pop-up whose content is a scroll area of its own: the eye's panel and
+    /// the policy's quote.
+    /// </summary>
+    /// <remarks>
+    /// A Flyout's presenter puts its content in a ScrollViewer of its own, which measures the
+    /// content at unlimited height. Where Windows makes the pop-up shorter to keep it in the
+    /// window, as below the eye at a large Text size, the content's scroll area then keeps
+    /// its full MaxHeight and the presenter cuts off its end, the panel's button included.
+    /// With the presenter's vertical scrolling off, the content's scroll area is given the
+    /// pop-up's height and scrolls within it. Everything else is the default look.
+    /// </remarks>
+    private static Style PresenterStyleThatLeavesScrollingToTheContent
+    {
+        get
+        {
+            if (presenterStyleThatLeavesScrollingToTheContent is null)
+            {
+                Style presenterStyle = new(typeof(FlyoutPresenter))
+                {
+                    BasedOn = (Style)Application.Current.Resources["DefaultFlyoutPresenterStyle"],
+                };
+                presenterStyle.Setters.Add(new Setter(ScrollViewer.VerticalScrollModeProperty, ScrollMode.Disabled));
+                presenterStyle.Setters.Add(new Setter(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
+                presenterStyleThatLeavesScrollingToTheContent = presenterStyle;
+            }
+
+            return presenterStyleThatLeavesScrollingToTheContent;
+        }
+    }
+
     /// <summary>
     /// The eye on a row's first readable stretch, as a button. The panel is built when it
     /// opens, from what is true then, and opens only on a press: the eye takes the keyboard's
@@ -45,7 +78,7 @@ public sealed partial class MainWindow
     /// </summary>
     private Button CreateReadableStretchEye(UIElement glyph, LookupPathLine line)
     {
-        Flyout flyout = new() { Placement = FlyoutPlacementMode.Bottom };
+        Flyout flyout = new() { Placement = FlyoutPlacementMode.Bottom, FlyoutPresenterStyle = PresenterStyleThatLeavesScrollingToTheContent };
         int placeOfThisEye = readableEyesDrawn.Count;
         flyout.Opening += (_, _) =>
         {
@@ -295,7 +328,8 @@ public sealed partial class MainWindow
             panel.Children.Add(buttons);
         }
 
-        // Taller than the window at a large Text size: the panel scrolls rather than being cut off.
+        // Taller than the room below the eye at a large Text size: the panel scrolls rather than
+        // being cut off, because its pop-up leaves the scrolling to it.
         return new ScrollViewer
         {
             Content = panel,
@@ -338,7 +372,11 @@ public sealed partial class MainWindow
             Padding = new Thickness(0),
             HorizontalAlignment = horizontal,
         };
-        FlyoutBase.SetAttachedFlyout(press, new Flyout { Content = new ScrollViewer { Content = quote, MaxHeight = 400, HorizontalScrollMode = ScrollMode.Disabled } });
+        FlyoutBase.SetAttachedFlyout(press, new Flyout
+        {
+            Content = new ScrollViewer { Content = quote, MaxHeight = 400, HorizontalScrollMode = ScrollMode.Disabled },
+            FlyoutPresenterStyle = PresenterStyleThatLeavesScrollingToTheContent,
+        });
         press.Click += (_, _) => FlyoutBase.ShowAttachedFlyout(press);
         AutomationProperties.SetName(press, $"{IpLoggingLine.PressToOpenTheQuote}: {statement.Speaker}");
         view.Children.Add(press);
