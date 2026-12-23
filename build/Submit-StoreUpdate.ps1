@@ -10,10 +10,11 @@
       2. Create a submission (the Store copies the last published one).
       3. Update it: the package replaces the old one; the description, features, release
          notes, notes for certification and ten captioned screenshots come from
-         docs/store/submission.json; publish mode is Manual unless -PublishMode Immediate.
+         docs/store/submission.json; publish mode is Manual.
       4. Upload the ZIP of the package and screenshots to the address the Store gave.
       5. Commit, then poll the status until certification has started.
-    With -DryRun it does steps 1 to 4, then deletes the draft and does not commit. A draft that
+    With -DryRun it does steps 1 to 4, keeps the draft for -DryRunHoldMinutes so that it can be
+    looked at in Partner Center, then deletes it and does not commit. A draft that
     was created is also deleted when any step before the commit fails, so a failed run never
     leaves a pending submission behind.
 
@@ -32,12 +33,12 @@
 .PARAMETER ContentPath
     The file with the listing text and screenshots, docs/store/submission.json by default.
 
-.PARAMETER PublishMode
-    Manual (default): after certification the submission waits for Publish now in Partner
-    Center. Immediate: it is published when certification passes.
-
 .PARAMETER DryRun
-    Does everything except the commit, then deletes the draft.
+    Does everything except the commit, keeps the draft for DryRunHoldMinutes, then deletes it.
+
+.PARAMETER DryRunHoldMinutes
+    How long a dry run's draft stays for a look in Partner Center. The access token lives 60
+    minutes, and the upload and the delete come on top of this wait.
 
 .PARAMETER PollMinutes
     How long to wait for certification to start. The access token lives 60 minutes.
@@ -47,8 +48,8 @@ param(
     [Parameter(Mandatory)] [string] $PackagePath,
     [ValidatePattern('^[0-9A-Z]{12}$')] [string] $ApplicationId = '9PCCX9SJX4HS',
     [string] $ContentPath = (Join-Path $PSScriptRoot '..\docs\store\submission.json'),
-    [ValidateSet('Manual', 'Immediate')] [string] $PublishMode = 'Manual',
     [switch] $DryRun,
+    [ValidateRange(0, 30)] [int] $DryRunHoldMinutes = 15,
     [ValidateRange(1, 50)] [int] $PollMinutes = 40
 )
 
@@ -59,4 +60,4 @@ $ErrorActionPreference = 'Stop'
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Invoke-StoreUpdate -PackagePath $PackagePath -ApplicationId $ApplicationId -ContentPath $ContentPath `
-    -RepositoryRoot $repositoryRoot -PublishMode $PublishMode -DryRun:$DryRun -PollMinutes $PollMinutes
+    -RepositoryRoot $repositoryRoot -DryRun:$DryRun -DryRunHoldMinutes $DryRunHoldMinutes -PollMinutes $PollMinutes

@@ -18,6 +18,11 @@ $script:StoreApiResource = 'https://manage.devcenter.microsoft.com'
 # federated credentials).
 $script:EntraFederationAudience = 'api://AzureADTokenExchange'
 
+# The upload address Microsoft documents carries sv=2014-02-14, where one Put Blob takes at most
+# 64 MiB, and the Store package is about 112 MiB. From this service version one Put Blob takes
+# up to 5,000 MiB.
+$script:BlobServiceVersion = '2019-12-12'
+
 # Limits Partner Center documents for a listing; checking them here fails a run in seconds
 # instead of after the upload.
 $script:MaximumDescriptionLength = 10000
@@ -177,8 +182,7 @@ function New-StoreSubmissionUpdate {
         [Parameter(Mandatory)] [string] $CreatedSubmissionJson,
         [Parameter(Mandatory)] $Content,
         [Parameter(Mandatory)] [string] $PackageFileName,
-        [Parameter(Mandatory)] [version] $PackageVersion,
-        [ValidateSet('Manual', 'Immediate')] [string] $PublishMode = 'Manual'
+        [Parameter(Mandatory)] [version] $PackageVersion
     )
 
     # Dates stay text: a round trip through DateTime would rewrite them.
@@ -236,7 +240,8 @@ function New-StoreSubmissionUpdate {
     $baseListing.releaseNotes = $Content.ReleaseNotes
 
     $submission.notesForCertification = $Content.NotesForCertification
-    $submission.targetPublishMode = $PublishMode
+    # Manual: after certification the submission waits for a person to press Publish now.
+    $submission.targetPublishMode = 'Manual'
 
     $submission | ConvertTo-Json -Depth 32
 }
@@ -389,7 +394,7 @@ function Send-StoreUploadArchive {
 
     try {
         Invoke-WebRequest -Method Put -Uri $UploadUrl -InFile $ArchivePath `
-            -Headers @{ 'x-ms-blob-type' = 'BlockBlob' } -ContentType 'application/zip' | Out-Null
+            -Headers @{ 'x-ms-blob-type' = 'BlockBlob'; 'x-ms-version' = $script:BlobServiceVersion } -ContentType 'application/zip' | Out-Null
     }
     catch {
         throw "The upload to the Store's file address failed: $(Get-StoreErrorText $_)"
@@ -438,8 +443,8 @@ function Invoke-StoreUpdate {
         [Parameter(Mandatory)] [string] $ApplicationId,
         [Parameter(Mandatory)] [string] $ContentPath,
         [Parameter(Mandatory)] [string] $RepositoryRoot,
-        [string] $PublishMode = 'Manual',
         [switch] $DryRun,
+        [int] $DryRunHoldMinutes = 15,
         [int] $PollMinutes = 40,
         [int] $PollIntervalSeconds = 30
     )
@@ -476,8 +481,7 @@ function Invoke-StoreUpdate {
             -CreatedSubmissionJson $createdSubmissionJson `
             -Content $content `
             -PackageFileName $packageFile.Name `
-            -PackageVersion $packageIdentity.Version `
-            -PublishMode $PublishMode
+            -PackageVersion $packageIdentity.Version
         Invoke-StoreApi -Method PUT -Path "/applications/$ApplicationId/submissions/$submissionId" -BodyJson $updateBody | Out-Null
         Write-Host 'Updated the submission: package, text, notes and screenshots.'
 
@@ -486,7 +490,15 @@ function Invoke-StoreUpdate {
         Write-Host 'Uploaded the package and the screenshots.'
 
         if ($DryRun) {
-            Write-Host 'Dry run: the draft is not committed.'
+            # The draft is read back and kept for a while so that a person can look at it in
+            # Partner Center before it is deleted below; the API refuses edits made there, so
+            # it is only looked at.
+            $draft = Invoke-StoreApi -Method GET -Path "/applications/$ApplicationId/submissions/$submissionId"
+            $draftLines = @($draft.applicationPackages | ForEach-Object { "| Package | $($_.fileName) | $($_.fileStatus) |" })
+            $draftLines += @($draft.listings.($content.Language).baseListing.images | ForEach-Object { "| $($_.imageType) | $($_.fileName) | $($_.fileStatus) |" })
+            Write-StoreRunSummary (@("## Draft of the dry run, as the Store holds it", "", "| Kind | File | Status |", "|---|---|---|") + $draftLines)
+            Write-Host "Dry run: the draft stays for $DryRunHoldMinutes minutes, then is deleted."
+            if ($DryRunHoldMinutes -gt 0) { Start-Sleep -Seconds ($DryRunHoldMinutes * 60) }
         }
         else {
             # From here the Store owns the submission; a failure no longer deletes it.
@@ -498,7 +510,8 @@ function Invoke-StoreUpdate {
     catch {
         if (-not $committed) {
             Write-Warning "Deleting the draft submission $submissionId after: $($_.Exception.Message)"
-            Invoke-StoreApi -Method DELETE -Path "/applications/$ApplicationId/submissions/$submissionId" | Out-Null
+            try { Invoke-StoreApi -Method DELETE -Path "/applications/$ApplicationId/submissions/$submissionId" | Out-Null }
+            catch { Write-Warning "The draft $submissionId could not be deleted: $($_.Exception.Message)" }
         }
         throw
     }
@@ -514,12 +527,12 @@ function Invoke-StoreUpdate {
         "| Package version | $($packageIdentity.Version) |"
         "| Package SHA-256 | ``$packageSha256`` |"
         "| Submission ID | $submissionId |"
-        "| Publish mode | $PublishMode |"
+        "| Publish mode | Manual |"
     )
 
     if ($DryRun) {
         Invoke-StoreApi -Method DELETE -Path "/applications/$ApplicationId/submissions/$submissionId" | Out-Null
-        Write-StoreRunSummary ($summaryLines + "| Result | Dry run: the draft was created, filled, uploaded and then deleted. Nothing was committed. |")
+        Write-StoreRunSummary ($summaryLines + "| Result | Dry run: the draft was created, filled, uploaded, kept for $DryRunHoldMinutes minutes and then deleted. Nothing was committed. |")
         return
     }
 
@@ -540,6 +553,5 @@ function Invoke-StoreUpdate {
         Write-StoreRunSummary ($summaryLines + "| Result | Committed; certification had not started after $PollMinutes minutes (status $($statusAnswer.status)). Look in Partner Center. |")
         throw "Certification had not started after $PollMinutes minutes."
     }
-    $nextStep = if ($PublishMode -eq 'Manual') { 'After certification passes, press Publish now in Partner Center.' } else { 'It is published when certification passes.' }
-    Write-StoreRunSummary ($summaryLines + "| Result | Certification started (status $($statusAnswer.status)). $nextStep |")
+    Write-StoreRunSummary ($summaryLines + "| Result | Certification started (status $($statusAnswer.status)). After certification passes, press Publish now in Partner Center. |")
 }

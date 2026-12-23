@@ -20,17 +20,19 @@ name: Send a release to the Microsoft Store
 # identifiers, not secrets. Actions are pinned by commit. Who can submit and how to revoke:
 # docs/releasing.md and docs/threat-model.md.
 #
-# A dry run (workflow_dispatch, dry_run on, started from a v* tag that holds this file) does
-# everything except the commit, then deletes the draft submission.
+# A run by hand (workflow_dispatch, started from a v* tag that holds this file) is always a dry
+# run: it does everything except the commit, keeps the draft for a look in Partner Center, then
+# deletes it. Only a published release makes a real submission; to retry one, re-run its
+# release-triggered run.
 on:
   release:
     types: [published]
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: 'Dry run: create, fill and upload a draft, then delete it without committing'
-        type: boolean
-        default: true
+      hold_minutes:
+        description: 'Minutes the dry run keeps its draft for a look in Partner Center before deleting it'
+        type: number
+        default: 15
 
 permissions:
   contents: read
@@ -110,7 +112,7 @@ jobs:
   submit:
     needs: package
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 90  # token life is 60 minutes: upload, wait and polling must fit in it
     environment: store
     permissions:
       contents: read
@@ -148,8 +150,9 @@ jobs:
       - name: Send the update to the Microsoft Store
         shell: pwsh
         env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+          HOLD_MINUTES: ${{ inputs.hold_minutes || 15 }}
         run: |
           $packages = @(Get-ChildItem artifacts/store-package -Filter 'DnsGuardian_*_x64.msix')
           if ($packages.Count -ne 1) { throw "Expected one Store package, found $($packages.Count)." }
-          ./build/Submit-StoreUpdate.ps1 -PackagePath $packages[0].FullName -DryRun:($env:DRY_RUN -eq 'true')
+          ./build/Submit-StoreUpdate.ps1 -PackagePath $packages[0].FullName -DryRun:($env:DRY_RUN -eq 'true') -DryRunHoldMinutes ([int]$env:HOLD_MINUTES)

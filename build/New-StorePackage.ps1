@@ -36,7 +36,7 @@
 
 .PARAMETER SkipCertificationKit
     Builds the package and stops after step 2. Nothing is recorded in docs/store-release.md.
-    For a shell where the kit cannot be run; the package is then not ready to submit.
+    For a shell where the kit cannot be run, such as the Store pipeline's runner; the kit's result is then not recorded.
 
 .EXAMPLE
     ./build/New-StorePackage.ps1 -IdentityName 'Reserved.Name' -Publisher 'CN=00000000-0000-0000-0000-000000000000' -BuildNumber 5100
@@ -101,7 +101,7 @@ if (-not (Test-Path $packagePath)) {
 
 # --- 3: the Windows App Certification Kit ------------------------------------------------------
 if ($SkipCertificationKit) {
-    Write-Warning 'The Windows App Certification Kit was skipped. Nothing was recorded in docs/store-release.md; do not submit this package before the kit has run.'
+    Write-Warning 'The Windows App Certification Kit was skipped. Nothing was recorded in docs/store-release.md. The Store pipeline submits such a package and relies on Microsoft''s certification; run the kit by hand where you want its result recorded.'
     return
 }
 

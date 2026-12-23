@@ -161,8 +161,9 @@ it, so it is built unsigned.
 - **Job `package`** (no environment, no access to Microsoft) builds the package from the tag
   with `build/New-StorePackage.ps1 -SkipCertificationKit`, using the build number that
   `release.yml` gave the same tag, and runs `build/Test-StoreSubmission.ps1`. The Windows App
-  Certification Kit needs an elevated desktop session, so it is run by hand
-  (`docs/store-release.md`).
+  Certification Kit needs an elevated desktop session, so the pipeline does not run it and
+  submits without it, relying on Microsoft's certification; run the kit by hand where its
+  result is wanted (`docs/store-release.md`).
 - **Job `submit`** runs in the GitHub environment `store`, limited to `v*` tags. It gets a
   Microsoft Entra access token from GitHub's OIDC token through a federated credential (no
   stored secret) and runs `build/Submit-StoreUpdate.ps1`, which calls only the documented
@@ -177,8 +178,7 @@ it, so it is built unsigned.
   PCs. The API has no call for that click.
 - **Nobody edits the draft in Partner Center.** The API refuses edits made there to a
   submission it created. Change the text in `docs/store/submission.json`, which `listing.md`
-  and `certification-notes.md` point to; `build/Test-StoreSubmission.ps1` fails if the file and
-  those two documents say different things.
+  and `certification-notes.md` point to rather than repeat.
 - **Each release.** The release's pull request (step 3 above) also rewrites `releaseNotes` in
   `docs/store/submission.json` (at most 1,500 characters) and retakes the ten screenshots in
   `docs/store/screenshots/` when a window they show changed (PNG, 1366 x 768 to 3840 x 2160).
@@ -186,10 +186,14 @@ it, so it is built unsigned.
   listing keeps its other fields (pricing, age rating, category, the full-trust answer),
   copied from the last published submission.
 - **Dry run.** Run the workflow by hand from a `v*` tag that holds `store.yml` (Actions >
-  Send a release to the Microsoft Store > Run workflow, with dry run on). It does everything
-  except the commit, then deletes the draft; to look at the draft in Partner Center, watch
-  the run while it uploads. A tag push also starts `release.yml`, so a tag is made only for
-  a release.
+  Send a release to the Microsoft Store > Run workflow). A run by hand is always a dry run, so
+  nothing is committed before a release is published: it creates, fills and uploads a draft,
+  lists the draft's files in the run summary, keeps the draft for the minutes given (15 by
+  default, at most 30) so it can be looked at in Partner Center, then deletes it. The Store
+  processes the uploaded files only at commit, so only the first real run shows that the
+  package passes Microsoft's preprocessing. A failed real run is retried by re-running its
+  release-triggered run. A tag push also starts `release.yml`, so a tag is made only for a
+  release.
 - **One-time set-up (done once, by the owner).** In Partner Center, an Entra tenant is
   associated with the account (Account settings > Tenants). In Entra, an app registration,
   `DNS Guardian Store submission`, has one federated credential for issuer

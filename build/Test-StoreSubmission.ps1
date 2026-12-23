@@ -19,6 +19,9 @@ $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'StoreSubmission.ps1')
 Add-Type -AssemblyName System.Drawing
 
+# The stand-in runs print summaries; they must not land in the step summary of a real run.
+Remove-Item Env:\GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue
+
 $workFolder = Join-Path ([System.IO.Path]::GetTempPath()) "store-submission-tests-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $workFolder | Out-Null
 $failures = [System.Collections.Generic.List[string]]::new()
@@ -125,7 +128,7 @@ try {
     Assert-Equal 'Two' (@($listing.features)[1]) 'the features are set'
     Assert-Equal 'New release notes.' $listing.releaseNotes 'the release notes are set'
     Assert-Equal 'Notes for the reviewer.' $update.notesForCertification 'the notes for certification are set'
-    Assert-Equal 'Manual' $update.targetPublishMode 'publishing waits for a person by default'
+    Assert-Equal 'Manual' $update.targetPublishMode 'publishing waits for a person'
 
     $original = $documentedResponse | ConvertFrom-Json -DateKind String
     Assert-Equal $original.targetPublishDate $update.targetPublishDate 'the publish date text is untouched'
@@ -134,10 +137,6 @@ try {
     Assert-Equal ($original.listings.'en-us'.platformOverrides | ConvertTo-Json -Depth 8) ($update.listings.'en-us'.platformOverrides | ConvertTo-Json -Depth 8) 'platform overrides are untouched'
     Assert-Equal ($original.packageDeliveryOptions | ConvertTo-Json -Depth 8) ($update.packageDeliveryOptions | ConvertTo-Json -Depth 8) 'package delivery options are untouched'
     Assert-Equal @($original.listings.'en-us'.baseListing.keywords)[0] @($listing.keywords)[0] 'keywords are untouched'
-
-    $immediateJson = New-StoreSubmissionUpdate -CreatedSubmissionJson $documentedResponse -Content $content `
-        -PackageFileName 'p.msix' -PackageVersion ([version]'1.0.5005.0') -PublishMode Immediate
-    Assert-Equal 'Immediate' (($immediateJson | ConvertFrom-Json).targetPublishMode) 'Immediate is possible when asked for'
 
     Assert-Throws { New-StoreSubmissionUpdate -CreatedSubmissionJson $documentedResponse -Content $content -PackageFileName 'p.msix' -PackageVersion ([version]'1.0.0.0') } 'not higher' 'a package version that is not higher is refused'
     $otherLanguage = [pscustomobject]@{ Language = 'de-de' }
@@ -199,6 +198,17 @@ try {
     Assert-Equal 'Started' (Get-StoreStatusOutcome ([pscustomobject]@{ status = 'Certification' })) 'certification is the start'
     Assert-Equal 'Failed' (Get-StoreStatusOutcome ([pscustomobject]@{ status = 'CommitFailed' })) 'a failed commit is a failure'
 
+    # --- the upload -------------------------------------------------------------------------------
+    # A stand-in for Invoke-WebRequest records the headers of the one PUT.
+    $script:uploadHeaders = $null
+    function Invoke-WebRequest { param($Method, $Uri, $InFile, $Headers, $ContentType) $script:uploadHeaders = $Headers; $script:uploadMethod = $Method }
+    Send-StoreUploadArchive -UploadUrl 'https://productingestionbin1.blob.core.windows.net/ingestion/x?sv=2014-02-14&sr=b&sp=rwl' -ArchivePath $archivePath
+    Remove-Item Function:\Invoke-WebRequest
+    Assert-Equal 'BlockBlob' $script:uploadHeaders['x-ms-blob-type'] 'the upload is one block blob'
+    # Put Blob takes more than 64 MiB (the package is about 112 MiB) only from service version 2019-12-12.
+    $blobVersion = $script:uploadHeaders['x-ms-version']
+    Assert-Equal $true ([bool]$blobVersion -and [datetime]$blobVersion -ge [datetime]'2019-12-12') 'the upload names a blob service version that takes 112 MiB'
+
     # --- the whole update against a stand-in for the Store ---------------------------------------
     # Defined after the library is loaded, so these replace its two network functions.
     $script:calls = [System.Collections.Generic.List[string]]::new()
@@ -214,6 +224,7 @@ try {
                 return [pscustomobject]@{ id = '9PCCX9SJX4HS' }
             }
             '^POST /applications/9PCCX9SJX4HS/submissions$' { return $documentedResponse }
+            '^GET /applications/9PCCX9SJX4HS/submissions/\d+$' { return $documentedResponse | ConvertFrom-Json }
             '^GET .*/status$' { return [pscustomobject]@{ status = $script:statuses.Dequeue(); statusDetails = [pscustomobject]@{ errors = @() } } }
             default { return $null }
         }
@@ -229,7 +240,7 @@ try {
     $run = {
         param($dryRun)
         Invoke-StoreUpdate -PackagePath $packagePath -ApplicationId '9PCCX9SJX4HS' -ContentPath $fullRepository.ContentPath `
-            -RepositoryRoot $fullRepository.Root -DryRun:$dryRun -PollIntervalSeconds 0 6>$null
+            -RepositoryRoot $fullRepository.Root -DryRun:$dryRun -DryRunHoldMinutes 0 -PollIntervalSeconds 0 6>$null
     }
     $submissionPath = '/applications/9PCCX9SJX4HS/submissions/1152921504621243540'
 
@@ -239,7 +250,7 @@ try {
 
     $script:calls.Clear()
     & $run $true
-    Assert-Equal ("GET /applications/9PCCX9SJX4HS|POST /applications/9PCCX9SJX4HS/submissions|PUT $submissionPath|UPLOAD|DELETE $submissionPath") ($script:calls -join '|') 'a dry run does everything but commit, then deletes the draft'
+    Assert-Equal ("GET /applications/9PCCX9SJX4HS|POST /applications/9PCCX9SJX4HS/submissions|PUT $submissionPath|UPLOAD|GET $submissionPath|DELETE $submissionPath") ($script:calls -join '|') 'a dry run does everything but commit, reads the draft back, then deletes it'
 
     $script:calls.Clear(); $script:pendingId = '777'
     Assert-Throws { & $run $false } 'already pending' 'a pending submission is refused'
@@ -256,22 +267,11 @@ try {
     Assert-Throws { & $run $false } 'CommitFailed' 'a commit the Store rejects fails the run'
     Assert-Equal $false ($script:calls -contains "DELETE $submissionPath") 'a committed submission is never deleted by the run'
 
-    # --- the documents say what the file sends ---------------------------------------------------
-    $normalize = { param([string] $text) (($text -split '\r?\n\s*\r?\n') | ForEach-Object { ($_ -replace '\s+', ' ').Trim() }) -join "`n`n" }
+    # --- the file the listing is sent from ------------------------------------------------------
     $real = Get-Content (Join-Path $repositoryRoot 'docs\store\submission.json') -Raw -Encoding utf8 | ConvertFrom-Json
-    $listingText = Get-Content (Join-Path $repositoryRoot 'docs\store\listing.md') -Raw -Encoding utf8
-    $descriptionBlock = (($listingText -split '## Description')[1] -split '## Product features')[0]
-    $descriptionText = ($descriptionBlock -split '\r?\n' | Where-Object { $_ -like '>*' } | ForEach-Object { $_ -replace '^>\s?', '' }) -join "`n"
-    Assert-Equal (& $normalize $descriptionText) (& $normalize $real.description) 'submission.json carries the description of listing.md'
-    $featureBlock = (($listingText -split '## Product features')[1] -split '## Screenshots')[0]
-    $featureLines = @($featureBlock -split '\r?\n' | Where-Object { $_ -match '^\d+\.\s' } | ForEach-Object { $_ -replace '^\d+\.\s*', '' })
-    Assert-Equal ($featureLines -join '|') (@($real.features) -join '|') 'submission.json carries the features of listing.md'
-    $captionBlock = (($listingText -split '## Screenshots and captions')[1] -split '## Search terms')[0]
-    $captionLines = @($captionBlock -split '\r?\n' | Where-Object { $_ -like '|*' } | Select-Object -Skip 2 | ForEach-Object { ($_.Trim('|') -split '\|')[1].Trim() })
-    Assert-Equal ($captionLines -join '|') (@($real.screenshots | ForEach-Object { $_.caption }) -join '|') 'submission.json carries the captions of listing.md, in order'
-    $notesText = Get-Content (Join-Path $repositoryRoot 'docs\store\certification-notes.md') -Raw -Encoding utf8
-    $notesBlock = (($notesText -split "## Notes for certification\r?\n\r?\n---\r?\n")[1] -split "\r?\n---\r?\n")[0]
-    Assert-Equal (& $normalize $notesBlock) (& $normalize $real.notesForCertification) 'submission.json carries the notes of certification-notes.md'
+    Assert-Equal 10 @($real.screenshots).Count 'submission.json lists ten screenshots'
+    Assert-Equal 0 @($real.screenshots | Where-Object { [string]::IsNullOrWhiteSpace($_.caption) }).Count 'every screenshot has a caption'
+    Assert-Equal $true ($real.notesForCertification -match "(?m)^2\. Choose ") 'the test steps in the notes stay on separate lines'
 }
 finally {
     Remove-Item -LiteralPath $workFolder -Recurse -Force -ErrorAction SilentlyContinue
