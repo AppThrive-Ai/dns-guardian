@@ -308,3 +308,29 @@ AppThrive.AI LLC.
 - **Not tested.** Revocation has not been practised, and nothing checks that a package's
   signing certificate was not revoked later.
 
+## How the Store update is made, and how to revoke
+
+`.github/workflows/store.yml` (`docs/releasing.md`, "Microsoft Store update") builds an
+unsigned Store package and a kit of listing text and screenshots. It has no way to reach the
+Store: it holds no Microsoft credential, no environment and no token, and its only permissions
+are to read the repository and the run that signed the same tag. The Store signs its own copy
+of the package; no signing key is involved.
+
+- **Who can change the Store listing.** Only someone signed in to the project's Partner Center
+  account, in a browser. Partner Center asks for that person's own sign-in; none of it is
+  stored in the repository or in GitHub. An update reaches PCs only after a person presses
+  Publish now there, after certification.
+- **What the repository can influence.** Someone who can push a `v*` tag, or change
+  `docs/store/submission.json`, controls what the kit holds, and so the text and package a
+  person is asked to upload. The SHA-256 in the run summary lets that person check the package
+  they upload is the one the run built. Keep tag creation limited to the owner, as for signing.
+- **Build code and Store access are separate by construction.** The workflow cannot submit
+  anything. A compromised build could still produce a harmful package, which a person would
+  upload; it would then still go through Microsoft's certification and the Publish now click.
+- **How to revoke.** Nothing is stored in GitHub or Microsoft Entra, so nothing there needs
+  revoking. To stop the kit, disable the workflow. To remove a person's access, remove their
+  user in Partner Center (Account settings > User management). A submission already made can be
+  cancelled in Certification status before publishing starts. A published update cannot be
+  taken back: the next submission must carry a higher version, and a PC keeps the update it has.
+- **Not tested.** The workflow has not yet run on a release tag.
+

@@ -134,6 +134,10 @@ process:
    the known limitations and the items in `docs/threat-model.md` that are not yet tested.
 8. The owner publishes the draft only when step 7 has passed. Nothing becomes public before
    that.
+9. Publishing a release that is not a pre-release starts `.github/workflows/store.yml`, which
+   prepares the Store update kit (see "Microsoft Store update" below). It sends nothing to
+   Microsoft; the update is made in Partner Center from the kit, and nothing reaches a PC until
+   the owner presses Publish now there after certification.
 
 What that workflow does not do, and must not: hold a private key or a signing secret in the
 repository, or publish a package signed with the throwaway test certificate as if it were a
@@ -145,6 +149,50 @@ package signed here.
 **Reproducible builds.** The .NET SDK is pinned in `global.json` and package versions in
 `Directory.Packages.props`, and there is one packaging script for developers and CI.
 Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
+
+## Microsoft Store update
+
+`.github/workflows/store.yml` prepares the Microsoft Store update of DNS Guardian (Store ID
+`9PCCX9SJX4HS`, identity `AppThrive.Ai.DNSGuardian`) for each published release. It runs when a
+GitHub release of a `v*` tag is published and is not a pre-release, and on request from a `v*`
+tag. It sends nothing to Microsoft: the update is made in Partner Center, by hand or in a
+person's own browser session, from the kit the workflow produces. (Microsoft's submission API
+needs a Microsoft Entra credential; this project does not use it.) The Store package is a
+different package from the GitHub and winget one (another identity, `1.0.<n>.0` for GitHub's
+`0.9.<n>.0`, the same `<n>`); the Store signs it, so it is built unsigned.
+
+- **What the workflow does.** One job, with no environment, no token and no Microsoft access,
+  builds the package from the tag with `build/New-StorePackage.ps1 -SkipCertificationKit`,
+  using the build number that `release.yml` gave the same tag, and runs
+  `build/New-StoreUpdateKit.ps1`. That script checks `docs/store/submission.json`, the ten
+  screenshots (limits Partner Center documents; PNG, 1366 x 768 to 3840 x 2160; paths inside
+  the repository) and the package identity, then writes the artifact `store-update-kit` (kept
+  30 days): the package, `listing/` with one text file per field, `screenshots/` with a
+  `captions.txt`, and `CHECKLIST.md`. The run summary gives the version and the package's
+  SHA-256. The repository is public, so anyone signed in to GitHub can download the artifact for its
+  30 days; it is kept off the release because its package is unsigned and not for installing. The Windows App Certification Kit needs an elevated desktop session, so the
+  pipeline does not run it; run it by hand where its result is wanted
+  (`docs/store-release.md`).
+- **Each release.** The release's pull request (step 3 above) also rewrites `releaseNotes` in
+  `docs/store/submission.json` (at most 1,500 characters) and retakes the ten screenshots in
+  `docs/store/screenshots/` when a window they show changed. The run fails before it makes the
+  kit if a file is missing or the wrong size.
+- **Making the update.** Download `store-update-kit` from the run and follow its
+  `CHECKLIST.md`, which names each Partner Center field. In short: Apps and games, DNS Guardian,
+  Update (stop if a draft already exists); Packages: remove the old package and upload the
+  kit's package, then confirm one package at the kit's version; Store listings (`en-us`): the
+  description, release notes ("What's new in this version"), one product feature per line and the
+  ten screenshots with the captions in `captions.txt`; Submission options: the notes for
+  certification. The publishing hold option "Don't publish this submission until I select Publish now"
+  is chosen, and the full-trust answer is checked still to be there; every other field stays as
+  it is. Nothing makes an update wait for Publish now except that option. Pressing Submit to the Store is the owner's click. After
+  certification (up to three business days) the owner presses Publish now; only then does the
+  Store install the update on PCs. Labels are Partner Center's own and can change; the
+  checklist says to pick the field with the same meaning.
+- **Text lives in one place.** Change the listing text only in `docs/store/submission.json`;
+  `listing.md` and `certification-notes.md` point to it rather than repeat it.
+- Who can reach the Store and how to revoke: `docs/threat-model.md`, "How the Store update is
+  made, and how to revoke".
 
 ## Winget
 

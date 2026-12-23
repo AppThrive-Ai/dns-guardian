@@ -1,0 +1,94 @@
+name: Prepare the Microsoft Store update
+
+# Runs when a release of a v* tag is published on GitHub and is not a pre-release, and on request.
+# It builds the unsigned Store package from the tag with build/New-StorePackage.ps1
+# -SkipCertificationKit (the Store signs it) and collects it with the listing text, the ten
+# captioned screenshots and a checklist into one artifact, "store-update-kit". A person then
+# updates DNS Guardian (Store ID 9PCCX9SJX4HS) in Partner Center with it. Nothing is sent to
+# Microsoft: this workflow holds no Microsoft credential, no environment and no token, and its
+# only permission beyond reading the repository is reading the run that signed the same tag.
+# The package's build number is the one release.yml gave the same tag, so the Store package is
+# 1.0.<n>.0 for GitHub's 0.9.<n>.0. Actions are pinned by commit. Steps: docs/releasing.md.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    # A pre-release is not prepared. The tag check keeps a branch run from building a package
+    # that no release matches.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install the .NET SDK pinned in global.json
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Test the Store update kit script
+        shell: pwsh
+        run: ./build/Test-StoreUpdateKit.ps1
+
+      # The signed GitHub release of this tag was built by release.yml with 5000 plus its run
+      # number; the Store package takes the same number, so both name one build. Reading the
+      # run needs no release to be visible: a run by hand may come before the release is published.
+      - name: Choose the build number
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          $tagCommit = (git rev-parse HEAD).Trim()
+          $runs = gh api "repos/$env:REPOSITORY/actions/workflows/release.yml/runs?head_sha=$tagCommit&event=push&status=success" --jq '.workflow_runs | sort_by(.run_number) | last | .run_number'
+          if (-not $runs) {
+              throw "No successful release.yml run for commit $tagCommit: this tag was not released through release.yml."
+          }
+          "DNSGUARDIAN_BUILD_NUMBER=$(5000 + [int]$runs)" >> $env:GITHUB_ENV
+
+      - name: Restore
+        run: dotnet restore DnsGuardian.slnx -p:Platform=x64 -p:Configuration=Release
+
+      # The identity Partner Center reserved: AppThrive.Ai.DNSGuardian, publisher
+      # CN=13D6FD45-0426-4749-BDEC-CA414C1F7BA9. The Windows App Certification Kit needs an
+      # elevated desktop session and is run by hand, as docs/store-release.md says.
+      - name: Build the unsigned Store package
+        shell: pwsh
+        run: >-
+          ./build/New-StorePackage.ps1 -SkipCertificationKit
+          -IdentityName AppThrive.Ai.DNSGuardian
+          -Publisher CN=13D6FD45-0426-4749-BDEC-CA414C1F7BA9
+          -BuildNumber ${{ env.DNSGUARDIAN_BUILD_NUMBER }}
+
+      - name: Collect the Store update kit
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem artifacts/store-package -Filter 'DnsGuardian_*_x64.msix')
+          if ($packages.Count -ne 1) { throw "Expected one Store package, found $($packages.Count)." }
+          ./build/New-StoreUpdateKit.ps1 -PackagePath $packages[0].FullName -KitPath artifacts/store-update-kit
+
+      # The repository is public, so anyone signed in to GitHub can download this artifact for its
+      # 30 days. It stays off the release because the package is unsigned and not for installing.
+      - name: Hand over the kit
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: store-update-kit
+          path: artifacts/store-update-kit
+          if-no-files-found: error
+          retention-days: 30

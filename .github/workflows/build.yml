@@ -60,6 +60,11 @@ jobs:
         shell: pwsh
         run: '"DNSGUARDIAN_BUILD_NUMBER=$(1000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
 
+      # The script that collects a release's Microsoft Store update kit; no network, no secret.
+      - name: Test the Store update kit script
+        shell: pwsh
+        run: ./build/Test-StoreUpdateKit.ps1
+
       # Downloading every package takes about a minute per run. The key changes whenever a
       # package version, the SDK or a project file does. When it has changed, the newest
       # earlier cache is used as the starting point (restore-keys), so only what is new is
