@@ -169,8 +169,8 @@ different package from the GitHub and winget one (another identity, `1.0.<n>.0` 
   the repository) and the package identity, then writes the artifact `store-update-kit` (kept
   30 days): the package, `listing/` with one text file per field, `screenshots/` with a
   `captions.txt`, and `CHECKLIST.md`. The run summary gives the version and the package's
-  SHA-256. The artifact holds an unsigned package, so it is a private run artifact, not a
-  release asset. The Windows App Certification Kit needs an elevated desktop session, so the
+  SHA-256. The repository is public, so anyone signed in to GitHub can download the artifact for its
+  30 days; it is kept off the release because its package is unsigned and not for installing. The Windows App Certification Kit needs an elevated desktop session, so the
   pipeline does not run it; run it by hand where its result is wanted
   (`docs/store-release.md`).
 - **Each release.** The release's pull request (step 3 above) also rewrites `releaseNotes` in
@@ -183,8 +183,9 @@ different package from the GitHub and winget one (another identity, `1.0.<n>.0` 
   kit's package, then confirm one package at the kit's version; Store listings (`en-us`): the
   description, release notes ("What's new in this version"), one product feature per line and the
   ten screenshots with the captions in `captions.txt`; Submission options: the notes for
-  certification. Every other field, including the full-trust answer and the manual publish
-  option, stays as it is. Pressing Submit to the Store is the owner's click. After
+  certification. The publishing hold option "Don't publish this submission until I select Publish now"
+  is chosen, and the full-trust answer is checked still to be there; every other field stays as
+  it is. Nothing makes an update wait for Publish now except that option. Pressing Submit to the Store is the owner's click. After
   certification (up to three business days) the owner presses Publish now; only then does the
   Store install the update on PCs. Labels are Partner Center's own and can change; the
   checklist says to pick the field with the same meaning.

@@ -101,7 +101,7 @@ if (-not (Test-Path $packagePath)) {
 
 # --- 3: the Windows App Certification Kit ------------------------------------------------------
 if ($SkipCertificationKit) {
-    Write-Warning 'The Windows App Certification Kit was skipped. Nothing was recorded in docs/store-release.md. The Store pipeline submits such a package and relies on Microsoft''s certification; run the kit by hand where you want its result recorded.'
+    Write-Warning 'The Windows App Certification Kit was skipped. Nothing was recorded in docs/store-release.md. The Store update is made from such a package and relies on Microsoft''s certification; run the kit by hand where you want its result recorded.'
     return
 }
 

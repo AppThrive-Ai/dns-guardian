@@ -87,7 +87,7 @@ function Read-StoreSubmissionContent {
     }
     $duplicateNames = @($screenshots | Group-Object { $_.FileName.ToLowerInvariant() } | Where-Object Count -gt 1)
     if ($duplicateNames.Count -gt 0) {
-        throw "Two screenshots share the file name $($duplicateNames[0].Name); the upload archive keeps names flat."
+        throw "Two screenshots share the file name $($duplicateNames[0].Name); the kit keeps the screenshots in one flat folder."
     }
 
     [pscustomobject]@{
@@ -230,9 +230,10 @@ read the page and pick the field with the same meaning. Do not change any field 
      with its caption.
    Leave the title, short title, keywords, logos, trailers and every other field as they are.
 5. Submission options. In Notes for certification, replace the text with the whole text of
-   listing/notes-for-certification.txt. Leave the full-trust answer, the publishing options
-   (publish manually after certification) and every other option as they are; if the publishing
-   option is not manual, stop and tell the owner.
+   listing/notes-for-certification.txt. Under Publishing hold options, choose "Don't publish
+   this submission until I select Publish now" (the hold; if the page words it differently,
+   choose the option that waits for the owner's Publish now and tell the owner). Check that the
+   full-trust answer is still present and unchanged. Leave every other option as it is.
 6. Before the last step, check: one package at $($identity.Version), ten screenshots with captions,
    the description, release notes, features and notes match the kit, and Partner Center shows no
    error on any section.

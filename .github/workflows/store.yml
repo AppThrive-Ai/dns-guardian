@@ -83,8 +83,8 @@ jobs:
           if ($packages.Count -ne 1) { throw "Expected one Store package, found $($packages.Count)." }
           ./build/New-StoreUpdateKit.ps1 -PackagePath $packages[0].FullName -KitPath artifacts/store-update-kit
 
-      # The artifact holds an unsigned package, so it stays a private run artifact rather than a
-      # public release asset.
+      # The repository is public, so anyone signed in to GitHub can download this artifact for its
+      # 30 days. It stays off the release because the package is unsigned and not for installing.
       - name: Hand over the kit
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
