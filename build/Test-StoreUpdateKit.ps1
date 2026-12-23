@@ -131,6 +131,16 @@ try {
     New-BlankPng (Join-Path $smallShot.Root 'docs\store\screenshots\shot01.png') 800 600
     Assert-Throws { Read-StoreSubmissionContent -ContentPath $smallShot.ContentPath -RepositoryRoot $smallShot.Root } '800 x 600' 'a screenshot below the Store minimum is refused'
 
+    $narrowShot = New-TestRepository 'narrow'
+    New-BlankPng (Join-Path $narrowShot.Root 'docs\store\screenshots\shot01.png') 1000 900
+    Assert-Throws { Read-StoreSubmissionContent -ContentPath $narrowShot.ContentPath -RepositoryRoot $narrowShot.Root } '1000 x 900' 'a screenshot narrower than the Store minimum is refused'
+
+    $twinNames = New-TestRepository 'twins'
+    New-Item -ItemType Directory -Path (Join-Path $twinNames.Root 'docs\store\more') | Out-Null
+    Copy-Item (Join-Path $twinNames.Root 'docs\store\screenshots\shot02.png') (Join-Path $twinNames.Root 'docs\store\more\shot01.png')
+    Edit-TestContent $twinNames { param($data) $data.screenshots[1].file = 'docs/store/more/shot01.png' }
+    Assert-Throws { Read-StoreSubmissionContent -ContentPath $twinNames.ContentPath -RepositoryRoot $twinNames.Root } 'share the file name' 'two screenshots with one file name are refused'
+
     $notPng = New-TestRepository 'notpng'
     Set-Content (Join-Path $notPng.Root 'docs\store\screenshots\shot02.png') 'not a picture'
     Assert-Throws { Read-StoreSubmissionContent -ContentPath $notPng.ContentPath -RepositoryRoot $notPng.Root } 'not a PNG' 'a file that is not a PNG is refused'
