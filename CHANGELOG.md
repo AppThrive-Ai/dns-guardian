@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The workflow that prepares the Microsoft Store update kit now runs to the end.** Its first run, for 0.9.2, stopped at "Choose the build number" before making a kit: PowerShell read `$tagCommit:` in an error message as a drive-qualified name and refused the whole step. The message now reads `${tagCommit}:`. A run by hand now names the tag and can be started from `main`, which builds the tag's package with the workflow as `main` has it, so a release tagged before a fix to the workflow still gets its kit. The kit's checklist now sends the notes for certification to Partner Center's Additional Testing Information page, where Partner Center keeps them for the app, and says the short description is entered by hand (`.github/workflows/store.yml`, `build/StoreUpdateKit.ps1`, `docs/releasing.md`).
+
 ## 0.9.2 - 2026-12-23
 
 - **The Microsoft Store listing leads with the three things DNS Guardian checks:** end-to-end encrypted DNS from the PC to the Internet, privacy-preserving DNS lookups, and protective DNS that blocks known malicious destinations. The description names Quad9 once, as the service `Secure my DNS` sets, with the sentence that DNS Guardian is not affiliated with Quad9; the short description, features, screenshot captions and release notes no longer name it. The description says what the checks cannot do: DNS Guardian quotes each provider's own policy on logging, and recognizes a malware-blocking service by its addresses without testing what it blocks. The notes for certification are unchanged (`docs/store/submission.json`, `docs/store/listing.md`).
