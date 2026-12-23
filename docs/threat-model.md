@@ -308,3 +308,48 @@ AppThrive.AI LLC.
 - **Not tested.** Revocation has not been practised, and nothing checks that a package's
   signing certificate was not revoked later.
 
+## Who can submit to the Store, and how to revoke
+
+`.github/workflows/store.yml` (`docs/releasing.md`, "Microsoft Store update") can send an
+update of the Store listing. It cannot publish it: the submission's publish mode is Manual, so
+the update reaches PCs only after a person presses Publish now in Partner Center. The Store
+signs its own copy of the package; no signing key is involved.
+
+- **Who can submit.** Only a run of that workflow, job `submit`, in the GitHub environment
+  `store`, started by a `v*` tag (a published release, or a dry run by hand). Microsoft Entra
+  issues that job a short-lived token because of one federated credential on the app
+  registration `DNS Guardian Store submission`, whose subject is
+  `repo:AppThrive-Ai@181668500/dns-guardian@1485165199:environment:store`; a run from another
+  branch, tag, environment or repository gets none. The registration is a Manager in Partner
+  Center. No key or secret exists in the repository. If the API ever has to use a client
+  secret, it is the environment secret `STORE_CLIENT_SECRET`, readable only by that
+  environment's job and never printed.
+- **What an attacker needs.** The same as for signing: push access that lets them create a
+  `v*` tag and approve or bypass the `store` environment's rules, or control of the Entra
+  registration. The workflow file in the tagged commit decides what the job runs.
+- **What a Manager can do.** The token reaches the Store submission API for every app of the
+  account, not only this update: it could create and commit a submission with another package,
+  other text or Immediate publishing. The scripts the job runs are the only limit, so keep tag
+  creation limited to the owner. A package would still go through Microsoft's certification.
+- **Build code never runs where Store access exists.** The `package` job has no environment and
+  no Microsoft access; `submit` builds nothing and runs this repository's scripts at the tag.
+  What `package` produces is what is submitted, so a compromised build could still ship a
+  harmful program; the separation protects the ability to submit anything else.
+- **Publishing is a separate click.** A submission the workflow made stays unpublished until a
+  person presses Publish now. That click is a second, human look after certification. The API
+  has no call for it, so a stolen token cannot press it; it can still create a submission with
+  Immediate publishing.
+- **How to revoke, fastest first.**
+  1. In Entra, delete the federated credential on the registration (or delete the registration):
+     the workflow gets no token at once and every other credential keeps working.
+  2. In Partner Center (Account settings > User management), remove the registration's user or
+     change its role: the token then reaches nothing.
+  3. In GitHub, disable the `store` environment's deployment tags or delete the environment,
+     and disable the workflow.
+  4. A submission already created: delete a draft, or cancel one in certification (Certification
+     status in Partner Center) before publishing starts. A published update cannot be taken back:
+     the next submission must carry a higher version, and a PC keeps the update it has.
+  5. If a client secret was ever set, delete it in Entra and remove `STORE_CLIENT_SECRET`.
+- **Not tested.** Revocation has not been practised. Nothing alerts anyone that the workflow
+  created a submission other than the run's summary and Partner Center's own email.
+

@@ -1,0 +1,155 @@
+name: Send a release to the Microsoft Store
+
+# Runs when a release of a v* tag is published on GitHub and is not a pre-release, and on
+# request as a dry run. It sends that release to the Microsoft Store as an update of DNS
+# Guardian (Store ID 9PCCX9SJX4HS). Certification takes up to three business days; the
+# submission then waits, because its publish mode is Manual, until a person presses
+# "Publish now" in Partner Center. Nothing reaches a PC before that.
+#
+# Two jobs, so that no build code runs where Store access exists (as in release.yml):
+#   package - builds the unsigned Store package from the tag with
+#             build/New-StorePackage.ps1 -SkipCertificationKit (the Store signs it). No
+#             environment, no access to Microsoft. Its build number is the one release.yml
+#             gave the same tag, so the Store package is 1.0.<n>.0 for GitHub's 0.9.<n>.0.
+#   submit  - runs in the GitHub environment "store", which is limited to v* tags. It builds
+#             nothing: it downloads the artifact, gets a short-lived Microsoft Entra token
+#             from GitHub's OIDC token through a federated credential (no stored secret), and
+#             runs build/Submit-StoreUpdate.ps1, which calls only the documented Microsoft
+#             Store submission API.
+# The repository variables of the environment, STORE_TENANT_ID and STORE_CLIENT_ID, are
+# identifiers, not secrets. Actions are pinned by commit. Who can submit and how to revoke:
+# docs/releasing.md and docs/threat-model.md.
+#
+# A dry run (workflow_dispatch, dry_run on, started from a v* tag that holds this file) does
+# everything except the commit, then deletes the draft submission.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: create, fill and upload a draft, then delete it without committing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Two submissions for one app cannot exist at once; a second run waits for the first.
+concurrency:
+  group: store-submission
+  cancel-in-progress: false
+
+jobs:
+  package:
+    # A pre-release is not sent. The tag check keeps a branch run from building a package
+    # that the environment would refuse to submit anyway.
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') &&
+      (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install the .NET SDK pinned in global.json
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Test the Store submission script
+        shell: pwsh
+        run: ./build/Test-StoreSubmission.ps1
+
+      # The signed GitHub release of this tag was built by release.yml with 5000 plus its run
+      # number; the Store package takes the same number, so both name one build. Reading the
+      # run needs no release to be visible: a dry run may come before the release is published.
+      - name: Choose the build number
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          $tagCommit = (git rev-parse HEAD).Trim()
+          $runs = gh api "repos/$env:REPOSITORY/actions/workflows/release.yml/runs?head_sha=$tagCommit&event=push&status=success" --jq '.workflow_runs | sort_by(.run_number) | last | .run_number'
+          if (-not $runs) {
+              throw "No successful release.yml run for commit $tagCommit: this tag was not released through release.yml."
+          }
+          "DNSGUARDIAN_BUILD_NUMBER=$(5000 + [int]$runs)" >> $env:GITHUB_ENV
+
+      - name: Restore
+        run: dotnet restore DnsGuardian.slnx -p:Platform=x64 -p:Configuration=Release
+
+      # The identity Partner Center reserved: AppThrive.Ai.DNSGuardian, publisher
+      # CN=13D6FD45-0426-4749-BDEC-CA414C1F7BA9. The Windows App Certification Kit needs an
+      # elevated desktop session and is run by hand, as docs/store-release.md says.
+      - name: Build the unsigned Store package
+        shell: pwsh
+        run: >-
+          ./build/New-StorePackage.ps1 -SkipCertificationKit
+          -IdentityName AppThrive.Ai.DNSGuardian
+          -Publisher CN=13D6FD45-0426-4749-BDEC-CA414C1F7BA9
+          -BuildNumber ${{ env.DNSGUARDIAN_BUILD_NUMBER }}
+
+      - name: Hand over the Store package
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: store-package
+          path: artifacts/store-package/DnsGuardian_*_x64.msix
+          if-no-files-found: error
+          retention-days: 1
+
+  submit:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 90
+    environment: store
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Only the scripts, the listing text and the screenshots are needed. The token stays out of
+      # the repository's git config.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Fetch the Store package
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: store-package
+          path: artifacts/store-package
+
+      # Entra's own identity check: the credential accepts a token only when it was minted for
+      # this repository's "store" environment. The access token goes to the next step through
+      # the environment, never a command line, and is masked in the log.
+      # STORE_CLIENT_SECRET is empty unless the environment holds that secret, the fallback for
+      # the day the Store API refuses the federated token.
+      - name: Get a Microsoft Entra token
+        shell: pwsh
+        env:
+          STORE_TENANT_ID: ${{ vars.STORE_TENANT_ID }}
+          STORE_CLIENT_ID: ${{ vars.STORE_CLIENT_ID }}
+          STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+        run: |
+          . ./build/StoreSubmission.ps1
+          $accessToken = Get-StoreAccessToken -TenantId $env:STORE_TENANT_ID -ClientId $env:STORE_CLIENT_ID
+          Write-Host "::add-mask::$accessToken"
+          "STORE_ACCESS_TOKEN=$accessToken" >> $env:GITHUB_ENV
+
+      - name: Send the update to the Microsoft Store
+        shell: pwsh
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          $packages = @(Get-ChildItem artifacts/store-package -Filter 'DnsGuardian_*_x64.msix')
+          if ($packages.Count -ne 1) { throw "Expected one Store package, found $($packages.Count)." }
+          ./build/Submit-StoreUpdate.ps1 -PackagePath $packages[0].FullName -DryRun:($env:DRY_RUN -eq 'true')

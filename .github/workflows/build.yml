@@ -60,6 +60,12 @@ jobs:
         shell: pwsh
         run: '"DNSGUARDIAN_BUILD_NUMBER=$(1000 + ${{ github.run_number }})" >> $env:GITHUB_ENV'
 
+      # The scripts that send a release to the Microsoft Store, tested against Microsoft's
+      # documented example; no network, no secret.
+      - name: Test the Store submission script
+        shell: pwsh
+        run: ./build/Test-StoreSubmission.ps1
+
       # Downloading every package takes about a minute per run. The key changes whenever a
       # package version, the SDK or a project file does. When it has changed, the newest
       # earlier cache is used as the starting point (restore-keys), so only what is new is

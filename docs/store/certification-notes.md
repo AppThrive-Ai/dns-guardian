@@ -12,6 +12,12 @@ taken out of the release (`docs/product-decisions.md`, decision 122); revised 20
 the owner's direction that every submission says why the package declares full trust and
 that it elevates only for specific actions, one change at a time.
 
+The notes for certification below are sent with each update by `.github/workflows/store.yml`
+from `docs/store/submission.json`, which carries the same words (`docs/releasing.md`,
+"Microsoft Store update"); change both together. The full-trust answer is a Submission options
+field the submission API does not carry: it is expected to stay as entered in Partner Center, copied
+to each new submission (the first dry run confirms it).
+
 ## Why the package needs full trust
 
 The field takes at most 500 characters, so it holds the short form; the notes below give the

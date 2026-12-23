@@ -9,6 +9,15 @@ the first paragraph say that DNS Guardian is not affiliated with Quad9, and the 
 says near its top that DNS settings change only when the person presses a button and
 approves that one change.
 
+## What is submitted from this repository
+
+Since the Store pipeline (`docs/releasing.md`, "Microsoft Store update"), the description,
+features, release notes, notes for certification and screenshot captions below are sent by
+`.github/workflows/store.yml` from `docs/store/submission.json`, with the ten screenshot
+files it names. Change both together: `build/Test-StoreSubmission.ps1` fails when the
+description, features, captions or notes for certification differ. The other fields of this
+document are kept by the Store from the last published submission.
+
 ## Product name
 
 DNS Guardian
