@@ -140,17 +140,19 @@ Owner actions unless marked otherwise.
       `docs/store/listing.md`): IARC 3+, ESRB Everyone, PEGI 3, USK Everyone.
 - [ ] Screenshots: the main window in each of the six states (DNS Secured, DNS Partly Secured, DNS
       Not Secured, No Internet, DNS via VPN, DNS via Rule) where practical, `Details`,
-      `DNS options`, and the notification-area menu, in light and dark themes. Ten were
-      submitted on 2026-12-21 (`docs/store/listing.md`); none shows the notification-area
-      menu. Those ten show `Use Quad9` on Home, which now reads `Secure my DNS` (decision
-      180), and must be retaken before the next submission (Store policy 10.1, decision 171).
+      `DNS options`, and the notification-area menu, in light and dark themes. The ten
+      submitted on 2026-12-21 showed `Use Quad9` on Home. Ten retaken ones
+      (`docs/store/screenshots/`), which show `Secure my DNS` (decision 180), were entered
+      for Submission 2 on 2026-12-23 (Store policy 10.1, decision 171). None shows the
+      notification-area menu, and `06-details.png` cuts off the last row of `Details`.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
 - [x] Listing text (`docs/store/listing.md`). The listing names Quad9 once, near the top of
       the description, as the service the button sets (policy 10.2.4; reworded around the
       three things the app checks by the owner's direction of 2026-12-22), and says the app
-      starts with Windows (policy 10.2.8). Entered in Partner Center on 2026-12-21. Partner
+      starts with Windows (policy 10.2.8). Entered in Partner Center on 2026-12-21, and the
+      reworded text on 2026-12-23 (Submission 2). Partner
       Center's listing page has no support address field; the support details come from the
       company account (above).
 - [x] Notes for certification (`docs/store/certification-notes.md`), entered in Partner Center on 2026-12-21: explain the elevation
@@ -180,8 +182,17 @@ First sent for certification by hand on 2026-12-23 (UTC), before release v0.9.2 
 carried the same package as Submission 1 (1.0.5004.0), Submission 1's description, features
 and ten screenshots, and no release notes, with publishing held for Publish now. It passed
 certification and was cancelled the same day, before publishing, so that it returned to a
-draft. That draft is the one updated from the v0.9.2 store-update-kit with package
-1.0.5005.0, the reworded listing text and the retaken screenshots.
+draft. That draft was updated from the v0.9.2 store-update-kit and then deleted by mistake
+before it was sent; Submission 1 stayed live and unchanged.
+
+A new draft, again numbered Submission 2, was started from the live submission the same day
+and filled from the same kit: `DnsGuardian_1.0.5005.0_x64.msix` (version 1.0.5005.0, x64,
+built by the workflow "Prepare the Microsoft Store update" from tag v0.9.2, SHA-256
+`7B1327137542DA9AE368C100B643A20FE20EA6ABAD14637965078F4687655E5A`), the reworded
+description, features and release notes, the short description of `docs/store/listing.md`,
+and the ten retaken screenshots with their captions. After the package upload, the
+full-trust answer was entered again from `docs/store/certification-notes.md`. Publishing is
+held until the owner selects Publish now. Sent for certification on 2026-12-23 (UTC).
 
 ### Listing text
 
