@@ -192,7 +192,9 @@ it, so it is built unsigned.
   default, at most 30) so it can be looked at in Partner Center, then deletes it. The Store
   processes the uploaded files only at commit, so only the first real run shows that the
   package passes Microsoft's preprocessing. A failed real run is retried by re-running its
-  release-triggered run. A tag push also starts `release.yml`, so a tag is made only for a
+  release-triggered run. Let a dry run finish: cancelling it during the hold leaves its draft
+  pending, and the next release run then stops at its first step until someone deletes the
+  draft in Partner Center. A tag push also starts `release.yml`, so a tag is made only for a
   release.
 - **One-time set-up (done once, by the owner).** In Partner Center, an Entra tenant is
   associated with the account (Account settings > Tenants). In Entra, an app registration,
