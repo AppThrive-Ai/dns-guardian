@@ -205,15 +205,40 @@ function New-StoreUpdateKit {
 
 Package: $packageFileName
 SHA-256: $sha256
+Language of the listing: $($Content.Language)
 
-1. Partner Center, DNS Guardian, Start update (or open the draft update).
-2. Packages: remove the old package, upload $packageFileName.
-3. Store listings, $($Content.Language): paste listing/description.txt into Description, each line of
-   listing/features.txt into its own Product feature, listing/release-notes.txt into What's new.
-4. Screenshots: remove the old ones, upload the ten files in screenshots/ in name order, and give each
-   the caption on its line of screenshots/captions.txt.
-5. Notes for certification: paste listing/notes-for-certification.txt.
-6. Submit to the Store. After certification, choose Publish now.
+Do these in order in Partner Center (https://partner.microsoft.com/dashboard), signed in as a
+person who may publish for the account. Labels are as Partner Center shows them; if one differs,
+read the page and pick the field with the same meaning. Do not change any field not named here.
+
+1. Open Apps and games, then DNS Guardian (Store ID 9PCCX9SJX4HS). Product overview shows the last
+   published submission. If a draft update already exists, stop and tell the owner; do not delete it.
+2. Choose Update next to the app's last submission. This starts a new submission that copies
+   the last one.
+3. Packages. Remove the existing package (its version is lower than $($identity.Version)). Upload
+   $packageFileName from this kit. Wait until Partner Center finishes validating it. Confirm that
+   exactly one package is listed, that it shows version $($identity.Version) and architecture x64,
+   and that no validation error is shown.
+4. Store listings. Open the listing for $($Content.Language). Set:
+   - Description: the whole text of listing/description.txt, replacing the old text.
+   - What's new in this version (release notes): the whole text of listing/release-notes.txt.
+   - Product features: remove the existing features, then add one feature per line of
+     listing/features.txt, in that order.
+   - Screenshots: remove every existing screenshot, then upload the ten files in screenshots/
+     in file-name order. Give each the caption on its line of screenshots/captions.txt (file
+     name, a tab, the caption). Confirm that ten screenshots are listed, in that order, each
+     with its caption.
+   Leave the title, short title, keywords, logos, trailers and every other field as they are.
+5. Submission options. In Notes for certification, replace the text with the whole text of
+   listing/notes-for-certification.txt. Leave the full-trust answer, the publishing options
+   (publish manually after certification) and every other option as they are; if the publishing
+   option is not manual, stop and tell the owner.
+6. Before the last step, check: one package at $($identity.Version), ten screenshots with captions,
+   the description, release notes, features and notes match the kit, and Partner Center shows no
+   error on any section.
+7. Submit to the Store is the owner's click: show the owner the page and wait for their yes.
+   After certification passes (up to three business days), the owner chooses Publish now. Only
+   then does the Store install the update on PCs.
 
 Nothing in this kit has been sent to Microsoft.
 "@

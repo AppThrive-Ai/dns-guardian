@@ -177,12 +177,17 @@ different package from the GitHub and winget one (another identity, `1.0.<n>.0` 
   `docs/store/submission.json` (at most 1,500 characters) and retakes the ten screenshots in
   `docs/store/screenshots/` when a window they show changed. The run fails before it makes the
   kit if a file is missing or the wrong size.
-- **Making the update.** Download `store-update-kit` from the run and follow `CHECKLIST.md`: in
-  Partner Center, start an update, replace the package, paste each field from `listing/`,
-  replace the screenshots and give each its caption, paste the notes for certification, and
-  submit. After certification (up to three business days) the owner presses Publish now; only
-  then does the Store install the update on PCs. The listing keeps its other fields (pricing,
-  age rating, category, the full-trust answer).
+- **Making the update.** Download `store-update-kit` from the run and follow its
+  `CHECKLIST.md`, which names each Partner Center field. In short: Apps and games > DNS Guardian
+  > Update (stop if a draft already exists); Packages: remove the old package and upload the
+  kit's package, then confirm one package at the kit's version; Store listings (`en-us`): the
+  description, release notes ("What's new in this version"), one product feature per line and the
+  ten screenshots with the captions in `captions.txt`; Submission options: the notes for
+  certification. Every other field, including the full-trust answer and the manual publish
+  option, stays as it is. Pressing Submit to the Store is the owner's click. After
+  certification (up to three business days) the owner presses Publish now; only then does the
+  Store install the update on PCs. Labels are Partner Center's own and can change; the
+  checklist says to pick the field with the same meaning.
 - **Text lives in one place.** Change the listing text only in `docs/store/submission.json`;
   `listing.md` and `certification-notes.md` point to it rather than repeat it.
 - Who can reach the Store and how to revoke: `docs/threat-model.md`, "How the Store update is
