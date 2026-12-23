@@ -13,8 +13,8 @@ approves that one change.
 
 The description, product features, release notes, notes for certification and the ten
 screenshots with their captions are in `docs/store/submission.json`, which
-`.github/workflows/store.yml` sends with each update (`docs/releasing.md`, "Microsoft Store
-update"); they are not repeated here. Change them there. The other fields below are kept by
+`.github/workflows/store.yml` collects into the update kit for each release
+(`docs/releasing.md`, "Microsoft Store update"); they are not repeated here. Change them there. The other fields below are kept by
 the Store from the last published submission.
 
 ## Product name

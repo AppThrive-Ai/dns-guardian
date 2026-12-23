@@ -12,11 +12,11 @@ taken out of the release (`docs/product-decisions.md`, decision 122); revised 20
 the owner's direction that every submission says why the package declares full trust and
 that it elevates only for specific actions, one change at a time.
 
-The notes for certification are sent with each update by `.github/workflows/store.yml` from
-`docs/store/submission.json` (`docs/releasing.md`, "Microsoft Store update"); change them
-there. The full-trust answer is a Submission options
-field the submission API does not carry: it is expected to stay as entered in Partner Center, copied
-to each new submission (the first dry run confirms it).
+The notes for certification are in `docs/store/submission.json`; `.github/workflows/store.yml`
+puts them in the update kit as `listing/notes-for-certification.txt`, to be pasted into Partner
+Center (`docs/releasing.md`, "Microsoft Store update"). Change them there. The full-trust answer
+is a Submission options field that is not part of the kit: it stays as entered in Partner Center
+and is copied to each new update.
 
 ## Why the package needs full trust
 
@@ -37,7 +37,7 @@ and exits. Nothing elevates on its own.
 ## Notes for certification
 
 The text of this field is in `docs/store/submission.json` (`notesForCertification`) and is
-sent with each update; it is not repeated here. It explains why the package declares
+pasted with each update; it is not repeated here. It explains why the package declares
 `runFullTrust`, that elevation is only for specific actions one change at a time, how
 to reach and test each button, what stays after uninstalling, and privacy.
 

@@ -135,8 +135,9 @@ process:
 8. The owner publishes the draft only when step 7 has passed. Nothing becomes public before
    that.
 9. Publishing a release that is not a pre-release starts `.github/workflows/store.yml`, which
-   sends the Store update (see "Microsoft Store update" below). Nothing reaches a PC until the
-   owner presses Publish now in Partner Center after certification.
+   prepares the Store update kit (see "Microsoft Store update" below). It sends nothing to
+   Microsoft; the update is made in Partner Center from the kit, and nothing reaches a PC until
+   the owner presses Publish now there after certification.
 
 What that workflow does not do, and must not: hold a private key or a signing secret in the
 repository, or publish a package signed with the throwaway test certificate as if it were a
@@ -151,65 +152,41 @@ Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
 
 ## Microsoft Store update
 
-`.github/workflows/store.yml` sends each published release to the Microsoft Store as an
-update of DNS Guardian (Store ID `9PCCX9SJX4HS`, identity `AppThrive.Ai.DNSGuardian`). It
-runs when a GitHub release of a `v*` tag is published and is not a pre-release, and on
-request as a dry run. The Store package is a different package from the GitHub and winget
-one (another identity, `1.0.<n>.0` for GitHub's `0.9.<n>.0`, the same `<n>`); the Store signs
-it, so it is built unsigned.
+`.github/workflows/store.yml` prepares the Microsoft Store update of DNS Guardian (Store ID
+`9PCCX9SJX4HS`, identity `AppThrive.Ai.DNSGuardian`) for each published release. It runs when a
+GitHub release of a `v*` tag is published and is not a pre-release, and on request from a `v*`
+tag. It sends nothing to Microsoft: the update is made in Partner Center, by hand or in a
+person's own browser session, from the kit the workflow produces. (Microsoft's submission API
+needs a Microsoft Entra credential; this project does not use it.) The Store package is a
+different package from the GitHub and winget one (another identity, `1.0.<n>.0` for GitHub's
+`0.9.<n>.0`, the same `<n>`); the Store signs it, so it is built unsigned.
 
-- **Job `package`** (no environment, no access to Microsoft) builds the package from the tag
-  with `build/New-StorePackage.ps1 -SkipCertificationKit`, using the build number that
-  `release.yml` gave the same tag, and runs `build/Test-StoreSubmission.ps1`. The Windows App
-  Certification Kit needs an elevated desktop session, so the pipeline does not run it and
-  submits without it, relying on Microsoft's certification; run the kit by hand where its
-  result is wanted (`docs/store-release.md`).
-- **Job `submit`** runs in the GitHub environment `store`, limited to `v*` tags. It gets a
-  Microsoft Entra access token from GitHub's OIDC token through a federated credential (no
-  stored secret) and runs `build/Submit-StoreUpdate.ps1`, which calls only the documented
-  Microsoft Store submission API: it refuses if a submission is pending, creates one, replaces
-  the package, sets the description, features, release notes, notes for certification and ten
-  captioned screenshots from `docs/store/submission.json`, uploads the ZIP, commits, waits
-  until certification has started and writes the version, SHA-256 and submission ID to the
-  run's summary. A step that fails before the commit deletes the draft it created.
-- **Publishing is a person's click.** The submission's publish mode is `Manual` (owner's
-  choice): after certification passes (up to three business days) it waits until someone
-  presses Publish now in Partner Center, and only then does the Store install the update on
-  PCs. The API has no call for that click.
-- **Nobody edits the draft in Partner Center.** The API refuses edits made there to a
-  submission it created. Change the text in `docs/store/submission.json`, which `listing.md`
-  and `certification-notes.md` point to rather than repeat.
+- **What the workflow does.** One job, with no environment, no token and no Microsoft access,
+  builds the package from the tag with `build/New-StorePackage.ps1 -SkipCertificationKit`,
+  using the build number that `release.yml` gave the same tag, and runs
+  `build/New-StoreUpdateKit.ps1`. That script checks `docs/store/submission.json`, the ten
+  screenshots (limits Partner Center documents; PNG, 1366 x 768 to 3840 x 2160; paths inside
+  the repository) and the package identity, then writes the artifact `store-update-kit` (kept
+  30 days): the package, `listing/` with one text file per field, `screenshots/` with a
+  `captions.txt`, and `CHECKLIST.md`. The run summary gives the version and the package's
+  SHA-256. The artifact holds an unsigned package, so it is a private run artifact, not a
+  release asset. The Windows App Certification Kit needs an elevated desktop session, so the
+  pipeline does not run it; run it by hand where its result is wanted
+  (`docs/store-release.md`).
 - **Each release.** The release's pull request (step 3 above) also rewrites `releaseNotes` in
   `docs/store/submission.json` (at most 1,500 characters) and retakes the ten screenshots in
-  `docs/store/screenshots/` when a window they show changed (PNG, 1366 x 768 to 3840 x 2160).
-  The run stops before it creates anything if a file is missing or the wrong size. The Store
-  listing keeps its other fields (pricing, age rating, category, the full-trust answer),
-  copied from the last published submission.
-- **Dry run.** Run the workflow by hand from a `v*` tag that holds `store.yml` (Actions >
-  Send a release to the Microsoft Store > Run workflow). A run by hand is always a dry run, so
-  nothing is committed before a release is published: it creates, fills and uploads a draft,
-  lists the draft's files in the run summary, keeps the draft for the minutes given (15 by
-  default, at most 30) so it can be looked at in Partner Center, then deletes it. The Store
-  processes the uploaded files only at commit, so only the first real run shows that the
-  package passes Microsoft's preprocessing. A failed real run is retried by re-running its
-  release-triggered run. Let a dry run finish: cancelling it during the hold leaves its draft
-  pending, and the next release run then stops at its first step until someone deletes the
-  draft in Partner Center. A tag push also starts `release.yml`, so a tag is made only for a
-  release.
-- **One-time set-up (done once, by the owner).** In Partner Center, an Entra tenant is
-  associated with the account (Account settings > Tenants). In Entra, an app registration,
-  `DNS Guardian Store submission`, has one federated credential for issuer
-  `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange` and
-  subject `repo:AppThrive-Ai@181668500/dns-guardian@1485165199:environment:store`. In Partner
-  Center (Account settings > User management) that registration is a user with the Manager
-  role. In GitHub, the environment `store` is limited to the tag pattern `v*` and holds the
-  variables `STORE_TENANT_ID` and `STORE_CLIENT_ID` (identifiers, not secrets).
-- **If the API refuses the OIDC token.** Microsoft documents only a client secret or a
-  certificate for this API. In that case the registration gets a client secret, kept as the
-  environment secret `STORE_CLIENT_SECRET`; the workflow uses it when it is set. A secret
-  expires, and renewing it is then a step in each year's checklist.
-- Who can submit and how to revoke: `docs/threat-model.md`, "Who can submit to the Store, and
-  how to revoke".
+  `docs/store/screenshots/` when a window they show changed. The run fails before it makes the
+  kit if a file is missing or the wrong size.
+- **Making the update.** Download `store-update-kit` from the run and follow `CHECKLIST.md`: in
+  Partner Center, start an update, replace the package, paste each field from `listing/`,
+  replace the screenshots and give each its caption, paste the notes for certification, and
+  submit. After certification (up to three business days) the owner presses Publish now; only
+  then does the Store install the update on PCs. The listing keeps its other fields (pricing,
+  age rating, category, the full-trust answer).
+- **Text lives in one place.** Change the listing text only in `docs/store/submission.json`;
+  `listing.md` and `certification-notes.md` point to it rather than repeat it.
+- Who can reach the Store and how to revoke: `docs/threat-model.md`, "How the Store update is
+  made, and how to revoke".
 
 ## Winget
 

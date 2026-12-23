@@ -175,7 +175,7 @@ owner selects Publish now in Partner Center after certification passes.
 
 The text for the fields of the listing and the age rating answers are in
 `docs/store/listing.md`. The description, features, release notes, notes for certification and
-screenshot captions are in `docs/store/submission.json`, which the Store pipeline sends.
+screenshot captions are in `docs/store/submission.json`, which the Store update kit is made from.
 
 ### Still unknown
 
