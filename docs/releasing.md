@@ -178,8 +178,8 @@ different package from the GitHub and winget one (another identity, `1.0.<n>.0` 
   `docs/store/screenshots/` when a window they show changed. The run fails before it makes the
   kit if a file is missing or the wrong size.
 - **Making the update.** Download `store-update-kit` from the run and follow its
-  `CHECKLIST.md`, which names each Partner Center field. In short: Apps and games > DNS Guardian
-  > Update (stop if a draft already exists); Packages: remove the old package and upload the
+  `CHECKLIST.md`, which names each Partner Center field. In short: Apps and games, DNS Guardian,
+  Update (stop if a draft already exists); Packages: remove the old package and upload the
   kit's package, then confirm one package at the kit's version; Store listings (`en-us`): the
   description, release notes ("What's new in this version"), one product feature per line and the
   ten screenshots with the captions in `captions.txt`; Submission options: the notes for
