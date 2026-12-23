@@ -121,7 +121,7 @@ Owner actions unless marked otherwise.
       decided.
 - [x] Choose the license. GNU General Public License, version 3 only (`GPL-3.0-only`), chosen by the owner on 2026-12-08. `LICENSE` is in the repository.
 - [x] Privacy policy at a public address. The text is `docs/privacy-policy.md` (drafted from `docs/privacy.md`, contact privacy@appthrive.ai). Its address is https://github.com/AppThrive-Ai/dns-guardian/blob/main/docs/privacy-policy.md, set in `PublishedAddresses.cs`; the page is on main and the repository is public, so it opens. The same address is entered in Partner Center (Properties, 2026-12-21). Keep it in step with `docs/privacy.md` whenever the app reads or sends something new.
-- [ ] The sentences "DNS Guardian is not connected with Quad9" (the app and the privacy page) and "not affiliated with Quad9" (the listing's short description and first paragraph, by the owner's direction of 2026-12-21) are still true. If any relationship has begun, change them in the app, the privacy page and the listing before this release.
+- [ ] The sentences "DNS Guardian is not connected with Quad9" (the app and the privacy page) and "not affiliated with Quad9" (the line of the listing's description that names Quad9, by the owner's directions of 2026-12-21 and 2026-12-22) are still true. If any relationship has begun, change them in the app, the privacy page and the listing before this release.
 - [ ] Publisher: legal name confirmed; identical in the package, the code signature, the Store listing and the About block. The Store package's publisher display name is `AppThrive.Ai`, the publisher name the Partner Center company account was registered with (owner's choice of 2026-12-17, replacing `AppThrive.AI` of 2026-12-16), and must read the same as that account's publisher name, letter for letter; `build/New-StorePackage.ps1` stamps it (`-PublisherDisplayName`). Other builds keep `AppThrive.AI LLC` from the manifest, so About shows the shorter name only in the Store build.
 - [x] Partner Center account type: a **company account** for the publisher APPTHRIVE.AI LLC, the legal name Microsoft validated for the Azure Artifact Signing account `appthrive-cs`. The copyright line in `README.md` and the notices stays "AppThrive.Ai LLC" (decision 93). Store policy 10.14 requires one when a reasonable consumer would read the app's or publisher's name as a business, and "AppThrive" does. Opening it needs business verification, and some regions show a support contact on the Store page, so choose one the owner is willing to publish. Owner action; it comes with reserving the name above. Done: Microsoft verified the company account (email, business and employment) by 2026-12-21; company name AppThrive.Ai LLC, publisher name AppThrive.Ai. The Store page's support details (address, support email, website and phone, as the EU Digital Services Act requires) come from this account.
 - [x] Privacy policy written and published; address set in the app and in the listing. (The Store requires one for desktop apps: Store Policies 7.20, 10.5.1.)
@@ -147,10 +147,12 @@ Owner actions unless marked otherwise.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
-- [x] Listing text (`docs/store/listing.md`). The listing names Quad9 in its first sentence
-      (policy 10.2.4) and says the app starts with Windows (policy 10.2.8). Entered in
-      Partner Center on 2026-12-21. Partner Center's listing page has no support address
-      field; the support details come from the company account (above).
+- [x] Listing text (`docs/store/listing.md`). The listing names Quad9 once, near the top of
+      the description, as the service the button sets (policy 10.2.4; reworded around the
+      three things the app checks by the owner's direction of 2026-12-22), and says the app
+      starts with Windows (policy 10.2.8). Entered in Partner Center on 2026-12-21. Partner
+      Center's listing page has no support address field; the support details come from the
+      company account (above).
 - [x] Notes for certification (`docs/store/certification-notes.md`), entered in Partner Center on 2026-12-21: explain the elevation
       prompt and how to reach it, that the app never changes DNS by itself, and how to
       restore settings; and, in the runFullTrust field, why the package declares full trust
@@ -171,6 +173,15 @@ v0.9.1, SHA-256 `3F352B02257C1CBF73C2EBD194D37A66006949FF19CBD4CB094E78DBB3BBBD7
 all markets; category Security, subcategory Personal security. Publishing is held until the
 owner selects Publish now in Partner Center after certification passes. It was certified and
 published, and is live in the Store, on 2026-12-22 (from 19:14 UTC).
+
+### Submission 2
+
+First sent for certification by hand on 2026-12-23 (UTC), before release v0.9.2 existed. It
+carried the same package as Submission 1 (1.0.5004.0), Submission 1's description, features
+and ten screenshots, and no release notes, with publishing held for Publish now. It passed
+certification and was cancelled the same day, before publishing, so that it returned to a
+draft. That draft is the one updated from the v0.9.2 store-update-kit with package
+1.0.5005.0, the reworded listing text and the retaken screenshots.
 
 ### Listing text
 
