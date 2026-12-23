@@ -169,7 +169,8 @@ Sent for certification on 2026-12-21: `DnsGuardian_1.0.5004.0_x64.msix` (version
 x64, built by `build/New-StorePackage.ps1 -BuildNumber 5004` from the same code as release
 v0.9.1, SHA-256 `3F352B02257C1CBF73C2EBD194D37A66006949FF19CBD4CB094E78DBB3BBBD71`). Free in
 all markets; category Security, subcategory Personal security. Publishing is held until the
-owner selects Publish now in Partner Center after certification passes.
+owner selects Publish now in Partner Center after certification passes. It was certified and
+published, and is live in the Store, on 2026-12-22 (from 19:14 UTC).
 
 ### Listing text
 
@@ -179,7 +180,8 @@ screenshot captions are in `docs/store/submission.json`, which the Store update 
 
 ### Still unknown
 
-- Microsoft's answer on on-demand elevation. Submission 1 (2026-12-21) is the test.
+- Microsoft's answer on on-demand elevation: Submission 1 (2026-12-21) passed certification and is
+  live (2026-12-22).
 - Whether certification accepts DNS settings that remain after uninstall, as explained.
 - Behaviour with Windows Administrator Protection and for standard users.
 - Whether the Store package needs changes for ARM64. Only x64 is built and tested.

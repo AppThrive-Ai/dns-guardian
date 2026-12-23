@@ -36,8 +36,10 @@ In `docs/store/submission.json`, field `features`.
 ## Screenshots and captions
 
 Taken from a local build that shows states the PC is not in (`docs/architecture.md`,
-"Screenshots of states the PC is not in"). Its title bar reads "Simulated", so the pictures
-show the window below the title bar. Window at 125% display scale on a 1366 × 768 picture.
+"Screenshots of states the PC is not in"). The network names and addresses in them are the
+build's simulated values (Wi-Fi, router 192.168.1.1), not this PC's. Its title bar is cropped out, so
+each picture shows the window alone, with a margin on every side. Window at 125% display scale on a
+1920 × 1080 picture.
 
 | Picture | File in `docs/store/screenshots/` |
 |---|---|
@@ -93,7 +95,7 @@ App category: utility. The answers, all no:
 - Shares the user's location with other users: no.
 - Digital purchases: no.
 - Unrestricted Internet access, such as a web browser: no. The app has no browser of its
-  own; its links open fixed pages (its own documents and Quad9's test page) in the
+  own; its links open fixed pages (its own documents, Quad9's test page and a DNS provider's policy page) in the
   person's browser.
 - Collects or shares personal information: no. It has no account, no telemetry and no
   server of its own (`docs/privacy-policy.md`).

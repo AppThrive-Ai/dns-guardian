@@ -22,8 +22,10 @@ filter driver or packet capture.
 - **Network settings:** for each network adapter, its name, its hardware description, its
   identifier in Windows, its DNS server addresses, the encryption setting of each, whether
   they were set by hand or supplied by the network, whether Windows reports it as a VPN or
-  virtual network, and its default gateway address. The names of Wi-Fi networks are not
-  read.
+  virtual network, and its default gateway address. The name of the Wi-Fi network you are
+  connected to is read only to turn it into a one-way digest (SHA-256), so the app can tell you
+  once that a network is new and can restore a Wi-Fi setting only on its own network. The name
+  itself is not stored.
 - **Connectivity:** whether Windows reports Internet access, as Windows reports it. DNS
   Guardian runs no connectivity test of its own.
 - **Signs of an organization or VPN:** yes or no answers to whether the PC is joined to a
@@ -41,7 +43,7 @@ filter driver or packet capture.
 These readings are shown in the window, used to tell you whether your DNS is secured, and
 used to notice when DNS settings change. Windows shows notifications about changes on your
 PC; nothing is sent anywhere to produce them. DNS settings are changed only when you choose
-a button such as `Use Quad9`; a reading or a network change never changes them. Windows asks
+a button such as `Secure my DNS`; a reading or a network change never changes them. Windows asks
 for administrator approval each time, and DNS Guardian saves your previous settings first
 so they can be restored.
 
@@ -52,12 +54,16 @@ DNS Guardian writes three files and nothing else. There is no log file and no cr
 | File | Where | What it holds |
 |---|---|---|
 | `preferences.json` | The app's own data folder in your user profile | Your preferences (for example whether to show notifications) and short notes about what the app has already told you or changed. |
-| `dns-change-history.json` | The same folder | The DNS settings last seen, and up to the 100 most recent changes noticed: time, the adapter's settings before and after, why the app looked, and who made the change if known. It also holds the names a name-resolution rule is for when the rule leads to no VPN. It holds no DNS lookups and no websites. |
-| `previous-dns-settings.json` | The `AppThrive DNS Guardian` folder under the computer-wide program data folder (usually `C:\ProgramData`) | The settings your connections had before the most recent change, so they can be put back. Only administrators can read or change this folder. |
+| `dns-change-history.json` | The same folder | The DNS settings last seen, and up to the 100 most recent changes noticed: time, the adapter's settings before and after, why the app looked, and who made the change if known. It also holds the names a name-resolution rule is for when the rule leads to no VPN. It holds no DNS lookups and no websites. For Wi-Fi networks it holds up to 200 one-way digests (SHA-256) of the saved names of the networks seen with Internet access, and each Wi-Fi connection's last digest; the names themselves are not stored. |
+| `previous-dns-settings.json` | The `AppThrive DNS Guardian` folder under the computer-wide program data folder (usually `C:\ProgramData`) | The settings your connections had before the most recent change, so they can be put back. Only administrators can read or change this folder. For a Wi-Fi setting it also holds a one-way digest (SHA-256) of the network's name, not the name. |
 
 DNS server addresses are settings and are stored. On a home network that is usually your
 router; at work it can be an internal address, and a rule's names can name an internal
-network. These files stay on your PC and are never uploaded. Each is written to a temporary
+network. A digest is not a secret, though: Wi-Fi names are easy to guess, so someone who can
+read these files and guesses a name can check whether that network is on the list. When
+`Restore previous settings` waits for another Wi-Fi network, the app looks that network's name
+up among the networks Windows saves and shows the name once in that result; it is not written
+to any file. These files stay on your PC and are never uploaded. Each is written to a temporary
 file first and then moved into place. The part of the app that changes DNS runs as a
 separate helper, approved by Windows each time. It accepts only a fixed set of requests
 from the app on the same PC and sets only values built into it, "automatic", or what it
@@ -70,8 +76,8 @@ does not check for updates. Windows makes a few DNS lookups for it; each is an o
 lookup, made through whichever DNS servers your PC uses at the time:
 
 - **Quad9** receives them when Quad9 is your DNS service: a lookup of Quad9's own server
-  name after you choose `Use Quad9` (to check the new servers answer), and a lookup of
-  Quad9's test name, `proto.on.quad9.net`, which says how the lookup reached Quad9. The
+  name after you choose `Secure my DNS` or `Use Quad9` on the DNS options page (to check the new
+  servers answer), and a lookup of Quad9's test name, `proto.on.quad9.net`, which says how the lookup reached Quad9. The
   names are fixed in the program. The test lookup is made after you set Quad9, when you
   choose `Check again`, at the first reading after the app starts and after a network or
   DNS change, only while Windows reports normal Internet access and the app's window is
@@ -82,7 +88,8 @@ lookup, made through whichever DNS servers your PC uses at the time:
   sees the lookup of Quad9's test name, and possibly one lookup of `_dns.resolver.arpa`,
   by which DNS Guardian asks it to name its own encrypted service.
 - **Your web browser** contacts a website only if you select a link, such as Quad9's own
-  check page or a document link. That website then sees your visit as any website does.
+  check page, a DNS provider's policy page or a document link. That website then sees your visit
+  as any website does.
   DNS Guardian does not make that request.
 
 No lookup contains anything you typed or anything read from your PC. After you set a DNS
@@ -113,7 +120,7 @@ collect anything about children.
 When DNS Guardian reads or sends something new, this policy changes first, and the date
 below changes with it.
 
-Last updated: 2026-12-15
+Last updated: 2026-12-23
 
 ## Contact
 

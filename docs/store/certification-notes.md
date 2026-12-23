@@ -10,7 +10,7 @@ The text for two Partner Center fields of every Store submission:
 Written 2026-12-11; revised 2026-12-12, when notifications when Quad9 blocks a name were
 taken out of the release (`docs/product-decisions.md`, decision 122); revised 2026-12-21 by
 the owner's direction that every submission says why the package declares full trust and
-that it elevates only for specific actions, one change at a time.
+that it elevates only for specific actions, one change at a time. Revised 2026-12-22 for the per-network Wi-Fi wording approved in the owner's plan: the helper sets DNS servers per Wi-Fi network, and test step 3 says where Windows shows it.
 
 The notes for certification are in `docs/store/submission.json`; `.github/workflows/store.yml`
 puts them in the update kit as `listing/notes-for-certification.txt`, to be pasted into Partner
