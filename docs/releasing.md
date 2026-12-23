@@ -154,8 +154,10 @@ Byte-for-byte reproducibility has not been attempted or checked. **Not done.**
 
 `.github/workflows/store.yml` prepares the Microsoft Store update of DNS Guardian (Store ID
 `9PCCX9SJX4HS`, identity `AppThrive.Ai.DNSGuardian`) for each published release. It runs when a
-GitHub release of a `v*` tag is published and is not a pre-release, and on request from a `v*`
-tag. It sends nothing to Microsoft: the update is made in Partner Center, by hand or in a
+GitHub release of a `v*` tag is published and is not a pre-release, and on request for a `v*`
+tag named in the run (Actions, "Prepare the Microsoft Store update", Run workflow from `main`).
+A run started from `main` uses the workflow as `main` has it and builds the package from the tag,
+so a fix to the workflow made after a release still serves that release. It sends nothing to Microsoft: the update is made in Partner Center, by hand or in a
 person's own browser session, from the kit the workflow produces. (Microsoft's submission API
 needs a Microsoft Entra credential; this project does not use it.) The Store package is a
 different package from the GitHub and winget one (another identity, `1.0.<n>.0` for GitHub's
@@ -182,8 +184,8 @@ different package from the GitHub and winget one (another identity, `1.0.<n>.0` 
   Update (stop if a draft already exists); Packages: remove the old package and upload the
   kit's package, then confirm one package at the kit's version; Store listings (`en-us`): the
   description, release notes ("What's new in this version"), one product feature per line and the
-  ten screenshots with the captions in `captions.txt`; Submission options: the notes for
-  certification. The publishing hold option "Don't publish this submission until I select Publish now"
+  ten screenshots with the captions in `captions.txt`; Additional Testing Information (linked
+  from Submission options): the notes for certification. The publishing hold option "Don't publish this submission until I select Publish now"
   is chosen, and the full-trust answer is checked still to be there; every other field stays as
   it is. Nothing makes an update wait for Publish now except that option. Pressing Submit to the Store is the owner's click. After
   certification (up to three business days) the owner presses Publish now; only then does the

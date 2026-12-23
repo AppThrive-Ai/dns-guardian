@@ -229,11 +229,15 @@ read the page and pick the field with the same meaning. Do not change any field 
      name, a tab, the caption). Confirm that ten screenshots are listed, in that order, each
      with its caption.
    Leave the title, short title, keywords, logos, trailers and every other field as they are.
-5. Submission options. In Notes for certification, replace the text with the whole text of
-   listing/notes-for-certification.txt. Under Publishing hold options, choose "Don't publish
-   this submission until I select Publish now" (the hold; if the page words it differently,
-   choose the option that waits for the owner's Publish now and tell the owner). Check that the
-   full-trust answer is still present and unchanged. Leave every other option as it is.
+   The short description is not in this kit: if docs/store/listing.md at this release's tag
+   gives a different one, enter it under Supplemental fields.
+5. Submission options. Under Publishing hold options, choose "Don't publish this submission
+   until I select Publish now" (the hold; if the page words it differently, choose the option
+   that waits for the owner's Publish now and tell the owner). Check that the full-trust answer
+   is still present and unchanged. Leave every other option as it is. The notes for
+   certification are kept for the app, not for one submission: open Additional Testing
+   Information (under Supplemental info; Submission options links to it), replace its
+   Description with the whole text of listing/notes-for-certification.txt, and save it.
 6. Before the last step, check: one package at $($identity.Version), ten screenshots with captions,
    the description, release notes, features and notes match the kit, and Partner Center shows no
    error on any section.
