@@ -37,6 +37,9 @@ filter driver or packet capture.
   policy values in the registry. DNS Guardian writes nothing to the registry.
 - **Default browser:** the name of the app that opens web addresses, only to say where a
   link will open.
+- **The hosts file, only while the page "How a lookup travels" is open:** the names it lists,
+  to count them and to say whether it lists the example name. They stay in memory and are not
+  stored, logged or sent anywhere.
 
 ## How it is used
 

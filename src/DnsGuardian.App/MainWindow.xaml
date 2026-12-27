@@ -421,8 +421,8 @@
                     </StackPanel>
                     <TextBlock x:Name="LookupViewCaptionText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3" Padding="16">
-                        <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
-                            <Grid x:Name="LookupViewDrawingHost" AutomationProperties.AccessibilityView="Raw" />
+                        <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False" Padding="0,0,0,12">
+                            <Grid x:Name="LookupViewDrawingHost" Margin="0,0,16,0" AutomationProperties.AccessibilityView="Raw" />
                         </ScrollViewer>
                     </Border>
                     <StackPanel x:Name="LookupViewStepsPanel" Spacing="6" />

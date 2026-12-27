@@ -404,6 +404,13 @@ What was found that could look like one, and is not:
   browser's profile or installation, no browser setting or policy, does not list the
   browsers you have, and never starts a browser by the path of its program.
   Code: `DefaultBrowserName`.
+- **The names in the hosts file (added 2026-12-27).** While the page `How a lookup travels`
+  is open, DNS Guardian reads the hosts file in the folder Windows' own setting names
+  (`drivers\etc` by default), only to say whether it lists the example name and how many
+  names it lists, and to show up to twenty of them when you point at the stop. It needs no
+  administrator rights. The names are kept in memory while the page is open and are not
+  written to disk, to the history or to a notification, and are sent nowhere; a file over
+  8 MiB is not read. Code: `WindowsHostsFileReader`.
 - The app starts one other program: its own elevated helper, installed beside it.
 - The pipe between the app and the helper is local and denies access from the network.
 

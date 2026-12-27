@@ -2959,6 +2959,37 @@ section holds.
       row `Lookups` keeps its words (item 108).
     - Equal metrics: Windows still chose one connection, but the measurement did not
       find its rule, so none is named.
+110. **How a lookup travels (owner, 2026-12-27; decision 183).** Chosen from the preview
+    the owner approved: Home's look, larger; motion once on opening and on each press of
+    `Send an example`, never looped; both entries (the footer link and `See what it
+    changes`); one line always under the drawing; `Now` and `After`.
+    - **Drawn:** an app, Windows, the hosts file only when the person's file lists
+      names ("Hosts file", counted on hover with up to 20 names), Windows' name rules,
+      then each connection's route with Home's marks. Nothing is claimed inside or
+      beyond a VPN.
+    - **The hosts file (owner: yes).** The one new thing read from Windows: the names in
+      `drivers\etc\hosts`, counted, held in memory while the page is open, never stored,
+      logged or put in History. "Windows looks in the hosts file first: example.com is
+      not among its 23 names." or the same with "lists example.com, so Windows answers
+      from it and asks no DNS server." The file is read from the path Windows' own
+      setting names.
+    - **Browsers (owner: no).** The 11 December rule stands: no browser setting is
+      read. The left-out line says browsers may use their own DNS.
+    - **Which answer.** "Windows may send the name to the DNS servers of A and B at the
+      same moment, and uses the preferred connection's answer if it has one." The view
+      does not say which service answered. A rule for some names sends those names to
+      the rule's servers only. No metric figure is shown, and equal metrics are not
+      numbered (item 108).
+    - **Colour** says encrypted or readable only. No firewall stop, no "answer used",
+      no alarm words, no promise about Quad9 blocking beyond what was measured, and
+      nothing fetched from the network.
+    - **Motion:** a dot crosses each leg in 320 ms, branches together, the sentences
+      lighting in turn. With animation effects off nothing moves and nothing is dimmed.
+    - **Words always shown:** "example.com is an example, not a name you looked up."
+      and "Not drawn: the hosts file, Windows' cache, add-on name providers, firewall
+      filters, and browsers that use their own DNS." (the hosts file is dropped from
+      it when read).
+    - **Untouched:** Home's drawing and words, and every path that changes DNS.
 
 ### Wording from the mock-ups
 

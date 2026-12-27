@@ -219,7 +219,7 @@ public sealed partial class MainWindow
             LookupViewLead lead = view.Lead[index];
             if (index > 0)
             {
-                leadRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = shortestLeg });
+                leadRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 32 * textScale });
                 FrameworkElement leg = CreateLookupViewLeadLeg(textScale);
                 Grid.SetColumn(leg, leadRow.ColumnDefinitions.Count - 1);
                 leadRow.Children.Add(leg);
@@ -296,7 +296,7 @@ public sealed partial class MainWindow
 
     private static TextBlock CreateLookupViewSectionLabel(string text)
     {
-        return new TextBlock { Text = text, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+        return new TextBlock { Text = text, Style = (Style)Application.Current.Resources["DnsGuardianSecondaryCaptionTextBlockStyle"] };
     }
 
     /// <summary>
