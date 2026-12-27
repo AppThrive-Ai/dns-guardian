@@ -100,7 +100,7 @@ public sealed record IpLoggingLine(ProviderLoggingStatement? Statement, string W
             case PathStretchMark.InsideVpn or PathStretchMark.InsideEncryptingVpn:
                 return NotKnown(CannotSeeInsideThisVpn);
             case PathStretchMark.ByRule:
-                return NotKnown($"A rule sends lookups to {line.Stops[^1].SpokenLabel ?? line.Stops[^1].Label} first, which DNS Guardian cannot see into.");
+                return NotKnown($"A rule sends lookups to {line.Stops[^1].SpokenLabel ?? line.Stops[^1].Label}, which DNS Guardian cannot see into.");
             case PathStretchMark.NotKnown when line.Stops[^1].Kind != PathStopKind.DnsService:
                 return NotKnown(NothingKnownYet);
         }

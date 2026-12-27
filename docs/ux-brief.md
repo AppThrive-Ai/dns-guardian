@@ -1525,6 +1525,9 @@ section holds.
       reached through it. *Asked for some names*: rules send particular names to
       servers reached through it. *Neither*: as before. A tie in the metrics is not
       "first". One wording everywhere: "asked first" and "asked for some names".
+      (Item 108 replaces "asked first" in what the person reads with "preferred", the
+      tag with `Preferred` or `Asked for every name`, and this item's sentences for the
+      state, Details and the row `Lookups`.)
     - **Cards.** A connected VPN or virtual network gets a card when it has DNS
       servers or rules point to it, so Tailscale now has one. The tag stands beside
       the card's title, drawn like `Recommended` on Change DNS, and moves under the
@@ -1765,10 +1768,10 @@ section holds.
       name, with no number on the rows beside it; none for a single path.
     - **The explainer,** centered at the bottom under a hairline, one sentence to a
       line: for one path the sentences of decision 52; for numbered rows "Windows
-      asks 1 first, then 2." and "DNS Guardian cannot see inside this VPN." (or, for a
+      asks 1 first, then 2." (replaced by item 108) and "DNS Guardian cannot see inside this VPN." (or, for a
       tunnel made by WireGuard's own driver, "WireGuard encrypts what goes through
       it. Beyond it, DNS Guardian cannot see."); for a rule
-      "1 comes before your connections' own DNS servers."; without Internet access
+      "1 comes before your connections' own DNS servers." (replaced by item 108); without Internet access
       "Not checked without Internet access." It replaces "Inside the VPN first,
       which DNS Guardian cannot see into. If it does not answer, lookups ..." and,
       beside other rows, "Sent by a rule to <where> first, ...". The text is not
@@ -2518,7 +2521,7 @@ section holds.
     Quad9's test has answered, the VPN's row ends in a turning ring with "Asking
     Quad9…" under it, in place of "Its own DNS"; the stretch keeps its pill `VPN`.
     - Under the drawing, with a connection of the person's own asked next: "Windows
-      asks 1 first, then 2." / "WireGuard encrypts what goes through it." (or "DNS
+      asks 1 first, then 2." (replaced by item 108) / "WireGuard encrypts what goes through it." (or "DNS
       Guardian cannot see inside this VPN.") / "Asking Quad9 what lies beyond it."
     - Hover text of the end: "DNS Guardian is asking Quad9 whether it answers beyond
       this VPN."
@@ -2868,6 +2871,65 @@ section holds.
       text a person enlarged on purpose with Windows' Text size.
     - **Untouched:** the panel's other words, the quote "What the policy says" opens,
       Text size itself, what the app's own check does, and the helper.
+
+108. **Which answer Windows uses, not an order of asking (owner, 2026-12-27; decision
+    182).** Home said "Windows asks 1 first, then 2." under a VPN's row and the person's
+    own. Measured on Windows 11 with two ordinary connections, Windows sends each lookup
+    to both connections' DNS servers at the same moment and uses 1's answer unless 1 says
+    the name does not exist or does not answer; a rule for some names sent them to its
+    own server alone. The owner chose the new sentence, and to correct every sentence
+    that said a VPN or a rule is asked first.
+    - **Home, under rows 1 and 2:** "Windows uses 1's answer if it has one, and may ask
+      2 at the same time.", with 1 and 2 in bold, the 1 of "1's" too. "May": a VPN can
+      keep lookups from leaving any other way, as WireGuard is designed to outside a
+      full tunnel, and DNS Guardian cannot see whether it does.
+    - **Beside a rule for every name:** "1 is asked instead of your connections' own DNS
+      servers." A VPN that a rule for every name sends lookups to is 1, the person's own
+      row has no number, and the line reads "A rule sends every name to 1."
+    - **For a screen reader** the rows carry no order words ("Asked first," and "Asked
+      next," are gone), and the sentence under the drawing is read with the rows' names
+      in place of 1 and 2: "Windows uses WireGuard Tunnel's answer if it has one, and
+      may ask Ethernet 2 at the same time."; "The rule for every name is asked instead
+      of your connections' own DNS servers."; "A rule sends every name to WireGuard
+      Tunnel."
+    - **The states.** `DNS via VPN` reads "Windows prefers a VPN's DNS for your
+      lookups." and Details opens with "Windows prefers a VPN or virtual network's DNS
+      servers for your lookups, so they see them. DNS Guardian cannot see how it
+      protects them." `DNS via Rule` reads "A rule sends every lookup elsewhere." and
+      Details opens with "A rule on this PC sends every lookup to <where>. DNS Guardian
+      cannot see how they are handled there."
+    - **Home's other lines.** A VPN alone: "Inside the VPN, which DNS Guardian cannot
+      see into." One path through a rule: "Sent by a rule to <where>, which DNS
+      Guardian cannot see into." The IP logging line: "A rule sends lookups to <where>,
+      which DNS Guardian cannot see into." The card under the path behind a VPN:
+      "<connection> is set without encryption" (it read "… is asked second, without
+      encryption"), or "<connection> may fall back to unencrypted DNS", with "… Windows
+      still prefers the VPN. …"; beside a rule "… The rule still sends every lookup
+      elsewhere. …". The eye's panel: "Windows prefers a VPN: <name>." and "A rule for
+      every name sends lookups to <where>."
+    - **Details.** The VPN's tag is `Preferred`, or `Asked for every name` where a rule
+      for every name sends lookups to it; the rule's own card has no tag, since its
+      title says it. Row `Lookups`: "Preferred: Windows uses this connection's answer if
+      it has one. Its interface metric is 5, against 25 for Ethernet 2; Windows prefers
+      the lowest." or "Asked for every name: a name-resolution rule sends every name to
+      DNS servers reached through this connection." "What this means" ends "Windows
+      uses the answer of the connection it prefers, if it has one. While "<name>" is
+      connected, that is its DNS server. Your other connections may be asked at the
+      same time." A connection's statement: "Windows prefers <VPN> over these servers."
+      or "A rule for every name sends lookups to <where> instead of these servers."
+    - **Notifications, History and Preferences.** "… is no longer preferred." in place
+      of "… is no longer asked first."; "A rule on this PC now sends every lookup to
+      <where>. DNS Guardian did not set it."; rows already in History keep their words.
+      Preferences: "… when Windows starts or stops preferring a VPN or virtual network,
+      …".
+    - **Kept:** "Windows now puts its DNS servers first, before …" and "… comes first
+      again" in notifications, which say which DNS Windows prefers; "Windows looks at
+      such rules before your connections' own DNS servers".
+    - **Where this brief quotes the earlier words** (items 47, 49, 52, 54, 55, 64, 76,
+      85 and 94), read these.
+    - Not measured: a VPN of any kind, and a rule for every name. Microsoft's page "VPN
+      name resolution", about Windows' own VPN profiles, says the preferred interface is
+      asked first and every interface after a timeout; "may ask 2" holds either way.
 
 ### Wording from the mock-ups
 

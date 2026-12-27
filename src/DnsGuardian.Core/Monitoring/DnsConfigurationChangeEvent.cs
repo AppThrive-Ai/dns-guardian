@@ -484,7 +484,7 @@ public sealed record DnsConfigurationChangeEvent(
 
     /// <summary>What is said when a rule for every name appears.</summary>
     public static string DescribeRuleAppeared(string whereItSends) =>
-        $"A rule on this PC now sends every lookup to {whereItSends} first. DNS Guardian did not set it.";
+        $"A rule on this PC now sends every lookup to {whereItSends}. DNS Guardian did not set it.";
 
     /// <summary>What is said when its DNS servers change.</summary>
     public static string DescribeRuleChanged(string whereItSends) =>

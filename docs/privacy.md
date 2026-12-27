@@ -109,8 +109,8 @@ Notifications are shown by Windows on this PC. Nothing is sent anywhere to produ
 Windows keeps a notification in its notification center, for up to three days or until you
 clear it. Its text is the state and, where they apply, the DNS provider and the name of a
 connection whose DNS settings changed or that is new. The first time DNS Guardian sees
-a VPN or virtual network with its own DNS servers, and every time one starts or stops being
-asked first by Windows (then also with the name of your connection and who answers there),
+a VPN or virtual network with its own DNS servers, and every time Windows starts or stops
+preferring one (then also with the name of your connection and who answers there),
 one notification says so (none is shown any more when one starts to be asked only for
 some names by name-resolution rules): it holds that
 adapter's name, the description of its device as Windows gives it (for example "WireGuard
@@ -138,7 +138,7 @@ They are not written to disk, not added to the change history, never put in a
 notification, and not sent anywhere.
 
 Changed on 2026-12-10, later the same day: one kind of rule is told and recorded. A rule
-for every name sends every lookup to its DNS servers first, whatever your connections are
+for every name sends every lookup to its DNS servers, whatever your connections are
 set to. No new reading was added for this. When such a rule appears, when its DNS servers
 change and when it is gone, a notification says so and the change history gets an entry.
 Both hold the rule's DNS server addresses and nothing else of it; "every name" is not a

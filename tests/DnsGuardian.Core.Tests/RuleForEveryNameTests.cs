@@ -64,9 +64,9 @@ public sealed class RuleForEveryNameTests
         Assert.Equal(DnsProtectionState.DnsSecured, evaluation.State);
         Assert.Equal(DnsProtectionState.DnsViaRule, evaluation.StateAtTheTop);
         Assert.Equal("DNS via Rule", summary.StateTitle);
-        Assert.Equal("A rule sends every lookup elsewhere first", summary.StateSentence);
+        Assert.Equal("A rule sends every lookup elsewhere", summary.StateSentence);
         Assert.Equal(
-            $"A rule on this PC sends every lookup to {expectedWhere} first. DNS Guardian cannot see how they are handled there. Windows looks at such rules before your connections' own DNS servers, and this one is for every name.",
+            $"A rule on this PC sends every lookup to {expectedWhere}. DNS Guardian cannot see how they are handled there. Windows looks at such rules before your connections' own DNS servers, and this one is for every name.",
             summary.WhySentence);
         Assert.Equal("DNS Guardian: DNS via Rule", DnsProtectionDescriber.DescribeForTooltip(evaluation));
 
@@ -80,7 +80,7 @@ public sealed class RuleForEveryNameTests
         DnsObservation observation = Observe([SecuredEthernet], RuleForEveryName(null, "127.0.0.1", "203.0.113.53", "2001:db8::53"));
 
         Assert.StartsWith(
-            "A rule on this PC sends every lookup to a program on this PC (127.0.0.1) and 2 more first. DNS Guardian cannot see how they are handled there.",
+            "A rule on this PC sends every lookup to a program on this PC (127.0.0.1) and 2 more. DNS Guardian cannot see how they are handled there.",
             HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false).WhySentence,
             StringComparison.Ordinal);
     }
@@ -137,7 +137,6 @@ public sealed class RuleForEveryNameTests
 
         Assert.NotNull(card);
         Assert.Equal("Rule for every name", card.Title);
-        Assert.Equal("Asked first", card.Tag);
         Assert.Equal(expectedDescription, card.Description);
         Assert.Equal(
             [new("Names", "Every name"), new("DNS servers", "127.0.0.1"), new("Set", expectedSet), new("Set by", "Not identified")],
@@ -155,7 +154,6 @@ public sealed class RuleForEveryNameTests
         Assert.Null(summary.RuleForEveryNameCard);
         HomeRuleCard card = Assert.Single(summary.OtherNameResolutionRules);
         Assert.Equal("Rule for 2 names", card.Title);
-        Assert.Equal(string.Empty, card.Tag);
         Assert.Equal(
             [new("Names", "corp.example and intranet.example"), new("DNS servers", "10.20.0.53"), new("Set", "On this PC"), new("Set by", "Not identified")],
             card.Facts);
@@ -233,7 +231,7 @@ public sealed class RuleForEveryNameTests
         ProtectionNotification appeared = Assert.Single(Track(tracker, StartTime.AddMinutes(1), [SecuredEthernet], RuleForEveryName(null, "127.0.0.1")));
         Assert.Equal(ProtectionNotificationKind.RuleForEveryNameSet, appeared.Kind);
         Assert.Equal("DNS via Rule", appeared.Title);
-        Assert.Equal("A rule on this PC now sends every lookup to a program on this PC (127.0.0.1) first. DNS Guardian did not set it.", appeared.Message);
+        Assert.Equal("A rule on this PC now sends every lookup to a program on this PC (127.0.0.1). DNS Guardian did not set it.", appeared.Message);
 
         ProtectionNotification changed = Assert.Single(Track(tracker, StartTime.AddMinutes(2), [SecuredEthernet], RuleForEveryName(null, "203.0.113.53")));
         Assert.Equal("DNS via Rule", changed.Title);
@@ -282,7 +280,7 @@ public sealed class RuleForEveryNameTests
         DnsConfigurationChangeEvent changed = Assert.Single(Watch(ref state, StartTime.AddMinutes(2), [SecuredEthernet], RuleForEveryName(null, "203.0.113.53")).NewChanges);
         DnsConfigurationChangeEvent gone = Assert.Single(Watch(ref state, StartTime.AddMinutes(3), [SecuredEthernet]).NewChanges);
 
-        Assert.Equal("A rule on this PC now sends every lookup to a program on this PC (127.0.0.1) first. DNS Guardian did not set it.", appeared.RuleNote);
+        Assert.Equal("A rule on this PC now sends every lookup to a program on this PC (127.0.0.1). DNS Guardian did not set it.", appeared.RuleNote);
         Assert.Equal("The rule for every name now sends lookups to 203.0.113.53.", changed.RuleNote);
         Assert.Equal("The rule that sent every lookup to 203.0.113.53 is gone.", gone.RuleNote);
         Assert.All((DnsConfigurationChangeEvent[])[appeared, changed, gone], change => Assert.Equal(DnsChangeAttribution.Unknown, change.Attribution));

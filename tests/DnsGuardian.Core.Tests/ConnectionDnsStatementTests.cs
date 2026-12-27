@@ -129,7 +129,8 @@ public sealed class ConnectionDnsStatementTests
         string statement = StatementFor(adapters, "Ethernet 2");
 
         Assert.Equal(DnsGuardian.Core.Evaluation.DnsProtectionState.DnsViaVpn, summary.StateAtTheTop);
-        Assert.EndsWith(" is asked first, before these servers.", statement, StringComparison.Ordinal);
+        Assert.StartsWith("Windows prefers ", statement, StringComparison.Ordinal);
+        Assert.EndsWith(" over these servers.", statement, StringComparison.Ordinal);
         Assert.DoesNotContain("encrypted", statement, StringComparison.Ordinal);
     }
 
@@ -141,7 +142,7 @@ public sealed class ConnectionDnsStatementTests
         string statement = StatementFor([TeachingTestData.EthernetWithQuad9], "Ethernet 2", [rule]);
 
         Assert.Equal(
-            "A rule for every name is asked first, and it sends lookups to a program on this PC (127.0.0.1), before these servers.",
+            "A rule for every name sends lookups to a program on this PC (127.0.0.1) instead of these servers.",
             statement);
     }
 

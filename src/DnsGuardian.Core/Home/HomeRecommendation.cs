@@ -57,9 +57,9 @@ public static class HomeRecommendationDescriber
     public const string UseThisNetworksOwnDns = "Use this network's own DNS";
 
     /// <summary>What a button that sets Quad9 through a VPN or a rule leaves as it is.</summary>
-    private const string TheVpnIsStillAskedFirst = "The VPN is still asked first.";
+    private const string WindowsStillPrefersTheVpn = "Windows still prefers the VPN.";
 
-    private const string TheRuleIsStillAskedFirst = "The rule is still asked first.";
+    private const string TheRuleStillSendsEveryLookupElsewhere = "The rule still sends every lookup elsewhere.";
 
     /// <summary>
     /// The card for what Home shows, or null when Home offers no action: in DNS
@@ -89,8 +89,8 @@ public static class HomeRecommendationDescriber
 
         string whatItDoes = $"{homeSummary.UseQuad9Note} {HomeDescriber.UseQuad9SecondLine}".Trim();
 
-        // Something else is asked first. The card is about the person's own
-        // connection, which is asked after it, and never the recommended action.
+        // Windows prefers a VPN, or a rule sends every lookup elsewhere. The card is
+        // about the person's own connection, and never the recommended action.
         if (homeSummary.StateAtTheTop is DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule)
         {
             bool isVpn = homeSummary.StateAtTheTop == DnsProtectionState.DnsViaVpn;
@@ -99,20 +99,16 @@ public static class HomeRecommendationDescriber
             string connectionName = ownConnection?.ConnectionName ?? "Your connection";
             bool mayFallBack = homeSummary.State == DnsProtectionState.DnsPartlySecured;
 
-            // "Asked second" only behind a VPN, where Microsoft's stated order supports
-            // it. Beside a rule the connection carries no number in the strip either:
-            // what Windows does when a rule's servers do not answer is not documented.
-            string title = (isVpn, mayFallBack) switch
-            {
-                (true, false) => $"{connectionName} is asked second, without encryption",
-                (true, true) => $"{connectionName} is asked second, and may fall back to unencrypted DNS",
-                (false, false) => $"{connectionName} is set without encryption",
-                (false, true) => $"{connectionName} may fall back to unencrypted DNS",
-            };
-            string stillAskedFirst = isVpn ? TheVpnIsStillAskedFirst : TheRuleIsStillAskedFirst;
+            // The title claims no place in an order, behind a VPN or a rule: Windows was
+            // measured to ask two connections' DNS servers at the same moment (owner,
+            // 2026-12-27).
+            string title = mayFallBack
+                ? $"{connectionName} may fall back to unencrypted DNS"
+                : $"{connectionName} is set without encryption";
+            string whatStaysAsItIs = isVpn ? WindowsStillPrefersTheVpn : TheRuleStillSendsEveryLookupElsewhere;
             string description = mayFallBack
-                ? $"{homeSummary.UseQuad9Note} {stillAskedFirst} {HomeDescriber.UseQuad9SecondLine}"
-                : $"You can set Quad9 on {(ownConnection is null ? "your connection" : connectionName)}. {stillAskedFirst} {HomeDescriber.UseQuad9SecondLine}";
+                ? $"{homeSummary.UseQuad9Note} {whatStaysAsItIs} {HomeDescriber.UseQuad9SecondLine}"
+                : $"You can set Quad9 on {(ownConnection is null ? "your connection" : connectionName)}. {whatStaysAsItIs} {HomeDescriber.UseQuad9SecondLine}";
             return new HomeRecommendation(title, description, HomeRecommendationAction.UseQuad9, IsRecommended: false);
         }
 

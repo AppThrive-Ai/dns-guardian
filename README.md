@@ -43,7 +43,7 @@ DNS Guardian shows one of six top-level states, each named in the window's title
 
 Two more say what DNS Guardian cannot judge, and are not verdicts:
 
-5. **DNS via VPN** - Windows asks a VPN or virtual network first for lookups. DNS Guardian cannot see inside it, so it says what Windows holds and nothing more.
+5. **DNS via VPN** - Windows prefers a VPN or virtual network's DNS servers for lookups. DNS Guardian cannot see inside it, so it says what Windows holds and nothing more.
 6. **DNS via Rule** - a Windows rule sends every lookup to the DNS servers it names, before any connection's own settings. DNS Guardian says what Windows holds and does not say who made the rule.
 
 Technical causes remain available in diagnostics without expanding the simple top-level model.

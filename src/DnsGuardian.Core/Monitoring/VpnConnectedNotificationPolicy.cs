@@ -272,7 +272,7 @@ public static class VpnConnectedNotificationPolicy
         // that is still connected and merely no longer preferred is said as that.
         bool isStillConnected = observation.Adapters.Any(adapter =>
             adapter.Configuration.AdapterId == rolesBefore.AdapterIdAskedFirst && adapter.Configuration.IsOperational);
-        string whatHappened = isStillConnected ? "is no longer asked first" : "disconnected";
+        string whatHappened = isStillConnected ? "is no longer preferred" : "disconnected";
         string sentenceAboutTheVpn = $"\"{rolesBefore.NameAskedFirst}\" ({rolesBefore.SourceAskedFirst}) {whatHappened}.";
 
         HomeEvidenceRow? ownCard = homeSummary.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);

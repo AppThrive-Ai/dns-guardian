@@ -209,7 +209,7 @@ public sealed class VpnConnectedNotificationPolicyTests
         ProtectionNotification notification = Assert.Single(
             Observe(ref state, [SecuredEthernet, tunnelPutLast], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
 
-        Assert.Equal("\"Quad9\" (Test adapter description) is no longer asked first. Quad9 on Ethernet 2 comes first again.", notification.Message);
+        Assert.Equal("\"Quad9\" (Test adapter description) is no longer preferred. Quad9 on Ethernet 2 comes first again.", notification.Message);
     }
 
     [Fact]
