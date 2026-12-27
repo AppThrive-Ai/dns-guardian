@@ -175,6 +175,7 @@ public sealed partial class MainWindow
         LookupViewDrawing drawing = CreateLookupViewDrawing(view);
         LookupViewDrawingHost.Children.Add(drawing.Layout);
         LookupViewDrawingHost.Children.Add(drawing.DotLayer);
+        HideFromScreenReaders(drawing.Layout);
 
         // The drawing has no size, and its stops no places, until it is laid out. A new
         // element always raises one SizeChanged when it is, which the host would not for
@@ -650,6 +651,27 @@ public sealed partial class MainWindow
     /// end. It carries the name where one is given, above and beside it. Its colour is the
     /// text's: colour says encrypted or readable, never this.
     /// </summary>
+    /// <summary>
+    /// Marks an element and everything inside it Raw. UI Automation still lists the
+    /// children of a Raw container, so the labels of the drawing would be read as
+    /// separate words before the sentences under it, which say the same facts whole.
+    /// </summary>
+    private static void HideFromScreenReaders(UIElement element)
+    {
+        AutomationProperties.SetAccessibilityView(element, AccessibilityView.Raw);
+        if (element is Panel panel)
+        {
+            foreach (UIElement child in panel.Children)
+            {
+                HideFromScreenReaders(child);
+            }
+        }
+        else if (element is Border { Child: { } borderChild })
+        {
+            HideFromScreenReaders(borderChild);
+        }
+    }
+
     private static void StartLookupViewDot(Canvas dotLayer, List<Vector2> points, List<TimeSpan> pieceTimes, double dotSize, double textScale, TimeSpan start, string? name)
     {
         Canvas dot = new() { Width = dotSize, Height = dotSize, IsHitTestVisible = false };
@@ -667,6 +689,7 @@ public sealed partial class MainWindow
             dot.Children.Add(label);
         }
 
+        HideFromScreenReaders(dot);
         dotLayer.Children.Add(dot);
 
         Visual visual = ElementCompositionPreview.GetElementVisual(dot);
