@@ -22,7 +22,7 @@ public sealed class InterfaceMetricNumberingTests
     private static readonly DateTimeOffset ObservationTime = new(2026, 12, 27, 11, 17, 0, TimeSpan.Zero);
 
     private static readonly NetworkAdapterHardwareFacts WifiHardware =
-        new(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: false, UsesBluetoothMedium: false);
+        new(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false);
 
     private static NetworkAdapterDnsConfiguration Ethernet(uint metric) => TestAdapters.Create(
         isOperational: true,
@@ -47,10 +47,11 @@ public sealed class InterfaceMetricNumberingTests
     {
         LookupPathStrip strip = Describe(WireGuard(5), Ethernet(25), Wifi(35));
 
-        Assert.Equal(["WireGuard Tunnel", "Ethernet", "Intel(R) Wi-Fi 6E AX211"], strip.Lines.Select(line => line.StartLabel));
+        Assert.Equal(["WireGuard Tunnel", "Ethernet", "Wi-Fi"], strip.Lines.Select(line => line.StartLabel));
         Assert.Equal([1, 2, 3], strip.Lines.Select(line => line.OrderNumber));
+        Assert.Equal([AdapterCategory.Virtual, AdapterCategory.PhysicalEthernet, AdapterCategory.PhysicalWifi], strip.Lines.Select(line => line.StartCategory));
         Assert.Contains("Windows uses 1's answer if it has one, and may ask 2 and 3 at the same time.", strip.Explainer);
-        Assert.Contains("Windows uses WireGuard Tunnel's answer if it has one, and may ask Ethernet and Intel(R) Wi-Fi 6E AX211 at the same time.", strip.SpokenSentence, StringComparison.Ordinal);
+        Assert.Contains("Windows uses WireGuard Tunnel's answer if it has one, and may ask Ethernet and Wi-Fi at the same time.", strip.SpokenSentence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -59,7 +60,7 @@ public sealed class InterfaceMetricNumberingTests
         // Wi-Fi is listed first and has the higher metric: Windows prefers Ethernet.
         LookupPathStrip strip = Describe(Wifi(40), Ethernet(25));
 
-        Assert.Equal(["Ethernet", "Intel(R) Wi-Fi 6E AX211"], strip.Lines.Select(line => line.StartLabel));
+        Assert.Equal(["Ethernet", "Wi-Fi"], strip.Lines.Select(line => line.StartLabel));
         Assert.Equal([1, 2], strip.Lines.Select(line => line.OrderNumber));
         Assert.Contains("Windows uses 1's answer if it has one, and may ask 2 at the same time.", strip.Explainer);
     }

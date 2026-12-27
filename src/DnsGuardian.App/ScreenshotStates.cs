@@ -309,7 +309,7 @@ internal static class ScreenshotStates
                 AdapterDescription = "Intel(R) Wi-Fi 6E AX211",
                 Ipv4InterfaceMetric = 35,
                 Ipv6InterfaceMetric = 35,
-                HardwareFacts = new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: false, UsesBluetoothMedium: false),
+                HardwareFacts = new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false),
             };
             withOneConnection = withOneConnection with
             {
