@@ -379,11 +379,10 @@
             </Style>
             <!--
                 The strip as rows (request 16). Nothing is drawn in a circle but a
-                row's number. The number's circle and the plate with the letters DNS
-                are filled in the color of text, with the window's own color for what
-                is written on them, so that they hold in either theme and in a
-                contrast theme. The plate for "not known" is a dashed outline (the
-                pattern is set in code).
+                row's number. The number's circle is filled in the color of text,
+                with the window's own color for the number, so that it holds in
+                either theme and in a contrast theme. The plate with the letters DNS,
+                for "not known", is a dashed outline (the pattern is set in code).
             -->
             <Style x:Key="DnsGuardianPathEncryptedPillStyle" TargetType="Border" BasedOn="{StaticResource DnsGuardianPathPillStyle}">
                 <Setter Property="BorderBrush" Value="{ThemeResource DnsGuardianStateSecuredBrush}" />
@@ -414,9 +413,17 @@
                 <Setter Property="CornerRadius" Value="4" />
                 <Setter Property="Padding" Value="6,1" />
             </Style>
+            <!--
+                HighContrastAdjustment="None": in a contrast theme Windows otherwise draws a
+                box in the window's color behind the text, and the text in the theme's text
+                color, so a dark box crossed the filled circle and its number looked broken
+                (High Contrast Black, on How a lookup travels). The circle and the number
+                keep the contrast theme's own colors without it.
+            -->
             <Style x:Key="DnsGuardianPathOnFilledShapeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
                 <Setter Property="FontWeight" Value="Bold" />
+                <Setter Property="HighContrastAdjustment" Value="None" />
             </Style>
             <Style x:Key="DnsGuardianPathUnknownPlateOutlineStyle" TargetType="Rectangle">
                 <Setter Property="Stroke" Value="{ThemeResource DnsGuardianStateNoInternetBrush}" />
