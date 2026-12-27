@@ -145,6 +145,11 @@ Owner actions unless marked otherwise.
       (`docs/store/screenshots/`), which show `Secure my DNS` (decision 180), were entered
       for Submission 2 on 2026-12-23 (Store policy 10.1, decision 171). None shows the
       notification-area menu, and `06-details.png` cuts off the last row of `Details`.
+      `07-dns-via-vpn.png` and `08-dns-via-rule.png` were retaken on 2026-12-27 to show
+      the wording of decision 182, which no longer says Windows asks a VPN or a rule
+      first, and their captions were reworded to match; they go with the next submission.
+      The other Home pictures (01 to 04, 09 and 10) still show its footer without
+      `How a lookup travels`.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.

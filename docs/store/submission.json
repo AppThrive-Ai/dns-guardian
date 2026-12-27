@@ -41,11 +41,11 @@
     },
     {
       "file": "docs/store/screenshots/07-dns-via-vpn.png",
-      "caption": "When a VPN answers first, DNS Guardian says so."
+      "caption": "When Windows prefers a VPN's DNS, DNS Guardian says so."
     },
     {
       "file": "docs/store/screenshots/08-dns-via-rule.png",
-      "caption": "When a rule sends lookups elsewhere first, DNS Guardian says so."
+      "caption": "When a rule sends every lookup elsewhere, DNS Guardian says so."
     },
     {
       "file": "docs/store/screenshots/09-no-internet.png",
