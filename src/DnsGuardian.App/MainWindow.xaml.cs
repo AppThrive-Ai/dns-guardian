@@ -888,6 +888,7 @@ public sealed partial class MainWindow : Window
         TechnicalDetails,
         About,
         ThirdPartyLicenses,
+        LookupView,
     }
 
     private static string DescribePageTitle(AppPage page)
@@ -901,6 +902,7 @@ public sealed partial class MainWindow : Window
             AppPage.TechnicalDetails => "Technical details",
             AppPage.About => "About",
             AppPage.ThirdPartyLicenses => "Third-party licenses",
+            AppPage.LookupView => "How a lookup travels",
             _ => "Home",
         };
     }
@@ -1013,6 +1015,12 @@ public sealed partial class MainWindow : Window
         TechnicalDetailsPage.Visibility = page == AppPage.TechnicalDetails ? Visibility.Visible : Visibility.Collapsed;
         AboutPage.Visibility = page == AppPage.About ? Visibility.Visible : Visibility.Collapsed;
         ThirdPartyLicensesPage.Visibility = page == AppPage.ThirdPartyLicenses ? Visibility.Visible : Visibility.Collapsed;
+        LookupViewPage.Visibility = page == AppPage.LookupView ? Visibility.Visible : Visibility.Collapsed;
+        if (pageLeft == AppPage.LookupView && page != AppPage.LookupView)
+        {
+            LeaveLookupView();
+        }
+
         if (isHome && pageLeft != AppPage.Home)
         {
             // Home is shown again: its path draws itself in once more (option C).
@@ -1047,6 +1055,10 @@ public sealed partial class MainWindow : Window
         else if (page == AppPage.Details)
         {
             ShowCheckedAndLastChange();
+        }
+        else if (page == AppPage.LookupView && pageLeft != AppPage.LookupView)
+        {
+            OpenLookupView(LookupViewMoment.Now);
         }
 
         currentPage = page;
@@ -1566,6 +1578,7 @@ public sealed partial class MainWindow : Window
 
         bool isUseQuad9 = recommendation.Action == HomeRecommendationAction.UseQuad9;
         UseQuad9HomeButton.Visibility = isUseQuad9 ? Visibility.Visible : Visibility.Collapsed;
+        SeeWhatItChangesLink.Visibility = isUseQuad9 ? Visibility.Visible : Visibility.Collapsed;
         UseAutomaticDnsHomeButton.Visibility = isUseQuad9 ? Visibility.Collapsed : Visibility.Visible;
 
         // The reason is read with the button, wherever a screen reader lands on it.
@@ -2400,6 +2413,9 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     private void ShowHomeConnectionCards(HomeSummary homeSummary)
     {
+        // The page "How a lookup travels" borrows the marks Home's drawing keeps, so it is
+        // drawn again once this drawing has taken them back.
+        DispatcherQueue.TryEnqueue(RefreshLookupViewIfOpen);
         LookupPathStrip strip = DescribeThePathNow(homeSummary);
 
         HomeConnectionCardsPanel.Margin = new Thickness(0);

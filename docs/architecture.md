@@ -577,9 +577,10 @@ The design is in `docs/ux-brief.md`; its section 6 holds every decision and word
 while it was built. It changed presentation and flow only: when and how DNS is changed is
 as the sections above describe.
 
-One window, `MainWindow`, with Home and five pages. Each is reached through a card,
-but for History from Home: `Details` through the strip's card on Home, `DNS options`
-and `Preferences` through the line of links under Home's card, `About` through its card on
+One window, `MainWindow`, with Home and six pages. Each is reached through a card,
+but for History from Home: `Details` through the strip's card on Home, `DNS options`,
+`How a lookup travels` and `Preferences` through the line of links under Home's card
+(and `How a lookup travels` also through `See what it changes` under `Secure my DNS`), `About` through its card on
 Preferences, `History` through the link in Home's card and through its card on Details,
 `Technical details` through its card on Preferences. There is no
 navigation pane and no footer: a page is left with Back in the title bar or Alt+Left,
@@ -594,7 +595,7 @@ Toolkit's `SettingsCard` and `SettingsExpander`; a card that leads to a page is
 decision 171 Home is one card: the state mark centered above the state and one sentence,
 the path, the one action with its reason, and when that was checked with `Check again`
 and the latest change with `History`. Above it is one card slot; under it one line of
-links to `DNS options` and `Preferences`. The slot shows one card: the result of a change
+links to `DNS options`, `How a lookup travels` and `Preferences`. The slot shows one card: the result of a change
 that needs attention, else the organization or VPN card, else the introduction. A change
 that was made and kept is one line there, with its undo, and the rest of its words are on
 Details
@@ -608,6 +609,7 @@ Where the words come from. Text that depends on what was observed is composed in
 |---|---|
 | Home: state, the sentence under it, the line (`HomeSummary.Line`), which actions are offered, when DNS was checked | `HomeDescriber` and `HomeSummary` (`Home/HomeSummary.cs`) |
 | Details: why sentence, one card per connection, the last change | `HomeDescriber` (`HomeSummary.WhySentence`, `EvidenceRows`, `DescribeLastChange`) |
+| How a lookup travels: the route and the sentences under it, for Now and After `Secure my DNS`; the passes the example plays and the stop each sentence is lit at | `LookupViewDescriber` (`Home/LookupView.cs`), from Home's summary and its strip (`LookupPathDescriber`), plus the hosts file's names from `WindowsHostsFileReader` (read when the page opens, kept in memory only); drawn by `MainWindow.LookupView.cs` |
 | The card for signs of an organization or a VPN | `OrganizationManagementDescriber.DescribeHomeCard` |
 | The result, and the progress shown on Home in the place of `Secure my DNS` | `DnsChangeCoordinator` (title, text, severity), `DnsChangeResultDescriber` (connection names, the check against what Windows reports, the words of a kept change with and without Quad9's test) |
 | The sections "What this means" and "What you can do" on Details | `DnsExplainer` |
