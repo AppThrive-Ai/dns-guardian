@@ -298,6 +298,25 @@ internal static class ScreenshotStates
             NameResolutionRules = new List<NameResolutionRule>(),
         };
 
+        // "AndWifi": a Wi-Fi connection beside the first one, with a higher interface
+        // metric, so that Home numbers three rows by metric ("EthernetAndWifiVpnFirst").
+        if (connectionsShown.Contains("AndWifi", StringComparison.Ordinal))
+        {
+            NetworkAdapterDnsConfiguration wifiShown = configurationShown with
+            {
+                AdapterId = Guid.Parse("77777777-7777-7777-7777-777777777777"),
+                AdapterDisplayName = "Wi-Fi",
+                AdapterDescription = "Intel(R) Wi-Fi 6E AX211",
+                Ipv4InterfaceMetric = 35,
+                Ipv6InterfaceMetric = 35,
+                HardwareFacts = new NetworkAdapterHardwareFacts(AdapterInterfaceKind.Wifi, IsHardwareInterface: true, HasPhysicalConnector: false, UsesBluetoothMedium: false),
+            };
+            withOneConnection = withOneConnection with
+            {
+                Adapters = withOneConnection.Adapters.Append(new ObservedNetworkAdapter(wifiShown, AdapterPolicy.Assess(wifiShown)) { InternetAccess = AdapterInternetAccess.InternetAccess }).ToList(),
+            };
+        }
+
         if (connectionsShown.Contains("Names", StringComparison.Ordinal))
         {
             withOneConnection = WithVirtualNetworkAskedForSomeNames(withOneConnection);
