@@ -5,8 +5,8 @@ namespace DnsGuardian.Core.Home;
 /// <summary>
 /// The one statement Details gives under a connection's DNS servers: what Windows does
 /// with them now (lesson C of the Mac app's, as decision 178). Which statement holds depends
-/// on who is asked first as much as on the servers themselves, so the first match wins:
-/// a VPN asked first, a rule for every name, then the connection's own setting.
+/// on whose DNS Windows prefers as much as on the servers themselves, so the first match
+/// wins: a VPN Windows prefers, a rule for every name, then the connection's own setting.
 /// </summary>
 /// <remarks>
 /// It restates what Windows holds and detects nothing. Where the setting could not be
@@ -61,15 +61,15 @@ public static class ConnectionDnsStatement
             return string.Empty;
         }
 
-        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(other => other.LookupsTag == HomeEvidenceRow.AskedFirstTag);
+        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(other => other.IsVpnAskedFirst);
         if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaVpn && vpnAskedFirst is not null)
         {
-            return $"{homeSummary.DescribeVpnOnHome(vpnAskedFirst)} is asked first, before these servers.";
+            return $"Windows prefers {homeSummary.DescribeVpnOnHome(vpnAskedFirst)} over these servers.";
         }
 
         if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaRule && homeSummary.WhereTheRuleForEveryNameSends is string whereTheRuleSends)
         {
-            return $"A rule for every name is asked first, and it sends lookups to {whereTheRuleSends}, before these servers.";
+            return $"A rule for every name sends lookups to {whereTheRuleSends} instead of these servers.";
         }
 
         bool isQuad9 = row.ProviderLabel.StartsWith("Quad9", StringComparison.Ordinal);

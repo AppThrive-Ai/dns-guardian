@@ -123,16 +123,18 @@ public static class DnsExplainer
     /// say more than is true: the sentence names those connections, and the VPN is said.
     /// </param>
     /// <param name="nameOfVpnAskedFirst">
-    /// The VPN or virtual network Windows asks first, while the state at the top is DNS
-    /// via VPN, or null. A paragraph then says what "first" means for the other
-    /// connections.
+    /// The VPN or virtual network Windows prefers, while the state at the top is DNS
+    /// via VPN, or null. A paragraph then says what that means for the other
+    /// connections: with two ordinary connections Windows was measured to ask both at
+    /// the same moment and to use the preferred one's answer if it has one (owner,
+    /// 2026-12-27).
     /// </param>
     private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption, string? nameOfVpnAskedFirst)
     {
         string explanation = ExplainWhatThisMeans(state, isAVpnNotSetToRequireEncryption);
         return nameOfVpnAskedFirst is null
             ? explanation
-            : $"{explanation}{ParagraphBreak}Windows asks the connection it prefers first. While \"{nameOfVpnAskedFirst}\" is connected that is its DNS server, and your other connections are asked when it does not answer in time.";
+            : $"{explanation}{ParagraphBreak}Windows uses the answer of the connection it prefers, if it has one. While \"{nameOfVpnAskedFirst}\" is connected, that is its DNS server. Your other connections may be asked at the same time.";
     }
 
     private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption)

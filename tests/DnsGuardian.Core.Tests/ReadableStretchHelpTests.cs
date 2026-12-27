@@ -104,7 +104,7 @@ public sealed class ReadableStretchHelpTests
         ReadableStretchHelp help = HelpFor(adapters, "Ethernet 2", new ReadableStretchSituation(true, false, [], null))!;
 
         Assert.Equal(ReadableStretchCase.OrganizationOrVpn, help.Kind);
-        Assert.Equal([$"A VPN is asked first: {vpn}.", ReadableStretchHelp.CheckFirst], help.Caution);
+        Assert.Equal([$"Windows prefers a VPN: {vpn}.", ReadableStretchHelp.CheckFirst], help.Caution);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class ReadableStretchHelpTests
 
         Assert.Equal(ReadableStretchCase.OrganizationOrVpn, help.Kind);
         Assert.Equal(
-            ["A rule for every name sends lookups to a program on this PC (127.0.0.1) first.", ReadableStretchHelp.CheckFirst],
+            ["A rule for every name sends lookups to a program on this PC (127.0.0.1).", ReadableStretchHelp.CheckFirst],
             help.Caution);
     }
 

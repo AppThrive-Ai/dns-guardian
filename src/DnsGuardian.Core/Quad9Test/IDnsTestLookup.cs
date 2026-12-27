@@ -36,7 +36,7 @@ public sealed record DnsTestLookupResult(DnsTestLookupOutcome Outcome, IReadOnly
 /// <para>
 /// A real operating-system boundary, and a network contact (docs/privacy.md, "Every
 /// network contact DNS Guardian makes"). Windows makes each lookup exactly as it would
-/// for any program: name-resolution rules first, then the connection asked first. The
+/// for any program: name-resolution rules first, then the connection Windows prefers. The
 /// app never sends a lookup to a server it picks. Windows' cache is bypassed, so each
 /// test is a fresh lookup. No retry.
 /// </para>

@@ -172,12 +172,12 @@ public sealed record ReadableStretchHelp(
         List<string> signs = [.. situation.SignsFound];
         if (homeSummary.NameOfVpnAskedFirst is string vpn)
         {
-            signs.Add($"A VPN is asked first: {vpn}.");
+            signs.Add($"Windows prefers a VPN: {vpn}.");
         }
 
         if (homeSummary.WhereTheRuleForEveryNameSends is string rule)
         {
-            signs.Add($"A rule for every name sends lookups to {rule} first.");
+            signs.Add($"A rule for every name sends lookups to {rule}.");
         }
 
         if (signs.Count > 0)

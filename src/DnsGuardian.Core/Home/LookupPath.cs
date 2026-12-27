@@ -141,8 +141,10 @@ public sealed record PathStop(string Label, PathStopKind Kind)
 /// </param>
 /// <param name="StartCategory">The kind of connection the row starts with, for its icon; null for a rule for every name.</param>
 /// <param name="OrderNumber">
-/// 1 for the row Windows asks first, 2 for the one asked next, when Microsoft's stated
-/// order supports it; null for a single row and for a row whose place is not stated.
+/// The number the strip's sentence calls the row by: 1 for a VPN Windows prefers, for
+/// a rule for every name, or for a VPN such a rule sends every name to; 2 for the
+/// person's own connection that Windows may ask at the same time as a preferred VPN.
+/// Null for a single row and for a row the sentence does not speak of.
 /// </param>
 /// <param name="Stretches">The mark on the stretch that leads to each stop. As many as <paramref name="Stops"/>.</param>
 /// <param name="Stops">The stops, the DNS service last.</param>
@@ -178,26 +180,18 @@ public sealed record LookupPathLine(
 
     /// <summary>
     /// The row in words, for a screen reader: nothing is conveyed by the drawing alone.
-    /// The order mark is spoken as words that say what the order is of ("Asked
-    /// first", "Asked next"): the strip's sentence about the order is then not read.
+    /// The row's number is not spoken: the strip's spoken explainer names the rows in
+    /// place of their numbers.
     /// </summary>
     public string SpokenSentence
     {
         get
         {
-            string orderWord = OrderNumber switch
-            {
-                null => string.Empty,
-                1 => "Asked first, ",
-                2 => "Asked next, ",
-                _ => "Asked after that, ",
-            };
-
             // Nothing known of any stretch, as without Internet access: said once and
             // plainly, in place of "not known how to …, then not known how to …".
             if (Stretches.All(mark => mark == PathStretchMark.NotKnown))
             {
-                return $"{orderWord}{StartLabel}: how lookups travel is not known.";
+                return $"{StartLabel}: how lookups travel is not known.";
             }
 
             List<string> parts = [];
@@ -238,19 +232,19 @@ public sealed record LookupPathLine(
                 parts[lastStretchWithFallback] += ", unless Windows falls back to unencrypted DNS";
             }
 
-            return $"{orderWord}{StartLabel}: {string.Join(", then ", parts)}.";
+            return $"{StartLabel}: {string.Join(", then ", parts)}.";
         }
     }
 }
 
 /// <summary>The strip on Home: the path a lookup takes, as rows and as a short explainer.</summary>
-/// <param name="Lines">The rows shown, in the order Windows asks them. At most <see cref="MostLinesShown"/>.</param>
+/// <param name="Lines">The rows shown, the one whose answers Windows uses first. At most <see cref="MostLinesShown"/>.</param>
 /// <param name="LinesNotShown">How many more ways there are; they are on Details.</param>
 /// <param name="Explainer">The short sentences at the bottom of the card, each on a line of its own.</param>
 /// <param name="SpokenExplainer">
 /// What a screen reader is told after the rows' own sentences: only what those
-/// sentences do not already say, and with no numbers, since the order marks are
-/// spoken as words there. Empty where the rows say it all.
+/// sentences do not already say, with the rows' names in place of their numbers.
+/// Empty where the rows say it all.
 /// </param>
 public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int LinesNotShown, IReadOnlyList<string> Explainer, string SpokenExplainer)
 {
@@ -332,17 +326,22 @@ public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int Li
 /// <para>
 /// From the connection, a stretch's mark comes from Windows' settings. Beyond a first
 /// stop on the local network nothing in Windows says how lookups go on: there the mark
-/// comes from Quad9's test, and only for the way Windows asks first, which is the way
-/// the test's lookup took. What comes from the test is said with "as Quad9 reported at
-/// {time}". While the test is running or still to be made, that stretch and the end
-/// of the row are "being checked"; "not known" is said only once a test has answered
-/// and left it open, or where no test is made.
+/// comes from Quad9's test, and only for the way whose answer Windows uses, which is
+/// the way the test's answer came. What comes from the test is said with "as Quad9
+/// reported at {time}". While the test is running or still to be made, that stretch
+/// and the end of the row are "being checked"; "not known" is said only once a test
+/// has answered and left it open, or where no test is made.
 /// </para>
 /// <para>
-/// Only the order Microsoft states is claimed: name-resolution rules first, then the
-/// preferred interface, then all interfaces after a timeout. So a VPN that is asked
-/// first by its interface metric is 1 and the person's own connection 2; a rule for
-/// every name is 1, and the rows beside it carry no number.
+/// Only what was measured on Windows 11 with two ordinary connections is claimed
+/// (owner, 2026-12-27): Windows sends a lookup to the DNS servers of both at the same
+/// moment and uses the answer of the one with the lower interface metric, unless that
+/// one says the name does not exist or does not answer; a name-resolution rule sends
+/// the names it covers to its own servers alone. So a VPN that Windows prefers by its
+/// interface metric is 1 and the person's own connection 2, which Windows "may" ask at
+/// the same time: a VPN can keep lookups from leaving any other way, and DNS Guardian
+/// cannot see whether it does. A rule for every name is 1, as is a VPN such a rule
+/// sends every name to, and the rows beside them carry no number.
 /// </para>
 /// <para>
 /// Home shows only where ordinary lookups go: a VPN or virtual network that is asked
@@ -402,7 +401,7 @@ public static class LookupPathDescriber
     }
 
     /// <summary>The explainer's line about a VPN that stands alone on the strip and that the app knows nothing more about.</summary>
-    private const string InsideTheVpnFirst = "Inside the VPN first, which DNS Guardian cannot see into.";
+    private const string InsideTheVpn = "Inside the VPN, which DNS Guardian cannot see into.";
 
     /// <summary>What a screen reader is told lies beyond a tunnel that always encrypts, when nothing is known of it.</summary>
     public const string CannotSeeBeyondTheVpn = "Beyond the VPN, DNS Guardian cannot see.";
@@ -448,7 +447,7 @@ public static class LookupPathDescriber
         }
 
         bool hasInternetAccess = homeSummary.State != DnsProtectionState.NoInternet;
-        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag);
+        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(row => row.IsVpnAskedFirst);
         bool isRuleAskedFirst = vpnAskedFirst is null && homeSummary.WhereTheRuleForEveryNameSends is not null;
         List<HomeEvidenceRow> ownRows = homeSummary.EvidenceRows.Where(row => row.Group == HomeConnectionGroup.WifiAndEthernet).ToList();
 
@@ -457,8 +456,8 @@ public static class LookupPathDescriber
             .Where(row => row.Group == HomeConnectionGroup.VpnOrVirtualNetwork && row.LookupsTag.Length == 0)
             .ToList();
 
-        // The test's lookup went the way Windows asks first. Its result says something
-        // about that way only.
+        // Windows uses the answer that came the way it prefers. The test's result says
+        // something about that way only.
         bool didQuad9Answer = testReport?.Outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
             or Quad9TestOutcome.AnsweredOverDnsOverTls
             or Quad9TestOutcome.AnsweredOverDnsCrypt
@@ -470,8 +469,8 @@ public static class LookupPathDescriber
         // being checked, as the end of a row behind a router is (owner, 2026-12-14).
         bool isTheVpnAskedFirstBeingChecked = isTestPending && hasInternetAccess && vpnAskedFirst is not null;
 
-        // A number only where there is more than one row, and only for the places
-        // Microsoft's stated order supports.
+        // A number only where there is more than one row, and only for the rows the
+        // strip's sentence speaks of.
         bool hasOwnRows = ownRows.Count > 0;
         bool hasSeveralRows = (vpnAskedFirst is not null || isRuleAskedFirst ? 1 : 0) + ownRows.Count + otherVpnRows.Count > 1;
 
@@ -507,10 +506,12 @@ public static class LookupPathDescriber
         {
             HomeEvidenceRow row = ownRows[index];
 
-            // "2" only behind a VPN that is asked first by its interface metric. Beside
-            // a rule your own connection carries no number: Microsoft's page does not
-            // say what Windows does when a rule's servers do not answer.
-            int? orderNumber = vpnAskedFirst is not null && index == 0 ? 2 : null;
+            // "2" only behind a VPN that Windows prefers by its interface metric: the
+            // strip's sentence says Windows may ask 2 at the same time. Beside a rule,
+            // or a VPN a rule sends every name to, your own connection carries no
+            // number: a rule was measured to send the names it covers to its own
+            // servers alone.
+            int? orderNumber = vpnAskedFirst?.LookupsTag == HomeEvidenceRow.PreferredTag && index == 0 ? 2 : null;
             bool isTheWayTheTestTook = isOwnConnectionAskedFirst && index == 0;
             lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, homeSummary.IsOrganizationLikely, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestPending, testedAt));
         }
@@ -567,7 +568,7 @@ public static class LookupPathDescriber
             spokenExplainer = doTheRowsSayItAll ? string.Empty
                 : isTheEndOfTheOwnRowBeingChecked ? LookupPathStrip.AskingQuad9
                 : hasInternetAccess && vpnAskedFirst is not null
-                    ? string.Join(" ", DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, testReport, testedAt, InsideTheVpnFirst, isTheVpnAskedFirstBeingChecked))
+                    ? string.Join(" ", DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, testReport, testedAt, InsideTheVpn, isTheVpnAskedFirstBeingChecked))
                     : string.Join(" ", explainer);
         }
 
@@ -884,7 +885,9 @@ public static class LookupPathDescriber
 
     /// <summary>
     /// The explainer for numbered rows, from fixed phrases, and the same for a screen
-    /// reader with the rows' names in place of the numbers.
+    /// reader with the rows' names in place of the numbers. It says which answer
+    /// Windows uses, not an order of asking: Windows was measured to ask the DNS servers
+    /// of both connections at the same moment (owner, 2026-12-27).
     /// </summary>
     private static (List<string> Explainer, string SpokenExplainer) DescribeNumberedRows(
         List<LookupPathLine> lines,
@@ -899,26 +902,29 @@ public static class LookupPathDescriber
 
         List<string> explainer = [];
         List<string> spoken = [];
-        if (second is not null)
+        if (vpnAskedFirst is null)
         {
-            // Not said to a screen reader: there the rows begin "Asked first," and
-            // "Asked next,", and the order was heard twice when this was read as well
-            // (acceptance run on build 0.1.1168.0).
-            explainer.Add("Windows asks 1 first, then 2.");
+            // A rule for every name sends lookups to its servers alone.
+            explainer.Add("1 is asked instead of your connections' own DNS servers.");
+            spoken.Add($"The {char.ToLowerInvariant(first.StartLabel[0])}{first.StartLabel[1..]} is asked instead of your connections' own DNS servers.");
+        }
+        else if (vpnAskedFirst.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag)
+        {
+            explainer.Add("A rule sends every name to 1.");
+            spoken.Add($"A rule sends every name to {first.StartLabel}.");
+        }
+        else if (second is not null)
+        {
+            // "May": a VPN can keep lookups from leaving any other way, and DNS
+            // Guardian cannot see whether it does.
+            explainer.Add("Windows uses 1's answer if it has one, and may ask 2 at the same time.");
+            spoken.Add($"Windows uses {first.StartLabel}'s answer if it has one, and may ask {second.StartLabel} at the same time.");
         }
 
         if (vpnAskedFirst is not null)
         {
             explainer.AddRange(DescribeVpnAskedFirst(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn, isTheVpnAskedFirstBeingChecked));
             spoken.AddRange(DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn, isTheVpnAskedFirstBeingChecked));
-        }
-        else
-        {
-            // A rule for every name. Nothing is said of when your own connection is
-            // asked: Microsoft's page does not say what Windows does when a rule's
-            // servers do not answer.
-            explainer.Add("1 comes before your connections' own DNS servers.");
-            spoken.Add($"The {char.ToLowerInvariant(first.StartLabel[0])}{first.StartLabel[1..]} comes before your connections' own DNS servers.");
         }
 
         if (!hasInternetAccess)
@@ -952,12 +958,12 @@ public static class LookupPathDescriber
         if (vpnAskedFirst is not null)
         {
             // A VPN alone: no connection of the person's own has DNS servers.
-            return DescribeVpnAskedFirst(vpnAskedFirst, testReport, testedAt, InsideTheVpnFirst, isTheVpnAskedFirstBeingChecked);
+            return DescribeVpnAskedFirst(vpnAskedFirst, testReport, testedAt, InsideTheVpn, isTheVpnAskedFirstBeingChecked);
         }
 
         if (isRuleAskedFirst)
         {
-            return [$"Sent by a rule to {homeSummary.WhereTheRuleForEveryNameSends} first, which DNS Guardian cannot see into."];
+            return [$"Sent by a rule to {homeSummary.WhereTheRuleForEveryNameSends}, which DNS Guardian cannot see into."];
         }
 
         HomeEvidenceRow? ownRow = ownRows.FirstOrDefault();
@@ -966,7 +972,8 @@ public static class LookupPathDescriber
             return ["No connection with DNS servers was found."];
         }
 
-        // Without a VPN or a rule asked first, the first row is the person's own.
+        // Without a VPN Windows prefers or a rule for every name, the first row is the
+        // person's own.
         // Where the first stop only passes lookups on, Windows' setting covers the
         // whole way and the sentence speaks of the whole way, as it did before the
         // stop was drawn: "all the way" is still true with a router in between.

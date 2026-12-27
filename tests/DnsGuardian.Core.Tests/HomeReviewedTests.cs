@@ -118,7 +118,7 @@ public sealed class HomeReviewedTests
             Summarize([EthernetOnRouter, vpnThatIsNotAskedFirst]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
 
         // DNS via VPN keeps its own sentence, now with its full stop.
-        Assert.Equal("Windows asks a VPN first for your lookups.", Summarize([EthernetOnRouter, Tunnel]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
+        Assert.Equal("Windows prefers a VPN's DNS for your lookups.", Summarize([EthernetOnRouter, Tunnel]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
         Assert.Equal("Lookups go to Quad9, encrypted.", Summarize([CreateEthernetWithProfile(DnsProfile.Quad9Secure)]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
     }
 
@@ -266,13 +266,14 @@ public sealed class HomeReviewedTests
     public void BehindAVpnAskedFirst_TheActionIsNeverRecommended_AndNamesTheConnection()
     {
         // Even when nothing would be confirmed first: behind a VPN the card is about
-        // what is asked second and is never the recommended action.
+        // your own connection, which claims no place after the VPN, and is never the
+        // recommended action.
         HomeRecommendation? card = HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter, Tunnel]), testReport: null, isChangeConfirmedFirst: false);
 
         Assert.Equal(
             new HomeRecommendation(
-                "Ethernet is asked second, without encryption",
-                "You can set Quad9 on Ethernet. The VPN is still asked first. Windows asks you first, and you can undo it.",
+                "Ethernet is set without encryption",
+                "You can set Quad9 on Ethernet. Windows still prefers the VPN. Windows asks you first, and you can undo it.",
                 HomeRecommendationAction.UseQuad9,
                 IsRecommended: false),
             card);
@@ -281,14 +282,14 @@ public sealed class HomeReviewedTests
     [Fact]
     public void BesideARuleForEveryName_TheCardDoesNotClaimAnOrder()
     {
-        // Microsoft's page does not say what Windows does when a rule's servers do not
-        // answer, so the strip gives the connection no number, and the card no "second".
+        // A rule was measured to send the names it covers to its own servers alone, so
+        // the strip gives the connection no number, and the card no "second".
         NameResolutionRule ruleForEveryName = new(["."], [IPAddress.Parse("127.0.0.1")], null);
 
         HomeRecommendation? card = HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter], rules: [ruleForEveryName]), testReport: null, isChangeConfirmedFirst: true);
 
         Assert.Equal("Ethernet is set without encryption", card?.Title);
-        Assert.Equal("You can set Quad9 on Ethernet. The rule is still asked first. Windows asks you first, and you can undo it.", card?.Description);
+        Assert.Equal("You can set Quad9 on Ethernet. The rule still sends every lookup elsewhere. Windows asks you first, and you can undo it.", card?.Description);
         Assert.False(card?.IsRecommended);
     }
 

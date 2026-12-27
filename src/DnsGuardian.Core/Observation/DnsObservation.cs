@@ -224,13 +224,17 @@ public sealed record DnsObservation(
     /// there is none or the evidence does not show one (request 10, part B).
     /// </summary>
     /// <remarks>
-    /// Microsoft's stated order is: name-resolution rules first, then the preferred
-    /// interface, then all interfaces after a timeout. So a rule for every name whose
-    /// servers are reached through a VPN or virtual network decides it; and otherwise
-    /// the VPN or virtual network whose DNS servers come first by interface metric
+    /// Measured on Windows 11 with two ordinary connections (owner, 2026-12-27): a
+    /// name-resolution rule sends the names it covers to its own servers alone, and
+    /// otherwise Windows asks both connections' DNS servers at the same moment and uses
+    /// the answer of the one with the lower interface metric, unless it says the name
+    /// does not exist or does not answer. So a rule for every name whose servers are
+    /// reached through a VPN or virtual network decides it; and otherwise the VPN or
+    /// virtual network whose DNS servers come first by interface metric
     /// (<see cref="AdapterWhoseDnsServersWindowsPutsFirst"/>). A tie in the metrics, or
-    /// a metric Windows did not report, is not "first". This is the order Windows
-    /// holds, not proof of where a given lookup went.
+    /// a metric Windows did not report, is not "first". "Asked first" names whose answer
+    /// Windows prefers, not an order of asking, and is no proof of where a given lookup
+    /// went.
     /// </remarks>
     public ObservedNetworkAdapter? VpnOrVirtualNetworkAskedFirst
     {

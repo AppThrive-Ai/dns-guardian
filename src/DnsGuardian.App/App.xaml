@@ -265,7 +265,7 @@
 
             <!--
                 A small outlined tag beside a card's title: "Recommended" on the DNS options page,
-                "Asked first" and "Asked for some names" on a VPN's card. A style, so
+                "Preferred" and "Asked for some names" on a VPN's card. A style, so
                 that its outline follows the theme also where the tag is made in code.
             -->
             <!--

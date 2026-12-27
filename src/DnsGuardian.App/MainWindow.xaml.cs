@@ -3136,13 +3136,15 @@ public sealed partial class MainWindow : Window
             return line;
         }
 
-        // Only single digits that stand alone are row numbers ("asks 1 first, then 2.").
+        // Only single digits that stand alone, or before "'s", are row numbers
+        // ("Windows uses 1's answer if it has one, and may ask 2 at the same time.").
         string[] words = sentence.Split(' ');
         for (int index = 0; index < words.Length; index++)
         {
             string word = words[index];
             string separator = index < words.Length - 1 ? " " : string.Empty;
-            bool isRowNumber = word.Length >= 1 && char.IsAsciiDigit(word[0]) && word[1..].All(character => character is '.' or ',');
+            bool isRowNumber = word.Length >= 1 && char.IsAsciiDigit(word[0])
+                && (word[1..].All(character => character is '.' or ',') || word[1..] == "'s");
             if (isRowNumber)
             {
                 line.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = word[..1], FontWeight = Microsoft.UI.Text.FontWeights.Bold });
@@ -3422,7 +3424,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>
     /// A connection's name for its card, with its tag beside it when it has one
-    /// ("Asked first", "Asked for some names"). The tag moves under the name when the
+    /// ("Preferred", "Asked for some names"). The tag moves under the name when the
     /// two do not fit beside each other.
     /// </summary>
     private static FrameworkElement CreateConnectionTitle(HomeEvidenceRow evidenceRow, Style? titleStyle)
@@ -4429,10 +4431,6 @@ public sealed partial class MainWindow : Window
 
         Controls.WrappingRowPanel titleRow = new();
         titleRow.Children.Add(titleText);
-        if (ruleCard.Tag.Length > 0)
-        {
-            titleRow.Children.Add(CreateTag(ruleCard.Tag));
-        }
 
         Grid factsGrid = new() { ColumnSpacing = 12, RowSpacing = 4 };
         factsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 88 });
@@ -5781,7 +5779,7 @@ public sealed partial class MainWindow : Window
         // name beside it.
         HomeEvidenceRow? vpnAskedFirst = nameOfVpnAskedFirst is null
             ? null
-            : homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedFirstTag);
+            : homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.IsVpnAskedFirst);
         bool doesTheVpnAskedFirstAlwaysEncrypt = vpnAskedFirst is { IsTunnelThatAlwaysEncrypts: true };
         string? deviceOfVpnAskedFirst = vpnAskedFirst is null || vpnAskedFirst.Source == DnsGuardian.Core.Adapters.AdapterSourceDescriber.NotIdentified
             ? null

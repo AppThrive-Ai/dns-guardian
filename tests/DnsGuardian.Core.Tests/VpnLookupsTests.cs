@@ -139,8 +139,8 @@ public sealed class VpnLookupsTests
         Assert.Equal("DNS via VPN", summary.StateTitle);
         Assert.Equal(DnsProtectionState.DnsSecured, summary.State);
         Assert.Equal(DnsProtectionState.DnsViaVpn, summary.StateAtTheTop);
-        Assert.Equal("Windows asks a VPN first for your lookups", summary.StateSentence);
-        Assert.Equal("Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.", summary.WhySentence);
+        Assert.Equal("Windows prefers a VPN's DNS for your lookups", summary.StateSentence);
+        Assert.Equal("Windows prefers a VPN or virtual network's DNS servers for your lookups, so they see them. DNS Guardian cannot see how it protects them.", summary.WhySentence);
         Assert.Equal("DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeStateLine(evaluation));
         Assert.Equal("DNS Guardian: DNS via VPN \"Quad9\"", DnsProtectionDescriber.DescribeForTooltip(evaluation));
 
@@ -149,9 +149,24 @@ public sealed class VpnLookupsTests
         Assert.Equal(string.Empty, ownCard.LookupsTag);
 
         HomeEvidenceRow tunnelCard = summary.EvidenceRows[1];
-        Assert.Equal("Asked first", tunnelCard.LookupsTag);
+        Assert.Equal("Preferred", tunnelCard.LookupsTag);
         Assert.Contains(
-            new HomeConnectionFact("Lookups", "Asked first: Windows prefers this connection. Its interface metric is 5, against 25 for Ethernet 2; the lowest comes first."),
+            new HomeConnectionFact("Lookups", "Preferred: Windows uses this connection's answer if it has one. Its interface metric is 5, against 25 for Ethernet 2; Windows prefers the lowest."),
+            tunnelCard.Facts);
+    }
+
+    [Fact]
+    public void AVpnThatARuleSendsEveryNameTo_IsTaggedAskedForEveryName_NotPreferred()
+    {
+        // The owner's wording (2026-12-27): a rule sends every name there, which is not
+        // a preference by interface metric.
+        DnsObservation observation = Observe([EthernetWithQuad9, Tunnel], new NameResolutionRule(["."], [IPAddress.Parse("fd99::1367")], Tunnel.AdapterId));
+        HomeSummary summary = HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false);
+
+        HomeEvidenceRow tunnelCard = summary.EvidenceRows.Single(row => row.ConnectionName == "Quad9");
+        Assert.Equal("Asked for every name", tunnelCard.LookupsTag);
+        Assert.Contains(
+            new HomeConnectionFact("Lookups", "Asked for every name: a name-resolution rule sends every name to DNS servers reached through this connection."),
             tunnelCard.Facts);
     }
 
@@ -190,13 +205,13 @@ public sealed class VpnLookupsTests
     }
 
     [Fact]
-    public void WhatThisMeans_SaysWhatFirstMeansForYourOtherConnections()
+    public void WhatThisMeans_SaysWhoseAnswerWindowsUses_AndThatYourOtherConnectionsMayBeAsked()
     {
         DnsObservation observation = Observe([EthernetWithQuad9, Tunnel]);
         DnsExplanation explanation = DnsExplainer.Explain(observation, Evaluate(observation));
 
         Assert.EndsWith(
-            "Windows asks the connection it prefers first. While \"Quad9\" is connected that is its DNS server, and your other connections are asked when it does not answer in time.",
+            "Windows uses the answer of the connection it prefers, if it has one. While \"Quad9\" is connected, that is its DNS server. Your other connections may be asked at the same time.",
             explanation.WhatThisMeans,
             StringComparison.Ordinal);
     }
@@ -231,7 +246,7 @@ public sealed class VpnLookupsTests
 
         Assert.Equal("DNS via VPN", summary.StateTitle);
         Assert.Equal(
-            [("Ethernet 2", string.Empty), ("Quad9", "Asked first"), ("Tailscale", "Asked for some names")],
+            [("Ethernet 2", string.Empty), ("Quad9", "Preferred"), ("Tailscale", "Asked for some names")],
             summary.EvidenceRows.Select(row => (row.ConnectionName, row.LookupsTag)));
     }
 

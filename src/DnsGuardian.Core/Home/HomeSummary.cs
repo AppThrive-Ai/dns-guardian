@@ -265,19 +265,37 @@ public sealed record HomeEvidenceRow(
     /// </summary>
     public bool IsTunnelThatAlwaysEncrypts { get; init; }
 
-    /// <summary>The tag of a VPN or virtual network that Windows asks first.</summary>
-    public const string AskedFirstTag = "Asked first";
+    /// <summary>
+    /// The tag of a VPN or virtual network whose DNS servers Windows prefers by
+    /// interface metric. It names whose answer Windows uses, not an order of asking:
+    /// Windows was measured to send a lookup to the DNS servers of two connections at
+    /// the same moment and to use the preferred one's answer if it has one (owner,
+    /// 2026-12-27).
+    /// </summary>
+    public const string PreferredTag = "Preferred";
+
+    /// <summary>The tag of a VPN or virtual network that a name-resolution rule for every name sends lookups to.</summary>
+    public const string AskedForEveryNameTag = "Asked for every name";
 
     /// <summary>The tag of a VPN or virtual network that rules send particular names to.</summary>
     public const string AskedForSomeNamesTag = "Asked for some names";
 
     /// <summary>
-    /// The tag beside the card's title: <see cref="AskedFirstTag"/>,
-    /// <see cref="AskedForSomeNamesTag"/>, or empty. Only a VPN or virtual network
-    /// carries one (request 10, part B). It states the order Windows holds, not where
-    /// a lookup went.
+    /// The tag beside the card's title: <see cref="PreferredTag"/>,
+    /// <see cref="AskedForEveryNameTag"/>, <see cref="AskedForSomeNamesTag"/>, or
+    /// empty. Only a VPN or virtual network carries one (request 10, part B). It states
+    /// what Windows holds, not where a lookup went.
     /// </summary>
     public string LookupsTag { get; init; } = string.Empty;
+
+    /// <summary>
+    /// True for the VPN or virtual network whose DNS answers Windows uses for every
+    /// lookup: the one it prefers, or the one a rule for every name sends lookups to.
+    /// The code calls it the VPN "asked first", after
+    /// <see cref="DnsObservation.VpnOrVirtualNetworkAskedFirst"/>, although Windows
+    /// may ask other connections at the same moment.
+    /// </summary>
+    public bool IsVpnAskedFirst => LookupsTag is PreferredTag or AskedForEveryNameTag;
 
     /// <summary>
     /// The names that name-resolution rules send to DNS servers reached through this
@@ -410,12 +428,15 @@ public sealed record HomeEvidenceRow(
 /// A name-resolution rule as a card: the rule for every name on Home and Details, and
 /// rules for particular names that lead to no VPN on Details (request 12).
 /// </summary>
-/// <param name="Title">"Rule for every name", or "Rule for 3 names".</param>
-/// <param name="Tag">"Asked first" for the rule for every name, otherwise empty.</param>
+/// <param name="Title">
+/// "Rule for every name", or "Rule for 3 names". The card carries no tag: the title
+/// already says the rule is for every name, and a tag would claim an order of asking
+/// (owner, 2026-12-27).
+/// </param>
 /// <param name="Description">What the rule does and where Windows keeps it, for the card on Home.</param>
 /// <param name="Facts">The rule's facts as rows, for Details: Names, DNS servers, Set, Set by.</param>
 /// <param name="SpokenSentence">The whole card as one sentence, for a screen reader.</param>
-public sealed record HomeRuleCard(string Title, string Tag, string Description, IReadOnlyList<HomeConnectionFact> Facts, string SpokenSentence)
+public sealed record HomeRuleCard(string Title, string Description, IReadOnlyList<HomeConnectionFact> Facts, string SpokenSentence)
 {
     /// <summary>The title of the card of a rule for every name, and the caption under the state.</summary>
     public const string RuleForEveryNameTitle = "Rule for every name";
@@ -605,12 +626,13 @@ public sealed record HomeSummary(
     /// <summary>
     /// The sentence under the state DNS via VPN. The sentences under the states are
     /// short since the strip on Home explains them (owner, 2026-12-10); that DNS
-    /// Guardian cannot see into the VPN is said by the strip's sentence.
+    /// Guardian cannot see into the VPN is said by the strip's sentence. It says which
+    /// DNS Windows prefers, not an order of asking (owner, 2026-12-27).
     /// </summary>
-    public const string ViaVpnSentence = "Windows asks a VPN first for your lookups";
+    public const string ViaVpnSentence = "Windows prefers a VPN's DNS for your lookups";
 
     /// <summary>The sentence Details opens with in the state DNS via VPN.</summary>
-    public const string ViaVpnDetailsSentence = "Windows asks a VPN or virtual network first for your lookups, so its DNS servers see them. DNS Guardian cannot see how it protects them.";
+    public const string ViaVpnDetailsSentence = "Windows prefers a VPN or virtual network's DNS servers for your lookups, so they see them. DNS Guardian cannot see how it protects them.";
 
     /// <summary>
     /// The VPN or virtual network Windows asks first, or null. While it is set and
@@ -641,11 +663,11 @@ public sealed record HomeSummary(
     /// under it says where the rule sends lookups and that DNS Guardian cannot see into
     /// it (owner, 2026-12-10).
     /// </summary>
-    public const string ViaRuleShortSentence = "A rule sends every lookup elsewhere first";
+    public const string ViaRuleShortSentence = "A rule sends every lookup elsewhere";
 
     /// <summary>The sentence Details opens with in the state DNS via Rule: where the rule sends lookups.</summary>
     public string ViaRuleSentence =>
-        $"A rule on this PC sends every lookup to {WhereTheRuleForEveryNameSends} first. DNS Guardian cannot see how they are handled there.";
+        $"A rule on this PC sends every lookup to {WhereTheRuleForEveryNameSends}. DNS Guardian cannot see how they are handled there.";
 
     /// <summary>
     /// What Details adds to that sentence. It says only what Microsoft documents: the
@@ -849,14 +871,11 @@ public static class HomeDescriber
         evidenceRows = evidenceRows
             .Select((row, index) => (row, index))
             .OrderBy(entry => entry.row.Group)
-            // Among VPNs and virtual networks: the one asked first, then those that
-            // only use their own DNS, then those asked for some names.
-            .ThenBy(entry => entry.row.LookupsTag switch
-            {
-                HomeEvidenceRow.AskedFirstTag => 0,
-                HomeEvidenceRow.AskedForSomeNamesTag => 2,
-                _ => 1,
-            })
+            // Among VPNs and virtual networks: the one whose answers Windows uses, then
+            // those that only use their own DNS, then those asked for some names.
+            .ThenBy(entry => entry.row.IsVpnAskedFirst ? 0
+                : entry.row.LookupsTag == HomeEvidenceRow.AskedForSomeNamesTag ? 2
+                : 1)
             .ThenByDescending(entry => IsPreferredByWindows(entry.row, observation))
             .ThenByDescending(entry => entry.row.InternetAccess == AdapterInternetAccess.InternetAccess)
             .ThenBy(entry => entry.index)
@@ -954,10 +973,9 @@ public static class HomeDescriber
 
         return new HomeRuleCard(
             title,
-            rule.AppliesToEveryName ? HomeEvidenceRow.AskedFirstTag : string.Empty,
             description,
             facts,
-            $"{title}. {description}{(rule.AppliesToEveryName ? $" {HomeEvidenceRow.AskedFirstTag}." : string.Empty)}");
+            $"{title}. {description}");
     }
 
     private const string EveryServerIsEncrypted = "Every DNS server in use is set up for encrypted lookups, with no unencrypted fallback.";
@@ -1529,8 +1547,9 @@ public static class HomeDescriber
     }
 
     /// <summary>
-    /// Adds to a VPN or virtual network's row whether Windows asks it first or for some
-    /// names: the tag, the names, and the row "Lookups" for Details with the evidence.
+    /// Adds to a VPN or virtual network's row whether Windows prefers it, a rule sends
+    /// it every name, or rules send it some names: the tag, the names, and the row
+    /// "Lookups" for Details with the evidence.
     /// </summary>
     private static HomeEvidenceRow WithLookups(HomeEvidenceRow row, ObservedNetworkAdapter adapter, DnsObservation observation)
     {
@@ -1542,11 +1561,11 @@ public static class HomeDescriber
         string tag = string.Empty;
         if (isAskedFirst)
         {
-            tag = HomeEvidenceRow.AskedFirstTag;
             bool isByRule = observation.NameResolutionRules.Any(rule =>
                 rule.AppliesToEveryName && rule.DnsServers.Count > 0 && rule.AdapterIdThatReachesItsServers == adapterId);
+            tag = isByRule ? HomeEvidenceRow.AskedForEveryNameTag : HomeEvidenceRow.PreferredTag;
             lookupsFact = isByRule
-                ? "Asked first: a name-resolution rule sends every name to DNS servers reached through this connection."
+                ? "Asked for every name: a name-resolution rule sends every name to DNS servers reached through this connection."
                 : DescribePreferenceByMetric(adapter, observation);
         }
         else if (names.Count > 0)
@@ -1572,8 +1591,11 @@ public static class HomeDescriber
     }
 
     /// <summary>
-    /// The evidence for "asked first" by interface metric: this connection's metric and
-    /// the next lowest among the other connections that have DNS servers.
+    /// The evidence for "preferred" by interface metric: this connection's metric and
+    /// the next lowest among the other connections that have DNS servers. Windows was
+    /// measured to use the answer of the connection with the lower metric even when it
+    /// came later, and another connection's only when the preferred one said the name
+    /// does not exist or did not answer.
     /// </summary>
     private static string DescribePreferenceByMetric(ObservedNetworkAdapter adapter, DnsObservation observation)
     {
@@ -1589,8 +1611,8 @@ public static class HomeDescriber
             .FirstOrDefault();
 
         return ownMetric is not null && nextPreferred.Name is not null
-            ? $"Asked first: Windows prefers this connection. Its interface metric is {ownMetric}, against {nextPreferred.Metric} for {nextPreferred.Name}; the lowest comes first."
-            : "Asked first: Windows prefers this connection, by its interface metric.";
+            ? $"Preferred: Windows uses this connection's answer if it has one. Its interface metric is {ownMetric}, against {nextPreferred.Metric} for {nextPreferred.Name}; Windows prefers the lowest."
+            : "Preferred: Windows uses this connection's answer if it has one, by its interface metric.";
     }
 
     private static uint? FindMetric(ObservedNetworkAdapter adapter)
