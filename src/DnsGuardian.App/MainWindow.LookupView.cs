@@ -647,11 +647,6 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// A dot that goes along the points, one piece's time between each, and is gone at the
-    /// end. It carries the name where one is given, above and beside it. Its colour is the
-    /// text's: colour says encrypted or readable, never this.
-    /// </summary>
-    /// <summary>
     /// Marks an element and everything inside it Raw. UI Automation still lists the
     /// children of a Raw container, so the labels of the drawing would be read as
     /// separate words before the sentences under it, which say the same facts whole.
@@ -672,6 +667,11 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// A dot that goes along the points, one piece's time between each, and is gone at the
+    /// end. It carries the name where one is given, above and beside it. Its colour is the
+    /// text's: colour says encrypted or readable, never this.
+    /// </summary>
     private static void StartLookupViewDot(Canvas dotLayer, List<Vector2> points, List<TimeSpan> pieceTimes, double dotSize, double textScale, TimeSpan start, string? name)
     {
         Canvas dot = new() { Width = dotSize, Height = dotSize, IsHitTestVisible = false };

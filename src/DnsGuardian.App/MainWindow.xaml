@@ -420,7 +420,7 @@
                         </Button>
                     </StackPanel>
                     <TextBlock x:Name="LookupViewCaptionText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3" Padding="16">
+                    <Border Style="{StaticResource DnsGuardianCardStyle}" Padding="16">
                         <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False" Padding="0,0,0,12">
                             <Grid x:Name="LookupViewDrawingHost" Margin="0,0,16,0" AutomationProperties.AccessibilityView="Raw" />
                         </ScrollViewer>
