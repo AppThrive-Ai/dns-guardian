@@ -451,7 +451,8 @@ public sealed class LookupPathTests
         Assert.Equal(
             ["WireGuard Tunnel \"Quad9\"", "Ethernet 2", "WireGuard Tunnel \"Office\""],
             strip.Lines.Select(line => line.StartLabel));
-        Assert.Equal([1, 2, null], strip.Lines.Select(line => line.OrderNumber));
+        // A third connection with its own DNS servers is numbered by its metric (50) too.
+        Assert.Equal([1, 2, 3], strip.Lines.Select(line => line.OrderNumber));
     }
 
     [Fact]

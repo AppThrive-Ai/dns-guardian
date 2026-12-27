@@ -298,6 +298,22 @@ public sealed record HomeEvidenceRow(
     public bool IsVpnAskedFirst => LookupsTag is PreferredTag or AskedForEveryNameTag;
 
     /// <summary>
+    /// The interface metric Windows holds for this connection, for the address family
+    /// whose DNS servers it has (the lower of the two where it has both). Windows
+    /// prefers the lowest. Null when the connection has no DNS server or Windows did
+    /// not report one.
+    /// </summary>
+    public uint? InterfaceMetric { get; init; }
+
+    /// <summary>
+    /// The number Home calls this connection by, 1, 2, 3, by its interface metric, or
+    /// null: for a connection that shares its metric with another, one behind such a
+    /// tie, one a name-resolution rule for every name overrules, and when there is no
+    /// other connection to compare with. Home shows this place and never the metric.
+    /// </summary>
+    public int? PreferencePlace { get; init; }
+
+    /// <summary>
     /// The names that name-resolution rules send to DNS servers reached through this
     /// connection, ordinary names first. Shown in the window only: never written to
     /// the history and never put in a notification.
@@ -881,6 +897,7 @@ public static class HomeDescriber
             .ThenBy(entry => entry.index)
             .Select(entry => entry.row)
             .ToList();
+        evidenceRows = NumberByInterfaceMetric(evidenceRows, observation.RuleForEveryNameNotThroughAVpn is not null);
 
         HomeSummary summary = evaluation.State switch
         {
@@ -1615,6 +1632,130 @@ public static class HomeDescriber
             : "Preferred: Windows uses this connection's answer if it has one, by its interface metric.";
     }
 
+    /// <summary>
+    /// Numbers the connections that have DNS servers 1, 2, 3 by interface metric, the
+    /// lowest first, and gives each one's Details card a Preference row. Windows was
+    /// measured to use the answer of the connection with the lower metric (owner,
+    /// 2026-12-27), so the number says whose answer counts and Home shows no metric.
+    /// </summary>
+    /// <remarks>
+    /// Numbering stops at the first metric that two connections share: Windows still
+    /// chose one of them, but the measurement did not find its rule, so neither is
+    /// numbered and nothing behind them is. No connection is numbered when any metric
+    /// is unknown, or when only one connection has DNS servers. A name-resolution rule
+    /// for every name overrules the metrics: a rule that points elsewhere numbers
+    /// nothing, and a VPN such a rule points to is 1 with the rows beside it unnumbered,
+    /// as Windows was measured to send such names to the rule's servers alone.
+    /// </remarks>
+    private static List<HomeEvidenceRow> NumberByInterfaceMetric(List<HomeEvidenceRow> rows, bool isThereARuleForEveryNameNotThroughAVpn)
+    {
+        // A VPN asked only for some names carries no ordinary lookups: no place.
+        List<HomeEvidenceRow> candidates = rows
+            .Where(row => row.HasItsOwnDnsServers
+                && row.LookupsTag != HomeEvidenceRow.AskedForSomeNamesTag
+                && (row.Ipv4DnsServers.Count > 0 || row.Ipv6DnsServers.Count > 0))
+            .ToList();
+        bool isEveryMetricKnown = candidates.All(row => row.InterfaceMetric is not null);
+
+        Dictionary<HomeEvidenceRow, int> places = new(ReferenceEqualityComparer.Instance);
+        HomeEvidenceRow? vpnByRule = rows.FirstOrDefault(row => row.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag);
+        if (vpnByRule is not null)
+        {
+            places[vpnByRule] = 1;
+        }
+        else if (!isThereARuleForEveryNameNotThroughAVpn && isEveryMetricKnown && candidates.Count > 1)
+        {
+            int place = 1;
+            foreach (IGrouping<uint, HomeEvidenceRow> sameMetric in candidates.GroupBy(row => row.InterfaceMetric!.Value).OrderBy(group => group.Key))
+            {
+                if (sameMetric.Count() > 1)
+                {
+                    break;
+                }
+
+                places[sameMetric.Single()] = place++;
+            }
+        }
+
+        return rows.Select(row =>
+        {
+            if (!candidates.Any(candidate => ReferenceEquals(candidate, row)) && !ReferenceEquals(row, vpnByRule))
+            {
+                return row;
+            }
+
+            HomeEvidenceRow numbered = row with { PreferencePlace = places.TryGetValue(row, out int rowPlace) ? rowPlace : null };
+            string? preference = DescribePreference(numbered, row, candidates, places, isThereARuleForEveryNameNotThroughAVpn || vpnByRule is not null);
+            if (preference is null)
+            {
+                return numbered;
+            }
+
+            List<HomeConnectionFact> facts = [.. numbered.Facts];
+            int afterInternet = facts.FindIndex(fact => fact.Label == "Internet") + 1;
+            facts.Insert(afterInternet, new HomeConnectionFact(PreferenceLabel, preference));
+            return numbered with
+            {
+                Facts = facts,
+                SpokenSentence = $"{numbered.SpokenSentence.TrimEnd()} {PreferenceLabel}: {preference}",
+            };
+        }).ToList();
+    }
+
+    /// <summary>The label of the row on Details that says where Windows ranks a connection.</summary>
+    public const string PreferenceLabel = "Preference";
+
+    private static string? DescribePreference(
+        HomeEvidenceRow row,
+        HomeEvidenceRow keyInPlaces,
+        List<HomeEvidenceRow> candidates,
+        Dictionary<HomeEvidenceRow, int> places,
+        bool isARuleForEveryNameInEffect)
+    {
+        if (row.InterfaceMetric is not uint metric)
+        {
+            return null;
+        }
+
+        if (row.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag)
+        {
+            return $"{DescribePlace(1)}. A rule for every name sends lookups here. Interface metric {metric}.";
+        }
+
+        if (isARuleForEveryNameInEffect)
+        {
+            return $"Not numbered. Interface metric {metric}. A rule for every name decides, not the metric.";
+        }
+
+        if (candidates.Count < 2)
+        {
+            return $"Interface metric {metric}. No other connection has DNS servers.";
+        }
+
+        if (row.PreferencePlace is int place)
+        {
+            HomeEvidenceRow? before = candidates.FirstOrDefault(other => places.TryGetValue(other, out int otherPlace) && otherPlace == place - 1);
+            return before is null
+                ? $"{DescribePlace(place)}. Interface metric {metric}, the lowest. Windows prefers the lowest."
+                : $"{DescribePlace(place)}. Interface metric {metric}, after {before.ConnectionName}'s {before.InterfaceMetric}. Windows prefers the lowest.";
+        }
+
+        List<string> sharing = candidates
+            .Where(other => !ReferenceEquals(other, keyInPlaces) && other.InterfaceMetric == metric)
+            .Select(other => other.ConnectionName + "'s")
+            .ToList();
+        return sharing.Count > 0
+            ? $"Not numbered. Interface metric {metric}, the same as {JoinWithAnd(sharing)}. DNS Guardian cannot say which Windows prefers."
+            : $"Not numbered. Interface metric {metric}. A connection above it shares a metric, so the order from there is not known.";
+    }
+
+    private static string DescribePlace(int place)
+    {
+        int lastTwoDigits = place % 100;
+        string suffix = lastTwoDigits is >= 11 and <= 13 ? "th" : (place % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+        return $"{place}{suffix}";
+    }
+
     private static uint? FindMetric(ObservedNetworkAdapter adapter)
     {
         bool hasIpv4Servers = adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress);
@@ -1698,6 +1839,7 @@ public static class HomeDescriber
         return rowWithAccess with
         {
             Facts = facts,
+            InterfaceMetric = FindMetric(adapter),
             DiscoveryOnForUnencryptedServers = hasUnencryptedServer && adapter.Configuration.DesignatedResolverDiscovery is { IsOn: true } discovery ? discovery : null,
             IsComputerWideDiscoveryOn = adapter.Configuration.IsComputerWideDesignatedResolverDiscoveryOn,
             FirstStop = isVpnOrVirtualNetwork ? HomeFirstStopKind.None : DescribeFirstStop(adapter),

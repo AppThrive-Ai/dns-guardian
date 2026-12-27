@@ -2931,6 +2931,35 @@ section holds.
       name resolution", about Windows' own VPN profiles, says the preferred interface is
       asked first and every interface after a timeout; "may ask 2" holds either way.
 
+109. **Every connection numbered by interface metric; the metric on Details only
+    (owner, 2026-12-27; decision 183).** The owner asked why the adapter's metric was
+    not used to order the rows, and chose "Number every connection by metric on Home;
+    show the metric on Details only" over also showing each metric on Home. Windows was
+    measured to use the answer of the connection with the lower metric.
+    - **Home.** Each connection with DNS servers is numbered 1, 2, 3 by its lowest
+      interface metric, the lowest first, and the rows stand in that order; the number is
+      the only sign of the metric, and no figure is drawn. The sentence under the rows
+      grows: "Windows uses 1's answer if it has one, and may ask 2 and 3 at the same
+      time." Connections with equal metrics get no number, and numbering stops at the
+      first tie; where only 1 is numbered the sentence ends "…may ask the others at the
+      same time." No number is given when a metric is unknown or one connection alone
+      has DNS servers. A VPN asked only for some names has no row and no number.
+    - **A rule for every name** keeps 1, and the rows beside it stay unnumbered whatever
+      their metrics, because Windows sent the names such a rule covers to its servers
+      alone.
+    - **For a screen reader** the sentence is read with the connections' names in place
+      of the numbers, and each card's `Preference` row is part of what the card says.
+    - **Details.** Each card of a connection with DNS servers has a row `Preference`
+      after `Internet`: "1st. Interface metric 5, the lowest. Windows prefers the
+      lowest.", "2nd. Interface metric 25, after WireGuard Tunnel's 5. Windows prefers
+      the lowest.", "Not numbered. Interface metric 25, the same as Wi-Fi's. DNS
+      Guardian cannot say which Windows prefers.", "Not numbered. Interface metric 25. A
+      rule for every name decides, not the metric.", or, for one connection alone,
+      "Interface metric 25. No other connection has DNS servers." The preferred VPN's
+      row `Lookups` keeps its words (item 108).
+    - Equal metrics: Windows still chose one connection, but the measurement did not
+      find its rule, so none is named.
+
 ### Wording from the mock-ups
 
 The mock-up sources are not in the repository. These are their texts.
