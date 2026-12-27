@@ -15,8 +15,10 @@ that it elevates only for specific actions, one change at a time. Revised 2026-1
 The notes for certification are in `docs/store/submission.json`; `.github/workflows/store.yml`
 puts them in the update kit as `listing/notes-for-certification.txt`, to be pasted into Partner
 Center (`docs/releasing.md`, "Microsoft Store update"). Change them there. The full-trust answer
-is a Submission options field that is not part of the kit: it stays as entered in Partner Center
-and is copied to each new update.
+is a Submission options field that is not part of the kit. Partner Center does not always carry
+it into a new update: after a new package was uploaded on 2026-12-23 the field was once empty.
+On every update, check it after the package upload and enter the section below when it is
+empty or different.
 
 ## Why the package needs full trust
 
