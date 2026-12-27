@@ -93,7 +93,7 @@ public sealed class LookupViewTests
         LookupViewPass pass = Assert.Single(view.Passes);
         Assert.Equal("example.com", pass.Name);
         Assert.Empty(pass.BranchIndexes);
-        Assert.Contains("Windows looks in the hosts file first: example.com is one of its 1 name, so Windows answers it from the file.", view.Steps.Select(step => step.Text));
+        Assert.Contains("Windows looks in the hosts file first: example.com is the one name it lists, so Windows answers it from the file.", view.Steps.Select(step => step.Text));
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class LookupViewTests
         LookupView view = Build([EthernetOnRouter], HostsFileReading.Parse("10.0.0.5 nas.home\n"), LookupViewMoment.Now);
 
         Assert.Equal("1 name answered from the hosts file.", view.Lead[2].HoverText);
-        Assert.Contains("Windows looks in the hosts file first: example.com is not among its 1 name.", view.Steps.Select(step => step.Text));
+        Assert.Contains("Windows looks in the hosts file first: example.com is not the one name it lists.", view.Steps.Select(step => step.Text));
     }
 
     private static NetworkAdapterDnsConfiguration CreateEthernetWithQuad9(bool allowsFallback)

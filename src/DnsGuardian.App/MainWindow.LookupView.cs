@@ -39,7 +39,7 @@ public sealed partial class MainWindow
     /// <summary>How long the example takes along one leg, and how long each leg takes to be drawn in.</summary>
     private static readonly TimeSpan LookupViewTimePerLeg = TimeSpan.FromMilliseconds(320);
 
-    /// <summary>The pause between the example's lookups, where a rule makes it play twice.</summary>
+    /// <summary>The pause between one pass of the example and the next.</summary>
     private static readonly TimeSpan LookupViewPauseBetweenLookups = TimeSpan.FromMilliseconds(500);
 
     /// <summary>The example's step sentences before it reaches them, dimmed so that the lit one stands out.</summary>
@@ -180,7 +180,11 @@ public sealed partial class MainWindow
         // element always raises one SizeChanged when it is, which the host would not for
         // a drawing of the size the last one had: that is why Send an example plays again.
         bool isToPlay = playTheExample && WindowsUiSettings.AnimationsEnabled;
-        if (isToPlay)
+        if (!isToPlay)
+        {
+            lookupViewExampleEndsAt = DateTimeOffset.MinValue;
+        }
+        else
         {
             // Until the drawing is laid out and the example's real length is known, a draw
             // that comes in between (Home changing) still counts as one in flight.
@@ -248,6 +252,10 @@ public sealed partial class MainWindow
         double orderMarkWidth = 28 * textScale;
 
         StackPanel layout = new() { Spacing = 14 };
+
+        // The fork leaves Name rules below its label with a gap, as a glyph keeps one from
+        // its label, and its bus runs clear of the labels and of "On the network".
+        double forkGap = 6 * textScale;
         AutomationProperties.SetAccessibilityView(layout, AccessibilityView.Raw);
         layout.Children.Add(CreateLookupViewSectionLabel("On this PC"));
 
@@ -274,6 +282,7 @@ public sealed partial class MainWindow
             leadStops.Add(stop);
         }
 
+        leadRow.Margin = new Thickness(0, 0, 0, 2 * forkGap);
         layout.Children.Add(leadRow);
         bool hasOrderMarks = view.Branches.Any(branch => branch.Line.OrderNumber is not null);
         double gutterWidth = 24 * textScale;
@@ -573,13 +582,13 @@ public sealed partial class MainWindow
         FrameworkElement nameRules = drawing.LeadStops[^1];
         Vector2 nameRulesCenter = FindCenterOfStopSign(nameRules, layer, textScale);
         float leadBottom = (float)(nameRules.TransformToVisual(layer).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y + nameRules.ActualHeight);
-        float busY = leadBottom + (float)(7 * textScale);
+        float busY = leadBottom + (float)(12 * textScale);
         FrameworkElement firstGutter = drawing.BranchGutters[0];
         float gutterX = (float)(firstGutter.TransformToVisual(layer).TransformPoint(new global::Windows.Foundation.Point(0, 0)).X + (firstGutter.ActualWidth / 2));
         List<Vector2> rowCenters = [.. drawing.BranchStops.Select(stops => FindCenterOfStopSign(stops[0], layer, textScale))];
         float glyphReach = (float)(PathIconSize * textScale / 2);
 
-        AddForkLine(drawing, drawing.TrunkLines, new Vector2(nameRulesCenter.X, leadBottom), new Vector2(nameRulesCenter.X, busY));
+        AddForkLine(drawing, drawing.TrunkLines, new Vector2(nameRulesCenter.X, leadBottom + (float)(6 * textScale)), new Vector2(nameRulesCenter.X, busY));
         AddForkLine(drawing, drawing.TrunkLines, new Vector2(nameRulesCenter.X, busY), new Vector2(gutterX, busY));
         AddForkLine(drawing, drawing.TrunkLines, new Vector2(gutterX, busY), new Vector2(gutterX, rowCenters[^1].Y));
         for (int branch = 0; branch < rowCenters.Count; branch++)

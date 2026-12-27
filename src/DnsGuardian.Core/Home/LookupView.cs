@@ -200,9 +200,7 @@ public static class LookupViewDescriber
         if (hostsFileShown is not null)
         {
             steps.Add(new LookupViewStep(
-                doesTheHostsFileAnswerTheExample
-                    ? $"Windows looks in the hosts file first: {ExampleName} is one of its {HostsNamesPhrase(hostsFileShown.NameCount)}, so Windows answers it from the file."
-                    : $"Windows looks in the hosts file first: {ExampleName} is not among its {HostsNamesPhrase(hostsFileShown.NameCount)}.",
+                DescribeTheHostsFileLookingUp(hostsFileShown.NameCount, doesTheHostsFileAnswerTheExample),
                 -1,
                 ExamplePass,
                 hostsStopIndex));
@@ -266,6 +264,21 @@ public static class LookupViewDescriber
         }
 
         return new LookupView(ExampleCaption, moment, lead, branches, passes, steps, notes, leftOut, offersTheChange);
+    }
+
+    private static string DescribeTheHostsFileLookingUp(int count, bool isTheExampleListed)
+    {
+        string opening = $"Windows looks in the hosts file first: {ExampleName}";
+        if (count == 1)
+        {
+            return isTheExampleListed
+                ? $"{opening} is the one name it lists, so Windows answers it from the file."
+                : $"{opening} is not the one name it lists.";
+        }
+
+        return isTheExampleListed
+            ? $"{opening} is one of its {count} names, so Windows answers it from the file."
+            : $"{opening} is not among its {count} names.";
     }
 
     private static string HostsNamesPhrase(int count)
