@@ -174,7 +174,8 @@ x64, built by `build/New-StorePackage.ps1 -BuildNumber 5004` from the same code 
 v0.9.1, SHA-256 `3F352B02257C1CBF73C2EBD194D37A66006949FF19CBD4CB094E78DBB3BBBD71`). Free in
 all markets; category Security, subcategory Personal security. Publishing is held until the
 owner selects Publish now in Partner Center after certification passes. It was certified and
-published, and is live in the Store, on 2026-12-22 (from 19:14 UTC).
+published on 2026-12-22 (from 19:14 UTC), and was live in the Store until Submission 2
+replaced it.
 
 ### Submission 2
 
@@ -191,8 +192,9 @@ built by the workflow "Prepare the Microsoft Store update" from tag v0.9.2, SHA-
 `7B1327137542DA9AE368C100B643A20FE20EA6ABAD14637965078F4687655E5A`), the reworded
 description, features and release notes, the short description of `docs/store/listing.md`,
 and the ten retaken screenshots with their captions. After the package upload, the
-full-trust answer was entered again from `docs/store/certification-notes.md`. Publishing is
-held until the owner selects Publish now. Sent for certification on 2026-12-23 (UTC).
+full-trust answer was entered again from `docs/store/certification-notes.md`. Publishing was
+held for Publish now. Sent for certification and certified on 2026-12-23 (UTC); published,
+and live in the Store as 1.0.5005.0, on 2026-12-24 (from 02:50 UTC).
 
 ### Listing text
 
