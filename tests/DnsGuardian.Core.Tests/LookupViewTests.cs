@@ -93,7 +93,7 @@ public sealed class LookupViewTests
         LookupViewPass pass = Assert.Single(view.Passes);
         Assert.Equal("example.com", pass.Name);
         Assert.Empty(pass.BranchIndexes);
-        Assert.Contains("Windows looks in the hosts file first: example.com is one of its 1 names, so Windows answers it from the file.", view.Steps.Select(step => step.Text));
+        Assert.Contains("Windows looks in the hosts file first: example.com is one of its 1 name, so Windows answers it from the file.", view.Steps.Select(step => step.Text));
     }
 
     [Fact]
@@ -114,14 +114,14 @@ public sealed class LookupViewTests
         Assert.Equal(["WireGuard Tunnel", "Ethernet 2"], view.Branches.Select(branch => branch.Line.StartLabel));
         Assert.Contains("Inside WireGuard Tunnel, which DNS Guardian cannot see into.", view.Steps.Select(step => step.Text));
         Assert.Contains("Windows may send the name to the DNS servers of WireGuard Tunnel and Ethernet 2 at the same moment, and uses the preferred connection's answer if it has one.", view.Steps.Select(step => step.Text));
-        string everything = view.SpokenDescription;
+        string everything = string.Join(" ", view.Steps.Select(step => step.Text).Concat(view.Notes));
         Assert.DoesNotContain("answer used", everything, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("firewall stop", everything, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("leak", everything, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void ARuleForSomeNames_IsItsOwnWay_AndTheExamplePlaysTwice_TheRuleNameFirst()
+    public void ARuleForSomeNames_IsItsOwnWay_AndGetsAPassOfItsOwn_WithItsOwnName()
     {
         LookupView view = Build(
             [CreateEthernetWithQuad9(allowsFallback: false), Tailscale],
@@ -132,9 +132,9 @@ public sealed class LookupViewTests
         Assert.Equal(2, view.Branches.Count);
         Assert.True(view.Branches[1].IsForSomeNames);
         Assert.Equal([PathStretchMark.InsideVpn], view.Branches[1].Line.Stretches);
-        Assert.Equal(["ts.net", "example.com"], view.Passes.Select(pass => pass.Name));
-        Assert.Equal([1], view.Passes[0].BranchIndexes);
-        Assert.Equal([0], view.Passes[1].BranchIndexes);
+        Assert.Equal(["example.com", "ts.net"], view.Passes.Select(pass => pass.Name));
+        Assert.Equal([0], view.Passes[0].BranchIndexes);
+        Assert.Equal([1], view.Passes[1].BranchIndexes);
         Assert.Contains("A name rule lists ts.net, so Windows sends names under it to the rule's DNS server.", view.Steps.Select(step => step.Text));
         Assert.Contains("Windows checks its name rules: none lists example.com.", view.Steps.Select(step => step.Text));
     }
@@ -189,12 +189,106 @@ public sealed class LookupViewTests
     }
 
     [Fact]
-    public void TheSpokenDescription_SaysTheTitleCaptionStepsAndWhatIsLeftOut_InThatOrder()
+    public void ARuleForSomeNames_LightsItsSentencesWhenItsOwnPassReachesThem_NotTheExamplesPass()
     {
-        LookupView view = Build([EthernetOnRouter], hostsFile: null, LookupViewMoment.Now);
+        LookupView view = Build(
+            [CreateEthernetWithQuad9(allowsFallback: false), Tailscale],
+            hostsFile: null,
+            LookupViewMoment.Now,
+            rules: [new NameResolutionRule([".ts.net"], [IPAddress.Parse("100.100.100.100")], Tailscale.AdapterId)]);
 
-        Assert.StartsWith("How a lookup travels. example.com is an example, not a name you looked up. An app asks Windows for example.com.", view.SpokenDescription, StringComparison.Ordinal);
-        Assert.EndsWith("browsers that use their own DNS.", view.SpokenDescription, StringComparison.Ordinal);
+        LookupViewStep nameRulesForTheExample = view.Steps.Single(step => step.Text == "Windows checks its name rules: none lists example.com.");
+        Assert.Equal((-1, 0, 2), (nameRulesForTheExample.BranchIndex, nameRulesForTheExample.PassIndex, nameRulesForTheExample.StopIndex));
+        LookupViewStep ruleLists = view.Steps.Single(step => step.Text.StartsWith("A name rule lists ts.net", StringComparison.Ordinal));
+        Assert.Equal((-1, 1, 2), (ruleLists.BranchIndex, ruleLists.PassIndex, ruleLists.StopIndex));
+        LookupViewStep insideVpn = view.Steps.Single(step => step.Text.StartsWith("Inside " + view.Branches[1].Line.StartLabel, StringComparison.Ordinal));
+        Assert.Equal((1, 1), (insideVpn.BranchIndex, insideVpn.PassIndex));
+    }
+
+    [Fact]
+    public void TwoVpnsWithRulesForSomeNames_EachGetAPassWithOnlyItsOwnName()
+    {
+        NetworkAdapterDnsConfiguration corporate = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Corp") with { Ipv4InterfaceMetric = 6 };
+
+        LookupView view = Build(
+            [CreateEthernetWithQuad9(allowsFallback: false), Tailscale, corporate],
+            hostsFile: null,
+            LookupViewMoment.Now,
+            rules:
+            [
+                new NameResolutionRule([".ts.net"], [IPAddress.Parse("100.100.100.100")], Tailscale.AdapterId),
+                new NameResolutionRule([".corp.example"], [IPAddress.Parse("10.9.0.2")], corporate.AdapterId),
+            ]);
+
+        Assert.Equal(["example.com", "ts.net", "corp.example"], view.Passes.Select(pass => pass.Name));
+        Assert.All(view.Passes.Skip(1), pass => Assert.Single(pass.BranchIndexes));
+        Assert.NotEqual(view.Passes[1].BranchIndexes[0], view.Passes[2].BranchIndexes[0]);
+    }
+
+    [Fact]
+    public void ARuleForEveryName_IsTheOnlyWayTheExampleTravels_AsHomeSaysItIsAskedInstead()
+    {
+        NetworkAdapterDnsConfiguration ethernet = CreateEthernetWithQuad9(allowsFallback: false);
+
+        LookupView view = Build([ethernet], hostsFile: null, LookupViewMoment.Now, rules: [new NameResolutionRule(["."], [IPAddress.Parse("203.0.113.53")], ethernet.AdapterId)]);
+
+        LookupViewPass example = view.Passes[0];
+        LookupViewBranch way = Assert.Single(example.BranchIndexes.Select(index => view.Branches[index]));
+        Assert.Equal([PathStretchMark.ByRule], way.Line.Stretches);
+        IReadOnlyList<string> sentences = view.Steps.Select(step => step.Text).ToList();
+        Assert.Contains("Windows checks its name rules: one sends every name, example.com included, to 203.0.113.53.", sentences);
+        Assert.Contains("Windows asks it instead of your connections' own DNS servers.", sentences);
+        Assert.DoesNotContain(sentences, sentence => sentence.Contains("none sends", StringComparison.Ordinal) || sentence.Contains("at the same moment", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BehindAVpnThatARuleForEveryNameSendsTo_TheExampleTravelsOnlyThroughTheVpn_NotYourConnectionToo()
+    {
+        NetworkAdapterDnsConfiguration ethernet = CreateEthernetWithQuad9(allowsFallback: false);
+        NetworkAdapterDnsConfiguration workVpn = TestAdapters.Create(isOperational: true, TestAdapters.SoftwareEthernet, displayName: "Work VPN", ipv4DnsServers: [IPAddress.Parse("10.8.0.1")]) with { Ipv4InterfaceMetric = 5, AdapterDescription = "Work VPN" };
+
+        LookupView view = Build([ethernet, workVpn], hostsFile: null, LookupViewMoment.Now, rules: [new NameResolutionRule(["."], [IPAddress.Parse("10.8.0.1")], workVpn.AdapterId)]);
+
+        int onlyWay = Assert.Single(view.Passes[0].BranchIndexes);
+        Assert.Equal("Work VPN", view.Branches[onlyWay].Line.StartLabel);
+        Assert.Contains("Windows checks its name rules: one sends every name, example.com included, to Work VPN.", view.Steps.Select(step => step.Text));
+        Assert.DoesNotContain(view.Steps, step => step.Text.Contains("This PC has none", StringComparison.Ordinal) || step.Text.Contains("at the same moment", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AfterSecureMyDns_ATetheredPhoneIsLeftAsItIs_BecauseTheChangeOnlyReachesWifiAndEthernet()
+    {
+        NetworkAdapterDnsConfiguration phone = TestAdapters.Create(
+            isOperational: true,
+            new NetworkAdapterHardwareFacts(AdapterInterfaceKind.MobileBroadband, IsHardwareInterface: true, HasPhysicalConnector: true, UsesBluetoothMedium: false),
+            displayName: "Phone",
+            ipv4DnsServers: [IPAddress.Parse("192.168.44.1")]) with { Ipv4InterfaceMetric = 25, Ipv4DefaultGateways = [IPAddress.Parse("192.168.44.1")] };
+
+        LookupView after = Build([EthernetOnRouter, phone], hostsFile: null, LookupViewMoment.After);
+
+        LookupViewBranch ethernetAfter = after.Branches.Single(branch => branch.Line.StartLabel == "Ethernet 2");
+        LookupViewBranch phoneAfter = after.Branches.Single(branch => branch.Line.StartLabel != "Ethernet 2");
+        Assert.Equal([PathStretchMark.Encrypted, PathStretchMark.Encrypted], ethernetAfter.Line.Stretches);
+        Assert.Equal([PathStretchMark.Readable, PathStretchMark.NotKnown], phoneAfter.Line.Stretches);
+    }
+
+    [Fact]
+    public void WithWindowsDefaultHostsFile_TheHostsFileIsNotAStop_AndNoSentenceCountsItsNames()
+    {
+        LookupView view = Build([EthernetOnRouter], HostsFileReading.Parse(DefaultWindowsHostsFile), LookupViewMoment.Now);
+
+        Assert.DoesNotContain(view.Lead, stop => stop.Kind == LookupViewLeadKind.HostsFile);
+        Assert.DoesNotContain(view.Steps, step => step.Text.Contains("hosts file", StringComparison.OrdinalIgnoreCase));
+        Assert.StartsWith("Not drawn: Windows' cache", view.WhatIsLeftOut, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AHostsFileWithOneName_SaysOneName_NotOneNames()
+    {
+        LookupView view = Build([EthernetOnRouter], HostsFileReading.Parse("10.0.0.5 nas.home\n"), LookupViewMoment.Now);
+
+        Assert.Equal("1 name answered from the hosts file.", view.Lead[2].HoverText);
+        Assert.Contains("Windows looks in the hosts file first: example.com is not among its 1 name.", view.Steps.Select(step => step.Text));
     }
 
     private static NetworkAdapterDnsConfiguration CreateEthernetWithQuad9(bool allowsFallback)

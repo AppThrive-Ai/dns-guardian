@@ -44,14 +44,16 @@ public sealed record LookupViewBranch(LookupPathLine Line, IReadOnlyList<string>
     public bool IsForSomeNames => ForNames.Count > 0;
 }
 
-/// <summary>One sentence of the step list, lit when the example reaches the part of the drawing it speaks of.</summary>
+/// <summary>One sentence of the step list, lit when the example reaches the stop it speaks of.</summary>
 /// <param name="Text">The sentence.</param>
-/// <param name="BranchIndex">The branch it speaks of, or -1 for the part before any branch.</param>
-public sealed record LookupViewStep(string Text, int BranchIndex);
+/// <param name="BranchIndex">The branch whose stop it speaks of, or -1 for a stop on this PC before any branch.</param>
+/// <param name="PassIndex">The pass whose dot lights it.</param>
+/// <param name="StopIndex">The stop it speaks of: in <see cref="LookupView.Lead"/> where the branch is -1, otherwise in the branch's stops, the connection being 0 and the DNS service the last.</param>
+public sealed record LookupViewStep(string Text, int BranchIndex, int PassIndex, int StopIndex);
 
 /// <summary>One lookup the example plays: its name and the branches it travels.</summary>
 /// <param name="Name">The name, as it is labelled.</param>
-/// <param name="BranchIndexes">The branches it travels to, all at once. Empty where the hosts file answers it.</param>
+/// <param name="BranchIndexes">The branches it travels to, all at once. Empty where the hosts file answers it, which ends the lookup at that stop.</param>
 public sealed record LookupViewPass(string Name, IReadOnlyList<int> BranchIndexes);
 
 /// <summary>
@@ -60,7 +62,6 @@ public sealed record LookupViewPass(string Name, IReadOnlyList<int> BranchIndexe
 /// to someone who cannot see it.
 /// </summary>
 public sealed record LookupView(
-    string Title,
     string Caption,
     LookupViewMoment Moment,
     IReadOnlyList<LookupViewLead> Lead,
@@ -73,15 +74,6 @@ public sealed record LookupView(
 {
     /// <summary>True when there is no route to draw, as without Internet access and without a connection with DNS servers.</summary>
     public bool IsEmpty => Branches.Count == 0;
-
-    /// <summary>Everything the view says, in order, for a screen reader, which reads the drawing as one element.</summary>
-    public string SpokenDescription => string.Join(
-        " ",
-        new[] { Title + ".", Caption }
-            .Concat(Steps.Select(step => step.Text))
-            .Concat(Notes)
-            .Append(WhatIsLeftOut)
-            .Where(part => part.Length > 0));
 }
 
 /// <summary>
@@ -101,9 +93,6 @@ public static class LookupViewDescriber
 {
     /// <summary>The name the example looks up.</summary>
     public const string ExampleName = "example.com";
-
-    /// <summary>The page's title.</summary>
-    public const string PageTitle = "How a lookup travels";
 
     /// <summary>The caption under the drawing: the lookup it plays is not one the person made.</summary>
     public const string ExampleCaption = "example.com is an example, not a name you looked up.";
@@ -144,16 +133,16 @@ public static class LookupViewDescriber
         bool hasRoute = strip.Lines.Count > 0;
         if (!hasRoute)
         {
-            return new LookupView(PageTitle, ExampleCaption, moment, [], [], [], [], ["Nothing to draw: no connection with DNS servers was found, or Windows reports no Internet access."], leftOut, CanOfferSecureMyDns: false);
+            return new LookupView(ExampleCaption, moment, [], [], [], [], ["Nothing to draw: no connection with DNS servers was found, or Windows reports no Internet access."], leftOut, CanOfferSecureMyDns: false);
         }
 
         List<LookupViewBranch> branches = [];
-        bool isAnOwnConnectionShown = false;
+        bool isAnOwnConnectionChanged = false;
         foreach (LookupPathLine line in strip.Lines)
         {
             LookupPathLine shown = moment == LookupViewMoment.After ? AsSecureMyDnsWouldHaveIt(line, homeSummary.OffersUseQuad9) : line;
             branches.Add(new LookupViewBranch(shown, []));
-            isAnOwnConnectionShown |= IsOwnConnection(line);
+            isAnOwnConnectionChanged |= IsChangedBySecureMyDns(line);
         }
 
         // A VPN or virtual network that rules send only some names to has no row on
@@ -170,67 +159,84 @@ public static class LookupViewDescriber
             branches.Add(new LookupViewBranch(ruleLine, vpnRow.NamesAskedFor));
         }
 
-        List<int> ordinary = [.. Enumerable.Range(0, branches.Count).Where(index => !branches[index].IsForSomeNames)];
+        // With a rule for every name (a rule of its own, or a VPN that one sends every
+        // name to), Windows asks that rule's server instead of the connections' own, as
+        // Home says and the measurement found: 130 of 130 such lookups went to it alone.
+        // Home's strip puts that way first.
+        int? ruleForEveryNameIndex = FindTheWayEveryNameTakes(homeSummary, branches);
         List<int> byRule = [.. Enumerable.Range(0, branches.Count).Where(index => branches[index].IsForSomeNames)];
+        List<int> ordinary = ruleForEveryNameIndex is int onlyWay
+            ? [onlyWay]
+            : [.. Enumerable.Range(0, branches.Count).Where(index => !branches[index].IsForSomeNames)];
 
         // A rule that sends names to a VPN's own DNS has that VPN's row, not a rule card.
-        bool hasRules = byRule.Count > 0 || homeSummary.OtherNameResolutionRules.Count > 0 || homeSummary.RuleForEveryNameCard is not null;
+        bool hasRules = byRule.Count > 0 || ruleForEveryNameIndex is not null || homeSummary.OtherNameResolutionRules.Count > 0 || homeSummary.RuleForEveryNameCard is not null;
+
+        // The hosts file is a stop only where it lists a name: Windows' own file lists none.
+        HostsFileReading? hostsFileShown = hostsFile is { NameCount: > 0 } ? hostsFile : null;
         List<LookupViewLead> lead =
         [
             new(LookupViewLeadKind.App, "An app", null),
             new(LookupViewLeadKind.Windows, "Windows", null),
         ];
-        if (hostsFile is not null)
+        int hostsStopIndex = -1;
+        if (hostsFileShown is not null)
         {
-            lead.Add(new LookupViewLead(LookupViewLeadKind.HostsFile, "Hosts file", HostsNamesText(hostsFile.NameCount)));
+            hostsStopIndex = lead.Count;
+            lead.Add(new LookupViewLead(LookupViewLeadKind.HostsFile, "Hosts file", HostsNamesText(hostsFileShown.NameCount)));
         }
 
+        int nameRulesStopIndex = lead.Count;
         lead.Add(new LookupViewLead(LookupViewLeadKind.NameRules, "Name rules", !hasRules ? "No name-resolution rules." : "This PC has name-resolution rules."));
 
-        bool doesTheHostsFileAnswerTheExample = hostsFile?.Answers(ExampleName) == true;
+        bool doesTheHostsFileAnswerTheExample = hostsFileShown?.Answers(ExampleName) == true;
 
-        List<LookupViewPass> passes = [];
-        List<LookupViewStep> steps = [new($"An app asks Windows for {ExampleName}.", -1)];
-        if (byRule.Count > 0)
-        {
-            passes.Add(new LookupViewPass(byRule.SelectMany(index => branches[index].ForNames).First(), byRule));
-        }
-
-        if (hostsFile is not null)
+        // The example is the first pass, whichever way it goes; each rule for some names
+        // then has a pass of its own, with its own name, so the dot never carries one
+        // rule's name to another's connection.
+        const int ExamplePass = 0;
+        List<LookupViewPass> passes = [new LookupViewPass(ExampleName, doesTheHostsFileAnswerTheExample ? [] : ordinary)];
+        List<LookupViewStep> steps = [new($"An app asks Windows for {ExampleName}.", -1, ExamplePass, 0)];
+        if (hostsFileShown is not null)
         {
             steps.Add(new LookupViewStep(
                 doesTheHostsFileAnswerTheExample
-                    ? $"Windows looks in the hosts file first: {ExampleName} is one of its {hostsFile.NameCount} names, so Windows answers it from the file."
-                    : $"Windows looks in the hosts file first: {ExampleName} is not among its {hostsFile.NameCount} names.",
-                -1));
+                    ? $"Windows looks in the hosts file first: {ExampleName} is one of its {HostsNamesPhrase(hostsFileShown.NameCount)}, so Windows answers it from the file."
+                    : $"Windows looks in the hosts file first: {ExampleName} is not among its {HostsNamesPhrase(hostsFileShown.NameCount)}.",
+                -1,
+                ExamplePass,
+                hostsStopIndex));
         }
 
-        if (doesTheHostsFileAnswerTheExample)
+        if (!doesTheHostsFileAnswerTheExample)
         {
-            passes.Add(new LookupViewPass(ExampleName, []));
-        }
-        else
-        {
-            steps.Add(new LookupViewStep(
-                !hasRules
+            string nameRulesSentence;
+            if (ruleForEveryNameIndex is int everyNameIndex)
+            {
+                LookupPathLine everyNameLine = branches[everyNameIndex].Line;
+                string where = everyNameLine.Stretches[0] == PathStretchMark.ByRule ? everyNameLine.Stops[0].SpokenLabel ?? everyNameLine.Stops[0].Label : everyNameLine.StartLabel;
+                nameRulesSentence = $"Windows checks its name rules: one sends every name, {ExampleName} included, to {where}.";
+            }
+            else
+            {
+                nameRulesSentence = !hasRules
                     ? "Windows checks its name rules. This PC has none."
                     : byRule.Count > 0
                         ? $"Windows checks its name rules: none lists {ExampleName}."
-                        : $"Windows checks its name rules: none sends {ExampleName} anywhere on its own.",
-                -1));
-            passes.Add(new LookupViewPass(ExampleName, ordinary));
+                        : $"Windows checks its name rules: none sends {ExampleName} anywhere on its own.";
+            }
+
+            steps.Add(new LookupViewStep(nameRulesSentence, -1, ExamplePass, nameRulesStopIndex));
+            steps.AddRange(DescribeTheOrdinaryWays(branches, ordinary, ruleForEveryNameIndex is not null, testedAt, ExamplePass));
         }
 
         foreach (int index in byRule)
         {
             LookupViewBranch branch = branches[index];
-            steps.Add(new LookupViewStep($"A name rule lists {branch.ForNames[0]}, so Windows sends names under it to the rule's DNS server.", index));
-            steps.Add(new LookupViewStep($"Inside {branch.Line.StartLabel}, which DNS Guardian cannot see into.", index));
-        }
-
-        if (!doesTheHostsFileAnswerTheExample)
-        {
-            steps.AddRange(DescribeTheOrdinaryWays(branches, ordinary, testedAt));
+            int passIndex = passes.Count;
+            passes.Add(new LookupViewPass(branch.ForNames[0], [index]));
+            steps.Add(new LookupViewStep($"A name rule lists {branch.ForNames[0]}, so Windows sends names under it to the rule's DNS server.", -1, passIndex, nameRulesStopIndex));
+            steps.Add(new LookupViewStep($"Inside {branch.Line.StartLabel}, which DNS Guardian cannot see into.", index, passIndex, 1));
         }
 
         List<string> notes = [];
@@ -249,7 +255,7 @@ public static class LookupViewDescriber
         if (moment == LookupViewMoment.After)
         {
             notes.Insert(0, AfterWhatItIs);
-            if (!offersTheChange || !isAnOwnConnectionShown)
+            if (!offersTheChange || !isAnOwnConnectionChanged)
             {
                 notes.Insert(1, AfterChangesNothing);
             }
@@ -259,12 +265,34 @@ public static class LookupViewDescriber
             }
         }
 
-        return new LookupView(PageTitle, ExampleCaption, moment, lead, branches, passes, steps, notes, leftOut, offersTheChange);
+        return new LookupView(ExampleCaption, moment, lead, branches, passes, steps, notes, leftOut, offersTheChange);
+    }
+
+    private static string HostsNamesPhrase(int count)
+    {
+        return count == 1 ? "1 name" : $"{count} names";
     }
 
     private static string HostsNamesText(int count)
     {
-        return count == 1 ? "1 name answered from the hosts file." : $"{count} names answered from the hosts file.";
+        return $"{HostsNamesPhrase(count)} answered from the hosts file.";
+    }
+
+    /// <summary>
+    /// The way a rule for every name sends every lookup, or null where there is none:
+    /// the rule's own row, or the VPN such a rule sends every name to, which Home's
+    /// strip puts first.
+    /// </summary>
+    private static int? FindTheWayEveryNameTakes(HomeSummary homeSummary, List<LookupViewBranch> branches)
+    {
+        int ruleRow = branches.FindIndex(branch => branch.Line.Stretches[0] == PathStretchMark.ByRule);
+        if (ruleRow >= 0)
+        {
+            return ruleRow;
+        }
+
+        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(row => row.IsVpnAskedFirst);
+        return vpnAskedFirst?.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag && branches.Count > 0 ? 0 : null;
     }
 
     /// <summary>True for a connection of the person's own: not a VPN, and not a rule for every name.</summary>
@@ -275,13 +303,23 @@ public static class LookupViewDescriber
     }
 
     /// <summary>
+    /// True for what Secure my DNS changes: an active hardware Wi-Fi or Ethernet connection
+    /// (the adapters <c>AdapterPolicy</c> calls candidates). A phone's tethering or another
+    /// connection Home marks "Not managed by DNS Guardian." is left as it is.
+    /// </summary>
+    private static bool IsChangedBySecureMyDns(LookupPathLine line)
+    {
+        return IsOwnConnection(line) && line.StartCategory is AdapterCategory.PhysicalWifi or AdapterCategory.PhysicalEthernet;
+    }
+
+    /// <summary>
     /// A connection's way once Secure my DNS has set Quad9 on it: encrypted from this PC
     /// to the first stop and on to Quad9, which Windows' setting covers the whole way. A
     /// VPN's way and a rule's are left as they are: Secure my DNS does not touch them.
     /// </summary>
     private static LookupPathLine AsSecureMyDnsWouldHaveIt(LookupPathLine line, bool offersTheChange)
     {
-        if (!offersTheChange || !IsOwnConnection(line))
+        if (!offersTheChange || !IsChangedBySecureMyDns(line))
         {
             return line;
         }
@@ -305,14 +343,14 @@ public static class LookupViewDescriber
         };
     }
 
-    private static List<LookupViewStep> DescribeTheOrdinaryWays(List<LookupViewBranch> branches, List<int> ordinary, string testedAt)
+    private static List<LookupViewStep> DescribeTheOrdinaryWays(List<LookupViewBranch> branches, List<int> ordinary, bool isTheWayEveryNameTakes, string testedAt, int passIndex)
     {
         List<LookupViewStep> steps = [];
         List<int> own = [.. ordinary.Where(index => IsOwnConnection(branches[index].Line))];
         if (own.Count == 1 && ordinary.Count == 1)
         {
             string name = branches[own[0]].Line.StartLabel;
-            steps.Add(new LookupViewStep($"{name} is the only connection with DNS servers, so the name goes out through {name}.", own[0]));
+            steps.Add(new LookupViewStep($"{name} is the only connection with DNS servers, so the name goes out through {name}.", own[0], passIndex, 0));
         }
         else if (ordinary.Count > 1)
         {
@@ -324,20 +362,26 @@ public static class LookupViewDescriber
                 ordinary.Count == 2
                     ? $"Windows may send the name to the DNS servers of {names} at the same moment, and uses the preferred connection's answer if it has one."
                     : $"Windows may send the name to the DNS servers of several connections at the same moment: {names}.",
-                -1));
+                ordinary[0],
+                passIndex,
+                0));
         }
 
         foreach (int index in ordinary)
         {
             LookupPathLine line = branches[index].Line;
             string where = ordinary.Count > 1 && IsOwnConnection(line) ? $"Through {line.StartLabel}: " : string.Empty;
-            steps.AddRange(DescribeOneWay(line, index, where, testedAt));
+            steps.AddRange(DescribeOneWay(line, index, passIndex, where, testedAt));
+            if (isTheWayEveryNameTakes)
+            {
+                steps.Add(new LookupViewStep("Windows asks it instead of your connections' own DNS servers.", index, passIndex, line.Stops.Count));
+            }
         }
 
         return steps;
     }
 
-    private static IEnumerable<LookupViewStep> DescribeOneWay(LookupPathLine line, int branchIndex, string where, string testedAt)
+    private static IEnumerable<LookupViewStep> DescribeOneWay(LookupPathLine line, int branchIndex, int passIndex, string where, string testedAt)
     {
         PathStretchMark first = line.Stretches[0];
         PathStop firstStop = line.Stops[0];
@@ -347,13 +391,13 @@ public static class LookupViewDescriber
         switch (first)
         {
             case PathStretchMark.ByRule:
-                yield return new LookupViewStep($"{where}A rule sends every name to {line.Stops[0].SpokenLabel ?? line.Stops[0].Label}, which DNS Guardian cannot see into.", branchIndex);
+                yield return new LookupViewStep($"{where}A rule sends every name to {line.Stops[0].SpokenLabel ?? line.Stops[0].Label}, which DNS Guardian cannot see into.", branchIndex, passIndex, 1);
                 yield break;
             case PathStretchMark.InsideEncryptingVpn:
-                yield return new LookupViewStep($"{where}{LookupPathDescriber.WireGuardEncrypts}", branchIndex);
+                yield return new LookupViewStep($"{where}{LookupPathDescriber.WireGuardEncrypts}", branchIndex, passIndex, 1);
                 yield break;
             case PathStretchMark.InsideVpn:
-                yield return new LookupViewStep($"{where}Inside {line.StartLabel}, which DNS Guardian cannot see into.", branchIndex);
+                yield return new LookupViewStep($"{where}Inside {line.StartLabel}, which DNS Guardian cannot see into.", branchIndex, passIndex, 1);
                 yield break;
             case PathStretchMark.Readable:
                 string whoCanRecord = isFirstStopOnTheNetworkAnswering
@@ -361,18 +405,20 @@ public static class LookupViewDescriber
                     : line.Stops[^1].Kind == PathStopKind.DnsService
                         ? $"anyone on the way to {line.Stops[^1].Label} can record the name"
                         : "anyone on the way can record the name";
-                yield return new LookupViewStep($"{where}Readable as far as {stop}: {whoCanRecord}.", branchIndex);
+                yield return new LookupViewStep($"{where}Readable as far as {stop}: {whoCanRecord}.", branchIndex, passIndex, 1);
                 break;
             case PathStretchMark.Encrypted:
-                yield return new LookupViewStep($"{where}Encrypted from this PC: {stop} passes it on and cannot read it.", branchIndex);
+                yield return new LookupViewStep($"{where}Encrypted from this PC: {stop} passes it on and cannot read it.", branchIndex, passIndex, 1);
                 break;
             case PathStretchMark.EncryptedWithFallback:
                 yield return new LookupViewStep(
                     $"{where}Encrypted from this PC, unless Windows falls back to unencrypted DNS. Windows gives no notice when it does.",
-                    branchIndex);
+                    branchIndex,
+                    passIndex,
+                    1);
                 break;
             default:
-                yield return new LookupViewStep($"{where}How the name leaves this PC could not be confirmed.", branchIndex);
+                yield return new LookupViewStep($"{where}How the name leaves this PC could not be confirmed.", branchIndex, passIndex, 1);
                 break;
         }
 
@@ -386,12 +432,12 @@ public static class LookupViewDescriber
                 PathStretchMark.BeingChecked => LookupPathStrip.AskingQuad9WhereLookupsGoFromThere,
                 _ => $"Beyond {stop}, where it goes is not known.",
             };
-            yield return new LookupViewStep(beyond, branchIndex);
+            yield return new LookupViewStep(beyond, branchIndex, passIndex, 2);
         }
 
         if (end.Kind == PathStopKind.DnsService)
         {
-            yield return new LookupViewStep($"{end.Label} reads the name to answer it, as every DNS service must.", branchIndex);
+            yield return new LookupViewStep($"{end.Label} reads the name to answer it, as every DNS service must.", branchIndex, passIndex, line.Stops.Count);
         }
     }
 }

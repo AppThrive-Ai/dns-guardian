@@ -399,6 +399,21 @@
             <Style x:Key="DnsGuardianPathFilledShapeStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource TextFillColorPrimaryBrush}" />
             </Style>
+            <!--
+                The example lookup on the page "How a lookup travels": a dot and the name
+                it carries. Styles, so that the colors follow the theme and, in a contrast
+                theme, are Windows' own; a brush looked up in code would not.
+            -->
+            <Style x:Key="DnsGuardianLookupDotStyle" TargetType="Ellipse">
+                <Setter Property="Fill" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="DnsGuardianLookupNameLabelStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="Padding" Value="6,1" />
+            </Style>
             <Style x:Key="DnsGuardianPathOnFilledShapeTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
                 <Setter Property="FontWeight" Value="Bold" />

@@ -2965,8 +2965,19 @@ section holds.
     changes`); one line always under the drawing; `Now` and `After`.
     - **Drawn:** an app, Windows, the hosts file only when the person's file lists
       names ("Hosts file", counted on hover with up to 20 names), Windows' name rules,
-      then each connection's route with Home's marks. Nothing is claimed inside or
-      beyond a VPN.
+      then each connection's route with Home's marks, joined to Name rules by a fork the
+      dot travels. Nothing is claimed inside or beyond a VPN.
+    - **A rule for every name** (a rule of its own, or a VPN one sends every name to) is
+      the only way the example travels: "Windows checks its name rules: one sends every
+      name, example.com included, to <where>." and "Windows asks it instead of your
+      connections' own DNS servers." The measurement found 130 of 130 such lookups went
+      to the rule's server alone.
+    - **A rule for some names** gets a pass of its own after the example's, with its
+      name on the dot; each sentence is lit when the dot of its pass reaches the stop it
+      speaks of.
+    - **After** changes only what Secure my DNS changes: active hardware Wi-Fi and
+      Ethernet. A tethered phone or any connection Home marks "Not managed by DNS
+      Guardian." stays as it is.
     - **The hosts file (owner: yes).** The one new thing read from Windows: the names in
       `drivers\etc\hosts`, counted, held in memory while the page is open, never stored,
       logged or put in History. "Windows looks in the hosts file first: example.com is

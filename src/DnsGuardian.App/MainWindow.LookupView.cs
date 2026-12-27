@@ -30,6 +30,9 @@ public sealed partial class MainWindow
     /// <summary>The hosts file as read when the page was opened, or null: never kept after the page is left.</summary>
     private HostsFileReading? lookupViewHostsFile;
 
+    /// <summary>When the example now playing, if any, ends.</summary>
+    private DateTimeOffset lookupViewExampleEndsAt = DateTimeOffset.MinValue;
+
     /// <summary>True while code sets the Now and After choice, so that it is not taken for a press.</summary>
     private bool isLookupViewMomentBeingSet;
 
@@ -79,7 +82,9 @@ public sealed partial class MainWindow
     {
         if (currentPage == AppPage.LookupView)
         {
-            DrawLookupView(playTheExample: false);
+            // Drawing again removes the example in flight, so one still running starts over
+            // rather than stopping half-way; one that has finished stays finished.
+            DrawLookupView(playTheExample: DateTimeOffset.UtcNow < lookupViewExampleEndsAt);
         }
     }
 
@@ -90,7 +95,15 @@ public sealed partial class MainWindow
             return;
         }
 
-        lookupViewMoment = (LookupViewMoment)LookupViewMomentButtons.SelectedIndex;
+        // RadioButtons raises this after the code that set the choice has returned, so the
+        // flag above is already clear: a choice that is the one drawn is no press.
+        LookupViewMoment chosen = (LookupViewMoment)LookupViewMomentButtons.SelectedIndex;
+        if (chosen == lookupViewMoment)
+        {
+            return;
+        }
+
+        lookupViewMoment = chosen;
         DrawLookupView(playTheExample: false);
     }
 
@@ -140,7 +153,6 @@ public sealed partial class MainWindow
         LookupViewStepsPanel.Children.Clear();
         LookupViewNotesPanel.Children.Clear();
         LookupViewLeftOutText.Text = view.WhatIsLeftOut;
-        AutomationProperties.SetFullDescription(LookupViewPage, view.SpokenDescription);
 
         List<TextBlock> stepTexts = [];
         foreach (LookupViewStep step in view.Steps)
@@ -164,18 +176,25 @@ public sealed partial class MainWindow
         LookupViewDrawingHost.Children.Add(drawing.Layout);
         LookupViewDrawingHost.Children.Add(drawing.DotLayer);
 
-        if (playTheExample && WindowsUiSettings.AnimationsEnabled)
+        // The drawing has no size, and its stops no places, until it is laid out. A new
+        // element always raises one SizeChanged when it is, which the host would not for
+        // a drawing of the size the last one had: that is why Send an example plays again.
+        bool isToPlay = playTheExample && WindowsUiSettings.AnimationsEnabled;
+        if (isToPlay)
         {
-            // The drawing has no size until it is laid out; the example is played from there.
-            void PlayWhenLaidOut(object sender, SizeChangedEventArgs sizeChange)
-            {
-                LookupViewDrawingHost.SizeChanged -= PlayWhenLaidOut;
-                PlayLookupViewExample(view, drawing, stepTexts);
-            }
-
-            LookupViewDrawingHost.SizeChanged += PlayWhenLaidOut;
-            LookupViewDrawingHost.InvalidateMeasure();
+            // Until the drawing is laid out and the example's real length is known, a draw
+            // that comes in between (Home changing) still counts as one in flight.
+            lookupViewExampleEndsAt = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(10);
         }
+        drawing.Layout.SizeChanged += (_, _) =>
+        {
+            DrawLookupViewFork(drawing);
+            if (isToPlay)
+            {
+                isToPlay = false;
+                lookupViewExampleEndsAt = DateTimeOffset.UtcNow + PlayLookupViewExample(view, drawing, stepTexts);
+            }
+        };
     }
 
     /// <summary>The elements of a drawn view that the example moves along or reveals.</summary>
@@ -196,6 +215,27 @@ public sealed partial class MainWindow
 
         /// <summary>For each branch, its legs between those stops.</summary>
         public List<List<FrameworkElement>> BranchLegs { get; } = branchLegs;
+
+        /// <summary>For each branch, the empty column beside its first stop, where the fork's side line runs.</summary>
+        public List<FrameworkElement> BranchGutters { get; } = [];
+
+        /// <summary>Every line of the fork, for taking it away before it is drawn again.</summary>
+        public List<Line> AllForkLines { get; } = [];
+
+        /// <summary>The part of the fork every connection shares: down from Name rules, across, and down the side.</summary>
+        public List<Line> TrunkLines { get; } = [];
+
+        /// <summary>For each branch, the line that leads in to its first stop.</summary>
+        public List<List<Line>> BranchLines { get; } = [];
+
+        /// <summary>For each branch, the points a dot passes from Name rules to the connection.</summary>
+        public List<List<Vector2>> ForkPoints { get; } = [];
+
+        /// <summary>The lines a dot to this branch lights as it goes.</summary>
+        public IEnumerable<Line> ForkLinesFor(int branch)
+        {
+            return TrunkLines.Concat(BranchLines[branch]);
+        }
     }
 
     private LookupViewDrawing CreateLookupViewDrawing(LookupView view)
@@ -235,9 +275,14 @@ public sealed partial class MainWindow
         }
 
         layout.Children.Add(leadRow);
-        layout.Children.Add(CreateLookupViewSectionLabel("On the network"));
-
         bool hasOrderMarks = view.Branches.Any(branch => branch.Line.OrderNumber is not null);
+        double gutterWidth = 24 * textScale;
+
+        // Level with the first stops, so that the fork's side line runs in the empty column to their left.
+        TextBlock networkLabel = CreateLookupViewSectionLabel("On the network");
+        networkLabel.Margin = new Thickness((hasOrderMarks ? orderMarkWidth : 0) + gutterWidth, 0, 0, 0);
+        layout.Children.Add(networkLabel);
+        List<FrameworkElement> branchGutters = [];
         List<List<FrameworkElement>> branchStops = [];
         List<List<FrameworkElement>> branchLegs = [];
         for (int branchIndex = 0; branchIndex < view.Branches.Count; branchIndex++)
@@ -250,7 +295,12 @@ public sealed partial class MainWindow
 
             Grid row = new();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(hasOrderMarks ? orderMarkWidth : 0) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gutterWidth) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Border gutter = new() { Height = 1 };
+            Grid.SetColumn(gutter, 1);
+            row.Children.Add(gutter);
+            branchGutters.Add(gutter);
             if (line.OrderNumber is int orderNumber)
             {
                 Border orderMark = CreatePathOrderMark(orderNumber, textScale);
@@ -259,7 +309,7 @@ public sealed partial class MainWindow
 
             string startGlyph = line.StartCategory is DnsGuardian.Core.Adapters.AdapterCategory category ? GetConnectionKindGlyph(category) : "\uE71C";
             FrameworkElement start = CreatePathStop(line.StartLabel, CreatePathGlyph(startGlyph, PathIconSize * textScale), stopWidth, textScale, line.StartHoverText);
-            Grid.SetColumn(start, 1);
+            Grid.SetColumn(start, 2);
             row.Children.Add(start);
 
             List<FrameworkElement> stops = [start];
@@ -270,7 +320,7 @@ public sealed partial class MainWindow
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 FrameworkElement leg = CreatePathStretch(line.Stretches[index], textScale, PathRowHeight * textScale);
-                Grid.SetColumn(leg, (index * 2) + 2);
+                Grid.SetColumn(leg, (index * 2) + 3);
                 row.Children.Add(leg);
                 legs.Add(leg);
 
@@ -279,7 +329,7 @@ public sealed partial class MainWindow
                 FrameworkElement sign = isTheDnsService ? CreatePathEndMark(line.EndMark, textScale) : CreatePathGlyph(FindFirstStopGlyph(stop.Place), PathIconSize * textScale);
                 double labelReach = stop.Kind == PathStopKind.BeingChecked ? 10 * textScale : 0;
                 FrameworkElement stopElement = CreatePathStop(stop.Label, sign, stopWidth, textScale, stop.HoverText, labelReach);
-                Grid.SetColumn(stopElement, (index * 2) + 3);
+                Grid.SetColumn(stopElement, (index * 2) + 4);
                 row.Children.Add(stopElement);
                 stops.Add(stopElement);
             }
@@ -291,7 +341,9 @@ public sealed partial class MainWindow
 
         Canvas dotLayer = new() { IsHitTestVisible = false };
         AutomationProperties.SetAccessibilityView(dotLayer, AccessibilityView.Raw);
-        return new LookupViewDrawing(layout, dotLayer, leadStops, leadLegs, branchStops, branchLegs);
+        LookupViewDrawing drawing = new(layout, dotLayer, leadStops, leadLegs, branchStops, branchLegs);
+        drawing.BranchGutters.AddRange(branchGutters);
+        return drawing;
     }
 
     private static TextBlock CreateLookupViewSectionLabel(string text)
@@ -342,78 +394,149 @@ public sealed partial class MainWindow
         return $"{count}\n{names}{more}";
     }
 
+    /// <summary>The time the example takes along a leg that joins two stops, and along a piece of the fork that leaves Name rules.</summary>
+    private static readonly TimeSpan LookupViewTimePerForkPiece = TimeSpan.FromMilliseconds(110);
+
+    /// <summary>How many pieces the fork from Name rules to a connection has: down, across, down the side, and in.</summary>
+    private const int LookupViewForkPieces = 4;
+
     /// <summary>
-    /// Plays the example: a dot goes along the route while each leg it reaches is drawn in
-    /// with the same clip Home's reveal uses, and the sentences light in time. With a rule
-    /// it plays twice, the rule's name first. Where several connections are asked, a dot
-    /// goes along each at the same moment, as Windows was measured to ask them. Once, never
-    /// looped; the finished drawing is what stays.
+    /// Plays the example, one pass after another (the example name first, then each rule
+    /// for some names with its own name): a dot carrying the pass's name goes along the
+    /// route, down the fork from Name rules to each connection the lookup is sent to, and
+    /// on, while each leg it reaches is drawn in with the clip Home's reveal uses. Where
+    /// several connections are asked, a dot goes down each at the same moment, as Windows
+    /// was measured to ask them. Each sentence lights when its pass reaches the stop it
+    /// speaks of. Once, never looped; the finished drawing is what stays.
     /// </summary>
-    private static void PlayLookupViewExample(LookupView view, LookupViewDrawing drawing, List<TextBlock> stepTexts)
+    /// <returns>How long the example takes.</returns>
+    private static TimeSpan PlayLookupViewExample(LookupView view, LookupViewDrawing drawing, List<TextBlock> stepTexts)
     {
         Canvas dotLayer = drawing.DotLayer;
         double textScale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
         double dotSize = 12 * textScale;
         TimeSpan legTime = LookupViewTimePerLeg;
+        int leadCount = drawing.LeadStops.Count;
+        int hostsStop = view.Lead.ToList().FindIndex(stop => stop.Kind == LookupViewLeadKind.HostsFile);
+        int firstBranchPoint = leadCount + LookupViewForkPieces + 1;
 
-        // Legs that a lookup in the example never travels stay drawn; the rest are hidden
-        // until it reaches them.
         HashSet<FrameworkElement> legsAlreadyDrawn = [];
+        HashSet<Line> forkLinesAlreadyShown = [];
+        List<TimeSpan> passStarts = [];
+        Dictionary<(int Pass, int Branch), List<TimeSpan>> arrivals = [];
         TimeSpan passStart = TimeSpan.Zero;
-        foreach (LookupViewPass pass in view.Passes)
+        for (int passIndex = 0; passIndex < view.Passes.Count; passIndex++)
         {
-            if (pass.BranchIndexes.Count == 0)
-            {
-                continue;
-            }
+            LookupViewPass pass = view.Passes[passIndex];
+            passStarts.Add(passStart);
+            TimeSpan longestWay = TimeSpan.Zero;
+            List<Vector2> leadPoints = [.. drawing.LeadStops.Select(stop => FindCenterOfStopSign(stop, dotLayer, textScale))];
 
-            int leadSegments = drawing.LeadStops.Count - 1;
-            TimeSpan longestBranch = TimeSpan.Zero;
-            foreach (int branchIndex in pass.BranchIndexes)
+            // Where the hosts file answers, the lookup ends at its stop and goes no further.
+            List<int?> ways = pass.BranchIndexes.Count == 0 ? [null] : [.. pass.BranchIndexes.Select(index => (int?)index)];
+            bool isFirstWay = true;
+            foreach (int? branchIndex in ways)
             {
-                List<FrameworkElement> branchStops = drawing.BranchStops[branchIndex];
-                List<FrameworkElement> branchLegs = drawing.BranchLegs[branchIndex];
-                List<Vector2> points = [.. drawing.LeadStops.Select(stop => FindCenterOfStopSign(stop, dotLayer, textScale))];
-                points.AddRange(branchStops.Select(stop => FindCenterOfStopSign(stop, dotLayer, textScale)));
-
-                // One segment per step along the route: the legs on this PC, the move to the
-                // connection (no leg), and the connection's own legs.
-                int segments = points.Count - 1;
-                for (int segment = 0; segment < segments; segment++)
+                List<Vector2> points;
+                List<TimeSpan> pieceTimes = [];
+                if (branchIndex is int branch)
                 {
-                    FrameworkElement? leg = segment < leadSegments ? drawing.LeadLegs[segment]
-                        : segment == leadSegments ? null
-                        : branchLegs[segment - leadSegments - 1];
+                    points = [.. leadPoints, .. drawing.ForkPoints[branch], .. drawing.BranchStops[branch].Select(stop => FindCenterOfStopSign(stop, dotLayer, textScale))];
+                    for (int piece = 0; piece < points.Count - 1; piece++)
+                    {
+                        bool isOnTheFork = piece >= leadCount - 1 && piece < firstBranchPoint - 1;
+                        pieceTimes.Add(isOnTheFork ? LookupViewTimePerForkPiece : legTime);
+                    }
+                }
+                else
+                {
+                    int lastStop = hostsStop >= 0 ? hostsStop : leadCount - 1;
+                    points = [.. leadPoints.Take(lastStop + 1)];
+                    pieceTimes = [.. Enumerable.Repeat(legTime, points.Count - 1)];
+                }
+
+                List<TimeSpan> arrivalTimes = [TimeSpan.Zero];
+                foreach (TimeSpan pieceTime in pieceTimes)
+                {
+                    arrivalTimes.Add(arrivalTimes[^1] + pieceTime);
+                }
+
+                arrivals[(passIndex, branchIndex ?? -1)] = arrivalTimes;
+                for (int piece = 0; piece < pieceTimes.Count; piece++)
+                {
+                    FrameworkElement? leg = null;
+                    if (piece < leadCount - 1)
+                    {
+                        leg = drawing.LeadLegs[piece];
+                    }
+                    else if (branchIndex is int forkBranch && piece >= firstBranchPoint - 1 && piece - (firstBranchPoint - 1) < drawing.BranchLegs[forkBranch].Count)
+                    {
+                        leg = drawing.BranchLegs[forkBranch][piece - (firstBranchPoint - 1)];
+                    }
+
                     if (leg is not null && legsAlreadyDrawn.Add(leg))
                     {
-                        RevealLookupViewLeg(leg, passStart + (legTime * segment), legTime);
+                        RevealLookupViewLeg(leg, passStart + arrivalTimes[piece], pieceTimes[piece]);
                     }
                 }
 
-                StartLookupViewDot(dotLayer, points, dotSize, passStart, legTime);
-                TimeSpan thisBranch = legTime * segments;
-                if (thisBranch > longestBranch)
+                if (branchIndex is int shownBranch)
                 {
-                    longestBranch = thisBranch;
+                    foreach (Line line in drawing.ForkLinesFor(shownBranch))
+                    {
+                        if (forkLinesAlreadyShown.Add(line))
+                        {
+                            FadeLookupViewLineIn(line, passStart + arrivalTimes[leadCount - 1], LookupViewTimePerForkPiece * 2);
+                        }
+                    }
                 }
+
+                StartLookupViewDot(dotLayer, points, pieceTimes, dotSize, textScale, passStart, isFirstWay ? pass.Name : null);
+                isFirstWay = false;
+                longestWay = longestWay > arrivalTimes[^1] ? longestWay : arrivalTimes[^1];
             }
 
-            passStart += longestBranch + LookupViewPauseBetweenLookups;
+            passStart += longestWay + LookupViewPauseBetweenLookups;
         }
 
-        // The sentences light one after another across the whole example.
-        TimeSpan total = passStart;
         for (int index = 0; index < stepTexts.Count; index++)
         {
+            LookupViewStep step = view.Steps[index];
+            TimeSpan reached = passStarts[step.PassIndex];
+            if (step.BranchIndex < 0)
+            {
+                reached += arrivals.TryGetValue((step.PassIndex, view.Passes[step.PassIndex].BranchIndexes.Count == 0 ? -1 : view.Passes[step.PassIndex].BranchIndexes[0]), out List<TimeSpan>? leadArrivals) && step.StopIndex < leadArrivals.Count
+                    ? leadArrivals[step.StopIndex]
+                    : TimeSpan.Zero;
+            }
+            else if (arrivals.TryGetValue((step.PassIndex, step.BranchIndex), out List<TimeSpan>? branchArrivals) && firstBranchPoint - 1 + step.StopIndex < branchArrivals.Count)
+            {
+                reached += branchArrivals[firstBranchPoint - 1 + step.StopIndex];
+            }
+
             Visual stepVisual = ElementCompositionPreview.GetElementVisual(stepTexts[index]);
             Compositor compositor = stepVisual.Compositor;
             stepVisual.Opacity = LookupViewStepNotYetReachedOpacity;
             ScalarKeyFrameAnimation light = compositor.CreateScalarKeyFrameAnimation();
             light.InsertKeyFrame(1f, 1f);
             light.Duration = TimeSpan.FromMilliseconds(200);
-            light.DelayTime = total * ((double)index / Math.Max(stepTexts.Count, 1));
+            light.DelayTime = reached;
             stepVisual.StartAnimation("Opacity", light);
         }
+
+        return passStart;
+    }
+
+    /// <summary>Brings a line of the fork in after a delay.</summary>
+    private static void FadeLookupViewLineIn(Line line, TimeSpan start, TimeSpan duration)
+    {
+        Visual visual = ElementCompositionPreview.GetElementVisual(line);
+        visual.Opacity = 0f;
+        ScalarKeyFrameAnimation fadeIn = visual.Compositor.CreateScalarKeyFrameAnimation();
+        fadeIn.InsertKeyFrame(1f, 1f);
+        fadeIn.Duration = duration;
+        fadeIn.DelayTime = start;
+        visual.StartAnimation("Opacity", fadeIn);
     }
 
     /// <summary>The middle of a stop's picture, in the dots' layer's own coordinates.</summary>
@@ -421,6 +544,68 @@ public sealed partial class MainWindow
     {
         global::Windows.Foundation.Point corner = stop.TransformToVisual(layer).TransformPoint(new global::Windows.Foundation.Point(0, 0));
         return new Vector2((float)(corner.X + (stop.ActualWidth / 2)), (float)(corner.Y + (PathRowHeight * textScale / 2)));
+    }
+
+    /// <summary>
+    /// Draws the fork from Name rules to each connection: down from the stop, across to
+    /// the side of the network rows, down that side, and in to each row. It is drawn
+    /// after the drawing is laid out, and again where the layout changes, because its
+    /// places are the stops' places. Plain lines: nobody on a network sees this part.
+    /// </summary>
+    private static void DrawLookupViewFork(LookupViewDrawing drawing)
+    {
+        double textScale = new global::Windows.UI.ViewManagement.UISettings().TextScaleFactor;
+        Canvas layer = drawing.DotLayer;
+        foreach (Line old in drawing.AllForkLines)
+        {
+            layer.Children.Remove(old);
+        }
+
+        drawing.AllForkLines.Clear();
+        drawing.TrunkLines.Clear();
+        drawing.BranchLines.Clear();
+        drawing.ForkPoints.Clear();
+        if (drawing.BranchStops.Count == 0)
+        {
+            return;
+        }
+
+        FrameworkElement nameRules = drawing.LeadStops[^1];
+        Vector2 nameRulesCenter = FindCenterOfStopSign(nameRules, layer, textScale);
+        float leadBottom = (float)(nameRules.TransformToVisual(layer).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y + nameRules.ActualHeight);
+        float busY = leadBottom + (float)(7 * textScale);
+        FrameworkElement firstGutter = drawing.BranchGutters[0];
+        float gutterX = (float)(firstGutter.TransformToVisual(layer).TransformPoint(new global::Windows.Foundation.Point(0, 0)).X + (firstGutter.ActualWidth / 2));
+        List<Vector2> rowCenters = [.. drawing.BranchStops.Select(stops => FindCenterOfStopSign(stops[0], layer, textScale))];
+        float glyphReach = (float)(PathIconSize * textScale / 2);
+
+        AddForkLine(drawing, drawing.TrunkLines, new Vector2(nameRulesCenter.X, leadBottom), new Vector2(nameRulesCenter.X, busY));
+        AddForkLine(drawing, drawing.TrunkLines, new Vector2(nameRulesCenter.X, busY), new Vector2(gutterX, busY));
+        AddForkLine(drawing, drawing.TrunkLines, new Vector2(gutterX, busY), new Vector2(gutterX, rowCenters[^1].Y));
+        for (int branch = 0; branch < rowCenters.Count; branch++)
+        {
+            Vector2 glyphEdge = new(rowCenters[branch].X - glyphReach - 2, rowCenters[branch].Y);
+            List<Line> branchLines = [];
+            AddForkLine(drawing, branchLines, new Vector2(gutterX, rowCenters[branch].Y), glyphEdge);
+            drawing.BranchLines.Add(branchLines);
+            drawing.ForkPoints.Add([new Vector2(nameRulesCenter.X, busY), new Vector2(gutterX, busY), new Vector2(gutterX, rowCenters[branch].Y), glyphEdge]);
+        }
+    }
+
+    private static void AddForkLine(LookupViewDrawing drawing, List<Line> into, Vector2 from, Vector2 to)
+    {
+        Line line = new()
+        {
+            X1 = from.X,
+            Y1 = from.Y,
+            X2 = to.X,
+            Y2 = to.Y,
+            IsHitTestVisible = false,
+            Style = (Style)Application.Current.Resources["DnsGuardianPathNeutralLineStyle"],
+        };
+        drawing.DotLayer.Children.Insert(0, line);
+        into.Add(line);
+        drawing.AllForkLines.Add(line);
     }
 
     /// <summary>Takes a leg's cover away from its start to its end, after a delay, with Windows' decelerate curve, as Home's reveal does.</summary>
@@ -451,16 +636,28 @@ public sealed partial class MainWindow
         batch.Completed += (_, _) => visual.Clip = null;
     }
 
-    /// <summary>A dot that goes along the points, one leg's time between each, and is gone at the end. Its colour is the text's: colour says encrypted or readable, never this.</summary>
-    private static void StartLookupViewDot(Canvas dotLayer, List<Vector2> points, double dotSize, TimeSpan start, TimeSpan legTime)
+    /// <summary>
+    /// A dot that goes along the points, one piece's time between each, and is gone at the
+    /// end. It carries the name where one is given, above and beside it. Its colour is the
+    /// text's: colour says encrypted or readable, never this.
+    /// </summary>
+    private static void StartLookupViewDot(Canvas dotLayer, List<Vector2> points, List<TimeSpan> pieceTimes, double dotSize, double textScale, TimeSpan start, string? name)
     {
-        Ellipse dot = new()
+        Canvas dot = new() { Width = dotSize, Height = dotSize, IsHitTestVisible = false };
+        Ellipse disc = new() { Width = dotSize, Height = dotSize, IsHitTestVisible = false, Style = (Style)Application.Current.Resources["DnsGuardianLookupDotStyle"] };
+        dot.Children.Add(disc);
+        if (name is not null)
         {
-            Width = dotSize,
-            Height = dotSize,
-            Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorPrimaryBrush"],
-            IsHitTestVisible = false,
-        };
+            Border label = new()
+            {
+                Style = (Style)Application.Current.Resources["DnsGuardianLookupNameLabelStyle"],
+                Child = new TextBlock { Text = name, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] },
+            };
+            Canvas.SetLeft(label, dotSize);
+            Canvas.SetTop(label, -30 * textScale);
+            dot.Children.Add(label);
+        }
+
         dotLayer.Children.Add(dot);
 
         Visual visual = ElementCompositionPreview.GetElementVisual(dot);
@@ -468,12 +665,23 @@ public sealed partial class MainWindow
         visual.Opacity = 0f;
         float radius = (float)(dotSize / 2);
 
-        TimeSpan total = legTime * (points.Count - 1);
+        TimeSpan total = TimeSpan.Zero;
+        foreach (TimeSpan pieceTime in pieceTimes)
+        {
+            total += pieceTime;
+        }
+
         Vector3KeyFrameAnimation travel = compositor.CreateVector3KeyFrameAnimation();
         LinearEasingFunction linear = compositor.CreateLinearEasingFunction();
+        TimeSpan reached = TimeSpan.Zero;
         for (int index = 0; index < points.Count; index++)
         {
-            float progress = index / (float)(points.Count - 1);
+            if (index > 0)
+            {
+                reached += pieceTimes[index - 1];
+            }
+
+            float progress = (float)(reached.TotalMilliseconds / total.TotalMilliseconds);
             travel.InsertKeyFrame(progress, new Vector3(points[index].X - radius, points[index].Y - radius, 0f), linear);
         }
 
