@@ -2959,7 +2959,7 @@ section holds.
       row `Lookups` keeps its words (item 108).
     - Equal metrics: Windows still chose one connection, but the measurement did not
       find its rule, so none is named.
-110. **How a lookup travels (owner, 2026-12-27; decision 183).** Chosen from the preview
+110. **How a lookup travels (owner, 2026-12-27).** Chosen from the preview
     the owner approved: Home's look, larger; motion once on opening and on each press of
     `Send an example`, never looped; both entries (the footer link and `See what it
     changes`); one line always under the drawing; `Now` and `After`.
