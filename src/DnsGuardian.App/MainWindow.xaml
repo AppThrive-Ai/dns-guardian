@@ -319,6 +319,7 @@
                                             </StackPanel>
                                         </Button>
                                     </Grid>
+                                    <HyperlinkButton x:Name="SeeWhatItChangesLink" Content="See what it changes" HorizontalAlignment="Center" Click="OnSeeWhatItChangesClicked" Visibility="Collapsed" ToolTipService.ToolTip="Draws the route a lookup can take, as Windows would hold it after Secure my DNS." AutomationProperties.HelpText="Draws the route a lookup can take, as Windows would hold it after Secure my DNS. Changes nothing." />
                                 </StackPanel>
                             </Border>
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="0,0,3,3">
@@ -388,8 +389,45 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
                         <HyperlinkButton x:Name="DnsOptionsHomeLink" Content="DNS options" Tag="ChangeDns" Click="OnPageLinkClicked" ToolTipService.ToolTip="Quad9 with or without malware blocking, or back to Windows defaults." AutomationProperties.HelpText="Quad9 with or without malware blocking, or back to Windows defaults." />
                         <TextBlock Text="·" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
+                        <HyperlinkButton x:Name="LookupViewHomeLink" Content="How a lookup travels" Tag="LookupView" Click="OnPageLinkClicked" ToolTipService.ToolTip="Draws the route a lookup can take from this PC, with what Windows holds for each stretch." AutomationProperties.HelpText="Draws the route a lookup can take from this PC, with what Windows holds for each stretch." />
+                        <TextBlock Text="·" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                         <HyperlinkButton x:Name="PreferencesHomeLink" Content="Preferences" Tag="Settings" Click="OnPageLinkClicked" ToolTipService.ToolTip="Start with Windows, Notifications, Technical details, About" AutomationProperties.HelpText="Start with Windows, Notifications, Technical details, About" />
                     </StackPanel>
+                </StackPanel>
+
+                <!--
+                    How a lookup travels: the route a lookup can take from this PC, drawn with Home's
+                    marks, and an example lookup that travels it (owner, 2026-12-27). A page of its
+                    own; Home's drawing and words are as they were. Filled in code (MainWindow.LookupView.cs).
+                    The drawing is hidden from a screen reader, which is given the same facts as the
+                    sentences below it. It scrolls sideways where it is wider than the page, and
+                    its text never shrinks.
+                -->
+                <StackPanel x:Name="LookupViewPage" Spacing="12" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <RadioButtons x:Name="LookupViewMomentButtons" Header="Show" MaxColumns="2" SelectedIndex="0" SelectionChanged="OnLookupViewMomentChanged" AutomationProperties.Name="Show what Windows holds now, or after Secure my DNS">
+                            <x:String>Now</x:String>
+                            <x:String>After Secure my DNS</x:String>
+                        </RadioButtons>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button x:Name="LookupViewSendExampleButton" Content="Send an example" Click="OnLookupViewSendExampleClicked" />
+                        <Button x:Name="LookupViewSecureMyDnsButton" AutomationProperties.Name="Secure my DNS" Click="OnUseQuad9Clicked" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HighContrastAdjustment="None">
+                                <controls:UacShield />
+                                <TextBlock Text="Secure my DNS" AutomationProperties.AccessibilityView="Raw" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="LookupViewCaptionText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="3" Padding="16">
+                        <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False">
+                            <Grid x:Name="LookupViewDrawingHost" AutomationProperties.AccessibilityView="Raw" />
+                        </ScrollViewer>
+                    </Border>
+                    <StackPanel x:Name="LookupViewStepsPanel" Spacing="6" />
+                    <StackPanel x:Name="LookupViewNotesPanel" Spacing="6" />
+                    <TextBlock x:Name="LookupViewLeftOutText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
 
                 <!--
