@@ -5,3 +5,6 @@
 
 # Copies of other people's licence texts, kept byte for byte as their packages have them.
 third-party-licenses/** -text
+
+# A copy of the captain's concept page, kept byte for byte as it was written.
+docs/concepts/dns-query-switchyard.html -text
