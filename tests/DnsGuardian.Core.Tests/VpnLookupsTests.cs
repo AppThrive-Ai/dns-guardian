@@ -12,7 +12,7 @@ namespace DnsGuardian.Core.Tests;
 
 /// <summary>
 /// Which connection Windows asks first, and the fifth state, DNS via VPN (request 10).
-/// The rules these tests protect: "asked first" is claimed only on evidence (a lower
+/// The rules these tests protect: "preferred" is claimed only on evidence (a lower
 /// interface metric than every other connection with DNS servers, or a rule for every
 /// name); a tie or a missing metric claims nothing; the state of the person's own
 /// connections is still worked out and still decides what Home offers.
@@ -56,20 +56,20 @@ public sealed class VpnLookupsTests
     // ---- Classification ----------------------------------------------------------------
 
     [Fact]
-    public void AVpnWithTheLowestMetric_IsAskedFirst_AlsoWhenItsDnsServersAreIpv6Only()
+    public void AVpnWithTheLowestMetric_IsPreferred_AlsoWhenItsDnsServersAreIpv6Only()
     {
         DnsObservation observation = Observe([EthernetWithQuad9, Tunnel]);
 
-        Assert.Equal(Tunnel.AdapterId, observation.VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterId);
+        Assert.Equal(Tunnel.AdapterId, observation.PreferredVpnOrVirtualNetwork?.Configuration.AdapterId);
         Assert.Empty(observation.VpnOrVirtualNetworksAskedForSomeNames);
     }
 
     [Fact]
-    public void AVpnThatIsNotPreferred_OrTiesWithYourConnection_OrHasNoMetric_IsNotAskedFirst()
+    public void AVpnThatIsNotPreferred_OrTiesWithYourConnection_OrHasNoMetric_IsNotPreferred()
     {
-        Assert.Null(Observe([EthernetWithQuad9, Tunnel with { Ipv6InterfaceMetric = 50 }]).VpnOrVirtualNetworkAskedFirst);
-        Assert.Null(Observe([EthernetWithQuad9, Tunnel with { Ipv6InterfaceMetric = 25 }]).VpnOrVirtualNetworkAskedFirst);
-        Assert.Null(Observe([EthernetWithQuad9, Tunnel with { Ipv6InterfaceMetric = null }]).VpnOrVirtualNetworkAskedFirst);
+        Assert.Null(Observe([EthernetWithQuad9, Tunnel with { Ipv6InterfaceMetric = 50 }]).PreferredVpnOrVirtualNetwork);
+        Assert.Null(Observe([EthernetWithQuad9, Tunnel with { Ipv6InterfaceMetric = 25 }]).PreferredVpnOrVirtualNetwork);
+        Assert.Null(Observe([EthernetWithQuad9, Tunnel with { Ipv6InterfaceMetric = null }]).PreferredVpnOrVirtualNetwork);
     }
 
     [Fact]
@@ -78,23 +78,23 @@ public sealed class VpnLookupsTests
         // The tunnel has DNS servers on IPv6 only, so its low IPv4 metric says nothing.
         NetworkAdapterDnsConfiguration tunnelPreferredOnIpv4Only = Tunnel with { Ipv4InterfaceMetric = 5, Ipv6InterfaceMetric = 50 };
 
-        Assert.Null(Observe([EthernetWithQuad9, tunnelPreferredOnIpv4Only]).VpnOrVirtualNetworkAskedFirst);
+        Assert.Null(Observe([EthernetWithQuad9, tunnelPreferredOnIpv4Only]).PreferredVpnOrVirtualNetwork);
 
         NetworkAdapterDnsConfiguration ipv4OnlyTunnel = TestAdapters.Create(
             isOperational: true,
             TestAdapters.SoftwareEthernet,
             displayName: "Work VPN",
             ipv4DnsServers: [IPAddress.Parse("10.8.0.1")]) with { Ipv4InterfaceMetric = 5 };
-        Assert.Equal(ipv4OnlyTunnel.AdapterId, Observe([EthernetWithQuad9, ipv4OnlyTunnel]).VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterId);
+        Assert.Equal(ipv4OnlyTunnel.AdapterId, Observe([EthernetWithQuad9, ipv4OnlyTunnel]).PreferredVpnOrVirtualNetwork?.Configuration.AdapterId);
     }
 
     [Fact]
-    public void ARuleForEveryName_MakesTheVpnThatReachesItsServersAskedFirst_WhateverTheMetrics()
+    public void ARuleForEveryName_MakesTheVpnThatReachesItsServersPreferred_WhateverTheMetrics()
     {
         NameResolutionRule ruleForEveryName = new(["."], [IPAddress.Parse("10.8.0.1")], Tailscale.AdapterId);
         DnsObservation observation = Observe([EthernetWithQuad9 with { Ipv4InterfaceMetric = 1 }, Tailscale], ruleForEveryName);
 
-        Assert.Equal(Tailscale.AdapterId, observation.VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterId);
+        Assert.Equal(Tailscale.AdapterId, observation.PreferredVpnOrVirtualNetwork?.Configuration.AdapterId);
         Assert.Equal(DnsProtectionState.DnsViaVpn, Evaluate(observation).StateAtTheTop);
     }
 
@@ -103,7 +103,7 @@ public sealed class VpnLookupsTests
     {
         DnsObservation observation = Observe([EthernetWithQuad9, Tailscale], RuleForSomeNames(Tailscale.AdapterId));
 
-        Assert.Null(observation.VpnOrVirtualNetworkAskedFirst);
+        Assert.Null(observation.PreferredVpnOrVirtualNetwork);
         Assert.Equal([Tailscale.AdapterId], observation.VpnOrVirtualNetworksAskedForSomeNames.Select(adapter => adapter.Configuration.AdapterId));
         Assert.Equal([Tailscale.AdapterId], observation.VpnOrVirtualNetworksWithACard.Select(adapter => adapter.Configuration.AdapterId));
         Assert.Equal(DnsProtectionState.DnsSecured, Evaluate(observation).StateAtTheTop);
@@ -128,7 +128,7 @@ public sealed class VpnLookupsTests
     // ---- The state DNS via VPN -----------------------------------------------------------
 
     [Fact]
-    public void WhileAVpnIsAskedFirst_TheStateAtTheTopIsDnsViaVpn_AndYourOwnConnectionsKeepTheirState()
+    public void WhileAVpnIsPreferred_TheStateAtTheTopIsDnsViaVpn_AndYourOwnConnectionsKeepTheirState()
     {
         DnsObservation observation = Observe([EthernetWithQuad9, Tunnel]);
         DnsProtectionEvaluation evaluation = Evaluate(observation);
@@ -194,7 +194,7 @@ public sealed class VpnLookupsTests
     }
 
     [Fact]
-    public void WhenTheVpnIsNoLongerAskedFirst_TheStateOfYourOwnConnectionsIsAtTheTopAgain()
+    public void WhenTheVpnIsNoLongerPreferred_TheStateOfYourOwnConnectionsIsAtTheTopAgain()
     {
         DnsObservation observation = Observe([EthernetWithQuad9]);
         HomeSummary summary = HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false);
@@ -239,7 +239,7 @@ public sealed class VpnLookupsTests
     }
 
     [Fact]
-    public void OnTheOwnersPc_TheTunnelIsAskedFirst_AndTailscaleForSomeNames()
+    public void OnTheOwnersPc_TheTunnelIsPreferred_AndTailscaleForSomeNames()
     {
         DnsObservation observation = Observe([EthernetWithQuad9, Tunnel, Tailscale], RuleForSomeNames(Tailscale.AdapterId));
         HomeSummary summary = HomeDescriber.Describe(observation, Evaluate(observation), isOrganizationLikely: false);

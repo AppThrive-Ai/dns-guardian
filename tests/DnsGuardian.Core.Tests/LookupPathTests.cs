@@ -190,7 +190,7 @@ public sealed class LookupPathTests
     // ---- Several paths: numbered rows (request 16) -----------------------------------------
 
     [Fact]
-    public void WithAVpnAskedFirst_TheVpnIsRow1_YourConnectionRow2_AndAVpnAskedForSomeNamesHasNoRow()
+    public void WithAVpnPreferred_TheVpnIsRow1_YourConnectionRow2_AndAVpnAskedForSomeNamesHasNoRow()
     {
         LookupPathStrip strip = Describe(
             [EthernetWithQuad9, Tunnel, Tailscale],
@@ -357,7 +357,7 @@ public sealed class LookupPathTests
     }
 
     [Fact]
-    public void WhileATestIsStillToAnswer_TheEndOfAVpnThatIsAskedFirstIsBeingChecked_AndItsStretchKeepsItsPill()
+    public void WhileATestIsStillToAnswer_TheEndOfAVpnThatIsPreferredIsBeingChecked_AndItsStretchKeepsItsPill()
     {
         // The test's lookup goes through the VPN, and its answer can put Quad9 at the
         // end of the VPN's row: until then "Its own DNS" and "Beyond it, DNS Guardian
@@ -512,7 +512,7 @@ public sealed class LookupPathTests
     public void TravellingAsPlainDns_EarnsTheOpenLock_AlsoWhenQuad9Answers()
     {
         // Being answered by Quad9 is not the same as being protected on the way.
-        // A router that forwards plain DNS to Quad9, and no VPN asked first:
+        // A router that forwards plain DNS to Quad9, and no preferred VPN:
         LookupPathLine throughTheRouter = Describe([EthernetOnRouter], Test(Quad9TestOutcome.AnsweredOverPlainDns)).Lines[0];
         Assert.Equal("Quad9", throughTheRouter.Stops[^1].Label);
         Assert.Equal(PathEndMark.PlainDns, throughTheRouter.EndMark);

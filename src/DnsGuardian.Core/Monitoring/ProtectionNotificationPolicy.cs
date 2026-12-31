@@ -31,11 +31,11 @@ public enum ProtectionNotificationKind
     // 2026-12-10. The number is not used again.
 
     /// <summary>
-    /// A VPN or virtual network is no longer asked first, usually because it
+    /// A VPN or virtual network is no longer preferred, usually because it
     /// disconnected: the person's own connection comes first again. Said whatever
     /// state follows (owner, 2026-12-10).
     /// </summary>
-    VpnNoLongerAskedFirst = 7,
+    VpnNoLongerPreferred = 7,
 
     /// <summary>
     /// A name-resolution rule for every name that leads to no VPN appeared, or its DNS

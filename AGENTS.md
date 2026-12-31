@@ -76,6 +76,10 @@ Use native Windows network-status change notifications as the trigger for deboun
 
 One exception to "observation and reevaluation only": after the debounced reevaluation, the app may have Windows make Quad9's documented test lookup, at most once in ten seconds, only while the app's window is open, only while Windows reports normal Internet access, never on a timer, and never as a connectivity check; its result informs and never decides the state or leads to a change.
 
+## Whose DNS answer rule
+
+Whose DNS answer Windows uses is decided only by `DnsObservation.ConnectionsInAnswerOrder`, and the sentences that say it are in `WhoseAnswerSentences`. Do not sort connections or look up an interface metric anywhere else to decide it.
+
 ## DNS drift and attribution rule
 
 DNS configuration drift detection is required. Compare newly observed configuration with the last observed state, reevaluate protection, and record a bounded non-sensitive local configuration event. Drift detection never authorizes automatic repair.

@@ -25,7 +25,7 @@ public enum ObservationTrigger
     SystemResumed = 4,
 
     /// <summary>
-    /// A notification about which connection is asked first was held back so as not to
+    /// A notification about which connection is preferred was held back so as not to
     /// repeat, and the time it was held for is over: Windows is read again, so that
     /// what is true by then can be said.
     /// </summary>
@@ -220,7 +220,7 @@ public sealed record DnsObservation(
     public IReadOnlyList<NameResolutionRule> NameResolutionRules { get; init; } = [];
 
     /// <summary>
-    /// The VPN or virtual network that Windows asks first for lookups, or null when
+    /// The VPN or virtual network whose DNS answer Windows uses, or null when
     /// there is none or the evidence does not show one (request 10, part B).
     /// </summary>
     /// <remarks>
@@ -232,29 +232,102 @@ public sealed record DnsObservation(
     /// reached through a VPN or virtual network decides it; and otherwise the VPN or
     /// virtual network whose DNS servers come first by interface metric
     /// (<see cref="AdapterWhoseDnsServersWindowsPutsFirst"/>). A tie in the metrics, or
-    /// a metric Windows did not report, is not "first". "Asked first" names whose answer
-    /// Windows prefers, not an order of asking, and is no proof of where a given lookup
+    /// a metric Windows did not report, is not "first". "Preferred" names whose answer
+    /// Windows uses, not an order of asking, and is no proof of where a given lookup
     /// went.
     /// </remarks>
-    public ObservedNetworkAdapter? VpnOrVirtualNetworkAskedFirst
+    public ObservedNetworkAdapter? PreferredVpnOrVirtualNetwork
     {
         get
         {
-            foreach (NameResolutionRule ruleForEveryName in NameResolutionRules.Where(rule => rule.AppliesToEveryName && rule.DnsServers.Count > 0))
+            // A rule for every name comes before any interface's own DNS servers, so
+            // one that points elsewhere leaves no VPN preferred by metric.
+            if (RuleForEveryName is { } ruleForEveryName)
             {
-                ObservedNetworkAdapter? adapterReachingItsServers = FindConnectedVpnOrVirtualNetwork(ruleForEveryName.AdapterIdThatReachesItsServers);
-                if (adapterReachingItsServers is not null)
-                {
-                    return adapterReachingItsServers;
-                }
-
-                // A rule for every name that points elsewhere comes before any
-                // interface's own DNS servers, so no VPN is asked first by metric.
-                return null;
+                return FindConnectedVpnOrVirtualNetwork(ruleForEveryName.AdapterIdThatReachesItsServers);
             }
 
             ObservedNetworkAdapter? adapterPutFirst = AdapterWhoseDnsServersWindowsPutsFirst;
             return adapterPutFirst is not null && IsVpnOrVirtualNetwork(adapterPutFirst) ? adapterPutFirst : null;
+        }
+    }
+
+    /// <summary>The first name-resolution rule that sends every name to DNS servers, or null.</summary>
+    public NameResolutionRule? RuleForEveryName =>
+        NameResolutionRules.FirstOrDefault(rule => rule.AppliesToEveryName && rule.DnsServers.Count > 0);
+
+    /// <summary>
+    /// Every adapter, the one whose DNS answer Windows uses first. This order, with
+    /// <see cref="RuleForEveryName"/>, is the one answer to whose DNS answer Windows
+    /// uses: nothing else sorts connections or looks a metric up to decide it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The preferred VPN or virtual network comes first and one asked only for some
+    /// names last. Between them, numbered connections come first; the rest follow
+    /// with Windows' Internet connection, then those with Internet access, then as
+    /// Windows listed them.
+    /// </para>
+    /// <para>
+    /// Numbering stops at the first metric that two connections share: Windows still
+    /// chose one of them, but the measurement did not find its rule, so neither is
+    /// numbered and nothing behind them is. No connection is numbered when any metric
+    /// is unknown, or when only one connection has DNS servers. A rule for every name
+    /// overrules the metrics: a VPN it points to is 1 with the rows beside it
+    /// unnumbered, as Windows was measured to send such names to the rule's servers
+    /// alone, and one that points elsewhere numbers nothing.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyList<ConnectionInAnswerOrder> ConnectionsInAnswerOrder
+    {
+        get
+        {
+            ObservedNetworkAdapter? preferredVpn = PreferredVpnOrVirtualNetwork;
+            HashSet<ObservedNetworkAdapter> askedForSomeNamesOnly = new(VpnOrVirtualNetworksAskedForSomeNames, ReferenceEqualityComparer.Instance);
+            List<ConnectionInAnswerOrder> connections = Adapters
+                .Select(adapter => new ConnectionInAnswerOrder(
+                    adapter,
+                    FindInterfaceMetric(adapter),
+                    Place: null,
+                    adapter.Configuration.IsOperational
+                        && adapter.Assessment.Category != AdapterCategory.Loopback
+                        && HasConfiguredDnsServer(adapter)
+                        && !askedForSomeNamesOnly.Contains(adapter)))
+                .ToList();
+
+            Dictionary<ObservedNetworkAdapter, int> places = new(ReferenceEqualityComparer.Instance);
+            List<ConnectionInAnswerOrder> compared = connections.Where(connection => connection.IsComparedByMetric).ToList();
+            if (RuleForEveryName is not null)
+            {
+                if (preferredVpn is not null)
+                {
+                    places[preferredVpn] = 1;
+                }
+            }
+            else if (compared.Count > 1 && compared.All(connection => connection.InterfaceMetric is not null))
+            {
+                foreach (IGrouping<uint, ConnectionInAnswerOrder> sameMetric in compared
+                    .GroupBy(connection => connection.InterfaceMetric!.Value)
+                    .OrderBy(group => group.Key))
+                {
+                    if (sameMetric.Count() > 1)
+                    {
+                        break;
+                    }
+
+                    places[sameMetric.Single().Adapter] = places.Count + 1;
+                }
+            }
+
+            return connections
+                .Select(connection => places.TryGetValue(connection.Adapter, out int place) ? connection with { Place = place } : connection)
+                .OrderBy(connection => ReferenceEquals(connection.Adapter, preferredVpn) ? 0
+                    : askedForSomeNamesOnly.Contains(connection.Adapter) ? 2
+                    : 1)
+                .ThenBy(connection => connection.Place ?? int.MaxValue)
+                .ThenByDescending(connection => connection.Adapter.IsPreferredByWindows && connection.Adapter.Configuration.IsOperational)
+                .ThenByDescending(connection => connection.Adapter.InternetAccess == AdapterInternetAccess.InternetAccess)
+                .ToList();
         }
     }
 
@@ -275,7 +348,7 @@ public sealed record DnsObservation(
     {
         get
         {
-            NameResolutionRule? ruleForEveryName = NameResolutionRules.FirstOrDefault(rule => rule.AppliesToEveryName && rule.DnsServers.Count > 0);
+            NameResolutionRule? ruleForEveryName = RuleForEveryName;
             return ruleForEveryName is not null && FindConnectedVpnOrVirtualNetwork(ruleForEveryName.AdapterIdThatReachesItsServers) is null
                 ? ruleForEveryName
                 : null;
@@ -318,17 +391,17 @@ public sealed record DnsObservation(
 
     /// <summary>
     /// The connected VPNs or virtual networks that are asked for some names by rule and
-    /// are not the one asked first.
+    /// are not the preferred one.
     /// </summary>
     public IEnumerable<ObservedNetworkAdapter> VpnOrVirtualNetworksAskedForSomeNames
     {
         get
         {
-            Guid? adapterIdAskedFirst = VpnOrVirtualNetworkAskedFirst?.Configuration.AdapterId;
+            Guid? preferredAdapterId = PreferredVpnOrVirtualNetwork?.Configuration.AdapterId;
             return Adapters.Where(adapter =>
                 adapter.Configuration.IsOperational
                 && IsVpnOrVirtualNetwork(adapter)
-                && adapter.Configuration.AdapterId != adapterIdAskedFirst
+                && adapter.Configuration.AdapterId != preferredAdapterId
                 && GetNamesAskedThrough(adapter).Count > 0);
         }
     }
@@ -379,7 +452,7 @@ public sealed record DnsObservation(
                 .Where(adapter => adapter.Configuration.IsOperational
                     && adapter.Assessment.Category != AdapterCategory.Loopback
                     && HasConfiguredDnsServer(adapter))
-                .Select(adapter => (adapter, FindLowestMetricOfAFamilyWithDnsServers(adapter)))
+                .Select(adapter => (adapter, FindInterfaceMetric(adapter)))
                 .ToList();
             if (adaptersWithDns.Count == 0 || adaptersWithDns.Any(entry => entry.Metric is null))
             {
@@ -395,7 +468,12 @@ public sealed record DnsObservation(
         }
     }
 
-    private static uint? FindLowestMetricOfAFamilyWithDnsServers(ObservedNetworkAdapter adapter)
+    /// <summary>
+    /// The lowest interface metric among the address families whose DNS servers the
+    /// adapter has. Null when it has none, or Windows did not report the metric of one
+    /// of them: that one could be the lower.
+    /// </summary>
+    public static uint? FindInterfaceMetric(ObservedNetworkAdapter adapter)
     {
         bool hasIpv4Servers = adapter.GetDnsServers(AddressFamily.InterNetwork).Any(server => !server.IsWindowsPlaceholderAddress);
         bool hasIpv6Servers = adapter.GetDnsServers(AddressFamily.InterNetworkV6).Any(server => !server.IsWindowsPlaceholderAddress);
@@ -417,3 +495,13 @@ public sealed record DnsObservation(
             .Any(server => !server.IsWindowsPlaceholderAddress);
     }
 }
+
+/// <summary>One adapter's standing in whose DNS answer Windows uses.</summary>
+/// <param name="Adapter">The adapter.</param>
+/// <param name="InterfaceMetric">See <see cref="DnsObservation.FindInterfaceMetric"/>.</param>
+/// <param name="Place">1, 2, 3 by interface metric or by rule; null when the evidence gives it none.</param>
+/// <param name="IsComparedByMetric">
+/// True for a connected adapter with DNS servers that carries ordinary lookups: not
+/// loopback, and not a VPN asked only for some names.
+/// </param>
+public sealed record ConnectionInAnswerOrder(ObservedNetworkAdapter Adapter, uint? InterfaceMetric, int? Place, bool IsComparedByMetric);

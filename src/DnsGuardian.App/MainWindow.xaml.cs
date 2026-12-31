@@ -108,7 +108,7 @@ public sealed partial class MainWindow : Window
     // took the card is dropped.
     private int changeResultsShown;
 
-    // Reads Windows again when a notification about who is asked first, held back so
+    // Reads Windows again when a notification about who is preferred, held back so
     // as not to repeat, may be raised.
     private DispatcherQueueTimer? heldNotificationTimer;
 
@@ -2010,7 +2010,7 @@ public sealed partial class MainWindow : Window
             DnsProtectionState.DnsPartlySecured => "StatePartlySecured",
             DnsProtectionState.DnsNotSecured => "StateNotSecured",
             // DNS via Rule shares the mark of DNS via VPN: in both, something other than
-            // the person's own connections is asked first and nothing is judged.
+            // the person's own connections is the preferred one and nothing is judged.
             DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule => "StateViaVpn",
             _ => "StateNoInternet",
         };
@@ -2165,7 +2165,7 @@ public sealed partial class MainWindow : Window
         isOrganizationLikely = organizationAssessment.Likelihood == OrganizationManagementLikelihood.Likely;
         organizationSignsShown = DescribeSignsOfAnOrganization(organizationAssessment);
         // Also while a rule for every name is in effect: setting Quad9 on the connections
-        // would not change who is asked first, so it is never the recommended action then.
+        // would not change who is preferred, so it is never the recommended action then.
         isUseQuad9ConfirmedFirst = organizationAssessment.Likelihood != OrganizationManagementLikelihood.NoIndication
             || evaluation.RuleForEveryName is not null;
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely);
@@ -4651,7 +4651,7 @@ public sealed partial class MainWindow : Window
         }
 
         // What a VPN or virtual network does to lookups is said by notifications of
-        // its own: when one starts to be asked first, when one starts to be asked for
+        // its own: when one starts to be preferred, when one starts to be asked for
         // some names, and once when one with its own DNS is seen for the first time.
         // These only inform: nothing is changed or put back because a VPN connected.
         IReadOnlyList<ProtectionNotification> vpnNotifications = vpnNotificationTracker.Advance(
@@ -4665,9 +4665,9 @@ public sealed partial class MainWindow : Window
         {
             foreach (ProtectionNotification vpnNotification in vpnNotifications)
             {
-                // A warning only when a VPN is no longer asked first and the person's
+                // A warning only when a VPN is no longer preferred and the person's
                 // own connections, which come first again, are not secured.
-                bool isWarning = vpnNotification.Kind is ProtectionNotificationKind.VpnNoLongerAskedFirst or ProtectionNotificationKind.RuleForEveryNameGone
+                bool isWarning = vpnNotification.Kind is ProtectionNotificationKind.VpnNoLongerPreferred or ProtectionNotificationKind.RuleForEveryNameGone
                     && evaluation.State is DnsProtectionState.DnsNotSecured or DnsProtectionState.DnsPartlySecured;
                 NotificationRequested?.Invoke(this, new UserNotification(vpnNotification.Title, vpnNotification.Message, isWarning, GetStateIconName(evaluation.StateAtTheTop)));
             }
@@ -4675,7 +4675,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// When a notification about who is asked first was held back so as not to repeat,
+    /// When a notification about who is preferred was held back so as not to repeat,
     /// reads Windows again once the time it was held for is over. That is a fresh read
     /// and nothing else: what is true by then is compared and said, or nothing is.
     /// </summary>
@@ -5787,34 +5787,34 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async Task<DnsGuardian.Core.Quad9Test.Quad9TestReport?> RunQuad9TestAsync()
     {
-        // A plain lookup went through the VPN that is asked first, if there is one.
-        string? nameOfVpnAskedFirst = homeSummaryShown?.StateAtTheTop == DnsProtectionState.DnsViaVpn ? homeSummaryShown.NameOfVpnAskedFirst : null;
+        // A plain lookup went through the preferred VPN, if there is one.
+        string? nameOfPreferredVpn = homeSummaryShown?.StateAtTheTop == DnsProtectionState.DnsViaVpn ? homeSummaryShown.NameOfPreferredVpn : null;
 
         // Its tunnel always encrypts when Windows reports WireGuard's own driver for it.
         // The sentence then names it as Home does, by its device, with the adapter's
         // name beside it.
-        HomeEvidenceRow? vpnAskedFirst = nameOfVpnAskedFirst is null
+        HomeEvidenceRow? preferredVpn = nameOfPreferredVpn is null
             ? null
-            : homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.IsVpnAskedFirst);
-        bool doesTheVpnAskedFirstAlwaysEncrypt = vpnAskedFirst is { IsTunnelThatAlwaysEncrypts: true };
-        string? deviceOfVpnAskedFirst = vpnAskedFirst is null || vpnAskedFirst.Source == DnsGuardian.Core.Adapters.AdapterSourceDescriber.NotIdentified
+            : homeSummaryShown?.PreferredVpn;
+        bool doesThePreferredVpnAlwaysEncrypt = preferredVpn is { IsTunnelThatAlwaysEncrypts: true };
+        string? deviceOfPreferredVpn = preferredVpn is null || preferredVpn.Source == DnsGuardian.Core.Adapters.AdapterSourceDescriber.NotIdentified
             ? null
-            : vpnAskedFirst.Source;
+            : preferredVpn.Source;
 
-        // The connection asked first is one of the person's own, the one Windows
+        // The connection the test went through is one of the person's own, the one Windows
         // prefers, and Windows holds no encryption for it: not while a VPN or a rule
-        // for every name is asked first, and not without Internet access.
-        HomeEvidenceRow? ownConnectionAskedFirst = homeSummaryShown?.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
+        // for every name is preferred, and not without Internet access.
+        HomeEvidenceRow? firstOwnConnection = homeSummaryShown?.FirstOwnConnection;
         bool doesWindowsHoldNoEncryptionForIt = homeSummaryShown?.StateAtTheTop == DnsProtectionState.DnsNotSecured
-            && ownConnectionAskedFirst?.LineKind == EvidenceLineKind.NotEncrypted;
+            && firstOwnConnection?.LineKind == EvidenceLineKind.NotEncrypted;
 
         // Only with a first stop on the local network, usually the router, is the DNS
         // service behind it asked to name itself when Quad9 did not answer.
         bool isFirstStopOnTheLocalNetwork = homeSummaryShown?.StateAtTheTop is DnsProtectionState.DnsSecured or DnsProtectionState.DnsPartlySecured or DnsProtectionState.DnsNotSecured
-            && ownConnectionAskedFirst?.DestinationKind == HomeDestinationKind.LocalNetwork;
+            && firstOwnConnection?.DestinationKind == HomeDestinationKind.LocalNetwork;
         try
         {
-            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, isFirstStopOnTheLocalNetwork, nameOfVpnAskedFirst, DnsChangeCoordinator.MaximumAnswerCheckTime, doesWindowsHoldNoEncryptionForIt, doesTheVpnAskedFirstAlwaysEncrypt: doesTheVpnAskedFirstAlwaysEncrypt, deviceOfVpnAskedFirst: deviceOfVpnAskedFirst);
+            return await DnsGuardian.Core.Quad9Test.Quad9ProtocolTest.RunAsync(dnsTestLookup, isFirstStopOnTheLocalNetwork, nameOfPreferredVpn, DnsChangeCoordinator.MaximumAnswerCheckTime, doesWindowsHoldNoEncryptionForIt, doesThePreferredVpnAlwaysEncrypt: doesThePreferredVpnAlwaysEncrypt, deviceOfPreferredVpn: deviceOfPreferredVpn);
         }
         catch (Exception unexpectedException) when (unexpectedException is InvalidOperationException or System.ComponentModel.Win32Exception or DllNotFoundException or EntryPointNotFoundException)
         {

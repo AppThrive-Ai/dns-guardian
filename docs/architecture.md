@@ -79,6 +79,12 @@ An *observation* is one read-only snapshot (`DnsObservation`). It holds:
 - each adapter's DNS servers for IPv4 and IPv6, each paired with the encryption Windows is
   *configured* to use for that server.
 
+Whose DNS answer Windows uses is worked out once, from the observation:
+`DnsObservation.ConnectionsInAnswerOrder` orders the adapters and gives each its metric and
+place, beside the rule for every name and the preferred VPN. Home, Details,
+`How a lookup travels`, the VPN notification and the Quad9 test take their order from it, and
+`WhoseAnswerSentences` holds what the app says about it.
+
 The flow is:
 
 `Windows change signal -> debounce -> read connectivity -> read adapters and DNS -> assess each adapter -> observation -> describe as text -> window and tray tooltip`

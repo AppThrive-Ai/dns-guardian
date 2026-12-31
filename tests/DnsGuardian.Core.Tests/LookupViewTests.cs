@@ -291,6 +291,17 @@ public sealed class LookupViewTests
         Assert.Contains("Windows looks in the hosts file first: example.com is not the one name it lists.", view.Steps.Select(step => step.Text));
     }
 
+    [Fact]
+    public void WithThreeConnectionsWithDns_TheAnswerRuleNamesThemAll()
+    {
+        // Guards the wording while the rule.s sentences move into one place.
+        NetworkAdapterDnsConfiguration second = EthernetOnRouter with { AdapterId = Guid.NewGuid(), AdapterDisplayName = "Ethernet 3" };
+
+        LookupView view = Build([EthernetOnRouter, second, Tunnel], hostsFile: null, LookupViewMoment.Now);
+
+        Assert.Contains("Windows may send the name to the DNS servers of several connections at the same moment: WireGuard Tunnel and Ethernet 2 and Ethernet 3.", view.Steps.Select(step => step.Text));
+    }
+
     private static NetworkAdapterDnsConfiguration CreateEthernetWithQuad9(bool allowsFallback)
     {
         return TestAdapters.Create(

@@ -110,9 +110,9 @@ public sealed class RuleForEveryNameTests
         Assert.Null(throughTheVpn.RuleForEveryNameNotThroughAVpn);
 
         // A rule that leads elsewhere comes before any interface's own servers, so a
-        // VPN with the lowest metric is not asked first, and the state is DNS via Rule.
+        // VPN with the lowest metric is not preferred, and the state is DNS via Rule.
         DnsObservation elsewhere = Observe([SecuredEthernet, Tunnel], ruleToAProgram);
-        Assert.Null(elsewhere.VpnOrVirtualNetworkAskedFirst);
+        Assert.Null(elsewhere.PreferredVpnOrVirtualNetwork);
         Assert.Equal(DnsProtectionState.DnsViaRule, Evaluate(elsewhere).StateAtTheTop);
     }
 

@@ -27,7 +27,7 @@ public enum LookupTransport
     DnsOverTls = 4,
 
     /// <summary>
-    /// Windows reported how the lookup left, but a VPN was asked first, so it went into the
+    /// Windows reported how the lookup left, but a VPN was preferred, so it went into the
     /// VPN's tunnel. DNS Guardian never sets this from Windows' own value, and says nothing
     /// about how the lookup left this PC or travelled on from the tunnel.
     /// </summary>

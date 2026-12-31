@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using DnsGuardian.Core.Evaluation;
+using DnsGuardian.Core.Home;
 using DnsGuardian.Core.Observation;
 
 namespace DnsGuardian.Core.Explanation;
@@ -55,7 +56,7 @@ public static class DnsExplainer
                 // Also for one that rules send some names to: those lookups too go
                 // to DNS servers of its own.
                 evaluation.VpnOrVirtualAdapterFindings.Count > 0 || observation.VpnOrVirtualNetworksAskedForSomeNames.Any(),
-                evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn ? evaluation.NameOfVpnAskedFirst : null),
+                evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn ? evaluation.NameOfPreferredVpn : null),
             ExplainWhoAnswers(observation, evaluation),
             evaluation.Findings.Select(DnsProtectionDescriber.DescribeFinding).ToList(),
             SuggestWhatToDo(evaluation),
@@ -122,19 +123,19 @@ public static class DnsExplainer
     /// connections, so "Windows on this PC is set up to send them encrypted" would then
     /// say more than is true: the sentence names those connections, and the VPN is said.
     /// </param>
-    /// <param name="nameOfVpnAskedFirst">
+    /// <param name="nameOfPreferredVpn">
     /// The VPN or virtual network Windows prefers, while the state at the top is DNS
     /// via VPN, or null. A paragraph then says what that means for the other
     /// connections: with two ordinary connections Windows was measured to ask both at
     /// the same moment and to use the preferred one's answer if it has one (owner,
     /// 2026-12-27).
     /// </param>
-    private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption, string? nameOfVpnAskedFirst)
+    private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption, string? nameOfPreferredVpn)
     {
         string explanation = ExplainWhatThisMeans(state, isAVpnNotSetToRequireEncryption);
-        return nameOfVpnAskedFirst is null
+        return nameOfPreferredVpn is null
             ? explanation
-            : $"{explanation}{ParagraphBreak}Windows uses the answer of the connection it prefers, if it has one. While \"{nameOfVpnAskedFirst}\" is connected, that is its DNS server. Your other connections may be asked at the same time.";
+            : $"{explanation}{ParagraphBreak}{WhoseAnswerSentences.ExplainPreferredVpn(nameOfPreferredVpn)}";
     }
 
     private static string ExplainWhatThisMeans(DnsProtectionState state, bool isAVpnNotSetToRequireEncryption)

@@ -434,8 +434,8 @@ public sealed partial class MainWindow
 
     private static void FillTheLoggingLine(Border loggingLineHost, HomeSummary homeSummary, LookupPathStrip pathStrip, HomeEvidenceRow evidenceRow)
     {
-        // Where a VPN or a rule is asked first, the connection's own servers are not
-        // asked first, so the provider's policy is not the one that applies to its lookups.
+        // Where a VPN or a rule is preferred, the connection's own servers are not
+        // the preferred ones, so the provider's policy is not the one that applies to its lookups.
         bool isAskedAfterSomethingElse = homeSummary.StateAtTheTop is DnsProtectionState.DnsViaVpn or DnsProtectionState.DnsViaRule;
         loggingLineHost.Child = !isAskedAfterSomethingElse && IpLoggingLine.ForConnection(pathStrip, evidenceRow) is IpLoggingLine line
             ? CreateIpLoggingLineView(line, TextAlignment.Left)

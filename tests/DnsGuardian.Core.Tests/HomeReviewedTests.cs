@@ -111,11 +111,11 @@ public sealed class HomeReviewedTests
     [Fact]
     public void TheSecondSentenceComesBeforeTheOneAboutAVpn_AndOnlyInDnsNotSecured()
     {
-        NetworkAdapterDnsConfiguration vpnThatIsNotAskedFirst = Tunnel with { Ipv4InterfaceMetric = 50 };
+        NetworkAdapterDnsConfiguration vpnThatIsNotPreferred = Tunnel with { Ipv4InterfaceMetric = 50 };
 
         Assert.Equal(
             "Lookups leave this PC without encryption. Whoever runs this network, and possibly your Internet provider, can see which websites you look up. A VPN or virtual network also uses its own DNS.",
-            Summarize([EthernetOnRouter, vpnThatIsNotAskedFirst]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
+            Summarize([EthernetOnRouter, vpnThatIsNotPreferred]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
 
         // DNS via VPN keeps its own sentence, now with its full stop.
         Assert.Equal("Windows prefers a VPN's DNS for your lookups.", Summarize([EthernetOnRouter, Tunnel]).DescribeSentenceOnHome(testReport: null, isTestPending: false));
@@ -186,7 +186,7 @@ public sealed class HomeReviewedTests
     [InlineData("DNS server on the network, Quad9 answered")]
     [InlineData("Cloudflare without encryption")]
     [InlineData("Quad9 with fallback")]
-    [InlineData("VPN asked first")]
+    [InlineData("preferred VPN")]
     [InlineData("rule for every name")]
     [InlineData("confirmed first")]
     public void EveryReasonBesideSecureMyDns_NamesQuad9_AndSaysTheChangeCanBeUndone(string cause)
@@ -213,7 +213,7 @@ public sealed class HomeReviewedTests
             "DNS server on the network, Quad9 answered" => HomeRecommendationDescriber.Describe(Summarize([ethernetOnADnsServerThatIsNotTheRouter]), quad9Answered, isChangeConfirmedFirst: false),
             "Cloudflare without encryption" => HomeRecommendationDescriber.Describe(Summarize([EthernetWithCloudflareUnencrypted]), testReport: null, isChangeConfirmedFirst: false),
             "Quad9 with fallback" => HomeRecommendationDescriber.Describe(Summarize([quad9WithFallback]), testReport: null, isChangeConfirmedFirst: false),
-            "VPN asked first" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter, Tunnel]), testReport: null, isChangeConfirmedFirst: false),
+            "preferred VPN" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter, Tunnel]), testReport: null, isChangeConfirmedFirst: false),
             "rule for every name" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter], rules: [ruleForEveryName]), testReport: null, isChangeConfirmedFirst: true),
             "confirmed first" => HomeRecommendationDescriber.Describe(Summarize([EthernetOnRouter]), testReport: null, isChangeConfirmedFirst: true),
             _ => throw new ArgumentOutOfRangeException(nameof(cause), cause, "Not a cause of this test."),
@@ -263,7 +263,7 @@ public sealed class HomeReviewedTests
     }
 
     [Fact]
-    public void BehindAVpnAskedFirst_TheActionIsNeverRecommended_AndNamesTheConnection()
+    public void BehindAVpnPreferred_TheActionIsNeverRecommended_AndNamesTheConnection()
     {
         // Even when nothing would be confirmed first: behind a VPN the card is about
         // your own connection, which claims no place after the VPN, and is never the

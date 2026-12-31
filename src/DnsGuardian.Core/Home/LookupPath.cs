@@ -269,7 +269,7 @@ public sealed record LookupPathStrip(IReadOnlyList<LookupPathLine> Lines, int Li
     /// <summary>The second sentence under the drawing while the test is still to answer, after what is known of the first stretch.</summary>
     public const string AskingQuad9WhereLookupsGoFromThere = "Asking Quad9 where lookups go from there.";
 
-    /// <summary>The same for a VPN that is asked first, after what is known of the VPN.</summary>
+    /// <summary>The same for a preferred VPN, after what is known of the VPN.</summary>
     public const string AskingQuad9WhatLiesBeyondTheVpn = "Asking Quad9 what lies beyond it.";
 
     /// <summary>The explainer as one piece of text.</summary>
@@ -366,17 +366,17 @@ public static class LookupPathDescriber
 
     /// <summary>
     /// What follows the sentence about the tunnel when Quad9's test, whose lookup went
-    /// through the VPN asked first, answered that the lookup arrived as plain DNS
+    /// through the preferred VPN, answered that the lookup arrived as plain DNS
     /// (owner, 2026-12-10). It comes from the test and is said with its time.
     /// </summary>
     public static string DescribeBeyondTheTunnel(string testedAt) =>
         $"Beyond the tunnel the lookup was plain DNS, and Quad9 answered it at {testedAt}.";
 
     /// <summary>
-    /// The explainer's lines about a VPN that is asked first: what is known of the
+    /// The explainer's lines about a preferred VPN: what is known of the
     /// tunnel, and, when the test says so, how the lookup went on beyond it.
     /// </summary>
-    private static List<string> DescribeVpnAskedFirst(HomeEvidenceRow vpnAskedFirst, Quad9TestReport? testReport, string testedAt, string whenNothingMoreIsKnown, bool isBeingChecked)
+    private static List<string> DescribePreferredVpn(HomeEvidenceRow preferredVpn, Quad9TestReport? testReport, string testedAt, string whenNothingMoreIsKnown, bool isBeingChecked)
     {
         // Until the test has answered: what is true whatever it answers, and that
         // Quad9 is being asked. "Beyond it, DNS Guardian cannot see" is a finding.
@@ -384,7 +384,7 @@ public static class LookupPathDescriber
         {
             return
             [
-                vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncryptsWhatGoesThroughIt : whenNothingMoreIsKnown,
+                preferredVpn.IsTunnelThatAlwaysEncrypts ? WireGuardEncryptsWhatGoesThroughIt : whenNothingMoreIsKnown,
                 LookupPathStrip.AskingQuad9WhatLiesBeyondTheVpn,
             ];
         }
@@ -393,12 +393,12 @@ public static class LookupPathDescriber
         {
             return
             [
-                vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncryptsWhatGoesThroughIt : CannotSeeInsideThisVpn,
+                preferredVpn.IsTunnelThatAlwaysEncrypts ? WireGuardEncryptsWhatGoesThroughIt : CannotSeeInsideThisVpn,
                 DescribeBeyondTheTunnel(testedAt),
             ];
         }
 
-        return [vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? WireGuardEncrypts : whenNothingMoreIsKnown];
+        return [preferredVpn.IsTunnelThatAlwaysEncrypts ? WireGuardEncrypts : whenNothingMoreIsKnown];
     }
 
     /// <summary>The explainer's line about a VPN that stands alone on the strip and that the app knows nothing more about.</summary>
@@ -408,29 +408,29 @@ public static class LookupPathDescriber
     public const string CannotSeeBeyondTheVpn = "Beyond the VPN, DNS Guardian cannot see.";
 
     /// <summary>
-    /// The same as <see cref="DescribeVpnAskedFirst"/> for a screen reader, after the
+    /// The same as <see cref="DescribePreferredVpn"/> for a screen reader, after the
     /// VPN's row has been read as a sentence. That sentence already says "encrypted
     /// inside the VPN" for a tunnel that always encrypts, so "WireGuard encrypts what
     /// goes through it" is not said again.
     /// </summary>
-    private static List<string> DescribeVpnAskedFirstForAScreenReader(HomeEvidenceRow vpnAskedFirst, Quad9TestReport? testReport, string testedAt, string whenNothingMoreIsKnown, bool isBeingChecked)
+    private static List<string> DescribePreferredVpnForAScreenReader(HomeEvidenceRow preferredVpn, Quad9TestReport? testReport, string testedAt, string whenNothingMoreIsKnown, bool isBeingChecked)
     {
         // The row's own sentence ends "…to a DNS service that is being checked."
         if (isBeingChecked)
         {
-            return vpnAskedFirst.IsTunnelThatAlwaysEncrypts
+            return preferredVpn.IsTunnelThatAlwaysEncrypts
                 ? [LookupPathStrip.AskingQuad9]
                 : [whenNothingMoreIsKnown, LookupPathStrip.AskingQuad9];
         }
 
         if (testReport?.Outcome == Quad9TestOutcome.AnsweredOverPlainDns)
         {
-            return vpnAskedFirst.IsTunnelThatAlwaysEncrypts
+            return preferredVpn.IsTunnelThatAlwaysEncrypts
                 ? [DescribeBeyondTheTunnel(testedAt)]
                 : [CannotSeeInsideThisVpn, DescribeBeyondTheTunnel(testedAt)];
         }
 
-        return [vpnAskedFirst.IsTunnelThatAlwaysEncrypts ? CannotSeeBeyondTheVpn : whenNothingMoreIsKnown];
+        return [preferredVpn.IsTunnelThatAlwaysEncrypts ? CannotSeeBeyondTheVpn : whenNothingMoreIsKnown];
     }
 
     /// <summary>Describes the strip.</summary>
@@ -448,18 +448,12 @@ public static class LookupPathDescriber
         }
 
         bool hasInternetAccess = homeSummary.State != DnsProtectionState.NoInternet;
-        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(row => row.IsVpnAskedFirst);
-        bool isRuleAskedFirst = vpnAskedFirst is null && homeSummary.WhereTheRuleForEveryNameSends is not null;
+        HomeEvidenceRow? preferredVpn = homeSummary.PreferredVpn;
+        bool isSentByRule = preferredVpn is null && homeSummary.WhereTheRuleForEveryNameSends is not null;
 
-        // The connection with the lowest interface metric is the row Windows prefers,
-        // and Quad9's test went the way that row's lookups go. Unnumbered rows keep
-        // the order Home gave them.
+        // The first of these is the one whose way Quad9's test went.
         List<HomeEvidenceRow> ownRows = homeSummary.EvidenceRows
             .Where(row => row.Group == HomeConnectionGroup.WifiAndEthernet)
-            .Select((row, index) => (row, index))
-            .OrderBy(entry => entry.row.PreferencePlace ?? int.MaxValue)
-            .ThenBy(entry => entry.index)
-            .Select(entry => entry.row)
             .ToList();
 
         // A VPN that is asked only for some names carries no ordinary lookups: no row.
@@ -475,34 +469,34 @@ public static class LookupPathDescriber
             or Quad9TestOutcome.AnsweredOverPlainDns
             or Quad9TestOutcome.AnsweredNotRecognized;
 
-        // The test's lookup goes through a VPN that is asked first, and its answer can
+        // The test's lookup goes through a preferred VPN, and its answer can
         // put Quad9 at the end of the VPN's row. Until it has answered, that end is
         // being checked, as the end of a row behind a router is (owner, 2026-12-14).
-        bool isTheVpnAskedFirstBeingChecked = isTestPending && hasInternetAccess && vpnAskedFirst is not null;
+        bool isThePreferredVpnBeingChecked = isTestPending && hasInternetAccess && preferredVpn is not null;
 
         // A number only where there is more than one row, and only for the rows the
         // strip's sentence speaks of.
         bool hasOwnRows = ownRows.Count > 0;
-        bool hasSeveralRows = (vpnAskedFirst is not null || isRuleAskedFirst ? 1 : 0) + ownRows.Count + otherVpnRows.Count > 1;
+        bool hasSeveralRows = (preferredVpn is not null || isSentByRule ? 1 : 0) + ownRows.Count + otherVpnRows.Count > 1;
 
         List<LookupPathLine> lines = [];
-        if (vpnAskedFirst is not null)
+        if (preferredVpn is not null)
         {
             lines.Add(new LookupPathLine(
-                homeSummary.DescribeVpnOnHome(vpnAskedFirst),
-                vpnAskedFirst.Category,
-                hasOwnRows ? vpnAskedFirst.PreferencePlace : null,
-                [DescribeVpnStretch(vpnAskedFirst)],
-                [isTheVpnAskedFirstBeingChecked
+                homeSummary.DescribeVpnOnHome(preferredVpn),
+                preferredVpn.Category,
+                hasOwnRows ? preferredVpn.PreferencePlace : null,
+                [DescribeVpnStretch(preferredVpn)],
+                [isThePreferredVpnBeingChecked
                     ? new PathStop(LookupPathStrip.AskingQuad9, PathStopKind.BeingChecked) { SpokenLabel = "a DNS service that is being checked", HoverText = AskingQuad9WhichDnsServiceAnswersBeyondTheVpn }
                     : didQuad9Answer
                     ? new PathStop("Quad9", PathStopKind.DnsService) { HoverText = DescribeQuad9AnsweredATest(testedAt) }
-                    : new PathStop("Its own DNS", PathStopKind.DnsService) { SpokenLabel = "its own DNS", HoverText = DescribeProviderAndItsAddresses("Its own DNS", vpnAskedFirst) }])
+                    : new PathStop("Its own DNS", PathStopKind.DnsService) { SpokenLabel = "its own DNS", HoverText = DescribeProviderAndItsAddresses("Its own DNS", preferredVpn) }])
             {
-                StartHoverText = DescribeVpnAtTheStart(vpnAskedFirst),
+                StartHoverText = DescribeVpnAtTheStart(preferredVpn),
             });
         }
-        else if (isRuleAskedFirst)
+        else if (isSentByRule)
         {
             lines.Add(new LookupPathLine(
                 HomeRuleCard.RuleForEveryNameTitle,
@@ -512,7 +506,7 @@ public static class LookupPathDescriber
                 [new PathStop(Capitalize(homeSummary.WhereTheRuleForEveryNameSends!), PathStopKind.DnsService) { SpokenLabel = homeSummary.WhereTheRuleForEveryNameSends }]));
         }
 
-        bool isOwnConnectionAskedFirst = vpnAskedFirst is null && !isRuleAskedFirst;
+        bool isOwnConnectionUsed = preferredVpn is null && !isSentByRule;
         for (int index = 0; index < ownRows.Count; index++)
         {
             HomeEvidenceRow row = ownRows[index];
@@ -521,7 +515,7 @@ public static class LookupPathDescriber
             // carries no number: a rule was measured to send the names it covers to its
             // own servers alone (HomeSummary numbers by interface metric and knows this).
             int? orderNumber = row.PreferencePlace;
-            bool isTheWayTheTestTook = isOwnConnectionAskedFirst && index == 0;
+            bool isTheWayTheTestTook = isOwnConnectionUsed && index == 0;
             lines.Add(DescribeOwnConnection(row, orderNumber, hasInternetAccess, homeSummary.IsOrganizationLikely, isTheWayTheTestTook ? testReport : null, isTheWayTheTestTook && isTestPending, testedAt));
         }
 
@@ -561,13 +555,13 @@ public static class LookupPathDescriber
         string spokenExplainer;
         if (linesShown.Any(line => line.OrderNumber is not null))
         {
-            (explainer, spokenExplainer) = DescribeNumberedRows(linesShown, vpnAskedFirst, isRuleAskedFirst, hasInternetAccess, isTestPending ? null : testReport, testedAt, isTheVpnAskedFirstBeingChecked);
-            if (vpnAskedFirst is null && !isRuleAskedFirst && hasInternetAccess)
+            (explainer, spokenExplainer) = DescribeNumberedRows(linesShown, preferredVpn, isSentByRule, hasInternetAccess, isTestPending ? null : testReport, testedAt, isThePreferredVpnBeingChecked);
+            if (preferredVpn is null && !isSentByRule && hasInternetAccess)
             {
                 // Your own connection is 1: what is known of its path follows the
                 // numbers, as it does where no row is numbered. A screen reader has the
                 // row's own sentence for that, unless the test is still being asked.
-                explainer.AddRange(DescribeSentences(homeSummary, vpnAskedFirst, isRuleAskedFirst, ownRows, lines, testReport, testedAt, hasInternetAccess, isTheVpnAskedFirstBeingChecked));
+                explainer.AddRange(DescribeSentences(homeSummary, preferredVpn, isSentByRule, ownRows, lines, testReport, testedAt, hasInternetAccess, isThePreferredVpnBeingChecked));
                 if (lines[0].Stops[^1].Kind == PathStopKind.BeingChecked)
                 {
                     spokenExplainer = $"{spokenExplainer} {LookupPathStrip.AskingQuad9}";
@@ -581,9 +575,9 @@ public static class LookupPathDescriber
             // stands alone. Where the DNS servers set on this PC are a provider's, or a
             // rule sends every name, Windows' settings say all there is to say here,
             // and nothing waits.
-            bool isTheEndOfTheOwnRowBeingChecked = lines.Count > 0 && isOwnConnectionAskedFirst && lines[0].Stops[^1].Kind == PathStopKind.BeingChecked;
-            bool isAskingQuad9 = isTheEndOfTheOwnRowBeingChecked || isTheVpnAskedFirstBeingChecked;
-            explainer = DescribeSentences(homeSummary, vpnAskedFirst, isRuleAskedFirst, ownRows, lines, testReport, testedAt, hasInternetAccess, isTheVpnAskedFirstBeingChecked);
+            bool isTheEndOfTheOwnRowBeingChecked = lines.Count > 0 && isOwnConnectionUsed && lines[0].Stops[^1].Kind == PathStopKind.BeingChecked;
+            bool isAskingQuad9 = isTheEndOfTheOwnRowBeingChecked || isThePreferredVpnBeingChecked;
+            explainer = DescribeSentences(homeSummary, preferredVpn, isSentByRule, ownRows, lines, testReport, testedAt, hasInternetAccess, isThePreferredVpnBeingChecked);
 
             // A screen reader reads each row as a sentence and then the explainer.
             // Where the first row is the person's own connection, the explainer says
@@ -592,11 +586,11 @@ public static class LookupPathDescriber
             // from there to Quad9."; acceptance run on build 0.1.1168.0), so it is
             // not read there. It is still read where it adds something: while Quad9
             // is being asked, without Internet access, and for a VPN or a rule.
-            bool doTheRowsSayItAll = !isAskingQuad9 && hasInternetAccess && isOwnConnectionAskedFirst && ownRows.Count > 0;
+            bool doTheRowsSayItAll = !isAskingQuad9 && hasInternetAccess && isOwnConnectionUsed && ownRows.Count > 0;
             spokenExplainer = doTheRowsSayItAll ? string.Empty
                 : isTheEndOfTheOwnRowBeingChecked ? LookupPathStrip.AskingQuad9
-                : hasInternetAccess && vpnAskedFirst is not null
-                    ? string.Join(" ", DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, testReport, testedAt, InsideTheVpn, isTheVpnAskedFirstBeingChecked))
+                : hasInternetAccess && preferredVpn is not null
+                    ? string.Join(" ", DescribePreferredVpnForAScreenReader(preferredVpn, testReport, testedAt, InsideTheVpn, isThePreferredVpnBeingChecked))
                     : string.Join(" ", explainer);
         }
 
@@ -605,7 +599,7 @@ public static class LookupPathDescriber
         // encrypted."), so it is not shown, and not read: the row's own words say it.
         IReadOnlyList<string> explainerInPlaceOfTheDrawing = [];
         bool doesTheSentenceOnlyRepeatTheHeader = hasInternetAccess
-            && isOwnConnectionAskedFirst
+            && isOwnConnectionUsed
             && lines.Count == 1
             && ownRows.Count == 1
             && lines[0] is { } onlyLine
@@ -613,7 +607,7 @@ public static class LookupPathDescriber
             && onlyLine.Stretches[0] == PathStretchMark.Encrypted;
         if (doesTheSentenceOnlyRepeatTheHeader)
         {
-            explainerInPlaceOfTheDrawing = DescribeSentences(homeSummary, vpnAskedFirst, isRuleAskedFirst, ownRows, lines, testReport, testedAt, hasInternetAccess, isTheVpnAskedFirstBeingChecked);
+            explainerInPlaceOfTheDrawing = DescribeSentences(homeSummary, preferredVpn, isSentByRule, ownRows, lines, testReport, testedAt, hasInternetAccess, isThePreferredVpnBeingChecked);
             explainer = [];
             spokenExplainer = string.Empty;
         }
@@ -636,7 +630,7 @@ public static class LookupPathDescriber
     {
         ArgumentNullException.ThrowIfNull(homeSummary);
 
-        HomeEvidenceRow? ownConnectionAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
+        HomeEvidenceRow? firstOwnConnection = homeSummary.FirstOwnConnection;
         bool didQuad9Answer = testReport?.Outcome is Quad9TestOutcome.AnsweredOverDnsOverHttps
             or Quad9TestOutcome.AnsweredOverDnsOverTls
             or Quad9TestOutcome.AnsweredOverDnsCrypt
@@ -645,14 +639,14 @@ public static class LookupPathDescriber
         bool isApplicable = homeSummary.OffersUseQuad9
             && homeSummary.StateAtTheTop == DnsProtectionState.DnsNotSecured
             && didQuad9Answer
-            && ownConnectionAskedFirst is { DestinationKind: HomeDestinationKind.LocalNetwork, LineKind: EvidenceLineKind.NotEncrypted };
+            && firstOwnConnection is { DestinationKind: HomeDestinationKind.LocalNetwork, LineKind: EvidenceLineKind.NotEncrypted };
         if (!isApplicable)
         {
             return null;
         }
 
         // "Your router" only where the DNS server is the connection's default gateway.
-        return ownConnectionAskedFirst!.FirstStop == HomeFirstStopKind.RouterAnswers && !homeSummary.IsOrganizationLikely
+        return firstOwnConnection!.FirstStop == HomeFirstStopKind.RouterAnswers && !homeSummary.IsOrganizationLikely
             ? UseQuad9WhenQuad9AlreadyAnswers
             : UseQuad9WhenQuad9AlreadyAnswersThroughADnsServer;
     }
@@ -845,7 +839,7 @@ public static class LookupPathDescriber
     /// <summary>The hover text of an end that is being checked.</summary>
     public const string AskingQuad9WhichDnsServiceAnswers = "DNS Guardian is asking Quad9 whether it answers behind this stop.";
 
-    /// <summary>The same at the end of the row of a VPN that is asked first.</summary>
+    /// <summary>The same at the end of the row of a preferred VPN.</summary>
     public const string AskingQuad9WhichDnsServiceAnswersBeyondTheVpn = "DNS Guardian is asking Quad9 whether it answers beyond this VPN.";
 
     /// <summary>The hover text of an end that is not known: Windows holds only the address of the stop before it.</summary>
@@ -919,48 +913,46 @@ public static class LookupPathDescriber
     /// </summary>
     private static (List<string> Explainer, string SpokenExplainer) DescribeNumberedRows(
         List<LookupPathLine> lines,
-        HomeEvidenceRow? vpnAskedFirst,
-        bool isRuleAskedFirst,
+        HomeEvidenceRow? preferredVpn,
+        bool isSentByRule,
         bool hasInternetAccess,
         Quad9TestReport? testReport,
         string testedAt,
-        bool isTheVpnAskedFirstBeingChecked)
+        bool isThePreferredVpnBeingChecked)
     {
         LookupPathLine first = lines.First(line => line.OrderNumber == 1);
         List<LookupPathLine> numberedBehindTheFirst = lines.Where(line => line.OrderNumber > 1).OrderBy(line => line.OrderNumber).ToList();
 
         List<string> explainer = [];
         List<string> spoken = [];
-        if (isRuleAskedFirst)
+        if (isSentByRule)
         {
             // A rule for every name sends lookups to its servers alone.
-            explainer.Add("1 is asked instead of your connections' own DNS servers.");
-            spoken.Add($"The {char.ToLowerInvariant(first.StartLabel[0])}{first.StartLabel[1..]} is asked instead of your connections' own DNS servers.");
+            explainer.Add(WhoseAnswerSentences.FirstIsAskedInstead);
+            spoken.Add(WhoseAnswerSentences.IsAskedInstead(first.StartLabel));
         }
-        else if (vpnAskedFirst?.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag)
+        else if (preferredVpn?.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag)
         {
-            explainer.Add("A rule sends every name to 1.");
-            spoken.Add($"A rule sends every name to {first.StartLabel}.");
+            explainer.Add(WhoseAnswerSentences.RuleSendsEveryNameToTheFirst);
+            spoken.Add(WhoseAnswerSentences.RuleSendsEveryNameTo(first.StartLabel));
         }
         else
         {
-            // "May": a VPN can keep lookups from leaving any other way, and DNS
-            // Guardian cannot see whether it does. Rows that share a metric carry no
-            // number and are "the others".
+            // Rows that share a metric carry no number and are "the others".
             string numbersAsked = numberedBehindTheFirst.Count == 0
                 ? "the others"
                 : JoinNumbers(numberedBehindTheFirst.Select(line => line.OrderNumber!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList());
             string namesAsked = numberedBehindTheFirst.Count == 0
                 ? "the others"
                 : JoinNumbers(numberedBehindTheFirst.Select(line => line.StartLabel).ToList());
-            explainer.Add($"Windows uses 1's answer if it has one, and may ask {numbersAsked} at the same time.");
-            spoken.Add($"Windows uses {first.StartLabel}'s answer if it has one, and may ask {namesAsked} at the same time.");
+            explainer.Add(WhoseAnswerSentences.UsesTheFirstAnswer("1", numbersAsked));
+            spoken.Add(WhoseAnswerSentences.UsesTheFirstAnswer(first.StartLabel, namesAsked));
         }
 
-        if (vpnAskedFirst is not null)
+        if (preferredVpn is not null)
         {
-            explainer.AddRange(DescribeVpnAskedFirst(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn, isTheVpnAskedFirstBeingChecked));
-            spoken.AddRange(DescribeVpnAskedFirstForAScreenReader(vpnAskedFirst, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn, isTheVpnAskedFirstBeingChecked));
+            explainer.AddRange(DescribePreferredVpn(preferredVpn, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn, isThePreferredVpnBeingChecked));
+            spoken.AddRange(DescribePreferredVpnForAScreenReader(preferredVpn, hasInternetAccess ? testReport : null, testedAt, CannotSeeInsideThisVpn, isThePreferredVpnBeingChecked));
         }
 
         if (!hasInternetAccess)
@@ -984,27 +976,27 @@ public static class LookupPathDescriber
     /// <summary>The explainer when no row carries a number: what is known of the path, one sentence to a line.</summary>
     private static List<string> DescribeSentences(
         HomeSummary homeSummary,
-        HomeEvidenceRow? vpnAskedFirst,
-        bool isRuleAskedFirst,
+        HomeEvidenceRow? preferredVpn,
+        bool isSentByRule,
         List<HomeEvidenceRow> ownRows,
         List<LookupPathLine> lines,
         Quad9TestReport? testReport,
         string testedAt,
         bool hasInternetAccess,
-        bool isTheVpnAskedFirstBeingChecked)
+        bool isThePreferredVpnBeingChecked)
     {
         if (!hasInternetAccess)
         {
             return [NotCheckedWithoutInternetAccess];
         }
 
-        if (vpnAskedFirst is not null)
+        if (preferredVpn is not null)
         {
             // A VPN alone: no connection of the person's own has DNS servers.
-            return DescribeVpnAskedFirst(vpnAskedFirst, testReport, testedAt, InsideTheVpn, isTheVpnAskedFirstBeingChecked);
+            return DescribePreferredVpn(preferredVpn, testReport, testedAt, InsideTheVpn, isThePreferredVpnBeingChecked);
         }
 
-        if (isRuleAskedFirst)
+        if (isSentByRule)
         {
             return [$"Sent by a rule to {homeSummary.WhereTheRuleForEveryNameSends}, which DNS Guardian cannot see into."];
         }

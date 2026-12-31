@@ -57,7 +57,6 @@ public static class HomeRecommendationDescriber
     public const string UseThisNetworksOwnDns = "Use this network's own DNS";
 
     /// <summary>What a button that sets Quad9 through a VPN or a rule leaves as it is.</summary>
-    private const string WindowsStillPrefersTheVpn = "Windows still prefers the VPN.";
 
     private const string TheRuleStillSendsEveryLookupElsewhere = "The rule still sends every lookup elsewhere.";
 
@@ -105,7 +104,7 @@ public static class HomeRecommendationDescriber
             string title = mayFallBack
                 ? $"{connectionName} may fall back to unencrypted DNS"
                 : $"{connectionName} is set without encryption";
-            string whatStaysAsItIs = isVpn ? WindowsStillPrefersTheVpn : TheRuleStillSendsEveryLookupElsewhere;
+            string whatStaysAsItIs = isVpn ? WhoseAnswerSentences.WindowsStillPrefersTheVpn : TheRuleStillSendsEveryLookupElsewhere;
             string description = mayFallBack
                 ? $"{homeSummary.UseQuad9Note} {whatStaysAsItIs} {HomeDescriber.UseQuad9SecondLine}"
                 : $"You can set Quad9 on {(ownConnection is null ? "your connection" : connectionName)}. {whatStaysAsItIs} {HomeDescriber.UseQuad9SecondLine}";
