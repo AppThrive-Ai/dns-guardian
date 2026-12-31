@@ -1,0 +1,12 @@
+[
+  { "name": "01-dns-secured", "state": "Secured" },
+  { "name": "02-dns-not-secured", "state": "NotSecured" },
+  { "name": "03-dns-partly-secured", "state": "PartlySecured" },
+  { "name": "04-after-secure-my-dns", "state": "Secured", "extra": "ResultCard" },
+  { "name": "05-dns-options", "state": "NotSecured", "page": "DnsOptions" },
+  { "name": "06-details", "state": "NotSecured", "page": "Details" },
+  { "name": "07-dns-via-vpn", "state": "Secured", "connections": "WifiVpnFirst" },
+  { "name": "08-dns-via-rule", "state": "Secured", "connections": "WifiRule" },
+  { "name": "09-no-internet", "state": "NoInternet" },
+  { "name": "10-dns-secured-dark", "state": "Secured", "theme": "Dark" }
+]

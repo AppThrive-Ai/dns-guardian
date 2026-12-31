@@ -701,6 +701,13 @@ contains it. In such a build, a file `screenshot-state.txt` in the app's data fo
 the state; the observation is rewritten before it is shown, and is then never compared,
 recorded or notified about. Nothing in it reads or changes Windows.
 
+`build/New-ScreenshotPictures.ps1` takes pictures from such a build: it registers the
+unpacked package for the current user under a name of the checkout's own, writes the state
+file for each scene, pictures only the copy's window, puts the Text size and contrast theme
+back and removes the copy. Registering a folder leaves it owned by SYSTEM, so the script
+grants itself access to the files inside, deletes them and then the empty folder, which
+needs no administrator (measured on Windows 11, build 26320).
+
 Three guards (owner decision 90):
 
 - While anything is simulated, the title bar says "Simulated" where it otherwise says
