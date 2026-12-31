@@ -19,7 +19,7 @@ Get-AuthenticodeSignature .\DnsGuardian_*_x64.msix |
 
 If you installed an earlier test package of DNS Guardian, uninstall it first. It has a different publisher, so Windows would keep it installed beside the release instead of replacing it.
 
-A winget package, `AppThrive.DnsGuardian`, is in review. It cannot be installed with winget yet.
+To install with winget, run `winget install --id AppThrive.DnsGuardian --exact` in a terminal. DNS Guardian is an independent app with no affiliation with Quad9, the DNS provider it can set for you.
 
 ## Product promises
 
