@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Home and Details name the connection whose DNS answer Windows uses.** With Ethernet at the lower interface metric but Wi-Fi as Windows' Internet connection, or listed before Ethernet beside a tunnel without DNS servers, the drawing numbered Ethernet 1 while Home's sentence was about Wi-Fi, Details listed Wi-Fi first and gave it the test lookup's result, and the VPN notification named Wi-Fi. All of them now speak of Ethernet. The observation gives one ordered answer that every reader takes, and the sentences about it are in one file. No wording changes. Where a connection has DNS servers for both IPv4 and IPv6 and Windows reports the metric of only one, Home no longer numbers it by that one.
+
 - **In a contrast theme the numbers on `How a lookup travels` are whole in their circles.** Windows drew a box in the window's color behind each number, which crossed the filled circle, so 1, 2 and 3 looked broken. The circle is filled in the contrast theme's text color and the number is in its background color, as Home already drew them. Home, and light and dark, are unchanged.
 
 - **The Microsoft Store pictures of Home's states show the `How a lookup travels` link.** `01-dns-secured.png`, `02-dns-not-secured.png`, `03-dns-partly-secured.png`, `04-after-secure-my-dns.png`, `09-no-internet.png` and `10-dns-secured-dark.png` are retaken from main, at the same composition as `07` and `08`, so Home's footer shows `DNS options`, `How a lookup travels` and `Preferences`. They go to the Store with its next submission (`docs/store/screenshots/`).

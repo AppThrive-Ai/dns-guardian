@@ -100,7 +100,7 @@ public sealed class IpLoggingLineTests
     }
 
     [Fact]
-    public void WithAVpnAskedFirst_TheFirstRowIsInsideTheVpn_AndNoProviderIsNamed()
+    public void WithAVpnPreferred_TheFirstRowIsInsideTheVpn_AndNoProviderIsNamed()
     {
         IpLoggingLine line = LineFor([TeachingTestData.EthernetWithQuad9, TeachingTestData.Tunnel])!;
 

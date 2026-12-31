@@ -535,7 +535,7 @@ public sealed record VpnAskedForSomeNames(Guid AdapterId, string AdapterName, in
     /// <summary>The most remembered. More VPNs at once than this are not expected; the rest are left out.</summary>
     public const int MaximumCount = 16;
 
-    /// <summary>Those that rules send some names to in an observation, whether or not one of them is also asked first.</summary>
+    /// <summary>Those that rules send some names to in an observation, whether or not one of them is also preferred.</summary>
     public static IReadOnlyList<VpnAskedForSomeNames> From(DnsObservation observation)
     {
         ArgumentNullException.ThrowIfNull(observation);

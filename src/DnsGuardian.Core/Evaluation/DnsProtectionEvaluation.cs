@@ -164,15 +164,15 @@ public sealed record DnsProtectionEvaluation(
 
     /// <summary>
     /// The name of the VPN or virtual network Windows asks first for lookups
-    /// (<see cref="Observation.DnsObservation.VpnOrVirtualNetworkAskedFirst"/>), or null
+    /// (<see cref="Observation.DnsObservation.PreferredVpnOrVirtualNetwork"/>), or null
     /// when there is none.
     /// </summary>
-    public string? NameOfVpnAskedFirst { get; init; }
+    public string? NameOfPreferredVpn { get; init; }
 
     /// <summary>
     /// The state shown at the top of Home, in the notification area and in the window's
     /// title: <see cref="DnsProtectionState.DnsViaVpn"/> while a VPN or virtual network
-    /// is asked first, whatever the state of the person's own connections;
+    /// is preferred, whatever the state of the person's own connections;
     /// <see cref="DnsProtectionState.DnsViaRule"/> while a rule for every name sends
     /// lookups elsewhere; and otherwise <see cref="State"/>. No Internet comes first.
     /// </summary>
@@ -183,7 +183,7 @@ public sealed record DnsProtectionEvaluation(
     /// </remarks>
     public DnsProtectionState StateAtTheTop =>
         State == DnsProtectionState.NoInternet ? State
-        : NameOfVpnAskedFirst is not null ? DnsProtectionState.DnsViaVpn
+        : NameOfPreferredVpn is not null ? DnsProtectionState.DnsViaVpn
         : RuleForEveryName is not null ? DnsProtectionState.DnsViaRule
         : State;
 

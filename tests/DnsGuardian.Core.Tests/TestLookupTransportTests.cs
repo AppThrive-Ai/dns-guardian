@@ -29,7 +29,7 @@ public sealed class TestLookupTransportTests
     {
         FakeLookup lookup = new(NameDoesNotExist(transport));
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal(expectedSentence, report.Sentence);
         Assert.Equal(transport, report.Transport);
@@ -40,7 +40,7 @@ public sealed class TestLookupTransportTests
     {
         FakeLookup lookup = new(Answered("doh", LookupTransport.DnsOverHttps));
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal("Quad9 answered, and received the lookup over DNS over HTTPS. It left this PC encrypted, over DNS over HTTPS.", report.Sentence);
     }
@@ -53,8 +53,8 @@ public sealed class TestLookupTransportTests
         FakeLookup lookup = new(Answered("doh", LookupTransport.DnsOverHttps));
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit,
-            doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit,
+            doesWindowsHoldNoEncryptionForTheConnectionTheTestWentThrough: true);
 
         Assert.DoesNotContain("a device on the way", report.Sentence, StringComparison.Ordinal);
         Assert.EndsWith("It left this PC encrypted, over DNS over HTTPS.", report.Sentence, StringComparison.Ordinal);
@@ -66,8 +66,8 @@ public sealed class TestLookupTransportTests
         FakeLookup lookup = new(Answered("doh", LookupTransport.PlainUdp));
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit,
-            doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit,
+            doesWindowsHoldNoEncryptionForTheConnectionTheTestWentThrough: true);
 
         Assert.Equal(
             "Quad9 answered, and received the lookup over DNS over HTTPS. It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.",
@@ -75,11 +75,11 @@ public sealed class TestLookupTransportTests
     }
 
     [Fact]
-    public async Task WhenAVpnIsAskedFirst_NoTransportIsSaid_BecauseTheLookupLeftThroughTheTunnelNotTheConnection()
+    public async Task WhenAVpnIsPreferred_NoTransportIsSaid_BecauseTheLookupLeftThroughTheTunnelNotTheConnection()
     {
         FakeLookup lookup = new(Answered("doh", LookupTransport.PlainUdp));
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: "WireGuard", TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfPreferredVpn: "WireGuard", TimeLimit);
 
         Assert.Equal(LookupTransport.IntoVpnTunnel, report.Transport);
         Assert.DoesNotContain("left this PC", report.Sentence, StringComparison.Ordinal);
@@ -95,8 +95,8 @@ public sealed class TestLookupTransportTests
         FakeLookup lookup = new(Answered("doh", LookupTransport.NotReported));
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit,
-            doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit,
+            doesWindowsHoldNoEncryptionForTheConnectionTheTestWentThrough: true);
 
         Assert.EndsWith("a device on the way, usually your router, passed it on.", report.Sentence, StringComparison.Ordinal);
     }
@@ -106,7 +106,7 @@ public sealed class TestLookupTransportTests
     {
         FakeLookup lookup = new(new DnsTestLookupResult(DnsTestLookupOutcome.NoReply, []) { Transport = LookupTransport.DnsOverHttps });
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal("The test lookup got no reply.", report.Sentence);
         Assert.Equal(LookupTransport.NotReported, report.Transport);

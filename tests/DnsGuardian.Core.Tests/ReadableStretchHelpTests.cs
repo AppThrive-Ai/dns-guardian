@@ -96,10 +96,10 @@ public sealed class ReadableStretchHelpTests
     }
 
     [Fact]
-    public void AVpnAskedFirst_IsACautionBeforeTheSteps()
+    public void AVpnPreferred_IsACautionBeforeTheSteps()
     {
         NetworkAdapterDnsConfiguration[] adapters = [TeachingTestData.EthernetOnRouter, TeachingTestData.Tunnel];
-        string vpn = TeachingTestData.Summarize(adapters).NameOfVpnAskedFirst!;
+        string vpn = TeachingTestData.Summarize(adapters).NameOfPreferredVpn!;
 
         ReadableStretchHelp help = HelpFor(adapters, "Ethernet 2", new ReadableStretchSituation(true, false, [], null))!;
 

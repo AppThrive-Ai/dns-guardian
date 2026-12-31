@@ -8,31 +8,31 @@ namespace DnsGuardian.Core.Monitoring;
 /// Which VPNs or virtual networks Windows asked for lookups at one observation: what a
 /// later observation is compared with.
 /// </summary>
-/// <param name="AdapterIdAskedFirst">The one asked first, or null.</param>
-/// <param name="NameAskedFirst">Its name, kept because it is gone from Windows once it disconnects and the notification then still names it.</param>
-/// <param name="SourceAskedFirst">Where it comes from, as its card said, kept for the same reason.</param>
+/// <param name="PreferredVpnAdapterId">The preferred one, or null.</param>
+/// <param name="PreferredVpnName">Its name, kept because it is gone from Windows once it disconnects and the notification then still names it.</param>
+/// <param name="PreferredVpnSource">Where it comes from, as its card said, kept for the same reason.</param>
 /// <param name="AdapterIdsAskedForSomeNames">Those that rules send particular names to.</param>
 public sealed record VpnLookupRoles(
-    Guid? AdapterIdAskedFirst,
-    string? NameAskedFirst,
-    string? SourceAskedFirst,
+    Guid? PreferredVpnAdapterId,
+    string? PreferredVpnName,
+    string? PreferredVpnSource,
     IReadOnlySet<Guid> AdapterIdsAskedForSomeNames)
 {
     /// <summary>
     /// The DNS servers of the name-resolution rule for every name that leads to no VPN,
-    /// joined with "|", or null when there is no such rule. Like a VPN that is asked
-    /// first, such a rule decides who is asked first.
+    /// joined with "|", or null when there is no such rule. Like a preferred VPN,
+    /// such a rule decides who is preferred.
     /// </summary>
     public string? RuleForEveryNameServers { get; init; }
 
     /// <summary>Where that rule sends lookups, in Home's words, kept for when it is gone.</summary>
     public string? WhereTheRuleSends { get; init; }
 
-    /// <summary>True when the same VPN, or the same rule, or neither, is asked first in both.</summary>
-    public bool HasTheSameAskedFirstAs(VpnLookupRoles other)
+    /// <summary>True when the same VPN, or the same rule, or neither, is preferred in both.</summary>
+    public bool HasTheSamePreferredVpnAs(VpnLookupRoles other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return AdapterIdAskedFirst == other.AdapterIdAskedFirst
+        return PreferredVpnAdapterId == other.PreferredVpnAdapterId
             && string.Equals(RuleForEveryNameServers, other.RuleForEveryNameServers, StringComparison.Ordinal);
     }
 
@@ -40,11 +40,11 @@ public sealed record VpnLookupRoles(
     public static VpnLookupRoles From(DnsObservation observation)
     {
         ArgumentNullException.ThrowIfNull(observation);
-        ObservedNetworkAdapter? askedFirst = observation.VpnOrVirtualNetworkAskedFirst;
+        ObservedNetworkAdapter? preferredVpn = observation.PreferredVpnOrVirtualNetwork;
         return new VpnLookupRoles(
-            askedFirst?.Configuration.AdapterId,
-            askedFirst?.Configuration.AdapterDisplayName,
-            askedFirst is null ? null : Adapters.AdapterSourceDescriber.Describe(askedFirst.Configuration),
+            preferredVpn?.Configuration.AdapterId,
+            preferredVpn?.Configuration.AdapterDisplayName,
+            preferredVpn is null ? null : Adapters.AdapterSourceDescriber.Describe(preferredVpn.Configuration),
             observation.VpnOrVirtualNetworksAskedForSomeNames.Select(adapter => adapter.Configuration.AdapterId).ToHashSet())
         {
             RuleForEveryNameServers = DnsConfigurationChangeEvent.ComposeRuleServersKey(observation.RuleForEveryNameNotThroughAVpn),
@@ -60,10 +60,10 @@ public sealed record VpnLookupRoles(
 /// <remarks>
 /// <para>
 /// Two events, each said once when it begins and never repeated while nothing changes:
-/// one starts to be asked first (title "DNS via VPN", the state's own name), said every
+/// one starts to be preferred (title "DNS via VPN", the state's own name), said every
 /// time it begins, whether the VPN was seen before or not; and one with its own DNS
-/// servers that is not asked first is seen for the first time ever, which is what the
-/// History page calls "First seen". And every time one stops being asked first,
+/// servers that is not preferred is seen for the first time ever, which is what the
+/// History page calls "First seen". And every time one stops being preferred,
 /// whatever state follows (owner, 2026-12-10): a tunnel can drop without the person
 /// meaning it to, and that is when they most need to know. One that starts or stops
 /// being asked only for some names by name-resolution rules raises nothing (owner,
@@ -78,7 +78,7 @@ public sealed record VpnLookupRoles(
 /// <para>
 /// A notification only informs. It never changes DNS, and nothing is put back or
 /// "repaired" because a VPN connected or disconnected (AGENTS.md, "Network-change event
-/// rule"). "Asked first" is the order Windows holds, not proof of where a lookup went.
+/// rule"). "Preferred" is the order Windows holds, not proof of where a lookup went.
 /// </para>
 /// </remarks>
 public static class VpnConnectedNotificationPolicy
@@ -94,10 +94,10 @@ public static class VpnConnectedNotificationPolicy
     /// <param name="rolesBefore">
     /// The roles to compare with, or null for the first observation compared since the
     /// app started. The caller decides what "before" is: <see cref="VpnNotificationTracker"/>
-    /// compares "asked first" with what the person was last told.
+    /// compares "preferred" with what the person was last told.
     /// </param>
     /// <param name="isStateAlreadyAnnounced">True when this observation already led to a notification about the state of the person's own connections. The state is then not said a second time.</param>
-    /// <param name="mayAnnounceWhoIsAskedFirst">False while such notifications are held back so as not to repeat (<see cref="VpnNotificationTracker"/>).</param>
+    /// <param name="mayAnnounceWhoIsPreferred">False while such notifications are held back so as not to repeat (<see cref="VpnNotificationTracker"/>).</param>
     /// <returns>The notifications to show. Usually none.</returns>
     public static IReadOnlyList<ProtectionNotification> Decide(
         IReadOnlyList<DnsConfigurationChangeEvent> newChanges,
@@ -106,7 +106,7 @@ public static class VpnConnectedNotificationPolicy
         DnsProtectionEvaluation evaluation,
         VpnLookupRoles? rolesBefore,
         bool isStateAlreadyAnnounced = false,
-        bool mayAnnounceWhoIsAskedFirst = true)
+        bool mayAnnounceWhoIsPreferred = true)
     {
         ArgumentNullException.ThrowIfNull(newChanges);
         ArgumentNullException.ThrowIfNull(homeSummary);
@@ -136,11 +136,11 @@ public static class VpnConnectedNotificationPolicy
                 continue;
             }
 
-            bool hasStartedToBeAskedFirst = rolesBefore is not null
-                && mayAnnounceWhoIsAskedFirst
-                && rolesNow.AdapterIdAskedFirst == adapterId
-                && rolesBefore.AdapterIdAskedFirst != adapterId;
-            if (hasStartedToBeAskedFirst && DescribeAskedFirst(card, homeSummary) is ProtectionNotification askedFirstNotification)
+            bool hasStartedToBePreferred = rolesBefore is not null
+                && mayAnnounceWhoIsPreferred
+                && rolesNow.PreferredVpnAdapterId == adapterId
+                && rolesBefore.PreferredVpnAdapterId != adapterId;
+            if (hasStartedToBePreferred && DescribeNewlyPreferred(card, homeSummary) is ProtectionNotification askedFirstNotification)
             {
                 // This says that the VPN connected as well, so it is the only one.
                 notifications.Add(askedFirstNotification);
@@ -164,14 +164,14 @@ public static class VpnConnectedNotificationPolicy
                 $"\"{card.ConnectionName}\" ({card.Source}) uses {whoAnswers} \u00b7 {assessment}. Not managed by DNS Guardian."));
         }
 
-        if (mayAnnounceWhoIsAskedFirst
+        if (mayAnnounceWhoIsPreferred
             && !isStateAlreadyAnnounced
-            && DescribeNoLongerAskedFirst(rolesBefore, rolesNow, homeSummary, observation, evaluation) is ProtectionNotification endNotification)
+            && DescribeNoLongerPreferred(rolesBefore, rolesNow, homeSummary, observation, evaluation) is ProtectionNotification endNotification)
         {
             notifications.Add(endNotification);
         }
 
-        if (mayAnnounceWhoIsAskedFirst
+        if (mayAnnounceWhoIsPreferred
             && DescribeRuleForEveryName(rolesBefore, rolesNow, homeSummary, evaluation) is ProtectionNotification ruleNotification)
         {
             notifications.Add(ruleNotification);
@@ -181,16 +181,16 @@ public static class VpnConnectedNotificationPolicy
     }
 
     /// <summary>
-    /// The notification for a VPN that starts to be asked first. Its title is the
+    /// The notification for a VPN that starts to be preferred. Its title is the
     /// state's name, so that the notification, the icon and Home use one name. It says
     /// which of the person's own connections it comes before, with who answers there in
     /// the card's words, and that the person's settings are unchanged.
     /// </summary>
-    private static ProtectionNotification? DescribeAskedFirst(HomeEvidenceRow vpnCard, HomeSummary homeSummary)
+    private static ProtectionNotification? DescribeNewlyPreferred(HomeEvidenceRow vpnCard, HomeSummary homeSummary)
     {
         // The first of the person's own cards is the one Windows prefers among them.
         // Without one there is no setting of theirs to speak of.
-        HomeEvidenceRow? ownCard = homeSummary.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
+        HomeEvidenceRow? ownCard = homeSummary.FirstOwnConnection;
         if (ownCard is null)
         {
             return null;
@@ -207,7 +207,7 @@ public static class VpnConnectedNotificationPolicy
         return new ProtectionNotification(
             ProtectionNotificationKind.VpnDnsServersComeFirst,
             DnsProtectionDescriber.DescribeState(DnsProtectionState.DnsViaVpn),
-            $"\"{vpnCard.ConnectionName}\" ({vpnCard.Source}) connected, and Windows now puts its DNS servers first, before {ownDns}. Your settings are unchanged and come first again when it disconnects.");
+            WhoseAnswerSentences.VpnNowComesFirst(vpnCard.ConnectionName, vpnCard.Source, ownDns));
     }
 
     /// <summary>
@@ -238,12 +238,11 @@ public static class VpnConnectedNotificationPolicy
         }
 
         // Gone. The title is the state that follows. The person's own connection comes
-        // first again unless a VPN is asked first now, which its own notification says.
+        // first again unless a VPN is preferred now, which its own notification says.
         string gone = DnsConfigurationChangeEvent.DescribeRuleGone(rolesBefore.WhereTheRuleSends);
-        HomeEvidenceRow? ownCard = homeSummary.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
-        string whoComesFirst = rolesNow.AdapterIdAskedFirst is not null || ownCard is null ? string.Empty
-            : ownCard.ProviderLabel.StartsWith("Not ", StringComparison.Ordinal) ? $" The DNS servers of {ownCard.ConnectionName} come first again."
-            : $" {ownCard.ProviderLabel} on {ownCard.ConnectionName} comes first again.";
+        HomeEvidenceRow? ownCard = homeSummary.FirstOwnConnection;
+        string whoComesFirst = rolesNow.PreferredVpnAdapterId is not null || ownCard is null ? string.Empty
+            : $" {WhoseAnswerSentences.ComesFirstAgain(ownCard)}.";
         return new ProtectionNotification(
             ProtectionNotificationKind.RuleForEveryNameGone,
             DnsProtectionDescriber.DescribeState(evaluation.StateAtTheTop),
@@ -251,19 +250,19 @@ public static class VpnConnectedNotificationPolicy
     }
 
     /// <summary>
-    /// The notification for a VPN that is no longer asked first while no other VPN took
+    /// The notification for a VPN that is no longer preferred while no other VPN took
     /// its place: the person's own connection comes first again. Its title is the name
     /// of the state shown again, whatever it is. The text says which connection comes
     /// first again and who answers there, and how it is set when that is not secured.
     /// </summary>
-    private static ProtectionNotification? DescribeNoLongerAskedFirst(
+    private static ProtectionNotification? DescribeNoLongerPreferred(
         VpnLookupRoles? rolesBefore,
         VpnLookupRoles rolesNow,
         HomeSummary homeSummary,
         DnsObservation observation,
         DnsProtectionEvaluation evaluation)
     {
-        if (rolesBefore?.AdapterIdAskedFirst is null || rolesNow.AdapterIdAskedFirst is not null)
+        if (rolesBefore?.PreferredVpnAdapterId is null || rolesNow.PreferredVpnAdapterId is not null)
         {
             return null;
         }
@@ -271,27 +270,23 @@ public static class VpnConnectedNotificationPolicy
         // "Disconnected" only when Windows no longer reports it as connected. A VPN
         // that is still connected and merely no longer preferred is said as that.
         bool isStillConnected = observation.Adapters.Any(adapter =>
-            adapter.Configuration.AdapterId == rolesBefore.AdapterIdAskedFirst && adapter.Configuration.IsOperational);
+            adapter.Configuration.AdapterId == rolesBefore.PreferredVpnAdapterId && adapter.Configuration.IsOperational);
         string whatHappened = isStillConnected ? "is no longer preferred" : "disconnected";
-        string sentenceAboutTheVpn = $"\"{rolesBefore.NameAskedFirst}\" ({rolesBefore.SourceAskedFirst}) {whatHappened}.";
+        string sentenceAboutTheVpn = $"\"{rolesBefore.PreferredVpnName}\" ({rolesBefore.PreferredVpnSource}) {whatHappened}.";
 
-        HomeEvidenceRow? ownCard = homeSummary.EvidenceRows.FirstOrDefault(row => row.Group == HomeConnectionGroup.WifiAndEthernet);
+        HomeEvidenceRow? ownCard = homeSummary.FirstOwnConnection;
         string title = DnsProtectionDescriber.DescribeState(evaluation.StateAtTheTop);
         if (ownCard is null)
         {
-            return new ProtectionNotification(ProtectionNotificationKind.VpnNoLongerAskedFirst, title, sentenceAboutTheVpn);
+            return new ProtectionNotification(ProtectionNotificationKind.VpnNoLongerPreferred, title, sentenceAboutTheVpn);
         }
 
-        // "Quad9 on Ethernet 2 comes first again."; for a label that names nobody
-        // ("Not recognized"), the connection alone.
-        string whoComesFirst = ownCard.ProviderLabel.StartsWith("Not ", StringComparison.Ordinal)
-            ? $"The DNS servers of {ownCard.ConnectionName} come first again"
-            : $"{ownCard.ProviderLabel} on {ownCard.ConnectionName} comes first again";
+        string whoComesFirst = WhoseAnswerSentences.ComesFirstAgain(ownCard);
         bool isNotSecured = evaluation.State is DnsProtectionState.DnsNotSecured or DnsProtectionState.DnsPartlySecured;
         string howItIsSet = isNotSecured ? $", {ownCard.SettingWithoutConnectionNameInPlainWords}" : string.Empty;
 
         return new ProtectionNotification(
-            ProtectionNotificationKind.VpnNoLongerAskedFirst,
+            ProtectionNotificationKind.VpnNoLongerPreferred,
             title,
             $"{sentenceAboutTheVpn} {whoComesFirst}{howItIsSet}.");
     }
@@ -299,13 +294,13 @@ public static class VpnConnectedNotificationPolicy
 
 /// <summary>
 /// Follows the observations in turn and gives the notifications about VPNs and virtual
-/// networks, holding back those about who is asked first when they would repeat.
+/// networks, holding back those about who is preferred when they would repeat.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A tunnel that drops and reconnects again and again would raise the same pair of
 /// notifications each time. So at most <see cref="MostAnnouncementsInTheWindow"/>
-/// notifications about who is asked first, one pair, are raised within
+/// notifications about who is preferred, one pair, are raised within
 /// <see cref="Window"/>. Further ones are held back. What the person was last told is
 /// remembered, and the next observation after the window is compared with that, not
 /// with the observation before: so when the tunnel ends up in the other state than
@@ -320,7 +315,7 @@ public static class VpnConnectedNotificationPolicy
 /// </remarks>
 public sealed class VpnNotificationTracker
 {
-    /// <summary>The time within which one pair of notifications about who is asked first may be raised.</summary>
+    /// <summary>The time within which one pair of notifications about who is preferred may be raised.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
     /// <summary>The most such notifications within <see cref="Window"/>: connected and disconnected, once each.</summary>
@@ -331,7 +326,7 @@ public sealed class VpnNotificationTracker
     private VpnLookupRoles? rolesLastAnnounced;
 
     /// <summary>
-    /// When a notification about who is asked first is being held back: the time from
+    /// When a notification about who is preferred is being held back: the time from
     /// which it may be raised. Null when nothing is held back.
     /// </summary>
     public DateTimeOffset? HeldBackUntilUtc { get; private set; }
@@ -354,9 +349,9 @@ public sealed class VpnNotificationTracker
         DateTimeOffset now = observation.ObservedAtUtc;
         VpnLookupRoles rolesNow = VpnLookupRoles.From(observation);
         timesOfAnnouncements.RemoveAll(time => now - time >= Window);
-        bool mayAnnounceWhoIsAskedFirst = timesOfAnnouncements.Count < MostAnnouncementsInTheWindow;
+        bool mayAnnounceWhoIsPreferred = timesOfAnnouncements.Count < MostAnnouncementsInTheWindow;
 
-        // "Asked first" is compared with what the person was last told; "asked for
+        // "Preferred" is compared with what the person was last told; "asked for
         // some names" with the observation before.
         VpnLookupRoles? rolesToCompareWith = rolesAtTheObservationBefore is null || rolesLastAnnounced is null
             ? null
@@ -369,21 +364,21 @@ public sealed class VpnNotificationTracker
             evaluation,
             rolesToCompareWith,
             isStateAlreadyAnnounced,
-            mayAnnounceWhoIsAskedFirst);
+            mayAnnounceWhoIsPreferred);
 
-        int announcementsAboutWhoIsAskedFirst = notifications.Count(notification =>
+        int announcementsAboutWhoIsPreferred = notifications.Count(notification =>
             notification.Kind is ProtectionNotificationKind.VpnDnsServersComeFirst
-                or ProtectionNotificationKind.VpnNoLongerAskedFirst
+                or ProtectionNotificationKind.VpnNoLongerPreferred
                 or ProtectionNotificationKind.RuleForEveryNameSet
                 or ProtectionNotificationKind.RuleForEveryNameGone);
-        bool isWhoIsAskedFirstAsLastAnnounced = rolesLastAnnounced is not null && rolesLastAnnounced.HasTheSameAskedFirstAs(rolesNow);
+        bool isPreferenceAsLastAnnounced = rolesLastAnnounced is not null && rolesLastAnnounced.HasTheSamePreferredVpnAs(rolesNow);
 
         HeldBackUntilUtc = null;
-        if (rolesLastAnnounced is null || announcementsAboutWhoIsAskedFirst > 0 || isWhoIsAskedFirstAsLastAnnounced || mayAnnounceWhoIsAskedFirst)
+        if (rolesLastAnnounced is null || announcementsAboutWhoIsPreferred > 0 || isPreferenceAsLastAnnounced || mayAnnounceWhoIsPreferred)
         {
             // Said now, or nothing to say, or said by the notification about the
             // state: from here on this is what the person knows.
-            for (int announcement = 0; announcement < announcementsAboutWhoIsAskedFirst; announcement++)
+            for (int announcement = 0; announcement < announcementsAboutWhoIsPreferred; announcement++)
             {
                 timesOfAnnouncements.Add(now);
             }

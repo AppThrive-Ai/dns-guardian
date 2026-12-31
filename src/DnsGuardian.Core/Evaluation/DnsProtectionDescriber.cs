@@ -119,7 +119,7 @@ public static class DnsProtectionDescriber
         // The VPN's name is in quotation marks: a tunnel can be named like a provider.
         if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaVpn)
         {
-            return $"{DescribeState(DnsProtectionState.DnsViaVpn)} \"{evaluation.NameOfVpnAskedFirst}\"";
+            return $"{DescribeState(DnsProtectionState.DnsViaVpn)} \"{evaluation.NameOfPreferredVpn}\"";
         }
 
         if (evaluation.StateAtTheTop == DnsProtectionState.DnsViaRule)

@@ -8,7 +8,7 @@ namespace DnsGuardian.Core.Tests;
 
 /// <summary>
 /// The statement under each connection's DNS servers on Details (lesson C of the Mac app,
-/// decision 178): first match wins, a VPN asked first, a rule for every name, then the
+/// decision 178): first match wins, a preferred VPN, a rule for every name, then the
 /// connection's own setting.
 /// </summary>
 public sealed class ConnectionDnsStatementTests
@@ -121,7 +121,7 @@ public sealed class ConnectionDnsStatementTests
     }
 
     [Fact]
-    public void AVpnAskedFirst_IsNamedBeforeTheConnectionsOwnSetting()
+    public void AVpnPreferred_IsNamedBeforeTheConnectionsOwnSetting()
     {
         NetworkAdapterDnsConfiguration[] adapters = [TeachingTestData.EthernetWithQuad9, TeachingTestData.Tunnel];
         HomeSummary summary = TeachingTestData.Summarize(adapters);

@@ -304,8 +304,8 @@ public static class LookupViewDescriber
             return ruleRow;
         }
 
-        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(row => row.IsVpnAskedFirst);
-        return vpnAskedFirst?.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag && branches.Count > 0 ? 0 : null;
+        HomeEvidenceRow? preferredVpn = homeSummary.PreferredVpn;
+        return preferredVpn?.LookupsTag == HomeEvidenceRow.AskedForEveryNameTag && branches.Count > 0 ? 0 : null;
     }
 
     /// <summary>True for a connection of the person's own: not a VPN, and not a rule for every name.</summary>
@@ -367,14 +367,12 @@ public static class LookupViewDescriber
         }
         else if (ordinary.Count > 1)
         {
-            // Measured on Windows 11 with two ordinary connections (DNG-141): both are
-            // asked at the same moment, and the preferred one's answer is taken if it
-            // has one. Said as the rule Windows holds, never as which service answered.
+            // Said as the rule Windows holds, never as which service answered.
             string names = string.Join(" and ", ordinary.Select(index => branches[index].Line.StartLabel));
             steps.Add(new LookupViewStep(
                 ordinary.Count == 2
-                    ? $"Windows may send the name to the DNS servers of {names} at the same moment, and uses the preferred connection's answer if it has one."
-                    : $"Windows may send the name to the DNS servers of several connections at the same moment: {names}.",
+                    ? WhoseAnswerSentences.MaySendToBoth(names)
+                    : WhoseAnswerSentences.MaySendToSeveral(names),
                 ordinary[0],
                 passIndex,
                 0));
@@ -387,7 +385,7 @@ public static class LookupViewDescriber
             steps.AddRange(DescribeOneWay(line, index, passIndex, where, testedAt));
             if (isTheWayEveryNameTakes)
             {
-                steps.Add(new LookupViewStep("Windows asks it instead of your connections' own DNS servers.", index, passIndex, line.Stops.Count));
+                steps.Add(new LookupViewStep(WhoseAnswerSentences.ItIsAskedInstead, index, passIndex, line.Stops.Count));
             }
         }
 

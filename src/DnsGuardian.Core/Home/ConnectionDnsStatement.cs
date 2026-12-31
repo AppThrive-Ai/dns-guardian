@@ -61,15 +61,15 @@ public static class ConnectionDnsStatement
             return string.Empty;
         }
 
-        HomeEvidenceRow? vpnAskedFirst = homeSummary.EvidenceRows.FirstOrDefault(other => other.IsVpnAskedFirst);
-        if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaVpn && vpnAskedFirst is not null)
+        HomeEvidenceRow? preferredVpn = homeSummary.PreferredVpn;
+        if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaVpn && preferredVpn is not null)
         {
-            return $"Windows prefers {homeSummary.DescribeVpnOnHome(vpnAskedFirst)} over these servers.";
+            return WhoseAnswerSentences.PrefersOverTheseServers(homeSummary.DescribeVpnOnHome(preferredVpn));
         }
 
         if (homeSummary.StateAtTheTop == DnsProtectionState.DnsViaRule && homeSummary.WhereTheRuleForEveryNameSends is string whereTheRuleSends)
         {
-            return $"A rule for every name sends lookups to {whereTheRuleSends} instead of these servers.";
+            return WhoseAnswerSentences.RuleSendsLookupsInsteadOfTheseServers(whereTheRuleSends);
         }
 
         bool isQuad9 = row.ProviderLabel.StartsWith("Quad9", StringComparison.Ordinal);

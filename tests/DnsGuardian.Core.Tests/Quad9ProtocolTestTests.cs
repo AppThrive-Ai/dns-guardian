@@ -27,7 +27,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = Answered([text]) };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal(expectedOutcome, report.Outcome);
         Assert.Equal(expectedSentence, report.Sentence);
@@ -38,11 +38,11 @@ public sealed class Quad9ProtocolTestTests
     }
 
     [Fact]
-    public async Task PlainDnsThroughAVpnThatIsAskedFirst_SaysThatItWentThroughIt()
+    public async Task PlainDnsThroughAVpnThatIsPreferred_SaysThatItWentThroughIt()
     {
         FakeTestLookup lookup = new() { Quad9Reply = Answered(["do53-udp"]) };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: "Quad9", TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: "Quad9", TimeLimit);
 
         Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which may protect it in its own way.", report.Sentence);
 
@@ -51,10 +51,10 @@ public sealed class Quad9ProtocolTestTests
         Quad9TestReport throughWireGuard = await Quad9ProtocolTest.RunAsync(
             lookup,
             isFirstStopOnTheLocalNetwork: true,
-            nameOfVpnAskedFirst: "Quad9",
+            nameOfPreferredVpn: "Quad9",
             TimeLimit,
-            doesTheVpnAskedFirstAlwaysEncrypt: true,
-            deviceOfVpnAskedFirst: "WireGuard Tunnel");
+            doesThePreferredVpnAlwaysEncrypt: true,
+            deviceOfPreferredVpn: "WireGuard Tunnel");
 
         // Named as Home names it, by its device, with the adapter's name beside it.
         Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through WireGuard Tunnel \"Quad9\", which encrypts what goes through it.", throughWireGuard.Sentence);
@@ -63,9 +63,9 @@ public sealed class Quad9ProtocolTestTests
         Quad9TestReport withoutADeviceName = await Quad9ProtocolTest.RunAsync(
             lookup,
             isFirstStopOnTheLocalNetwork: true,
-            nameOfVpnAskedFirst: "Quad9",
+            nameOfPreferredVpn: "Quad9",
             TimeLimit,
-            doesTheVpnAskedFirstAlwaysEncrypt: true);
+            doesThePreferredVpnAlwaysEncrypt: true);
         Assert.Equal("Quad9 answered, and received the lookup as plain DNS. It went through \"Quad9\", which encrypts what goes through it.", withoutADeviceName.Sentence);
     }
 
@@ -75,14 +75,14 @@ public sealed class Quad9ProtocolTestTests
     [InlineData("dnscrypt-udp", "Quad9 answered, and received the lookup over DNSCrypt. It left this PC without DNS encryption, so a device on the way, usually your router, passed it on.")]
     [InlineData("do53-udp", "Quad9 answered, and received the lookup as plain DNS, without DNS encryption.")]
     [InlineData("something-new", "Quad9 answered. How the lookup arrived was not recognized.")]
-    public async Task WhenWindowsHoldsNoEncryptionForTheConnectionAskedFirst_AnEncryptedArrivalIsSaidToBeSomeoneElsesDoing(string text, string expectedSentence)
+    public async Task WhenWindowsHoldsNoEncryptionForTheConnectionPreferred_AnEncryptedArrivalIsSaidToBeSomeoneElsesDoing(string text, string expectedSentence)
     {
         // Seen on the owner's PC: automatic DNS, the router forwards to Quad9 over DNS
         // over HTTPS, the test answers "doh", and the state is rightly DNS Not Secured.
         FakeTestLookup lookup = new() { Quad9Reply = Answered([text]) };
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionTheTestWentThrough: true);
 
         Assert.Equal(expectedSentence, report.Sentence);
     }
@@ -93,7 +93,7 @@ public sealed class Quad9ProtocolTestTests
         FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist };
 
         Quad9TestReport report = await Quad9ProtocolTest.RunAsync(
-            lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionAskedFirst: true);
+            lookup, isFirstStopOnTheLocalNetwork: false, nameOfPreferredVpn: null, TimeLimit, doesWindowsHoldNoEncryptionForTheConnectionTheTestWentThrough: true);
 
         Assert.Equal("Quad9 did not answer this lookup. Another DNS service did.", report.Sentence);
     }
@@ -103,7 +103,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = DnsTestLookupResult.NoReply };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal(Quad9TestOutcome.NoResult, report.Outcome);
         Assert.Equal("The test lookup got no reply.", report.Sentence);
@@ -115,7 +115,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["dns.google"] };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: false, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal(Quad9TestOutcome.AnotherServiceAnswered, report.Outcome);
         Assert.Equal("Quad9 did not answer this lookup. Another DNS service did.", report.Sentence);
@@ -128,7 +128,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["dns.google."] };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal("Quad9 did not answer this lookup. The DNS service behind your router names itself dns.google (Google Public DNS).", report.Sentence);
         Assert.Equal("dns.google", report.NameTheDnsServiceGivesItself);
@@ -142,7 +142,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["resolver.example-isp.net"] };
 
-        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal("Quad9 did not answer this lookup. The DNS service behind your router names itself resolver.example-isp.net.", report.Sentence);
         Assert.Null(report.ProviderOfThatName);
@@ -169,7 +169,7 @@ public sealed class Quad9ProtocolTestTests
         {
             FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = names };
 
-            Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+            Quad9TestReport report = await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
             Assert.Equal("Quad9 did not answer this lookup. Another DNS service did. DNS Guardian cannot tell which from this PC.", report.Sentence);
             Assert.Null(report.NameTheDnsServiceGivesItself);
@@ -181,7 +181,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = Answered(["doh"]), NamesTheServiceGivesItself = ["dns.quad9.net"] };
 
-        await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeLimit);
+        await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeLimit);
 
         Assert.Equal(0, lookup.SelfNamingLookups);
     }
@@ -202,7 +202,7 @@ public sealed class Quad9ProtocolTestTests
     {
         FakeTestLookup lookup = new() { Quad9Reply = NameDoesNotExist, NamesTheServiceGivesItself = ["dns.google"] };
 
-        await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfVpnAskedFirst: null, TimeSpan.FromSeconds(3));
+        await Quad9ProtocolTest.RunAsync(lookup, isFirstStopOnTheLocalNetwork: true, nameOfPreferredVpn: null, TimeSpan.FromSeconds(3));
 
         Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3)], lookup.TimeLimits);
     }

@@ -145,7 +145,7 @@ public sealed class VpnConnectedNotificationPolicyTests
         DnsMonitoringState state = StateAfterSeeing(EthernetWithMetric, TunnelPutFirst);
 
         ProtectionNotification notification = Assert.Single(
-            Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
+            Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
 
         Assert.Equal(ProtectionNotificationKind.VpnDnsServersComeFirst, notification.Kind);
         Assert.Equal("DNS via VPN", notification.Title);
@@ -160,7 +160,7 @@ public sealed class VpnConnectedNotificationPolicyTests
         DnsMonitoringState state = StateAfterSeeing(EthernetWithMetric);
 
         ProtectionNotification notification = Assert.Single(
-            Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
+            Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
 
         Assert.Equal(ProtectionNotificationKind.VpnDnsServersComeFirst, notification.Kind);
     }
@@ -170,8 +170,8 @@ public sealed class VpnConnectedNotificationPolicyTests
     {
         DnsMonitoringState state = StateAfterSeeing(EthernetWithMetric, TunnelPutFirst);
 
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: false, vpnIdAskedFirstBefore: null));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: TunnelPutFirst.AdapterId));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelPutFirst], hasDnsOrderToCompareWith: false, preferredVpnIdBefore: null));
     }
 
     private static readonly NetworkAdapterDnsConfiguration SecuredEthernet = TestAdapters.Create(
@@ -188,14 +188,14 @@ public sealed class VpnConnectedNotificationPolicyTests
         // A tunnel can drop without the person meaning it to (owner, 2026-12-10).
         DnsMonitoringState secured = StateAfterSeeing(SecuredEthernet, TunnelPutFirst);
         ProtectionNotification backToSecured = Assert.Single(
-            Observe(ref secured, [SecuredEthernet], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
-        Assert.Equal(ProtectionNotificationKind.VpnNoLongerAskedFirst, backToSecured.Kind);
+            Observe(ref secured, [SecuredEthernet], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: TunnelPutFirst.AdapterId));
+        Assert.Equal(ProtectionNotificationKind.VpnNoLongerPreferred, backToSecured.Kind);
         Assert.Equal("DNS Secured", backToSecured.Title);
         Assert.Equal("\"Quad9\" (Test adapter description) disconnected. Quad9 on Ethernet 2 comes first again.", backToSecured.Message);
 
         DnsMonitoringState notSecured = StateAfterSeeing(EthernetWithMetric, TunnelPutFirst);
         ProtectionNotification backToNotSecured = Assert.Single(
-            Observe(ref notSecured, [EthernetWithMetric], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
+            Observe(ref notSecured, [EthernetWithMetric], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: TunnelPutFirst.AdapterId));
         Assert.Equal("DNS Not Secured", backToNotSecured.Title);
         Assert.Equal("\"Quad9\" (Test adapter description) disconnected. Your router on Ethernet comes first again, not encrypted.", backToNotSecured.Message);
     }
@@ -207,7 +207,7 @@ public sealed class VpnConnectedNotificationPolicyTests
         NetworkAdapterDnsConfiguration tunnelPutLast = TunnelPutFirst with { Ipv4InterfaceMetric = 50 };
 
         ProtectionNotification notification = Assert.Single(
-            Observe(ref state, [SecuredEthernet, tunnelPutLast], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: TunnelPutFirst.AdapterId));
+            Observe(ref state, [SecuredEthernet, tunnelPutLast], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: TunnelPutFirst.AdapterId));
 
         Assert.Equal("\"Quad9\" (Test adapter description) is no longer preferred. Quad9 on Ethernet 2 comes first again.", notification.Message);
     }
@@ -217,7 +217,7 @@ public sealed class VpnConnectedNotificationPolicyTests
     {
         DnsMonitoringState state = StateAfterSeeing(SecuredEthernet);
 
-        Assert.Empty(Observe(ref state, [SecuredEthernet], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null, rules: null, vpnIdAskedForSomeNamesBefore: Guid.NewGuid()));
+        Assert.Empty(Observe(ref state, [SecuredEthernet], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null, rules: null, vpnIdAskedForSomeNamesBefore: Guid.NewGuid()));
     }
 
     // ---- A tunnel that reconnects again and again (VpnNotificationTracker) --------------
@@ -306,7 +306,7 @@ public sealed class VpnConnectedNotificationPolicyTests
             ref state,
             [EthernetWithMetric, TunnelWithoutDns],
             hasDnsOrderToCompareWith: true,
-            vpnIdAskedFirstBefore: null,
+            preferredVpnIdBefore: null,
             rules: RulesForSomeNames(TunnelWithoutDns.AdapterId)));
     }
 
@@ -316,8 +316,8 @@ public sealed class VpnConnectedNotificationPolicyTests
         DnsMonitoringState state = StateAfterSeeing(EthernetWithMetric);
         NameResolutionRule[] rules = RulesForSomeNames(TunnelWithoutDns.AdapterId);
 
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelWithoutDns], hasDnsOrderToCompareWith: false, vpnIdAskedFirstBefore: null, rules));
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelWithoutDns], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null, rules, vpnIdAskedForSomeNamesBefore: TunnelWithoutDns.AdapterId));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelWithoutDns], hasDnsOrderToCompareWith: false, preferredVpnIdBefore: null, rules));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelWithoutDns], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null, rules, vpnIdAskedForSomeNamesBefore: TunnelWithoutDns.AdapterId));
     }
 
     [Fact]
@@ -325,8 +325,8 @@ public sealed class VpnConnectedNotificationPolicyTests
     {
         DnsMonitoringState state = StateAfterSeeing(EthernetWithMetric);
 
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelWithoutDns], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
-        Assert.Empty(Observe(ref state, [EthernetWithMetric], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, TunnelWithoutDns], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
     }
 
     [Fact]
@@ -336,11 +336,11 @@ public sealed class VpnConnectedNotificationPolicyTests
         NetworkAdapterDnsConfiguration tunnelPutLast = Tunnel with { Ipv4InterfaceMetric = 50 };
         NetworkAdapterDnsConfiguration tunnelWithTheSameMetric = Tunnel with { Ipv4InterfaceMetric = 25 };
 
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, tunnelPutLast], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
-        Assert.Empty(Observe(ref state, [EthernetWithMetric, tunnelWithTheSameMetric], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, tunnelPutLast], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
+        Assert.Empty(Observe(ref state, [EthernetWithMetric, tunnelWithTheSameMetric], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
 
         // Windows reported no metric: nothing is claimed.
-        Assert.Empty(Observe(ref state, [Ethernet, Tunnel], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
+        Assert.Empty(Observe(ref state, [Ethernet, Tunnel], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public sealed class VpnConnectedNotificationPolicyTests
         DnsMonitoringState state = StateAfterSeeing(ethernetWithQuad9, TunnelPutFirst);
 
         ProtectionNotification notification = Assert.Single(
-            Observe(ref state, [ethernetWithQuad9, TunnelPutFirst], hasDnsOrderToCompareWith: true, vpnIdAskedFirstBefore: null));
+            Observe(ref state, [ethernetWithQuad9, TunnelPutFirst], hasDnsOrderToCompareWith: true, preferredVpnIdBefore: null));
 
         Assert.Contains("before Quad9 on Ethernet 2. Your settings are unchanged", notification.Message, StringComparison.Ordinal);
     }
@@ -375,14 +375,14 @@ public sealed class VpnConnectedNotificationPolicyTests
     /// </summary>
     private static IReadOnlyList<ProtectionNotification> Observe(ref DnsMonitoringState state, params NetworkAdapterDnsConfiguration[] adapters)
     {
-        return Observe(ref state, adapters, hasDnsOrderToCompareWith: false, vpnIdAskedFirstBefore: null);
+        return Observe(ref state, adapters, hasDnsOrderToCompareWith: false, preferredVpnIdBefore: null);
     }
 
     private static IReadOnlyList<ProtectionNotification> Observe(
         ref DnsMonitoringState state,
         NetworkAdapterDnsConfiguration[] adapters,
         bool hasDnsOrderToCompareWith,
-        Guid? vpnIdAskedFirstBefore,
+        Guid? preferredVpnIdBefore,
         IReadOnlyList<NameResolutionRule>? rules = null,
         Guid? vpnIdAskedForSomeNamesBefore = null)
     {
@@ -399,9 +399,9 @@ public sealed class VpnConnectedNotificationPolicyTests
         HomeSummary homeSummary = HomeDescriber.Describe(observation, evaluation, isOrganizationLikely: false);
         VpnLookupRoles? rolesBefore = hasDnsOrderToCompareWith
             ? new VpnLookupRoles(
-                vpnIdAskedFirstBefore,
-                vpnIdAskedFirstBefore is null ? null : "Quad9",
-                vpnIdAskedFirstBefore is null ? null : "Test adapter description",
+                preferredVpnIdBefore,
+                preferredVpnIdBefore is null ? null : "Quad9",
+                preferredVpnIdBefore is null ? null : "Test adapter description",
                 vpnIdAskedForSomeNamesBefore is null ? new HashSet<Guid>() : new HashSet<Guid> { vpnIdAskedForSomeNamesBefore.Value })
             : null;
 

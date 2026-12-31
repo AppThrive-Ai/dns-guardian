@@ -32,8 +32,8 @@ public sealed class WindowsDnsConfigurationChangeNotifier : DnsGuardian.Core.Obs
 
         // The two places Windows keeps name-resolution rules, set on this PC and set by
         // policy, each watched at the key above its "DnsPolicyConfig": that key is absent
-        // until a first rule exists, and a rule for every name changes who is asked
-        // first, so its appearing must be noticed without Check again (request 12). The
+        // until a first rule exists, and a rule for every name changes who is
+        // preferred, so its appearing must be noticed without Check again (request 12). The
         // policy key is itself absent on a PC without DNS policy: it is then watched
         // from the nearest key above it that exists (see the constructor).
         @"SYSTEM\CurrentControlSet\Services\Dnscache\Parameters",
