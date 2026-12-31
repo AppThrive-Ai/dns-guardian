@@ -271,6 +271,9 @@ internal static class ScreenshotStates
             Ipv6InterfaceMetric = 25,
             AdapterDisplayName = isWifi ? "Wi-Fi" : "Ethernet",
 
+            // Details names the device; this PC's own is not for a picture.
+            AdapterDescription = isWifi ? "Intel(R) Wi-Fi 6E AX211" : "Intel(R) Ethernet Controller I225-V",
+
             // The router of the pictures, never this PC's own gateway. "NoGateway" in
             // the word shows a connection Windows holds no gateway for.
             Ipv4DefaultGateways = connectionsShown.Contains("NoGateway", StringComparison.Ordinal) ? Array.Empty<IPAddress>() : new[] { IPAddress.Parse("192.168.1.1") },

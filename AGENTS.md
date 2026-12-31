@@ -66,6 +66,10 @@ Add an abstraction only when it creates a real OS/security boundary, materially 
 
 Do not reformat or rewrite unrelated code.
 
+## Pictures and test copies
+
+To picture a screen or try it in a state this PC is not in, run `build/New-ScreenshotPictures.ps1` (Windows PowerShell). It builds the screenshot copy, registers it beside the installed app, takes the scenes of a JSON file, puts every Windows setting back and removes the copy, without an administrator. Extend it rather than writing another; if a run is cut off, run it with `-CleanUp`.
+
 ## Captive portal rule
 
 Treat captive/guest Wi-Fi as a first-class safety case. Use Windows native constrained/connectivity state; do not invent a separate portal detector. Never auto-enforce Quad9 during a constrained/captive state. A network-change event triggers observation and reevaluation only. If automatic/network DNS must be restored for compatibility, use the normal explicit, transactional DNS-change path. After Windows returns to Internet access, reevaluate and notify on a material protection-state change; do not silently reapply secure DNS.

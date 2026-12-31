@@ -152,6 +152,9 @@ Owner actions unless marked otherwise.
       main, so Home's footer shows `How a lookup travels` beside `DNS options` and
       `Preferences`; they go with the next submission. `06-details.png` has not been checked
       against the Preference row that Details gained (46adda8).
+      Take them with `build/New-ScreenshotPictures.ps1` (Windows PowerShell), which takes the
+      scenes of `build/store-scenes.json` from a screenshot copy and removes it again. It does
+      not picture the notification-area menu.
 - [ ] Store logos and tiles. Review the logos in `src/DnsGuardian.App/Assets` and replace
       them with final artwork where needed; only the 200% scale exists for most of them.
 - [ ] Quad9 has been asked whether an app may rely on proto.on.quad9.net. Its FAQ documents the test for people and does not say it is meant for programs or that it will stay.
