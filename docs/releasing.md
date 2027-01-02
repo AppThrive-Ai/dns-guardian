@@ -205,10 +205,40 @@ through GitHub's redirect from the repository's previous owner. The next manifes
 under `https://github.com/AppThrive-Ai/dns-guardian`. GitHub Pages is off for this repository,
 so no Pages site needs moving.
 
-Once pull request #507907 merges, replace the README's line saying the winget package is in
-review with the command `winget install AppThrive.DnsGuardian`, and move it to the top of the
-README's `Install` section. Until then the README gives no winget command, because it would
-not work.
+The README's winget command installs the version winget serves. To send an update, for the
+version of the release's package (for example `0.9.5005.0`, in release `v0.9.2`):
+
+1. Take the release's signed `.msix` and its `.sha256` file from GitHub. The release tag and
+   the package version can differ.
+2. Download the `.msix` again into an empty folder and compare `Get-FileHash -Algorithm SHA256`
+   on it with the `.sha256` file and with `InstallerSha256` below. They must match.
+3. In a copy of the fork of `microsoft/winget-pkgs`, make the folder
+   `manifests/a/AppThrive/DnsGuardian/<version>/` with three files, copied from the previous
+   version's and changed where they differ:
+   - `AppThrive.DnsGuardian.yaml`: `PackageIdentifier`, `PackageVersion`, `DefaultLocale`
+     (`en-US`), `ManifestType: version`.
+   - `AppThrive.DnsGuardian.installer.yaml`: `InstallerType: msix`, the x64 `InstallerUrl` (the
+     `.msix` on the release), `InstallerSha256`, `SignatureSha256` (the SHA-256 of the package's
+     `AppxSignature.p7x`), `PackageFamilyName` (the same for every update) and
+     `MinimumOSVersion`.
+   - `AppThrive.DnsGuardian.locale.en-US.yaml`: `Publisher`, `PublisherUrl`, `PackageName`,
+     `PackageUrl`, `License`, `LicenseUrl`, `PrivacyUrl`, `ShortDescription`, `Description`
+     and `Tags`.
+   `InstallerUrl`, `PackageUrl`, `LicenseUrl` and `PrivacyUrl` use
+   `https://github.com/AppThrive-Ai/dns-guardian`. The `Description` keeps the sentence that
+   DNS Guardian has no affiliation with Quad9.
+4. Check the folder locally: `winget validate --manifest <path to the version folder>`. It must
+   report that the manifests are valid.
+5. Commit only those three files on a branch `AppThrive.DnsGuardian-<version>`, made from the
+   fork's `master`, with the title `New version: AppThrive.DnsGuardian version <version>`, and
+   push the branch with git to the fork.
+6. Open one pull request from that branch to `microsoft/winget-pkgs` `master`, with the same
+   title. Winget's own checks run on it and a moderator approves it. Winget offers the version
+   only after the label `Publish-Pipeline-Succeeded` is on the pull request, which can take
+   hours after the merge; check with `winget source update` and then
+   `winget show --id AppThrive.DnsGuardian --exact`.
+
+Get one approval for each version before step 5. It covers the push and the pull request.
 
 ## Upgrading
 
